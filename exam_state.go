@@ -296,6 +296,22 @@ func (a *app) examTargetsDirty() bool {
 	return false
 }
 
+// resetExamTargetDrafts 将班级目标草稿重置为已保存的值。
+func (a *app) resetExamTargetDrafts() {
+	a.examTargetDrafts = map[string]*float64{}
+	existing := map[string]float64{}
+	for _, target := range a.examTargets {
+		existing[examTargetKey(target.ClassID, target.TierKey)] = target.Target
+	}
+	for _, class := range a.examClasses {
+		for _, tier := range a.examTierKeys {
+			value := existing[examTargetKey(class.ID, tier)]
+			copied := value
+			a.examTargetDrafts[examTargetKey(class.ID, tier)] = &copied
+		}
+	}
+}
+
 func (a *app) openNewExam() {
 	a.newExamOpen = true
 	a.newExamYear = float64(a.academicYearStart)
@@ -320,10 +336,11 @@ func (a *app) openNewExam() {
 	}
 }
 
-func (a *app) createExam() {
+func (a *app) createExam(autoRoster ...bool) {
 	if a.store == nil {
 		return
 	}
+	generateRoster := len(autoRoster) > 0 && autoRoster[0]
 	name := strings.TrimSpace(a.newExamName)
 	if name == "" {
 		a.examError = locales.ExamNameRequired()
@@ -360,12 +377,84 @@ func (a *app) createExam() {
 		a.examError = err.Error()
 		return
 	}
+	if generateRoster {
+		defaultTrack := a.examDefaultTrack
+		if defaultTrack == "" {
+			for _, tr := range a.tracks {
+				if tr.Enabled {
+					defaultTrack = tr.Key
+					break
+				}
+			}
+		}
+		for _, cid := range cohortIDs {
+			if _, rosterErr := a.store.GenerateExamRoster(context.Background(), exam.ID, cid, defaultTrack); rosterErr != nil {
+				a.examError = rosterErr.Error()
+			}
+		}
+	}
 	a.newExamOpen = false
 	a.examError = ""
 	a.examMessage = locales.ExamCreated()
 	a.notifyMain(a.examMessage)
 	a.reloadExams(context.Background())
 	a.selectExam(exam.ID)
+}
+
+// saveExamCutoffsManual 校验并保存手工录入的单科与总分各档分数线。
+func (a *app) saveExamCutoffsManual(track string, subjValues, tierValues map[string]float64) bool {
+	if a.store == nil || a.selectedExamID == 0 || a.examCohort.CohortID == 0 {
+		return false
+	}
+	data := store.ImportData{}
+	for _, sub := range a.subjects {
+		if !sub.Enabled {
+			continue
+		}
+		if v := subjValues[sub.Key]; v > 0 {
+			data.SubjectCutoffs = append(data.SubjectCutoffs, store.ImportSubjectCutoff{
+				Subject: sub.Key,
+				Track:   track,
+				Value:   v,
+			})
+		}
+	}
+	for _, tier := range a.examTierKeys {
+		if v := tierValues[tier]; v > 0 {
+			data.TierCutoffs = append(data.TierCutoffs, store.ImportTierCutoff{
+				TierKey: tier,
+				Track:   track,
+				Value:   v,
+			})
+		}
+	}
+	req := store.ExamImportRequest{
+		ExamID:   a.exam.ID,
+		CohortID: a.examCohort.CohortID,
+		Kind:     store.ExamImportCutoffs,
+		Data:     data,
+	}
+	ctx := context.Background()
+	preview, err := a.store.ValidateExamImport(ctx, req)
+	if err != nil {
+		a.examError = err.Error()
+		return false
+	}
+	for _, issue := range preview.Issues {
+		if issue.Severity == "blocking" {
+			a.examError = a.importIssueText(issue)
+			return false
+		}
+	}
+	if _, err := a.store.ApplyExamImport(ctx, req); err != nil {
+		a.examError = err.Error()
+		return false
+	}
+	a.examError = ""
+	a.examMessage = locales.ExamCutoffSavedToast()
+	a.notifyMain(a.examMessage)
+	a.reloadExamData(ctx)
+	return true
 }
 
 func examTermCode(index int) string {

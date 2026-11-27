@@ -167,3 +167,47 @@ func TestImportCenterDualSnapshots(t *testing.T) {
 	ttPop := newChineseTester(t, aPop.view, 1280, 800)
 	captureDualSnapshot(t, ttPop, "view_importcenter_populated")
 }
+
+func TestImportCenterAutoSelectsCohortAndExamCohortSelector(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2025)
+	addCohort(t, a, 2026)
+	c1 := a.cohorts[0]
+	c2 := a.cohorts[1]
+	ctx := context.Background()
+	exam, err := a.store.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2026, Term: store.ExamTermFirst, ExamType: store.ExamMidterm,
+		Name: "联合月考", ExamDate: "2026-10-20", CohortIDs: []int64{c1.ID, c2.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.reloadExams(ctx)
+
+	// 模拟重启未选中年级，进入导入中心应自动选中首个在读年级。
+	a.selectedCohortID = ""
+	a.selectedStageID = 0
+	a.page = pageImports
+	a.importCenterTab = 0
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+	if a.selectedCohort() == nil {
+		t.Fatal("expected import center to auto-select an active cohort")
+	}
+
+	// 切换到考试范围并选择目标年级，验证向导接收对应 ExamCohortID。
+	a.importCenterScope = 1
+	a.importCenterExamID = exam.ID
+	settleTester(tt)
+	if !tt.HasText(locales.ImportTargetExamCohortLabel()) {
+		t.Fatalf("missing exam target cohort label in %q", tt.Texts())
+	}
+	if err := tt.Click(locales.ImportCenterGoImport() + " " + locales.ExamKindRoster()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard == nil || a.importWizard.ExamCohortID == 0 {
+		t.Fatalf("expected wizard with ExamCohortID, got %+v", a.importWizard)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/chart"
 
 	"tally/internal/importer"
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -86,6 +87,11 @@ func (a *app) examsPage(c *ui.Context, p uiPalette) {
 	})
 }
 
+type examGuardState struct {
+	Open    bool
+	Pending func()
+}
+
 func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 	t := p.theme
 	if a.exam.ID == 0 {
@@ -93,13 +99,28 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 		a.examsPage(c, p)
 		return
 	}
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
+	root := ui.Column(c).Fill().Gap(t.Space(4))
+	guard := ui.Local(root, "exam-targets-guard-state", func() examGuardState { return examGuardState{} })
+	guardExamNav := func(action func()) {
+		if action == nil {
+			return
+		}
+		if !a.examTargetsDirty() {
+			action()
+			return
+		}
+		guard.Pending = action
+		guard.Open = true
+	}
+	root.Children(func() {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 			if backButton(c, p).Clicked() {
-				a.selectedExamID = 0
-				a.exam = store.Exam{}
-				a.examError = ""
-				a.examMessage = ""
+				guardExamNav(func() {
+					a.selectedExamID = 0
+					a.exam = store.Exam{}
+					a.examError = ""
+					a.examMessage = ""
+				})
 				return
 			}
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
@@ -117,19 +138,31 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 					FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
 			})
 			ui.Row(c).Wrap().Shrink(0).Gap(t.Space(2)).Children(func() {
-				if a.examAssessment.ID != 0 {
+				noScoreOrResult := a.examCohort.ScoreCount == 0 && a.examAssessment.CurrentRunID == 0 && !a.examAssessment.Archived
+				if a.examAssessment.ID != 0 && noScoreOrResult {
 					if labelledButton(c, locales.ExamImportArchivedAction(), iconImport, false).Clicked() {
-						a.openDataImport(importer.KindArchivedResults, a.exam.ID, a.examCohort.CohortID)
+						guardExamNav(func() {
+							a.openDataImport(importer.KindArchivedResults, a.exam.ID, a.examCohort.CohortID)
+						})
 					}
 				}
-				if a.examAssessment.Archived && a.examAssessment.ID != 0 {
-					if labelledButton(c, locales.ExamArchivedViewResults(), iconCalculate, true).Clicked() {
-						a.selectAssessment(a.examAssessment.ID)
-						a.navigateTo(pageAssessments)
+				if a.examAssessment.ID != 0 {
+					btnLabel := locales.ExamEnterAssessmentBtn()
+					if a.examAssessment.Archived {
+						btnLabel = locales.ExamArchivedViewResults()
+					}
+					primaryAssess := a.examAssessment.Archived || a.examCohort.ScoreCount > 0 || a.examAssessment.CurrentRunID != 0
+					if labelledButton(c, btnLabel, iconCalculate, primaryAssess).Clicked() {
+						guardExamNav(func() {
+							a.selectAssessment(a.examAssessment.ID)
+							a.navigateTo(pageAssessments)
+						})
 					}
 				}
 				if labelledButton(c, locales.ExamPrepOpen(), iconQuality, false).Clicked() {
-					a.examPrepOpen = true
+					guardExamNav(func() {
+						a.examPrepOpen = true
+					})
 				}
 				if labelledButton(c, locales.ExamNew(), iconPlus, false).Clicked() {
 					a.openNewExam()
@@ -152,8 +185,11 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 			if next != chosen {
 				for index, label := range labels {
 					if label == next {
-						a.examCohortID = a.exam.Cohorts[index].CohortID
-						a.reloadExamData(context.Background())
+						nextCohortID := a.exam.Cohorts[index].CohortID
+						guardExamNav(func() {
+							a.examCohortID = nextCohortID
+							a.reloadExamData(context.Background())
+						})
 						break
 					}
 				}
@@ -169,10 +205,16 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 			notice(c, p, noticeSuccess, a.examMessage)
 		}
 		a.examSummary(c, p)
-		segmentedField(c, &a.examTab,
+		nextTab := a.examTab
+		if tabBar(c, p, "exam-detail-tabs", &nextTab,
 			[]string{locales.ExamTabRoster(), locales.ExamTabScores(), locales.ExamTabCutoffs(),
 				locales.ExamTabTargets(), locales.ExamTabGroups(), locales.ExamTabQuality()},
-			locales.ExamViewLabel())
+			locales.ExamViewLabel()) && nextTab != a.examTab {
+			targetTab := nextTab
+			guardExamNav(func() {
+				a.examTab = targetTab
+			})
+		}
 		switch a.examTab {
 		case 1:
 			a.examScoresTab(c, p)
@@ -188,6 +230,31 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 			a.examRosterTab(c, p)
 		}
 	})
+	if guard.Open || guard.Pending != nil {
+		act := unsavedGuardModal(c, p, "exam-targets-guard", &guard.Open, "", "")
+		switch act {
+		case unsavedGuardStay:
+			guard.Pending = nil
+		case unsavedGuardDiscard:
+			a.resetExamTargetDrafts()
+			pending := guard.Pending
+			guard.Pending = nil
+			if pending != nil {
+				pending()
+			}
+		case unsavedGuardSave:
+			a.saveExamTargets()
+			if a.examError == "" {
+				pending := guard.Pending
+				guard.Pending = nil
+				if pending != nil {
+					pending()
+				}
+			} else {
+				guard.Pending = nil
+			}
+		}
+	}
 }
 
 func (a *app) examSummary(c *ui.Context, p uiPalette) {
@@ -200,12 +267,10 @@ func (a *app) examSummary(c *ui.Context, p uiPalette) {
 		metricInline(c, p, uint64(a.examCohort.ClassTargetCount), locales.ExamTabTargets())
 		metricInline(c, p, uint64(len(a.examStatGroups)), locales.ExamTabGroups())
 		if blocking > 0 {
-			ui.Text(c, fmt.Sprintf("%s %s", formatInt(blocking), locales.ExamQualityBlocking())).
-				FontSize(captionSize(t)).TextColor(p.danger)
+			badge(c, p, fmt.Sprintf("%s %s", formatInt(blocking), locales.ExamQualityBlocking()), toneDanger)
 		}
 		if warnings > 0 {
-			ui.Text(c, fmt.Sprintf("%s %s", formatInt(warnings), locales.ExamQualityWarnings())).
-				FontSize(captionSize(t)).TextColor(p.warning)
+			badge(c, p, fmt.Sprintf("%s %s", formatInt(warnings), locales.ExamQualityWarnings()), toneWarning)
 		}
 	})
 }
@@ -227,7 +292,7 @@ func (a *app) examRosterTab(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.End).Wrap().Gap(t.Space(2)).Children(func() {
-			ui.Column(c).Width(t.Space(72)).Children(func() {
+			ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 				next := a.examRosterQuery
 				searchField(c, &next, locales.ExamSearchRoster(), locales.ExamSearchRoster())
 				if next != a.examRosterQuery {
@@ -287,7 +352,13 @@ func (a *app) examRosterTab(c *ui.Context, p uiPalette) {
 				})
 				return
 			}
-			emptyState(c, p, iconStudents, locales.ExamRosterEmpty(), locales.ExamRosterEmptyHint(), nil)
+			emptyState(c, p, iconStudents, locales.ExamRosterEmpty(), locales.ExamRosterEmptyHint(), func() {
+				btn := labelledButton(c, locales.ExamGenerateRoster(), iconStudents, !a.examAssessment.Archived)
+				btn.Disabled(a.examAssessment.Archived)
+				if btn.Clicked() {
+					a.generateExamRoster()
+				}
+			})
 			return
 		}
 		ui.Text(c, pluralCount(a.examRosterTotal, locales.DataRecordCountOne(), locales.DataRecordCount())).
@@ -295,11 +366,11 @@ func (a *app) examRosterTab(c *ui.Context, p uiPalette) {
 		a.examRosterTable.RowHeight = tableRowHeight(t)
 		a.examRosterTable.Key = func(row int) any { return a.examRoster[row].StudentID }
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnStudentNo(), Width: t.Space(24)},
-			{Title: locales.ColumnName(), Width: t.Space(28)},
-			{Title: locales.ColumnClass(), Width: t.Space(24)},
-			{Title: locales.ImportFieldExamNo(), Width: t.Space(28)},
-			{Title: locales.ColumnTrack(), Width: t.Space(24)},
+			{Title: locales.ColumnStudentNo(), Width: tableColWidth(c, t.Space(24), locales.ColumnStudentNo(), "20260001", 0)},
+			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳长风", 0)},
+			{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(24), locales.ColumnClass(), "高一10班", 0)},
+			{Title: locales.ImportFieldExamNo(), Width: tableColWidth(c, t.Space(28), locales.ImportFieldExamNo(), "202601001", 0)},
+			{Title: locales.ColumnTrack(), Width: tableColWidth(c, t.Space(24), locales.ColumnTrack(), "物理类", 0)},
 			{Title: locales.ColumnStatus(), Width: 0},
 		}
 		ui.Table(c, &a.examRosterTable, columns, len(a.examRoster), func(row, col int) {
@@ -329,7 +400,7 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.End).Wrap().Gap(t.Space(2)).Children(func() {
-			ui.Column(c).Width(t.Space(56)).Children(func() {
+			ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 				next := a.examScoreQuery
 				searchField(c, &next, locales.ExamSearchScores(), locales.ExamSearchScores())
 				if next != a.examScoreQuery {
@@ -384,12 +455,12 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 			}
 		})
 		if len(a.examScoreSummaries) > 0 || len(a.examScoreBands) > 0 {
-			ui.Collapsible(c, locales.ExamScoreStatsToggle(), &a.examScoresStatsOpen, func() {
+			collapsibleSection(c, p, "exam-score-stats", &a.examScoresStatsOpen, locales.ExamScoreStatsToggle(), func() {
 				ui.Column(c).FillWidth().Gap(t.Space(3)).Padding(t.Space(2), 0).Children(func() {
 					if len(a.examScoreSummaries) > 0 {
 						ui.Row(c).FillWidth().Wrap().Gap(t.Space(5)).Children(func() {
 							for _, summary := range a.examScoreSummaries {
-								ui.Column(c).Width(t.Space(30)).Gap(0).Children(func() {
+								ui.Column(c).MinWidth(168).Gap(0).Children(func() {
 									ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1)).Children(func() {
 										subj := a.subjectName(summary.Subject, summary.Subject)
 										ui.Text(c, subj).FontSize(captionSize(t)).TextColor(p.muted).
@@ -405,7 +476,7 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 					}
 					a.examScoreStatistics(c, p)
 				})
-			}).FillWidth()
+			})
 		}
 		if len(a.examScores) == 0 {
 			if strings.TrimSpace(a.examScoreQuery) != "" || a.examScoreSubject != "" || a.examScoreClass != 0 {
@@ -420,7 +491,13 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 				})
 				return
 			}
-			emptyState(c, p, iconExams, locales.ExamScoresEmpty(), locales.ExamScoresEmptyHint(), nil)
+			emptyState(c, p, iconExams, locales.ExamScoresEmpty(), locales.ExamScoresEmptyHint(), func() {
+				impBtn := labelledButton(c, locales.ExamImportScores(), iconImports, !a.examAssessment.Archived)
+				impBtn.Disabled(a.examAssessment.Archived)
+				if impBtn.Clicked() {
+					a.openDataImport(importer.KindScores, a.exam.ID, a.examCohort.CohortID)
+				}
+			})
 			return
 		}
 		ui.Text(c, pluralCount(a.examScoresTotal, locales.DataRecordCountOne(), locales.DataRecordCount())).
@@ -431,11 +508,11 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 			return fmt.Sprintf("%s:%s", item.StudentNo, item.Subject)
 		}
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnStudentNo(), Width: t.Space(18)},
-			{Title: locales.ColumnName(), Width: t.Space(28)},
-			{Title: locales.ColumnClass(), Width: t.Space(24)},
-			{Title: locales.BaselineSubject(), Width: t.Space(20)},
-			{Title: locales.ExamScore(), Width: t.Space(18), Align: ui.End},
+			{Title: locales.ColumnStudentNo(), Width: tableColWidth(c, t.Space(18), locales.ColumnStudentNo(), "20260001", 0)},
+			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳长风", 0)},
+			{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(24), locales.ColumnClass(), "高一10班", 0)},
+			{Title: locales.BaselineSubject(), Width: tableColWidth(c, t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
+			{Title: locales.ExamScore(), Width: tableColWidth(c, t.Space(18), locales.ExamScore(), "100.0", 0), Align: ui.End},
 			{Title: locales.ExamFlag(), Width: 0},
 		}
 		ui.Table(c, &a.examScoresTable, columns, len(a.examScores), func(row, col int) {
@@ -527,9 +604,9 @@ func (a *app) examScoreStatistics(c *ui.Context, p uiPalette) {
 					bar := chart.Rect(c, x.Band(index), y.Span(0, float64(band.Count))).
 						Background(p.ink).Radius(t.Space(1))
 					bar.Label(labels[index] + " " + formatInt(band.Count))
-					bar.Tooltip(labels[index] + ": " + formatInt(band.Count))
+					bar.Tooltip(labels[index] + " " + formatInt(band.Count))
 				}
-			}).Label(locales.ExamScoreDistribution()).Height(t.Space(48)).Gap(t.Space(2))
+			}).Label(locales.ExamScoreDistribution()).Height(t.Space(48)).Gap(t.Space(2)).FontFeatures("tnum")
 		if len(averages) > 0 {
 			rule(c)
 			ui.Text(c, locales.ExamClassComparison()).FontSize(bodySize(t)).FontWeight(600)
@@ -559,9 +636,48 @@ func (a *app) examFlagName(flag string) string {
 	}
 }
 
+type examCutoffFormState struct {
+	ExamCohortID int64
+	Track        string
+	Subjects     map[string]float64
+	Tiers        map[string]float64
+	Open         bool
+}
+
 func (a *app) examCutoffsTab(c *ui.Context, p uiPalette) {
 	t := p.theme
-	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(3)).Children(func() {
+	trackLabels := make([]string, 0, len(a.tracks))
+	trackKeys := make([]string, 0, len(a.tracks))
+	for _, tr := range a.tracks {
+		if !tr.Enabled {
+			continue
+		}
+		trackLabels = append(trackLabels, a.trackName(tr.Key, tr.Name))
+		trackKeys = append(trackKeys, tr.Key)
+	}
+	root := ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(3))
+	form := ui.Local(root, "exam-cutoff-manual-form", func() examCutoffFormState {
+		return examCutoffFormState{Open: true}
+	})
+	if len(trackKeys) > 0 && (form.Track == "" || form.ExamCohortID != a.examCohort.ID) {
+		if form.Track == "" {
+			form.Track = trackKeys[0]
+		}
+		form.ExamCohortID = a.examCohort.ID
+		form.Subjects = map[string]float64{}
+		form.Tiers = map[string]float64{}
+		for _, sc := range a.examSubjectCutoffs {
+			if sc.Track == form.Track {
+				form.Subjects[sc.Subject] = sc.Cutoff
+			}
+		}
+		for _, tc := range a.examTierCutoffs {
+			if tc.Track == form.Track {
+				form.Tiers[tc.TierKey] = tc.Cutoff
+			}
+		}
+	}
+	root.Children(func() {
 		ui.Row(c).Children(func() {
 			ui.Spacer(c)
 			impBtn := labelledButton(c, locales.ExamImportCutoffs(), iconImports, !a.examAssessment.Archived)
@@ -572,6 +688,81 @@ func (a *app) examCutoffsTab(c *ui.Context, p uiPalette) {
 		})
 		ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
 			ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
+				if len(trackKeys) > 0 && !a.examAssessment.Archived {
+					collapsibleSection(c, p, "exam-cutoff-manual-section", &form.Open, locales.ExamCutoffManualTitle(), func() {
+						ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
+							chosenTrack := trackLabels[0]
+							for idx, key := range trackKeys {
+								if key == form.Track {
+									chosenTrack = trackLabels[idx]
+									break
+								}
+							}
+							nextTrack := chosenTrack
+							selectField(c, "exam-cutoff-manual-track", &nextTrack, trackLabels, locales.ColumnTrack()).Width(t.Space(40))
+							if nextTrack != chosenTrack {
+								for idx, lbl := range trackLabels {
+									if lbl == nextTrack {
+										form.Track = trackKeys[idx]
+										form.Subjects = map[string]float64{}
+										form.Tiers = map[string]float64{}
+										for _, sc := range a.examSubjectCutoffs {
+											if sc.Track == form.Track {
+												form.Subjects[sc.Subject] = sc.Cutoff
+											}
+										}
+										for _, tc := range a.examTierCutoffs {
+											if tc.Track == form.Track {
+												form.Tiers[tc.TierKey] = tc.Cutoff
+											}
+										}
+										break
+									}
+								}
+							}
+							ui.Text(c, locales.ExamCutoffSubjectLineTitle()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+							ui.Row(c).FillWidth().Wrap().Gap(t.Space(3)).Children(func() {
+								for _, sub := range a.subjects {
+									if !sub.Enabled {
+										continue
+									}
+									sub := sub
+									maxMark := sub.FullMark
+									if maxMark <= 0 {
+										maxMark = 150
+									}
+									val := form.Subjects[sub.Key]
+									ui.Column(c).Width(t.Space(32)).Gap(t.Space(1)).Children(func() {
+										lbl := a.subjectName(sub.Key, sub.Name)
+										ui.Text(c, lbl).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+										numberField(c, &val, 0, maxMark, 0.5, lbl)
+									})
+									form.Subjects[sub.Key] = val
+								}
+							})
+							if len(a.examTierKeys) > 0 {
+								ui.Text(c, locales.ExamCutoffTotalLineTitle()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+								ui.Row(c).FillWidth().Wrap().Gap(t.Space(3)).Children(func() {
+									for _, tier := range a.examTierKeys {
+										tier := tier
+										val := form.Tiers[tier]
+										ui.Column(c).Width(t.Space(32)).Gap(t.Space(1)).Children(func() {
+											lbl := a.tierName(tier)
+											ui.Text(c, lbl).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+											numberField(c, &val, 0, 1000, 0.5, lbl)
+										})
+										form.Tiers[tier] = val
+									}
+								})
+							}
+							ui.Row(c).Children(func() {
+								if labelledButton(c, locales.ExamCutoffSaveBtn(), iconCheck, true).Clicked() {
+									a.saveExamCutoffsManual(form.Track, form.Subjects, form.Tiers)
+								}
+							})
+						})
+					})
+				}
 				sectionHeading(c, p, locales.ExamSubjectCutoffs(), len(a.examSubjectCutoffs))
 				if len(a.examSubjectCutoffs) == 0 {
 					smallEmptyState(c, p, locales.ExamCutoffsEmpty())
@@ -597,7 +788,7 @@ func (a *app) examCutoffsTab(c *ui.Context, p uiPalette) {
 					for _, cutoff := range a.examTierCutoffs {
 						ui.Row(c).FillWidth().Gap(t.Space(2)).MinHeight(t.Space(9)).
 							Padding(t.Space(2), t.Space(3)).Children(func() {
-							ui.Text(c, a.tierName(cutoff.TierKey)).Width(t.Space(24)).SingleLine()
+							ui.Text(c, a.tierName(cutoff.TierKey)).MinWidth(116).SingleLine()
 							ui.Text(c, a.trackName(cutoff.Track, cutoff.Track)).Grow(1).SingleLine().
 								TextColor(p.muted)
 							ui.Text(c, formatDecimal(cutoff.Cutoff, 1)).FontFeatures("tnum").
@@ -622,7 +813,7 @@ func (a *app) examCutoffsTab(c *ui.Context, p uiPalette) {
 							ui.Textf(c, locales.ExamCutoffImpactRate(), formatInt(impact.Reached),
 								formatInt(impact.Rostered), formatPercent(impact.ReachedRatio)).
 								FontFeatures("tnum").TextColor(p.inkSecondary).
-								Width(t.Space(34)).TextAlign(ui.End)
+								MinWidth(188).TextAlign(ui.End)
 						})
 					}
 				}
@@ -657,7 +848,19 @@ func (a *app) examTargetsTab(c *ui.Context, p uiPalette) {
 			}
 		})
 		if len(a.examClasses) == 0 || len(a.examTierKeys) == 0 {
-			emptyState(c, p, iconBaseline, locales.ExamTargetsEmpty(), locales.ExamTargetsEmptyHint(), nil)
+			emptyState(c, p, iconBaseline, locales.ExamTargetsEmpty(), locales.ExamTargetsEmptyHint(), func() {
+				if len(a.examClasses) == 0 {
+					if labelledButton(c, locales.NavCohorts(), iconCohort, true).Clicked() {
+						a.openBaseDataTabForPage(pageCohorts)
+					}
+				} else {
+					impBtn := labelledButton(c, locales.ExamImportTargets(), iconImports, !a.examAssessment.Archived)
+					impBtn.Disabled(a.examAssessment.Archived)
+					if impBtn.Clicked() {
+						a.openDataImport(importer.KindTargets, a.exam.ID, a.examCohort.CohortID)
+					}
+				}
+			})
 			return
 		}
 		a.examTargetsTable.RowHeight = tableRowHeight(t)
@@ -695,7 +898,13 @@ func (a *app) examStatGroupsTab(c *ui.Context, p uiPalette) {
 			}
 		})
 		if len(a.examStatGroups) == 0 {
-			emptyState(c, p, iconGroups, locales.ExamGroupsEmpty(), locales.ExamGroupsEmptyHint(), nil)
+			emptyState(c, p, iconGroups, locales.ExamGroupsEmpty(), locales.ExamGroupsEmptyHint(), func() {
+				newBtn := labelledButton(c, locales.ExamNewStatGroup(), iconPlus, !a.examAssessment.Archived)
+				newBtn.Disabled(a.examAssessment.Archived)
+				if newBtn.Clicked() {
+					a.openStatGroupEditor(nil)
+				}
+			})
 			return
 		}
 		ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
@@ -710,8 +919,7 @@ func (a *app) examStatGroupsTab(c *ui.Context, p uiPalette) {
 							ui.Text(c, a.subjectName(group.Subject, group.Subject)).
 								FontSize(captionSize(t)).TextColor(p.muted).Shrink(0)
 							if group.Target == nil || *group.Target == 0 {
-								ui.Text(c, locales.ExamTargetMissing()).FontSize(captionSize(t)).
-									TextColor(p.warning).Shrink(0)
+								badge(c, p, locales.ExamTargetMissing(), toneWarning)
 							}
 						})
 						ui.Textf(c, locales.ExamStatGroupMeta(), group.LeadClassName,
@@ -726,13 +934,13 @@ func (a *app) examStatGroupsTab(c *ui.Context, p uiPalette) {
 						}
 						ui.Text(c, strings.Join(members, locales.ListSeparator())).
 							FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
-						ui.Row(c.Key("stat-group-actions-" + strconv.FormatInt(group.ID, 10))).Gap(t.Space(2)).Children(func() {
+						ui.Row(c.Key("stat-group-actions-" + strconv.FormatInt(group.ID, 10))).Gap(t.Space(4)).Children(func() {
 							editBtn := plainButton(c, locales.Edit())
 							editBtn.Disabled(a.examAssessment.Archived)
 							if editBtn.Clicked() {
 								a.openStatGroupEditor(&group)
 							}
-							delBtn := plainButton(c, locales.Delete())
+							delBtn := dangerButton(c, locales.Delete())
 							delBtn.Disabled(a.examAssessment.Archived)
 							if delBtn.Clicked() {
 								a.statGroupDeleteOpen = true
@@ -759,7 +967,7 @@ func statGroupTargetText(group store.ExamStatGroup) string {
 	if group.Target == nil {
 		return "-"
 	}
-	return fmt.Sprintf("%.0f", *group.Target)
+	return formatTargetCount(*group.Target)
 }
 
 func (a *app) examQualityTab(c *ui.Context, p uiPalette) {
@@ -767,8 +975,16 @@ func (a *app) examQualityTab(c *ui.Context, p uiPalette) {
 	blocking, warnings := examIssueCounts(a.examQuality)
 	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().Wrap().Gap(t.Space(2)).Children(func() {
-			badge(c, p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), toneDanger)
-			badge(c, p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), toneWarning)
+			blockingTone := toneDanger
+			if blocking == 0 {
+				blockingTone = toneNeutral
+			}
+			warningTone := toneWarning
+			if warnings == 0 {
+				warningTone = toneNeutral
+			}
+			badge(c, p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), blockingTone)
+			badge(c, p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), warningTone)
 			ui.Spacer(c)
 			if plainButton(c, locales.ExamRevalidate()).Clicked() {
 				a.reloadExamData(context.Background())
@@ -852,6 +1068,13 @@ func (a *app) examPrepPage(c *ui.Context, p uiPalette) {
 					Role(ui.RoleHeading).Level(1)
 				ui.Text(c, locales.ExamPrepSubtitle()).FontSize(bodySize(t)).TextColor(p.muted)
 			})
+			if a.examAssessment.ID != 0 {
+				if labelledButton(c, locales.ExamEnterAssessmentBtn(), iconCalculate, true).Clicked() {
+					a.examPrepOpen = false
+					a.selectAssessment(a.examAssessment.ID)
+					a.navigateTo(pageAssessments)
+				}
+			}
 		})
 		if a.selectedExamID == 0 {
 			emptyState(c, p, iconExams, locales.ExamPrepNoExam(), locales.ExamPrepNoExamHint(), func() {
@@ -920,19 +1143,26 @@ func examKindTab(kind string) int {
 func (a *app) newExamModal(c *ui.Context, p uiPalette) {
 	t := p.theme
 	wasOpen := a.newExamOpen
+	autoRosterVal := true
+	autoRoster := &autoRosterVal
 	if modal(c, &a.newExamOpen, modalProps{
 		Key:        "new-exam",
 		Title:      locales.ExamNewTitle(),
 		OkText:     locales.ExamCreate(),
 		CancelText: locales.PlanCancel(),
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
+		col := ui.Column(c).FillWidth().Gap(t.Space(4))
+		localAuto := ui.Local(col, "new-exam-auto-roster", func() bool { return true })
+		autoRoster = localAuto
+		col.Children(func() {
 			ui.Text(c, locales.ExamNewSubtitle()).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
 			a.dialogForm(c, func() {
 				ui.Grid(c).FillWidth().ColumnTracks(ui.Fr(1), ui.Fr(1)).Gap(t.Space(4)).Children(func() {
 					ui.Column(c).Gap(t.Space(2)).Children(func() {
 						a.dialogField(c, "exam-year", locales.SettingsAcademicYear(), "", func() {
-							numberField(c, &a.newExamYear, 1990, 3000, 1, locales.SettingsAcademicYear())
+							yearVal := int(a.newExamYear)
+							intField(c, &yearVal, school.MinAcademicYear, school.MaxAcademicYear, locales.SettingsAcademicYear())
+							a.newExamYear = float64(yearVal)
 						})
 						a.dialogField(c, "exam-term", locales.ExamTerm(), "", func() {
 							labels := []string{locales.ExamTermFirst(), locales.ExamTermSecond()}
@@ -975,7 +1205,7 @@ func (a *app) newExamModal(c *ui.Context, p uiPalette) {
 						a.dialogField(c, "exam-name", locales.ExamName(), "", func() {
 							textField(c, &a.newExamName, locales.ExamName(), "")
 						})
-						a.dialogField(c, "exam-date", locales.ExamDate(), locales.ExamDateHint(), func() {
+						a.dialogField(c, "exam-date", locales.ExamDate(), "", func() {
 							dateField(c, &a.newExamDate, locales.ExamDate())
 						})
 					})
@@ -1027,15 +1257,17 @@ func (a *app) newExamModal(c *ui.Context, p uiPalette) {
 					})
 				}
 			})
+			checkboxField(c, autoRoster, locales.ExamAutoGenerateRoster())
 			if a.examError != "" {
 				notice(c, p, noticeDanger, a.examError)
 			}
 		})
 	}) {
-		a.createExam()
+		a.createExam(*autoRoster)
 		return
 	}
 	if wasOpen && !a.newExamOpen {
+		*autoRoster = true
 		a.examError = ""
 	}
 }

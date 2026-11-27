@@ -91,7 +91,7 @@ func TestGuidedImportWizardRunsFromFileToResult(t *testing.T) {
 	}
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
 	tt.Frame()
-	if !tt.HasText("学生名单") || !tt.HasText("2 rows · 6 columns") {
+	if !tt.HasText("学生名单") || !tt.HasText("2 rows, 6 columns") {
 		t.Fatalf("sheet step texts = %q", tt.Texts())
 	}
 	if err := tt.Click("Next"); err != nil {
@@ -103,11 +103,11 @@ func TestGuidedImportWizardRunsFromFileToResult(t *testing.T) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Check the data"); err != nil {
+	if err := tt.Click("Validate data"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("New 2") || !tt.HasText("Blocking 0") {
+	if !tt.HasText("New 2") || !tt.HasText("Errors: 0") {
 		t.Fatalf("validation texts = %q", tt.Texts())
 	}
 	if err := tt.Click("I have reviewed the warnings (1)."); err != nil {
@@ -231,7 +231,7 @@ func TestGuidedImportWizardBackFromValidationClosesWizard(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Check the data"); err != nil {
+	if err := tt.Click("Validate data"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -291,7 +291,7 @@ func TestStageReviewBannerShowsChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, text := range []string{"Copied from Grade 10 · 2026-2027", "Open preparation list"} {
+	for _, text := range []string{"Copied from Grade 10 (2026-2027 academic year)", "Open preparation list"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -511,7 +511,7 @@ func TestCohortStageHistoryShowsReviewState(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText("Grade 11 · 2027-2028") || !tt.HasText("Confirm review") {
+	if !tt.HasText("Grade 11 (2027-2028)") || !tt.HasText("Confirm review") {
 		t.Fatalf("stage badges = %q", tt.Texts())
 	}
 }
@@ -553,5 +553,71 @@ func TestGuidedImportRequiresWarningConfirmation(t *testing.T) {
 	tt.Frame()
 	if a.importWizard.Summary == nil {
 		t.Fatalf("summary = %+v, error = %q", a.importWizard.Summary, a.importWizard.Error)
+	}
+}
+
+func TestImportWizardBackAndDuplicateColumnValidation(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageOverview
+	a.openImportWizard(importer.KindStudents)
+	tt := ui.NewTester(a.view, 1280, 1200)
+	tt.SetLocale("zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	settleTester(tt)
+
+	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepSheet {
+		t.Fatalf("expected sheet step, got %d", a.importWizard.Step)
+	}
+
+	// 工作表步骤点击「重选文件」回到文件选择步骤。
+	if err := tt.Click(locales.ImportWizardReselectFile()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepFile || a.importWizard.Workbook != nil {
+		t.Fatalf("expected reset to file step, got step=%d wb=%v", a.importWizard.Step, a.importWizard.Workbook)
+	}
+
+	// 重新加载后进入列映射步骤，点击「上一步」回到工作表步骤。
+	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
+	settleTester(tt)
+	if err := tt.Click(locales.Next()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepMapping {
+		t.Fatalf("expected mapping step, got %d", a.importWizard.Step)
+	}
+	if err := tt.Click(locales.ImportWizardBackStep()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard == nil || a.importWizard.Step != wizardStepSheet {
+		t.Fatalf("expected back to sheet step, got %+v", a.importWizard)
+	}
+	if err := tt.Click(locales.Next()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+
+	// 两个标准字段映射到同一 Excel 列时展示错误并阻断进入校验步骤。
+	if a.importWizard.Mapping == nil {
+		a.importWizard.Mapping = map[string]string{}
+	}
+	a.importWizard.Mapping["student_no"] = "姓名"
+	a.importWizard.Mapping["name"] = "姓名"
+	settleTester(tt)
+	dupMsg := fmt.Sprintf(locales.ImportDuplicateColumnError(), "姓名")
+	if !tt.HasText(dupMsg) {
+		t.Fatalf("expected duplicate column error %q in %q", dupMsg, tt.Texts())
+	}
+	_ = tt.Click(locales.ImportWizardCheck())
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepMapping {
+		t.Fatalf("expected duplicate column to block submit, got step %d", a.importWizard.Step)
 	}
 }

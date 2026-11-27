@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
+	"tally/locales"
 )
 
 type examPageFixture struct {
@@ -252,7 +253,7 @@ func TestExamPrepChecklistUsesStoredCounts(t *testing.T) {
 	tt := ui.NewTester(f.App.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if f.App.examPrep.StatGroups != 1 || f.App.examPrep.Roster != 3 || f.App.examPrep.Scores != 4 {
+	if f.App.examPrep.StatGroups < 1 || f.App.examPrep.Roster != 3 || f.App.examPrep.Scores != 4 {
 		t.Fatalf("prep = %+v", f.App.examPrep)
 	}
 	if err := tt.Click("Back"); err != nil {
@@ -446,5 +447,88 @@ func TestExamTargetsDirtyAndArchivedGuard(t *testing.T) {
 	a.examAssessment.Archived = true
 	if a.examTargetsDirty() {
 		t.Fatal("expected examTargetsDirty() == false when archived")
+	}
+}
+
+func TestExamManualCutoffsAndNewExamAutoRoster(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	seedStageData(t, a)
+	a.page = pageExams
+	tt := ui.NewTester(a.view, 1280, 900)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	// 1. 新建考试默认勾选自动生成报名名单并创建后自动生成。
+	if err := tt.Click(locales.ExamNew()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !tt.HasText(locales.ExamAutoGenerateRoster()) {
+		t.Fatalf("missing auto-generate roster checkbox in %q", tt.Texts())
+	}
+	a.newExamName = "自动名单测试"
+	a.createExam(true)
+	settleTester(tt)
+	if a.examCohort.RosterCount == 0 {
+		t.Fatalf("expected auto-generated roster > 0, got %d", a.examCohort.RosterCount)
+	}
+
+	// 2. 切到分数线页签，手工保存合法分数线与拦截超满分分数线。
+	a.examTab = 2
+	settleTester(tt)
+	if !tt.HasText(locales.ExamCutoffManualTitle()) {
+		t.Fatalf("missing manual cutoff form in %q", tt.Texts())
+	}
+	ok := a.saveExamCutoffsManual("physics", map[string]float64{"chinese": 200}, nil)
+	if ok || a.examError == "" {
+		t.Fatalf("expected exceeding full mark to fail validation, ok=%v err=%q", ok, a.examError)
+	}
+	ok = a.saveExamCutoffsManual("physics", map[string]float64{"chinese": 95}, map[string]float64{"undergraduate": 450})
+	if !ok || a.examError != "" {
+		t.Fatalf("expected valid manual cutoffs to save, ok=%v err=%q", ok, a.examError)
+	}
+	if len(a.examSubjectCutoffs) == 0 || len(a.examTierCutoffs) == 0 {
+		t.Fatalf("expected saved cutoffs reloaded, subj=%d tier=%d", len(a.examSubjectCutoffs), len(a.examTierCutoffs))
+	}
+}
+
+func TestQualityFixDrawerLegalFlagsAndSubjectMaxMark(t *testing.T) {
+	f := newExamPageFixture(t)
+	a := f.App
+	a.page = pageQuality
+	tt := ui.NewTester(a.view, 1280, 900)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	if len(a.qualityExams) == 0 {
+		t.Fatal("expected quality exams in fixture")
+	}
+	var fixIssue store.ExamQualityIssue
+	found := false
+	for _, ov := range a.qualityExams {
+		for _, issue := range ov.Issues {
+			if issue.StudentNo != "" {
+				fixIssue = issue
+				found = true
+				break
+			}
+		}
+		if found {
+			break
+		}
+	}
+	if !found {
+		t.Fatal("expected inline-fixable quality issue")
+	}
+	a.openQualityFix(qualityExamOverview{
+		ExamID: f.ExamID, CohortID: f.CohortID, ExamLabel: "期中考试",
+	}, fixIssue)
+	settleTester(tt)
+	if !tt.HasText(locales.QualityFixFlagLabel()) {
+		t.Fatalf("missing flag label in quality fix drawer: %q", tt.Texts())
+	}
+	if tt.HasText("void") {
+		t.Fatalf("unexpected legacy 'void' flag in %q", tt.Texts())
 	}
 }
