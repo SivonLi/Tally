@@ -144,32 +144,76 @@ func (a *app) runCompareRowList(c *ui.Context, p uiPalette, rows []pipeline.RowD
 			}
 			shown++
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Padding(t.Space(2), 0).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-					title := item.StatGroupName + " · " + subjectLabel(item.Subject)
-					ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).SingleLine().Tooltip(title)
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+						title := item.StatGroupName + " · " + subjectLabel(item.Subject)
+						ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).SingleLine().Tooltip(title).Shrink(1).MinWidth(0)
+						switch item.Presence {
+						case "added":
+							badge(c, p, locales.WorkbenchDiffAdded(), toneSuccess)
+						case "removed":
+							badge(c, p, locales.WorkbenchDiffRemoved(), toneDanger)
+						}
+					})
 					if item.TeacherNames != "" {
 						ui.Text(c, decodeNames(item.TeacherNames)).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 					}
 				})
-				ui.Column(c).AlignItems(ui.End).Gap(1).Shrink(0).Children(func() {
+				ui.Column(c).AlignItems(ui.End).Gap(t.Space(0.5)).Shrink(0).Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-						ui.Textf(c, "%.2f → %.2f", item.BaseTotal, item.CompareTotal).
+						baseScoreStr := formatScore(item.BaseTotal)
+						compScoreStr := formatScore(item.CompareTotal)
+						switch item.Presence {
+						case "added":
+							baseScoreStr = "-"
+						case "removed":
+							compScoreStr = "-"
+						}
+						ui.Text(c, baseScoreStr+" → "+compScoreStr).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
-						deltaText(c, p, formatSignedDecimal(item.TotalDelta, 2), signOfFloat(item.TotalDelta))
+						deltaText(c, p, formatSignedDecimal(item.TotalDelta, 1), signOfFloat(item.TotalDelta))
 					})
 					ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						rankStr := "="
-						if item.RankDelta > 0 {
-							rankStr = fmt.Sprintf("↑%d", item.RankDelta)
-						} else if item.RankDelta < 0 {
-							rankStr = fmt.Sprintf("↓%d", -item.RankDelta)
-						}
-						deltaText(c, p, fmt.Sprintf("#%d→#%d (%s)", item.BaseRank, item.CompareRank, rankStr), item.RankDelta)
-						if item.TierChanged {
-							badge(c, p, fmt.Sprintf("%d→%d", item.BaseTier+1, item.CompareTier+1), toneWarning)
+						switch item.Presence {
+						case "added":
+							if item.CompareRank > 0 {
+								ui.Text(c, fmt.Sprintf("-→#%s", formatRank(item.CompareRank))).
+									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
+							}
+							if item.CompareTier >= 0 {
+								badge(c, p, levelLabel(item.CompareTier), toneSuccess)
+							}
+						case "removed":
+							if item.BaseRank > 0 {
+								ui.Text(c, fmt.Sprintf("#%s→-", formatRank(item.BaseRank))).
+									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
+							}
+							if item.BaseTier >= 0 {
+								badge(c, p, levelLabel(item.BaseTier), toneDanger)
+							}
+						default:
+							rankStr := "="
+							if item.RankDelta > 0 {
+								rankStr = "↑" + formatInt(item.RankDelta)
+							} else if item.RankDelta < 0 {
+								rankStr = "↓" + formatInt(-item.RankDelta)
+							}
+							rankPair := fmt.Sprintf("#%s→#%s", formatRank(item.BaseRank), formatRank(item.CompareRank))
+							deltaText(c, p, fmt.Sprintf(locales.LabelQualifier(), rankPair, rankStr), item.RankDelta)
+							if item.TierChanged {
+								baseTier := "-"
+								if item.BaseTier >= 0 {
+									baseTier = levelLabel(item.BaseTier)
+								}
+								compTier := "-"
+								if item.CompareTier >= 0 {
+									compTier = levelLabel(item.CompareTier)
+								}
+								badge(c, p, baseTier+"→"+compTier, toneWarning)
+							}
 						}
 						if math.Abs(item.PointsDelta) > 1e-6 {
-							deltaText(c, p, formatSignedDecimal(item.PointsDelta, 1), signOfFloat(item.PointsDelta))
+							deltaText(c, p, locales.ColumnPoints()+" "+formatSignedDecimal(item.PointsDelta, 1), signOfFloat(item.PointsDelta))
 						}
 					})
 				})
@@ -195,13 +239,29 @@ func (a *app) runComparePersonalList(c *ui.Context, p uiPalette, items []pipelin
 			}
 			shown++
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Padding(t.Space(2), 0).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, item.TeacherName).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).SingleLine()
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+						ui.Text(c, item.TeacherName).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+						switch item.Presence {
+						case "added":
+							badge(c, p, locales.WorkbenchDiffAdded(), toneSuccess)
+						case "removed":
+							badge(c, p, locales.WorkbenchDiffRemoved(), toneDanger)
+						}
+					})
 					ui.Text(c, subjectLabel(item.Subject)).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 				})
-				ui.Textf(c, "%.2f → %.2f", item.BaseScore, item.CompareScore).
+				baseScoreStr := formatScore(item.BaseScore)
+				compScoreStr := formatScore(item.CompareScore)
+				switch item.Presence {
+				case "added":
+					baseScoreStr = "-"
+				case "removed":
+					compScoreStr = "-"
+				}
+				ui.Text(c, baseScoreStr+" → "+compScoreStr).
 					FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-				deltaText(c, p, formatSignedDecimal(item.ScoreDelta, 2), signOfFloat(item.ScoreDelta))
+				deltaText(c, p, formatSignedDecimal(item.ScoreDelta, 1), signOfFloat(item.ScoreDelta))
 			})
 		}
 	})
@@ -211,8 +271,11 @@ func (a *app) runComparePersonalList(c *ui.Context, p uiPalette, items []pipelin
 }
 
 func formatSignedDecimal(v float64, prec int) string {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return "-"
+	}
 	if math.Abs(v) < 1e-6 {
-		return "0"
+		return strconv.FormatFloat(0, 'f', prec, 64)
 	}
 	if v > 0 {
 		return "+" + strconv.FormatFloat(v, 'f', prec, 64)

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
+	"tally/locales"
 )
 
 func TestLoadFromDataDir(t *testing.T) {
@@ -42,13 +43,13 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"Assessments", "Data", "Calculate final results", "Export", "Data for this assessment", "Export results",
+		"Assessments", "Data", "Calculate", "Export", "Data for this assessment", "Export results",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	for _, text := range []string{"Calculate final results", "Export results"} {
+	for _, text := range []string{"Calculate", "Export results"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing box for %q", text)
@@ -57,7 +58,7 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 			t.Fatalf("%q is outside the window: %+v", text, box)
 		}
 	}
-	if err := tt.Click("Calculate final results"); err != nil {
+	if err := tt.Click("Calculate"); err != nil {
 		t.Fatal(err)
 	}
 	if a.assessmentError != "" {
@@ -79,7 +80,11 @@ func TestAssessmentExcludeClassFromZeroDialog(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Do not participate"); err != nil {
+	if err := tt.Click(a.zeroIssues[0].ClassName + " " + locales.ZeroTargetBatchExclude()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click(locales.ZeroFill()); err != nil {
 		t.Fatal(err)
 	}
 	if a.zeroError != "" {
@@ -99,7 +104,13 @@ func TestAssessmentOpenExamData(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Edit exam data"); err != nil {
+	info, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentStepPrepare())
+	if !ok {
+		t.Fatalf("missing secondary menu button %q", locales.AssessmentStepPrepare())
+	}
+	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.Frame()
+	if err := tt.Click(locales.AssessmentFixExamShort()); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageExams || a.selectedExamID != fixture.ExamID {
@@ -297,7 +308,7 @@ func TestAssessmentDetailWithoutSelection(t *testing.T) {
 	a.assessments = []store.AssessmentOverview{{AssessmentID: 1}}
 	a.selectedAssessmentID = 0
 	tt.Frame()
-	if !tt.HasText("Select an exam to see what is ready.") {
+	if !tt.HasText(locales.AssessmentSelectHint()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }

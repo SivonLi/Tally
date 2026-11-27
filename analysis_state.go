@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"runtime"
+	"sync"
+	"weak"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -13,6 +16,61 @@ import (
 	"tally/internal/store"
 	"tally/locales"
 )
+
+type analysisRuntimeState struct {
+	cohortID    int64
+	allStudents []store.DataStudent
+}
+
+var (
+	analysisStatesMu sync.Mutex
+	analysisStates   = map[weak.Pointer[app]]*analysisRuntimeState{}
+)
+
+func (a *app) analysisState() *analysisRuntimeState {
+	wp := weak.Make(a)
+	analysisStatesMu.Lock()
+	defer analysisStatesMu.Unlock()
+	st, ok := analysisStates[wp]
+	if !ok {
+		st = &analysisRuntimeState{}
+		analysisStates[wp] = st
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			analysisStatesMu.Lock()
+			delete(analysisStates, key)
+			analysisStatesMu.Unlock()
+		}, wp)
+	}
+	return st
+}
+
+func (a *app) loadAnalysisStudents(ctx context.Context, cohortID int64) {
+	st := a.analysisState()
+	if a.store == nil || cohortID <= 0 {
+		st.cohortID = 0
+		st.allStudents = nil
+		return
+	}
+	const pageSize = 500
+	var all []store.DataStudent
+	for page := 0; ; page++ {
+		batch, total, err := a.store.ListStudents(ctx, store.StudentFilter{
+			CohortID: cohortID,
+			Page:     page,
+			PageSize: pageSize,
+		})
+		if err != nil {
+			a.analysisError = err.Error()
+			return
+		}
+		all = append(all, batch...)
+		if len(batch) == 0 || len(all) >= total {
+			break
+		}
+	}
+	st.cohortID = cohortID
+	st.allStudents = all
+}
 
 type analysisViewFilters struct {
 	Tab         int    `json:"tab"`
@@ -51,6 +109,7 @@ func (a *app) reloadAnalysis(ctx context.Context) {
 	if cohort == nil {
 		return
 	}
+	a.loadAnalysisStudents(ctx, cohort.ID)
 	a.ensureAnalysisDefaults()
 
 	switch a.analysisTabIndex {
@@ -85,16 +144,20 @@ func (a *app) ensureAnalysisDefaults() {
 			a.analysisClassID = a.classes[0].ID
 		}
 	}
-	if len(a.students) > 0 {
+	students := a.analysisState().allStudents
+	if len(students) == 0 {
+		students = a.students
+	}
+	if len(students) > 0 {
 		foundStudent := false
-		for _, s := range a.students {
+		for _, s := range students {
 			if s.ID == a.analysisStudentID {
 				foundStudent = true
 				break
 			}
 		}
 		if !foundStudent {
-			a.analysisStudentID = a.students[0].ID
+			a.analysisStudentID = students[0].ID
 		}
 	}
 }
@@ -256,7 +319,7 @@ func (a *app) deleteSavedView(ctx context.Context, id int64) {
 		return
 	}
 	a.analysisSelectedViewID = 0
-	a.notifyMain(locales.AnalysisViewDeleted())
+	a.notifyMain(locales.ViewDeletedToast())
 	a.loadSavedViews(ctx)
 }
 

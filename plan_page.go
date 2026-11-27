@@ -11,7 +11,6 @@ import (
 	"sync"
 	"weak"
 
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/assessment"
@@ -27,6 +26,7 @@ type planRuntimeState struct {
 	overrideKeys      []uint64
 	manualKeys        []uint64
 	programKeys       []uint64
+	saveAsName        string
 }
 
 var (
@@ -175,16 +175,14 @@ func (a *app) planFormulaShapeField(c *ui.Context, p uiPalette, key string, form
 	})
 	if code == planFormulaShapeOther {
 		ui.Text(c, *formula).FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(*formula)
-		return
 	}
-	ui.Text(c, a.planFormulaShapeLabel(key, code)).FontSize(captionSize(t)).TextColor(p.muted)
 }
 
-// planPage 是方案页：顶部的配置切换，下面是全部可编辑的配置项，末尾一个保存按钮。
+// planPage 是方案页：顶部的配置切换，下面是全部可编辑的配置项，末尾保存操作栏。
 func (a *app) planPage(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.PlanLibraryTitle(), locales.PlanPageSubtitle(), nil)
+		pageHeading(c, p, locales.PlanLibraryTitle(), "", nil)
 		if len(a.plans) == 0 {
 			emptyState(c, p, iconEmptyPlan, locales.PlanEmpty(), locales.PlanEmptyHint(), nil)
 			return
@@ -379,7 +377,7 @@ func (a *app) planField(c *ui.Context, label, desc string, control func()) {
 }
 
 func (a *app) planBasicsSection(c *ui.Context, p uiPalette) {
-	a.planSection(c, p, locales.PlanSectionBasics(), locales.PlanSectionBasicsHint(), func() {
+	a.planSection(c, p, locales.PlanSectionBasics(), "", func() {
 		a.planField(c, locales.PlanNameLabel(), "", func() {
 			textField(c, &a.planConfig.Name, locales.PlanNameLabel(), "")
 		})
@@ -493,10 +491,13 @@ func (a *app) planIndicatorsSection(c *ui.Context, p uiPalette) {
 	t := p.theme
 	a.planSection(c, p, locales.PlanSectionIndicators(), locales.PlanSectionIndicatorsHint(), func() {
 		for index := range a.planConfig.Indicators {
+			if index > 0 {
+				rule(c)
+			}
 			indicator := &a.planConfig.Indicators[index]
 			key := indicator.Key
-			ui.Column(c.Key("plan-indicator-" + key)).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
+			ui.Column(c.Key("plan-indicator-"+key)).
+				FillWidth().Padding(t.Space(2), 0).Gap(t.Space(3)).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					ui.Text(c, planIndicatorLabel(key)).FontSize(bodySize(t)).FontWeight(600)
 				})
@@ -614,6 +615,9 @@ func (a *app) planTiersSection(c *ui.Context, p uiPalette) {
 					})
 				})
 				remove := dangerIconButton(c, iconTrash, locales.PlanRemoveRow())
+				if len(a.planConfig.Tiers) <= 1 {
+					remove.Disabled(true).Tooltip(locales.PlanKeepOneTierTooltip())
+				}
 				if remove.Clicked() {
 					removed = index
 				}
@@ -754,31 +758,25 @@ func (a *app) planOverrides(c *ui.Context, p uiPalette) {
 			index := index
 			row := &a.planConfig.Ranking.Boundary.Overrides[index]
 			rowKey := st.overrideKeys[index]
-			ui.Row(c.Key("plan-override-" + strconv.FormatUint(rowKey, 10))).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+			ui.Row(c.Key("plan-override-" + strconv.FormatUint(rowKey, 10))).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(140).Children(func() {
 					a.planField(c, locales.PlanOverrideSubject(), "", func() {
 						a.codeField(c, &row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
+				ui.Column(c).Width(t.Space(28)).Shrink(0).Children(func() {
 					a.planField(c, locales.PlanOverrideCount(), "", func() {
-						count := float64(row.N)
-						a.planFieldNumber(c, &count, locales.PlanOverrideCount())
-						row.N = int(count)
+						intField(c, &row.N, 1, 1000, locales.PlanOverrideCount()).FillWidth()
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
+				ui.Column(c).Width(t.Space(28)).Shrink(0).Children(func() {
 					a.planField(c, locales.PlanOverrideFirst(), "", func() {
-						first := float64(row.First)
-						a.planFieldNumber(c, &first, locales.PlanOverrideFirst())
-						row.First = int(first)
+						intField(c, &row.First, 1, 1000, locales.PlanOverrideFirst()).FillWidth()
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
+				ui.Column(c).Width(t.Space(28)).Shrink(0).Children(func() {
 					a.planField(c, locales.PlanOverrideSecond(), "", func() {
-						second := float64(row.Second)
-						a.planFieldNumber(c, &second, locales.PlanOverrideSecond())
-						row.Second = int(second)
+						intField(c, &row.Second, 1, 1000, locales.PlanOverrideSecond()).FillWidth()
 					})
 				})
 				if dangerIconButton(c, iconTrash, locales.PlanRemoveRow()).Clicked() {
@@ -882,11 +880,14 @@ func (a *app) planProgramsSection(c *ui.Context, p uiPalette) {
 	removed := -1
 	a.planSection(c, p, locales.PlanSectionPrograms(), locales.PlanSectionProgramsHint(), func() {
 		for index := range a.planConfig.Programs {
+			if index > 0 {
+				rule(c)
+			}
 			index := index
 			program := &a.planConfig.Programs[index]
 			rowKey := st.programKeys[index]
-			ui.Column(c.Key("plan-program-" + strconv.FormatUint(rowKey, 10))).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
+			ui.Column(c.Key("plan-program-"+strconv.FormatUint(rowKey, 10))).
+				FillWidth().Padding(t.Space(2), 0).Gap(t.Space(3)).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					ui.Textf(c, "%s %d", locales.PlanProgramTitle(), index+1).
 						FontSize(bodySize(t)).FontWeight(600)
@@ -1082,7 +1083,7 @@ func (a *app) planSwitch(c *ui.Context, value *bool, label string) {
 func (a *app) planSaveBar(c *ui.Context, p uiPalette) {
 	t := p.theme
 	dirty := a.planConfigDirty()
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(t.Space(2)).
+	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Justify(ui.End).Gap(t.Space(2)).
 		Padding(t.Space(2), 0, 0, 0).Children(func() {
 		if dirty {
 			badge(c, p, locales.UnsavedGuardTitle(), toneWarning)
@@ -1095,61 +1096,61 @@ func (a *app) planSaveBar(c *ui.Context, p uiPalette) {
 			ui.Text(c, locales.PlanSaveHint()).FontSize(captionSize(t)).TextColor(p.muted).
 				Grow(1).Shrink(1).MinWidth(0).SingleLine()
 		}
-		if pageActionButton(c, locales.PlanSave()).Clicked() {
+		if plainButton(c, locales.PlanSaveAsNewBtn()).Clicked() {
 			a.planError = ""
 			a.planMessage = ""
+			a.planRuntime().saveAsName = a.planConfig.Name
 			a.planSaveChoice = planSaveAsking
+		}
+		if pageActionButton(c, locales.PlanSaveUpdateBtn()).Clicked() {
+			a.planError = ""
+			a.planMessage = ""
+			a.savePlan(true)
+			if a.planError != "" {
+				c.Toast(localizeErrorMessage(a.planError))
+			} else if a.planMessage != "" {
+				c.Toast(a.planMessage)
+				a.planMessage = ""
+			}
 		}
 	})
 }
 
 func (a *app) planSaveDialog(c *ui.Context, p uiPalette) {
 	t := p.theme
-	chosen := planSaveNone
+	st := a.planRuntime()
 	open := a.planSaveChoice == planSaveAsking
-	modal(c, &open, modalProps{
-		Key:      "plan-save",
-		Title:    locales.PlanSaveTitle(),
-		NoFooter: true,
-		Width:    modalWidthCompact,
+	if modal(c, &open, modalProps{
+		Key:        "plan-save",
+		Title:      locales.PlanSaveAsNewBtn(),
+		OkText:     locales.PlanSaveAsNewBtn(),
+		CancelText: locales.PlanCancel(),
+		Width:      modalWidthCompact,
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-			ui.Text(c, locales.PlanSaveMessage()).FontSize(bodySize(t)).TextColor(p.inkSecondary).
-				Pretty()
-			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-				if primaryButton(c, locales.PlanUpdate()).Clicked() {
-					chosen = planSaveUpdate
-					open = false
-				}
-				if plainButton(c, locales.PlanSaveAsNew()).Clicked() {
-					chosen = planSaveNew
-					open = false
-				}
-				if textButton(c, locales.PlanCancel()).Clicked() {
-					chosen = planSaveCancel
-					open = false
-				}
+			a.dialogField(c, "plan-save-as-name", locales.PlanNameLabel(), "", func() {
+				textField(c, &st.saveAsName, locales.PlanNameLabel(), "")
 			})
+			if a.planError != "" {
+				inlineNotice(c, p, noticeDanger, a.planError)
+			}
 		})
-	})
-	if chosen == planSaveNone {
-		if !open && a.planSaveChoice == planSaveAsking {
-			a.planSaveChoice = planSaveNone
+	}) {
+		a.planConfig.Name = st.saveAsName
+		a.savePlan(false)
+		if a.planError != "" {
+			c.Toast(localizeErrorMessage(a.planError))
+			return
+		}
+		a.planSaveChoice = planSaveNone
+		if a.planMessage != "" {
+			c.Toast(a.planMessage)
+			a.planMessage = ""
 		}
 		return
 	}
-	a.planSaveChoice = planSaveNone
-	switch chosen {
-	case planSaveNew:
-		a.savePlan(false)
-	case planSaveUpdate:
-		a.savePlan(true)
-	}
-	if a.planError != "" {
-		c.Toast(a.planError)
-	} else if a.planMessage != "" {
-		c.Toast(a.planMessage)
-		a.planMessage = ""
+	if !open && a.planSaveChoice == planSaveAsking {
+		a.planSaveChoice = planSaveNone
 	}
 }
 

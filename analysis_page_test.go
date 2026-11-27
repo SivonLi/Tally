@@ -131,38 +131,97 @@ func TestAnalysisDeleteViewRequiresConfirmation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.analysisDeleteViewOpen {
-		t.Fatal("delete confirmation did not open")
+	if a.analysisDeleteViewOpen || len(a.analysisSavedViews) != 0 || a.analysisSelectedViewID != 0 {
+		t.Fatalf("direct delete did not run: open=%v views=%d selected=%d",
+			a.analysisDeleteViewOpen, len(a.analysisSavedViews), a.analysisSelectedViewID)
 	}
-	title := fmt.Sprintf(locales.AnalysisDeleteViewTitle(), "语文学科分析")
-	if !tt.HasText(title) {
-		t.Fatalf("missing %q in %q", title, tt.Texts())
+	if !tt.HasText(locales.ViewDeletedToast()) {
+		t.Fatalf("expected ViewDeletedToast %q in %q", locales.ViewDeletedToast(), tt.Texts())
 	}
-	if len(a.analysisSavedViews) != 1 {
-		t.Fatalf("view deleted before confirmation: %d", len(a.analysisSavedViews))
+}
+
+func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
+	ctx := context.Background()
+	a := newTestApp(t)
+	addCohort(t, a, 2025)
+	addCohort(t, a, 2026)
+	c2026 := a.selectedCohort()
+	cls, err := a.store.CreateClass(ctx, c2026.ID, store.PhaseG1, "1班", "physics", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 创建 210 名学生以验证学生跟踪不受 200 人分页截断
+	for i := 1; i <= 210; i++ {
+		if _, err := a.store.CreateStudent(ctx, c2026.ID, store.ImportStudent{
+			StudentNo: fmt.Sprintf("2026%04d", i),
+			Name:      fmt.Sprintf("学生%03d", i),
+			ClassName: cls.Name,
+			Track:     "physics",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.reloadSelectedCohort(ctx)
+	if len(a.students) > 200 {
+		t.Fatalf("expected paged a.students <= 200, got %d", len(a.students))
 	}
 
-	if err := tt.Click(locales.AnalysisCancelBtn()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.analysisDeleteViewOpen || len(a.analysisSavedViews) != 1 {
-		t.Fatalf("cancel changed the saved view: open=%v views=%d",
-			a.analysisDeleteViewOpen, len(a.analysisSavedViews))
+	a.page = pageAnalysis
+	a.analysisTabIndex = 3
+	a.reloadAnalysis(ctx)
+	if len(a.analysisState().allStudents) != 210 {
+		t.Fatalf("expected full student list 210, got %d", len(a.analysisState().allStudents))
 	}
 
-	if err := tt.Click(locales.AnalysisDeleteView()); err != nil {
-		t.Fatal(err)
+	// 验证教师趋势档位使用 levelLabel(TierIndex)（1-based），而非裸 0 索引
+	a.analysisTabIndex = 0
+	a.analysisTeacherResult = store.TeacherTrendResult{
+		TeacherName:          "张老师",
+		Subject:              "chinese",
+		LatestPersonalScore:  85,
+		AveragePersonalScore: 85,
+		Points: []store.TeacherTrendPoint{{
+			ExamName:      "期中考试",
+			ExamDate:      "2026-11-10",
+			PersonalScore: 85,
+			Rows: []store.TeacherTrendRow{{
+				LeadClassName: "1班",
+				Subject:       "chinese",
+				Rank:          1,
+				TierIndex:     0,
+				Total:         160,
+			}},
+		}},
+	}
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("zh-Hans")
+	tt.Frame()
+	if !tt.HasText(locales.AnalysisCohortLabel()) {
+		t.Fatalf("expected cohort selector label %q in %q", locales.AnalysisCohortLabel(), tt.Texts())
+	}
+	if !tt.HasText(locales.AnalysisTier() + " " + levelLabel(0)) {
+		t.Fatalf("expected 1-based tier label %q in %q", levelLabel(0), tt.Texts())
+	}
+
+	// 验证学科对比使用 AnalysisAvgPassScore 而非 AnalysisPassTotal
+	a.analysisTabIndex = 2
+	a.analysisSubjectResult = store.SubjectComparisonResult{
+		ExamName:           "期中考试",
+		Subject:            "chinese",
+		GroupCount:         1,
+		AverageScore:       160,
+		AverageImprovement: 50,
+		AveragePassRate:    45,
+		TierIndexCounts:    map[int]int{0: 1},
+		Groups: []store.SubjectComparisonGroup{{
+			LeadClassName: "1班",
+			Rank:          1,
+			Total:         160,
+		}},
 	}
 	tt.Frame()
-	confirm := fmt.Sprintf(locales.AnalysisDeleteViewConfirm(), "语文学科分析")
-	if err := tt.Click(confirm); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.analysisDeleteViewOpen || len(a.analysisSavedViews) != 0 {
-		t.Fatalf("confirmed delete did not run: open=%v views=%d",
-			a.analysisDeleteViewOpen, len(a.analysisSavedViews))
+	if !tt.HasText(locales.AnalysisAvgPassScore()) {
+		t.Fatalf("expected %q in %q", locales.AnalysisAvgPassScore(), tt.Texts())
 	}
 }
 

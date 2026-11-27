@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -158,7 +159,7 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Calculate final results"); err != nil {
+	if err := tt.Click("Calculate"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -196,8 +197,15 @@ func TestAssessmentCalculateRequiresPreparation(t *testing.T) {
 	if overview == nil {
 		t.Fatal("no assessment selected")
 	}
+	// 阶段存在常规教学班时，不再因 GroupCount == 0 阻塞计算
+	if !a.assessmentReady(*overview) {
+		t.Fatal("expected assessment ready when stage has classes")
+	}
+	// 当无教学班且 GroupCount == 0 时，应提示缺失统计组
+	a.boundaryState().stageHasClasses = false
+	overview.GroupCount = 0
 	if a.assessmentReady(*overview) {
-		t.Fatal("assessment is ready without stat groups")
+		t.Fatal("assessment is ready without stat groups and without stage classes")
 	}
 	if got := a.assessmentMissingItems(*overview); len(got) != 1 || got[0] != "Merged groups" {
 		t.Fatalf("missing items = %q", got)
@@ -295,7 +303,7 @@ func TestAssessmentTrialKeepsOfficialState(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Test results", "Test calculation finished"} {
+	for _, text := range []string{"Trial results", "Trial complete:", locales.WorkbenchTrialExportHint()} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -420,7 +428,7 @@ func TestAssessmentRunSelectorSwitchesRuns(t *testing.T) {
 	if a.assessmentRun.IsOfficial {
 		t.Fatal("still on the official run after switching")
 	}
-	if !tt.HasText("Test results") {
+	if !tt.HasText("Trial results") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -441,15 +449,25 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 	if a.assessmentResultTab != 0 {
 		t.Fatalf("expected default tab 0, got %d", a.assessmentResultTab)
 	}
-	if !tt.HasText("Subject Rankings") {
-		t.Fatalf("missing 'Subject Rankings' in %q", tt.Texts())
+	if !tt.HasText("Subject rankings") {
+		t.Fatalf("missing 'Subject rankings' in %q", tt.Texts())
 	}
 
-	// 2. 切换到班级汇总视图
+	// 2. 切换到班级汇总视图并校验班级总分不重复累加 CompletionScore
 	a.assessmentResultTab = 1
 	tt.Frame()
-	if !tt.HasText("Class Summary") {
-		t.Fatalf("missing 'Class Summary' in %q", tt.Texts())
+	if !tt.HasText("Class summary") {
+		t.Fatalf("missing 'Class summary' in %q", tt.Texts())
+	}
+	subjects, summaryItems := a.classSummaryData()
+	for _, item := range summaryItems {
+		want := 0.0
+		for _, subj := range subjects {
+			want += item.SubjectScores[subj]
+		}
+		if math.Abs(item.Total-want) > 1e-6 {
+			t.Fatalf("class %s total = %v, want sum of subjects %v (must not double-add CompletionScore)", item.ClassName, item.Total, want)
+		}
 	}
 	// 点击班级行
 	if len(a.assessmentRows) > 0 {
@@ -466,8 +484,8 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 	// 3. 切换到教师得分视图
 	a.assessmentResultTab = 2
 	tt.Frame()
-	if !tt.HasText("Teacher Scores") {
-		t.Fatalf("missing 'Teacher Scores' in %q", tt.Texts())
+	if !tt.HasText("Teacher scores") {
+		t.Fatalf("missing 'Teacher scores' in %q", tt.Texts())
 	}
 	// 点击教师行
 	if len(a.assessmentPersonal) > 0 {
