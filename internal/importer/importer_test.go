@@ -1,6 +1,9 @@
 package importer
 
 import (
+	"archive/zip"
+	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -225,5 +228,97 @@ func TestImportWorkspacePrefersTargetSheetAndPassOrganizeCutoffs(t *testing.T) {
 	}
 	if len(data.ClassTargets) != 1 || data.ClassTargets[0].Counts["single_subject"] == nil || *data.ClassTargets[0].Counts["single_subject"] != 33 {
 		t.Fatalf("expected single_subject target 33 from 高考目标任务, got %+v", data.ClassTargets)
+	}
+}
+
+func TestReadTablesSkipsHeaderlessNotesAndPropagatesIOErrors(t *testing.T) {
+	// 1. 无表头说明页应被跳过，不阻断正常数据页。
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Errorf("close workbook: %v", err)
+		}
+	}()
+	f.SetSheetName("Sheet1", "说明页")
+	if err := f.SetSheetRow("说明页", "A1", &[]any{"本工作簿仅包含说明文字"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.NewSheet("成绩"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetSheetRow("成绩", "A1", &[]any{"班级", "姓名", "学号"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetSheetRow("成绩", "A2", &[]any{"1班", "甲", "001"}); err != nil {
+		t.Fatal(err)
+	}
+	tables, err := readTables(f)
+	if err != nil {
+		t.Fatalf("readTables with headerless note sheet failed: %v", err)
+	}
+	if len(tables) != 2 || len(tables[0].Headers) != 0 || len(tables[1].Rows) != 1 {
+		t.Fatalf("unexpected tables: %+v", tables)
+	}
+
+	// 2. 底层工作表 XML 损坏时应直接返回错误以阻断导入。
+	bad := excelize.NewFile()
+	if err := bad.SetSheetRow("Sheet1", "A1", &[]any{"班级", "姓名"}); err != nil {
+		t.Fatal(err)
+	}
+	badPath := filepath.Join(t.TempDir(), "corrupt.xlsx")
+	if err := bad.SaveAs(badPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := bad.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(badPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	zw := zip.NewWriter(&out)
+	for _, zf := range zr.File {
+		w, err := zw.Create(zf.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if zf.Name == "xl/worksheets/sheet1.xml" {
+			if _, err := w.Write([]byte("<worksheet><broken")); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		rc, err := zf.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if _, err := buf.ReadFrom(rc); err != nil {
+			_ = rc.Close()
+			t.Fatal(err)
+		}
+		_ = rc.Close()
+		if _, err := w.Write(buf.Bytes()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(badPath, out.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	corruptBook, err := excel.Open(badPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer corruptBook.Close()
+	if _, err := readTables(corruptBook); err == nil {
+		t.Fatal("expected error when reading corrupted worksheet XML")
 	}
 }

@@ -199,13 +199,14 @@ func TestExportAnalysis(t *testing.T) {
 	err = exporter.ExportStudentProfile(profilePath, store.StudentProfile{
 		Cohort: store.Cohort{EnrollmentYear: 2026, GraduationYear: 2029},
 		Student: store.DataStudent{
-			StudentNo:   "2026001",
-			Name:        "张三",
-			ClassName:   "1班",
-			Track:       "physics",
-			ForeignLang: "english",
-			Status:      "active",
-			TotalScore:  &totalEntry,
+			StudentNo:     "2026001",
+			CandidateCode: "CAND001",
+			Name:          "张三",
+			ClassName:     "1班",
+			Track:         "physics",
+			ForeignLang:   "english",
+			Status:        "active",
+			TotalScore:    &totalEntry,
 		},
 		EntryScores: []store.StudentEntryScore{
 			{Subject: "chinese", Score: 118},
@@ -260,10 +261,86 @@ func TestExportAnalysis(t *testing.T) {
 			t.Fatalf("student profile export missing human-readable label %q", want)
 		}
 	}
-	for _, forbidden := range []string{"physics", "english", "g1", "enrolled", "{}", `{"class_name":"1班"}`} {
+	for _, forbidden := range []string{"考号", "CAND001", "physics", "english", "g1", "enrolled", "{}", `{"class_name":"1班"}`} {
 		if allCells[forbidden] {
-			t.Fatalf("student profile export leaked raw code/JSON %q", forbidden)
+			t.Fatalf("student profile export leaked raw code/JSON/candidate %q", forbidden)
 		}
+	}
+	assertCellNumFmt(t, pf, "档案概览", "B3", 49)
+}
+
+func TestExportExamScoresOmitsCandidateNoAndUsesTypedCells(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "exam_scores.xlsx")
+	tot := 612.5
+	scoreVal := 118.0
+	rank := 1
+	err := exporter.ExportExamScores(
+		path,
+		store.Exam{Name: "期中考试"},
+		store.ExamCohort{CohortName: "2026级", GradeLevelAtExam: "g1"},
+		[]store.ExamRosterEntry{{
+			StudentNo:   "00123",
+			CandidateNo: "CAND999",
+			Name:        "甲",
+			ClassName:   "1班",
+			Track:       "physics",
+			TotalScore:  &tot,
+			GradeRank:   &rank,
+		}},
+		[]store.ExamScoreRow{{
+			StudentNo:        "00123",
+			Name:             "甲",
+			ClassName:        "1班",
+			Subject:          "chinese",
+			Score:            &scoreVal,
+			SubjectGradeRank: &rank,
+		}},
+		[]store.ExamClassAverage{{
+			Subject:   "chinese",
+			ClassName: "1班",
+			Count:     40,
+			Average:   110.25,
+		}},
+	)
+	if err != nil {
+		t.Fatalf("ExportExamScores: %v", err)
+	}
+	wb, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wb.Close()
+	cells := workbookCells(t, wb)
+	for _, forbidden := range []string{"考号", "CAND999"} {
+		if cells[forbidden] {
+			t.Fatalf("ExportExamScores leaked forbidden value %q", forbidden)
+		}
+	}
+	assertCellNumFmt(t, wb, "总分与排名", "A4", 49)
+	assertCellNumFmt(t, wb, "单科成绩明细", "A2", 49)
+	ct, err := wb.GetCellType("总分与排名", "E4")
+	if err != nil || ct == excelize.CellTypeInlineString || ct == excelize.CellTypeSharedString {
+		t.Fatalf("expected numeric total score cell, got type=%v err=%v", ct, err)
+	}
+	avgType, err := wb.GetCellType("班级均分汇总", "D2")
+	if err != nil || avgType == excelize.CellTypeInlineString || avgType == excelize.CellTypeSharedString {
+		t.Fatalf("expected numeric average cell, got type=%v err=%v", avgType, err)
+	}
+}
+
+func assertCellNumFmt(t *testing.T, wb *excelize.File, sheet, axis string, wantNumFmt int) {
+	t.Helper()
+	styleID, err := wb.GetCellStyle(sheet, axis)
+	if err != nil {
+		t.Fatalf("GetCellStyle(%s, %s): %v", sheet, axis, err)
+	}
+	style, err := wb.GetStyle(styleID)
+	if err != nil {
+		t.Fatalf("GetStyle(%d): %v", styleID, err)
+	}
+	if style.NumFmt != wantNumFmt {
+		t.Fatalf("%s!%s NumFmt = %d, want %d", sheet, axis, style.NumFmt, wantNumFmt)
 	}
 }
 

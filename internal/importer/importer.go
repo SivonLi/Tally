@@ -526,8 +526,11 @@ func readTables(workbook *excelize.File) ([]excel.Table, error) {
 	for _, sheet := range sheets {
 		table, err := excel.ReadTableFromWorkbook(workbook, sheet)
 		if err != nil {
-			tables = append(tables, excel.Table{Sheet: sheet})
-			continue
+			if strings.Contains(err.Error(), "前十五行没有找到表头") {
+				tables = append(tables, excel.Table{Sheet: sheet})
+				continue
+			}
+			return nil, err
 		}
 		tables = append(tables, table)
 	}

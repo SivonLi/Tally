@@ -244,6 +244,17 @@ func TestWriteAllStandardSheets(t *testing.T) {
 	if rosterRows[1][1] != "学生甲" || rosterRows[1][2] != "高二(1)班" {
 		t.Errorf("unexpected student row: %v", rosterRows[1])
 	}
+	styleID, err := wb.GetCellStyle("基础数据", "A2")
+	if err != nil {
+		t.Fatalf("GetCellStyle(基础数据!A2): %v", err)
+	}
+	style, err := wb.GetStyle(styleID)
+	if err != nil {
+		t.Fatalf("GetStyle(%d): %v", styleID, err)
+	}
+	if style.NumFmt != 49 {
+		t.Fatalf("基础数据!A2 NumFmt = %d, want 49", style.NumFmt)
+	}
 }
 
 func TestWriteBoundaryOverridesInBasisSheet(t *testing.T) {

@@ -43,28 +43,7 @@ func Write(input Input) error {
 	if err := workbook.SetSheetName(defaultSheet, "计算依据"); err != nil {
 		return err
 	}
-	headerStyle, err := workbook.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true},
-		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"DDEBF7"}},
-		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
-		Border: []excelize.Border{
-			{Type: "left", Color: "B4C6E7", Style: 1},
-			{Type: "right", Color: "B4C6E7", Style: 1},
-			{Type: "top", Color: "B4C6E7", Style: 1},
-			{Type: "bottom", Color: "B4C6E7", Style: 1},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	bodyStyle, err := workbook.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "D9E2F3", Style: 1},
-			{Type: "right", Color: "D9E2F3", Style: 1},
-			{Type: "top", Color: "D9E2F3", Style: 1},
-			{Type: "bottom", Color: "D9E2F3", Style: 1},
-		},
-	})
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -95,7 +74,7 @@ func Write(input Input) error {
 	if len(overrideBoundaries) == 0 {
 		baseRows = append(baseRows, []any{"分档边界", "按方案默认边界"})
 	}
-	if err := writeTable(workbook, "计算依据", baseRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "计算依据", baseRows, styles); err != nil {
 		return err
 	}
 	if len(overrideBoundaries) > 0 {
@@ -105,7 +84,7 @@ func Write(input Input) error {
 				subjectLabel(b.Subject), b.GroupCount, b.FirstRank, b.SecondRank, b.Reason,
 			})
 		}
-		if err := writeTableAt(workbook, "计算依据", len(baseRows)+2, boundaryRows, headerStyle, bodyStyle); err != nil {
+		if err := writeTableAt(workbook, "计算依据", len(baseRows)+2, boundaryRows, styles); err != nil {
 			return err
 		}
 		for _, col := range []struct {
@@ -130,7 +109,7 @@ func Write(input Input) error {
 
 	// 1. 班级汇总
 	classSummaryRows := buildClassSummaryRows(input.Rows, subjects)
-	if err := addSheet(workbook, "班级汇总", classSummaryRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "班级汇总", classSummaryRows, styles); err != nil {
 		return err
 	}
 
@@ -174,10 +153,10 @@ func Write(input Input) error {
 		})
 		detailRows = append(detailRows, []any{row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, row.IndicatorJSON})
 	}
-	if err := addSheet(workbook, "量化计算", quantRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "量化计算", quantRows, styles); err != nil {
 		return err
 	}
-	if err := addSheet(workbook, "排名赋分", rankRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "排名赋分", rankRows, styles); err != nil {
 		return err
 	}
 
@@ -188,75 +167,85 @@ func Write(input Input) error {
 			score.TeacherName, gradeText[score.Grade], subjectLabel(score.Subject), decodePoints(score.GroupPoints), score.Score,
 		})
 	}
-	if err := addSheet(workbook, "个人得分", personalRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "个人得分", personalRows, styles); err != nil {
 		return err
 	}
 
-	if err := addSheet(workbook, "均分提升率", improvementRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "均分提升率", improvementRows, styles); err != nil {
 		return err
 	}
-	if err := addSheet(workbook, "达线率", passRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "达线率", passRows, styles); err != nil {
 		return err
 	}
 
 	// 8. 完成率
 	completionRows := buildCompletionRows(input.Rows)
-	if err := addSheet(workbook, "完成率", completionRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "完成率", completionRows, styles); err != nil {
 		return err
 	}
 
 	// 9. 基础数据 (可选)
 	if len(input.Students) > 0 {
 		rosterRows := buildStudentRosterRows(input.Students, input.Classes, subjects)
-		if err := addSheet(workbook, "基础数据", rosterRows, headerStyle, bodyStyle); err != nil {
+		if err := addSheet(workbook, "基础数据", rosterRows, styles); err != nil {
 			return err
 		}
 	}
 
 	// 10. 结果明细
-	if err := addSheet(workbook, "结果明细", detailRows, headerStyle, bodyStyle); err != nil {
+	if err := addSheet(workbook, "结果明细", detailRows, styles); err != nil {
 		return err
 	}
 
 	// 设置列宽
-	_ = workbook.SetColWidth("班级汇总", "A", "Z", 16)
-	_ = workbook.SetColWidth("量化计算", "A", "O", 14)
-	_ = workbook.SetColWidth("量化计算", "D", "D", 22)
-	_ = workbook.SetColWidth("排名赋分", "A", "H", 14)
-	_ = workbook.SetColWidth("排名赋分", "D", "D", 22)
-	_ = workbook.SetColWidth("个人得分", "A", "E", 16)
-	_ = workbook.SetColWidth("个人得分", "D", "D", 24)
-	_ = workbook.SetColWidth("均分提升率", "A", "K", 14)
-	_ = workbook.SetColWidth("均分提升率", "D", "D", 22)
-	_ = workbook.SetColWidth("达线率", "A", "I", 14)
-	_ = workbook.SetColWidth("达线率", "D", "D", 22)
-	_ = workbook.SetColWidth("完成率", "A", "E", 16)
-	if len(input.Students) > 0 {
-		_ = workbook.SetColWidth("基础数据", "A", "Z", 14)
-		_ = workbook.SetColWidth("基础数据", "B", "B", 12)
+	colWidths := []struct {
+		sheet, startCol, endCol string
+		width                   float64
+	}{
+		{"班级汇总", "A", "Z", 16},
+		{"量化计算", "A", "O", 14},
+		{"量化计算", "D", "D", 22},
+		{"排名赋分", "A", "H", 14},
+		{"排名赋分", "D", "D", 22},
+		{"个人得分", "A", "E", 16},
+		{"个人得分", "D", "D", 24},
+		{"均分提升率", "A", "K", 14},
+		{"均分提升率", "D", "D", 22},
+		{"达线率", "A", "I", 14},
+		{"达线率", "D", "D", 22},
+		{"完成率", "A", "E", 16},
+		{"结果明细", "A", "C", 18},
+		{"结果明细", "D", "D", 96},
 	}
-	_ = workbook.SetColWidth("结果明细", "A", "C", 18)
-	_ = workbook.SetColWidth("结果明细", "D", "D", 96)
+	if len(input.Students) > 0 {
+		colWidths = append(colWidths,
+			struct {
+				sheet, startCol, endCol string
+				width                   float64
+			}{"基础数据", "A", "Z", 14},
+			struct {
+				sheet, startCol, endCol string
+				width                   float64
+			}{"基础数据", "B", "B", 12},
+		)
+	}
+	for _, cw := range colWidths {
+		if err := workbook.SetColWidth(cw.sheet, cw.startCol, cw.endCol, cw.width); err != nil {
+			return err
+		}
+	}
 
 	freezeSheets := []string{"班级汇总", "量化计算", "排名赋分", "个人得分", "均分提升率", "达线率", "完成率", "结果明细"}
 	if len(input.Students) > 0 {
 		freezeSheets = append(freezeSheets, "基础数据")
 	}
 	for _, sheet := range freezeSheets {
-		_ = workbook.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
+		if err := workbook.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}); err != nil {
+			return err
+		}
 	}
 
-	tempPath := strings.TrimSuffix(input.Path, filepath.Ext(input.Path)) + ".tmp.xlsx"
-	if err := workbook.SaveAs(tempPath); err != nil {
-		return fmt.Errorf("保存导出文件: %w", err)
-	}
-	if err := workbook.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tempPath, input.Path); err != nil {
-		return fmt.Errorf("替换导出文件: %w", err)
-	}
-	return nil
+	return saveAtomic(workbook, input.Path)
 }
 
 func distinctSubjects(rows []store.StoredResultRow) []string {
@@ -385,7 +374,7 @@ func buildStudentRosterRows(students []store.Student, classes []store.Class, sub
 		if track == "" {
 			track = st.Track
 		}
-		row := []any{st.StudentNo, st.Name, cName, track}
+		row := []any{textCell(st.StudentNo), st.Name, cName, track}
 		for _, s := range subjects {
 			if sc, ok := st.Scores[s]; ok {
 				row = append(row, sc)
@@ -403,30 +392,65 @@ func buildStudentRosterRows(students []store.Student, classes []store.Class, sub
 	return result
 }
 
-func addSheet(workbook *excelize.File, name string, rows [][]any, headerStyle, bodyStyle int) error {
+type textCell string
+
+type float1Cell float64
+
+type float2Cell float64
+
+type workbookStyles struct {
+	header int
+	body   int
+	text   int
+	float1 int
+	float2 int
+}
+
+func addSheet(workbook *excelize.File, name string, rows [][]any, styles workbookStyles) error {
 	if _, err := workbook.NewSheet(name); err != nil {
 		return err
 	}
-	return writeTable(workbook, name, rows, headerStyle, bodyStyle)
+	return writeTable(workbook, name, rows, styles)
 }
 
-func writeTable(workbook *excelize.File, sheet string, rows [][]any, headerStyle, bodyStyle int) error {
-	return writeTableAt(workbook, sheet, 1, rows, headerStyle, bodyStyle)
+func writeTable(workbook *excelize.File, sheet string, rows [][]any, styles workbookStyles) error {
+	return writeTableAt(workbook, sheet, 1, rows, styles)
 }
 
-func writeTableAt(workbook *excelize.File, sheet string, startRow int, rows [][]any, headerStyle, bodyStyle int) error {
+func writeTableAt(workbook *excelize.File, sheet string, startRow int, rows [][]any, styles workbookStyles) error {
 	for rowIndex, row := range rows {
 		for columnIndex, value := range row {
 			cell, err := excelize.CoordinatesToCellName(columnIndex+1, startRow+rowIndex)
 			if err != nil {
 				return err
 			}
-			if err := workbook.SetCellValue(sheet, cell, value); err != nil {
-				return err
-			}
-			style := bodyStyle
+			cellValue := value
+			style := styles.body
 			if rowIndex == 0 {
-				style = headerStyle
+				style = styles.header
+				switch v := value.(type) {
+				case textCell:
+					cellValue = string(v)
+				case float1Cell:
+					cellValue = float64(v)
+				case float2Cell:
+					cellValue = float64(v)
+				}
+			} else {
+				switch v := value.(type) {
+				case textCell:
+					cellValue = string(v)
+					style = styles.text
+				case float1Cell:
+					cellValue = float64(v)
+					style = styles.float1
+				case float2Cell:
+					cellValue = float64(v)
+					style = styles.float2
+				}
+			}
+			if err := workbook.SetCellValue(sheet, cell, cellValue); err != nil {
+				return err
 			}
 			if err := workbook.SetCellStyle(sheet, cell, cell, style); err != nil {
 				return err

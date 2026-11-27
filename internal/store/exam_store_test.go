@@ -608,3 +608,70 @@ func TestStage3MonthlyOnDemandAssessmentAndRosterSync(t *testing.T) {
 		t.Fatalf("archived status = %q, err=%v", archivedExam.Status, err)
 	}
 }
+
+func TestApplyExamImportMissingRosterStudentsAtomicAndUndoable(t *testing.T) {
+	ctx := context.Background()
+	f := newExamFixture(t)
+	ec, err := f.Store.GetExamCohort(ctx, f.ExamID, f.CohortID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := store.ExamImportRequest{
+		ExamID:   f.ExamID,
+		CohortID: f.CohortID,
+		Kind:     store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{
+					StudentNo:   "2026999",
+					Name:        "新补录学生",
+					ClassName:   "9班",
+					Track:       "physics",
+					Scores:      map[string]float64{"chinese": 115},
+					SourceSheet: "成绩",
+					SourceRow:   2,
+				},
+			},
+		},
+		Report: store.ImportReport{
+			FileHash: "exam-scores-missing-student",
+			Path:     "scores.xlsx",
+			RowCount: 1,
+			Sheets:   []store.ImportSheet{{Name: "成绩", Role: "scores", HeaderRow: 1, Rows: 1}},
+		},
+	}
+	summary, err := f.Store.ApplyExamImport(ctx, req)
+	if err != nil {
+		t.Fatalf("ApplyExamImport error = %v", err)
+	}
+	if summary.Inserted == 0 {
+		t.Fatalf("expected inserted > 0, got %+v", summary)
+	}
+	students, total, err := f.Store.ListStudents(ctx, store.StudentFilter{StageID: f.StageID, Query: "2026999"})
+	if err != nil || total != 1 || len(students) != 1 {
+		t.Fatalf("expected missing student created, total=%d err=%v", total, err)
+	}
+	runs, err := f.Store.ListExamImportRuns(ctx, ec.ID)
+	if err != nil || len(runs) == 0 {
+		t.Fatalf("ListExamImportRuns = (%+v, %v)", runs, err)
+	}
+	if err := f.Store.UndoImportRun(ctx, runs[0].ID); err != nil {
+		t.Fatalf("UndoImportRun error = %v", err)
+	}
+	_, totalAfter, err := f.Store.ListStudents(ctx, store.StudentFilter{StageID: f.StageID, Query: "2026999"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totalAfter != 0 {
+		t.Fatalf("expected missing student removed after undo, got %d", totalAfter)
+	}
+	classes, err := f.Store.ListClasses(ctx, f.CohortID, f.StageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range classes {
+		if c.Name == "9班" {
+			t.Fatalf("expected class 9班 removed after undo, still present: %+v", c)
+		}
+	}
+}

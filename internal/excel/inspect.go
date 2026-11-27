@@ -47,21 +47,62 @@ func InspectWorkbook(path string) (WorkbookInfo, error) {
 }
 
 func inspectSheet(workbook *excelize.File, name string) (SheetInfo, error) {
-	rows, err := workbook.GetRows(name)
+	rowsIter, err := workbook.Rows(name)
 	if err != nil {
 		return SheetInfo{}, err
 	}
 	sheet := SheetInfo{
 		Name:     name,
-		Rows:     len(rows),
 		Values:   map[string]string{},
 		Formulas: map[string]string{},
 	}
-	for _, row := range rows {
-		if len(row) > sheet.Cols {
-			sheet.Cols = len(row)
+	rowIndex := 0
+	for rowsIter.Next() {
+		rowIndex++
+		cols, err := rowsIter.Columns()
+		if err != nil {
+			_ = rowsIter.Close()
+			return SheetInfo{}, err
+		}
+		if len(cols) > sheet.Cols {
+			sheet.Cols = len(cols)
+		}
+		sheet.Rows = rowIndex
+		if rowIndex <= 10 {
+			limit := len(cols)
+			if limit > 10 {
+				limit = 10
+			}
+			for colIdx := 0; colIdx < limit; colIdx++ {
+				colNumber := colIdx + 1
+				axis, err := excelize.CoordinatesToCellName(colNumber, rowIndex)
+				if err != nil {
+					_ = rowsIter.Close()
+					return SheetInfo{}, err
+				}
+				if cols[colIdx] != "" {
+					sheet.Values[axis] = cols[colIdx]
+				}
+				formula, err := workbook.GetCellFormula(name, axis)
+				if err != nil {
+					_ = rowsIter.Close()
+					return SheetInfo{}, err
+				}
+				if formula != "" {
+					sheet.FormulaCount++
+					sheet.Formulas[axis] = formula
+				}
+			}
 		}
 	}
+	if err := rowsIter.Error(); err != nil {
+		_ = rowsIter.Close()
+		return SheetInfo{}, err
+	}
+	if err := rowsIter.Close(); err != nil {
+		return SheetInfo{}, err
+	}
+
 	dimension, err := workbook.GetSheetDimension(name)
 	if err != nil {
 		return SheetInfo{}, err
@@ -98,31 +139,6 @@ func inspectSheet(workbook *excelize.File, name string) (SheetInfo, error) {
 		sheet.Merges = append(sheet.Merges, merge.GetStartAxis()+":"+merge.GetEndAxis())
 	}
 	sort.Strings(sheet.Merges)
-	for rowIndex := 1; rowIndex <= sheet.Rows; rowIndex++ {
-		for colIndex := 1; colIndex <= sheet.Cols; colIndex++ {
-			axis, err := excelize.CoordinatesToCellName(colIndex, rowIndex)
-			if err != nil {
-				return SheetInfo{}, err
-			}
-			value, err := workbook.GetCellValue(name, axis)
-			if err != nil {
-				return SheetInfo{}, err
-			}
-			if value != "" && rowIndex <= 10 && colIndex <= 10 {
-				sheet.Values[axis] = value
-			}
-			formula, err := workbook.GetCellFormula(name, axis)
-			if err != nil {
-				return SheetInfo{}, err
-			}
-			if formula != "" {
-				sheet.FormulaCount++
-				if rowIndex <= 10 && colIndex <= 10 {
-					sheet.Formulas[axis] = formula
-				}
-			}
-		}
-	}
 	return sheet, nil
 }
 

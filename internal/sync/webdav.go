@@ -97,19 +97,29 @@ func (c *Client) do(ctx context.Context, method, relPath string, body []byte, he
 	}
 	switch resp.StatusCode {
 	case http.StatusUnauthorized:
-		_ = resp.Body.Close()
-		return nil, ErrUnauthorized
+		return nil, closeBody(resp.Body, ErrUnauthorized)
 	case http.StatusForbidden:
-		_ = resp.Body.Close()
-		return nil, ErrForbidden
+		return nil, closeBody(resp.Body, ErrForbidden)
 	case http.StatusNotFound:
-		_ = resp.Body.Close()
-		return nil, ErrNotFound
+		return nil, closeBody(resp.Body, ErrNotFound)
 	case 507: // Insufficient Storage
-		_ = resp.Body.Close()
-		return nil, ErrInsufficientStorage
+		return nil, closeBody(resp.Body, ErrInsufficientStorage)
 	}
 	return resp, nil
+}
+
+func closeBody(body io.Closer, primaryErr error) error {
+	if body == nil {
+		return primaryErr
+	}
+	closeErr := body.Close()
+	if closeErr == nil {
+		return primaryErr
+	}
+	if primaryErr == nil {
+		return fmt.Errorf("关闭响应体失败: %w", closeErr)
+	}
+	return errors.Join(primaryErr, fmt.Errorf("关闭响应体失败: %w", closeErr))
 }
 
 // Ping 测试 WebDAV 连接连通性与凭据正确性。
@@ -161,7 +171,9 @@ func (c *Client) EnsureDir(ctx context.Context, relPath string) error {
 		if err != nil {
 			return err
 		}
-		_ = resp.Body.Close()
+		if err := closeBody(resp.Body, nil); err != nil {
+			return err
+		}
 		switch resp.StatusCode {
 		case http.StatusCreated, http.StatusOK, http.StatusNoContent, http.StatusMethodNotAllowed:
 			// 405 Method Not Allowed 在 RFC 4918 中表示集合已存在
@@ -181,7 +193,9 @@ func (c *Client) Put(ctx context.Context, relPath string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	_ = resp.Body.Close()
+	if err := closeBody(resp.Body, nil); err != nil {
+		return err
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
@@ -194,11 +208,14 @@ func (c *Client) Get(ctx context.Context, relPath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("下载文件失败，状态码: %d", resp.StatusCode)
+		return nil, closeBody(resp.Body, fmt.Errorf("下载文件失败，状态码: %d", resp.StatusCode))
 	}
-	return io.ReadAll(resp.Body)
+	data, readErr := io.ReadAll(resp.Body)
+	if err := closeBody(resp.Body, readErr); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // Move 在远端原子重命名或移动文件。
@@ -211,7 +228,9 @@ func (c *Client) Move(ctx context.Context, srcRelPath, dstRelPath string) error 
 	if err != nil {
 		return err
 	}
-	_ = resp.Body.Close()
+	if err := closeBody(resp.Body, nil); err != nil {
+		return err
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
@@ -227,7 +246,9 @@ func (c *Client) Delete(ctx context.Context, relPath string) error {
 		}
 		return err
 	}
-	_ = resp.Body.Close()
+	if err := closeBody(resp.Body, nil); err != nil {
+		return err
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 || resp.StatusCode == http.StatusNotFound {
 		return nil
 	}
@@ -245,7 +266,9 @@ func (c *Client) Stat(ctx context.Context, relPath string) (bool, error) {
 		}
 		return false, err
 	}
-	_ = resp.Body.Close()
+	if err := closeBody(resp.Body, nil); err != nil {
+		return false, err
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 || resp.StatusCode == 207 {
 		return true, nil
 	}

@@ -297,11 +297,13 @@ func ExtractAndVerifyPackage(pkgBytes []byte, manifest SyncManifest, password st
 	if err != nil {
 		return err
 	}
-	defer rc.Close()
-
-	data, err := io.ReadAll(rc)
-	if err != nil {
-		return fmt.Errorf("读取数据库数据失败: %w", err)
+	data, readErr := io.ReadAll(rc)
+	closeErr := rc.Close()
+	if readErr != nil {
+		return fmt.Errorf("读取数据库数据失败: %w", readErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("关闭数据库数据流失败: %w", closeErr)
 	}
 
 	// 查找 tally.db 的元数据
