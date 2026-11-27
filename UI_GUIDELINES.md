@@ -71,7 +71,7 @@
 |---|---:|---|
 | 默认控件高度 | 40 | `controlHeight(t)`（`t.Space(10)`），按钮、输入框、下拉框统一高度 |
 | 紧凑控件高度 | 32 | `controlHeightSM(t)`（`t.Space(8)`），用于紧凑图标按钮等辅助控件 |
-| 大号控件高度 | 44 | `controlHeightLG(t)`（`t.Space(11)`），用于 `pageActionButton` 页面级保存动作 |
+| 大号控件高度 | 40 | `controlHeightLG(t)`（`t.Space(10)`），与 Sunbeam 40px 胶囊体系保持一致 |
 | 表格行高 | 40px | `tableRowHeight(t)`（`t.Space(10)`） |
 | 表格表头高度 | 32px | `t.Space(8)` |
 | 胶囊按钮横向内边距 | 20px | `sunbeamPillBase` / `pageActionButton` |
