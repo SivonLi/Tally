@@ -190,8 +190,16 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 				a.qualityImportFilter(c, p)
 			}
 			ui.Spacer(c)
-			badge(c, p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), toneDanger)
-			badge(c, p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), toneWarning)
+			blockingTone := toneDanger
+			if blocking == 0 {
+				blockingTone = toneNeutral
+			}
+			warningTone := toneWarning
+			if warnings == 0 {
+				warningTone = toneNeutral
+			}
+			badge(c, p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), blockingTone)
+			badge(c, p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), warningTone)
 		})
 		if len(visible) == 0 {
 			if a.qualitySeverity != 0 || a.qualityDataItem != "" || a.qualityImportRun != 0 {
@@ -230,7 +238,7 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 								TextColor(p.muted).SingleLine().MinWidth(0).Shrink(1)
 						})
 						ui.Text(c, locales.View()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.ink).Shrink(0)
-						ui.Icon(c, iconArrowRight).FontSize(t.Space(4)).TextColor(p.muted).Shrink(0)
+						ui.Icon(c, iconArrowRight).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).Shrink(0)
 					})
 					if btn.Clicked() {
 						copied := overview
@@ -319,7 +327,7 @@ func (a *app) qualityImportFilter(c *ui.Context, p uiPalette) {
 		}
 	}
 	next := chosen
-	selectField(c, "quality-import", &next, labels, locales.ExamQualityImport()).Width(t.Space(40))
+	selectField(c, "quality-import", &next, labels, locales.ExamQualityImport()).Width(t.Space(48))
 	if next != chosen {
 		for index, label := range labels {
 			if label == next {
@@ -366,7 +374,7 @@ func (a *app) qualityIssueRow(c *ui.Context, p uiPalette, issue store.ExamQualit
 							SingleLine().MinWidth(0).Shrink(1).Tooltip(meta)
 					}
 				})
-				ui.Icon(c, iconArrowRight).FontSize(t.Space(4)).TextColor(p.muted).Shrink(0)
+				ui.Icon(c, iconArrowRight).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).Shrink(0)
 			})
 		})
 		if element.Clicked() {
@@ -440,7 +448,8 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 }
 
 func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
-	subtitle := fmt.Sprintf("%s · %s (%s)", a.qualityFixExamName, a.qualityFixStudentName, a.qualityFixStudentNo)
+	subtitle := fmt.Sprintf("%s · %s", a.qualityFixExamName,
+		fmt.Sprintf(locales.LabelQualifier(), a.qualityFixStudentName, a.qualityFixStudentNo))
 	sideDrawer(c, &a.qualityFixOpen, sideDrawerProps{
 		Key:      "quality-fix",
 		Title:    locales.QualityFixInline(),
@@ -514,8 +523,14 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 				}
 			}
 		})
-		flagKeys := []string{"", "absent", "cheating", "void"}
-		flagLabels := []string{"-", "absent", "cheating", "void"}
+		flagKeys := []string{"", "absent", "violation", "cheating", "invalid"}
+		flagLabels := []string{
+			"-",
+			a.examFlagName("absent"),
+			a.examFlagName("violation"),
+			a.examFlagName("cheating"),
+			a.examFlagName("invalid"),
+		}
 		chosenFlag := flagLabels[0]
 		for idx, k := range flagKeys {
 			if k == a.qualityFixFlag {
@@ -536,8 +551,15 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 			}
 		})
 		if a.qualityFixFlag == "" {
+			maxMark := 150.0
+			for _, sub := range a.subjects {
+				if sub.Key == a.qualityFixSubject && sub.FullMark > 0 {
+					maxMark = sub.FullMark
+					break
+				}
+			}
 			formFieldItem(c, p, locales.QualityFixScoreLabel(), "", false, func() {
-				numberField(c, &a.qualityFixScore, 0, 1000, 0.5, locales.QualityFixScoreLabel()).FillWidth()
+				numberField(c, &a.qualityFixScore, 0, maxMark, 0.5, locales.QualityFixScoreLabel()).FillWidth()
 			})
 		}
 	}, func() {

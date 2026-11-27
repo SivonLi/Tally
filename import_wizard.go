@@ -1011,7 +1011,7 @@ func (a *app) wizardItemStep(c *ui.Context, p uiPalette) {
 
 func (a *app) wizardFileStep(c *ui.Context, p uiPalette, wizard *importWizardState) {
 	t := p.theme
-	panel(c, p).FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
+	ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
 		ui.Text(c, importKindPurpose(wizard.Kind)).FontSize(bodySize(t)).
 			TextColor(p.inkSecondary).Pretty()
 		if cols := a.importKindColumns(wizard.Kind); cols != "" {
@@ -1059,7 +1059,6 @@ func (a *app) wizardSheetStep(c *ui.Context, p uiPalette, wizard *importWizardSt
 	names := wizard.Workbook.SheetNames()
 	chosen := wizard.Sheet
 	panel(c, p).FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
-		ui.Text(c, locales.ImportWizardSheetHint()).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
 		next := chosen
 		selectField(c, "wizard-sheet", &next, names, locales.ImportWizardSheetLabel()).Width(t.Space(72))
 		if next != chosen {
@@ -1076,6 +1075,13 @@ func (a *app) wizardSheetStep(c *ui.Context, p uiPalette, wizard *importWizardSt
 				TextColor(p.inkSecondary)
 		}
 		ui.Row(c).Gap(t.Space(2)).Children(func() {
+			if plainButton(c, locales.ImportWizardReselectFile()).Clicked() {
+				wizard.Workbook = nil
+				wizard.Sheet = ""
+				wizard.Mapping = nil
+				wizard.Error = ""
+				wizard.Step = wizardStepFile
+			}
 			button := labelledButton(c, locales.Next(), iconArrowRight, true)
 			button.Disabled(wizard.Sheet == "")
 			if button.Clicked() {
@@ -1148,9 +1154,30 @@ func (a *app) wizardMappingStep(c *ui.Context, p uiPalette, wizard *importWizard
 			if missing > 0 {
 				notice(c, p, noticeWarning, fmt.Sprintf(locales.ImportWizardMissingColumns(), formatInt(missing)))
 			}
+			colCounts := make(map[string]int, len(fields))
+			var dupCols []string
+			seenDup := make(map[string]bool)
+			for _, field := range fields {
+				colName := wizard.Mapping[field.Key]
+				if colName == "" {
+					continue
+				}
+				colCounts[colName]++
+				if colCounts[colName] == 2 && !seenDup[colName] {
+					seenDup[colName] = true
+					dupCols = append(dupCols, colName)
+				}
+			}
+			if len(dupCols) > 0 {
+				notice(c, p, noticeDanger, fmt.Sprintf(locales.ImportDuplicateColumnError(),
+					strings.Join(dupCols, locales.ListSeparator())))
+			}
 			ui.Row(c).Gap(t.Space(2)).Children(func() {
+				if plainButton(c, locales.ImportWizardBackStep()).Clicked() {
+					wizard.Step = wizardStepSheet
+				}
 				button := labelledButton(c, locales.ImportWizardCheck(), iconArrowRight, true)
-				button.Disabled(missing > 0)
+				button.Disabled(missing > 0 || len(dupCols) > 0)
 				if button.Clicked() {
 					a.wizardValidate()
 				}
@@ -1169,8 +1196,16 @@ func (a *app) wizardValidateStep(c *ui.Context, p uiPalette, wizard *importWizar
 			badge(c, p, fmt.Sprintf(locales.ImportWizardNew(), formatInt(wizard.Preview.New)), toneAccent)
 			badge(c, p, fmt.Sprintf(locales.ImportWizardUpdate(), formatInt(wizard.Preview.Update)), toneSuccess)
 			badge(c, p, fmt.Sprintf(locales.ImportWizardSkip(), formatInt(wizard.Preview.Skip)), toneNeutral)
-			badge(c, p, fmt.Sprintf(locales.ImportWizardBlocking(), formatInt(wizard.Preview.Blocking)), toneDanger)
-			badge(c, p, fmt.Sprintf(locales.ImportWizardWarnings(), formatInt(wizard.Preview.Warnings)), toneWarning)
+			blockingTone := toneDanger
+			if wizard.Preview.Blocking == 0 {
+				blockingTone = toneNeutral
+			}
+			warningTone := toneWarning
+			if wizard.Preview.Warnings == 0 {
+				warningTone = toneNeutral
+			}
+			badge(c, p, fmt.Sprintf(locales.ImportWizardBlocking(), formatInt(wizard.Preview.Blocking)), blockingTone)
+			badge(c, p, fmt.Sprintf(locales.ImportWizardWarnings(), formatInt(wizard.Preview.Warnings)), warningTone)
 		})
 		if zero := wizardZeroScoreCount(wizard); zero > 0 {
 			ui.Textf(c, locales.ImportWizardZeroScores(), zero).FontSize(captionSize(t)).
@@ -1295,26 +1330,47 @@ func (a *app) archivePreviewPanel(c *ui.Context, p uiPalette, inspect *importer.
 		}
 		if len(inspect.Data.Rows) > 0 {
 			ui.Text(c, locales.ArchivePreviewRowTitle()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+			ui.Row(c).FillWidth().Gap(t.Space(3)).Padding(t.Space(1), 0).Children(func() {
+				ui.Text(c, locales.ColumnClass()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(22))
+				ui.Text(c, locales.ColumnSubject()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(20))
+				ui.Text(c, locales.ColumnTotal()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(18)).TextAlign(ui.End)
+				ui.Text(c, locales.ColumnRank()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(16)).TextAlign(ui.End)
+				ui.Text(c, locales.ColumnTier()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(16))
+				ui.Text(c, locales.ColumnPoints()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(18)).TextAlign(ui.End)
+			})
 			limit := min(len(inspect.Data.Rows), 4)
 			for i := 0; i < limit; i++ {
 				r := inspect.Data.Rows[i]
-				tierText := "-"
+				tierIdx := -1
 				if r.TierIndex != nil {
-					tierText = fmt.Sprintf("%d", *r.TierIndex+1)
+					tierIdx = *r.TierIndex
 				}
-				line := fmt.Sprintf("%s · %s · %.2f · #%d · %s · %.2f",
-					r.ClassName, a.subjectName(r.Subject, r.Subject), r.Total, r.Rank, tierText, r.Points)
-				ui.Text(c, line).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").SingleLine()
+				tierText := levelLabel(tierIdx)
+				ui.Row(c).FillWidth().Gap(t.Space(3)).Padding(t.Space(0.5), 0).Children(func() {
+					ui.Text(c, r.ClassName).FontSize(captionSize(t)).TextColor(p.inkSecondary).SingleLine().Width(t.Space(22))
+					ui.Text(c, a.subjectName(r.Subject, r.Subject)).FontSize(captionSize(t)).TextColor(p.inkSecondary).SingleLine().Width(t.Space(20))
+					ui.Text(c, formatScore(r.Total)).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").Width(t.Space(18)).TextAlign(ui.End)
+					ui.Text(c, formatRank(r.Rank)).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").Width(t.Space(16)).TextAlign(ui.End)
+					ui.Text(c, tierText).FontSize(captionSize(t)).TextColor(p.inkSecondary).SingleLine().Width(t.Space(16))
+					ui.Text(c, formatScore(r.Points)).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").Width(t.Space(18)).TextAlign(ui.End)
+				})
 			}
 		}
 		if len(inspect.Data.Personal) > 0 {
 			ui.Text(c, locales.ArchivePreviewPersonalTitle()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+			ui.Row(c).FillWidth().Gap(t.Space(3)).Padding(t.Space(1), 0).Children(func() {
+				ui.Text(c, locales.ColumnTeacherName()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(24))
+				ui.Text(c, locales.ColumnSubject()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(20))
+				ui.Text(c, locales.ExamScore()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).Width(t.Space(18)).TextAlign(ui.End)
+			})
 			limit := min(len(inspect.Data.Personal), 4)
 			for i := 0; i < limit; i++ {
 				ps := inspect.Data.Personal[i]
-				line := fmt.Sprintf("%s · %s · %.2f",
-					ps.TeacherName, a.subjectName(ps.Subject, ps.Subject), ps.Score)
-				ui.Text(c, line).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").SingleLine()
+				ui.Row(c).FillWidth().Gap(t.Space(3)).Padding(t.Space(0.5), 0).Children(func() {
+					ui.Text(c, ps.TeacherName).FontSize(captionSize(t)).TextColor(p.inkSecondary).SingleLine().Width(t.Space(24))
+					ui.Text(c, a.subjectName(ps.Subject, ps.Subject)).FontSize(captionSize(t)).TextColor(p.inkSecondary).SingleLine().Width(t.Space(20))
+					ui.Text(c, formatScore(ps.Score)).FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").Width(t.Space(18)).TextAlign(ui.End)
+				})
 			}
 		}
 	})
@@ -1326,9 +1382,9 @@ func (a *app) wizardResultStep(c *ui.Context, p uiPalette, wizard *importWizardS
 	panel(c, p).FillWidth().Padding(t.Space(5)).Gap(t.Space(3)).Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 			ui.Box(c.Key("wizard-result-icon")).Transition(wizardDoneEnter).Children(func() {
-				ui.Icon(c, iconCheck).FontSize(t.Space(5)).TextColor(p.success)
+				ui.Icon(c, iconCheck).Size(iconSizeLG, iconSizeLG).TextColor(p.success)
 			})
-			ui.Text(c, locales.ImportWizardFinished()).FontSize(sectionSize(t)).FontWeight(600)
+			ui.Text(c, locales.ImportWizardFinished()).FontSize(sectionSize(t)).FontWeight(500)
 		})
 		if wizard.ArchiveSummary != nil {
 			ui.Textf(c, locales.ImportResultArchived(),
@@ -1351,7 +1407,7 @@ func (a *app) wizardResultStep(c *ui.Context, p uiPalette, wizard *importWizardS
 				if wizard.Kind == importer.KindArchivedResults && a.examAssessment.ID != 0 {
 					a.selectAssessment(a.examAssessment.ID)
 				}
-				a.page = importKindPage(wizard.Kind)
+				a.openBaseDataTabForPage(importKindPage(wizard.Kind))
 				a.closeImportWizard()
 			}
 			if next := nextImportKind(wizard.Kind); next != "" {

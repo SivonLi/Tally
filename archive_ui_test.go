@@ -156,8 +156,8 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 	settleTester(tt)
 
 	// 点击试算：调用 AssertAssessmentCalculable 并提示只读原因
-	if err := tt.Click("开始试算"); err != nil {
-		t.Fatalf("click 开始试算: %v", err)
+	if err := tt.Click("试算"); err != nil {
+		t.Fatalf("click 试算: %v", err)
 	}
 	settleTester(tt)
 	if !strings.Contains(a.assessmentError, store.ErrAssessmentArchived.Error()) {
@@ -167,12 +167,14 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 		t.Fatalf("expected error notice rendered in UI: %q", tt.Texts())
 	}
 
-	// 清除提示后点击正式计算：同样拒绝
+	// 清除提示后点击计算：同样拒绝
 	a.assessmentError = ""
 	tt.Frame()
-	if err := tt.Click("正式计算"); err != nil {
-		t.Fatalf("click 正式计算: %v", err)
+	calcInfo, ok := tt.AccessByRole(ui.RoleButton, "计算")
+	if !ok {
+		t.Fatalf("missing 计算 button in %q", tt.Texts())
 	}
+	tt.ClickAt(calcInfo.Bounds.X+calcInfo.Bounds.W/2, calcInfo.Bounds.Y+calcInfo.Bounds.H/2)
 	settleTester(tt)
 	if !strings.Contains(a.assessmentError, store.ErrAssessmentArchived.Error()) {
 		t.Fatalf("expected archived error after calculate click, got %q", a.assessmentError)
