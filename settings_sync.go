@@ -108,6 +108,33 @@ func (a *app) saveSyncSettings() {
 	a.notifySettings(a.syncMessage)
 }
 
+// syncTransferTimeout 根据待传输文件数量动态计算超时时间（基础 60s + 每文件 5s，封顶 10 分钟）。
+func syncTransferTimeout(fileCount int) time.Duration {
+	if fileCount <= 0 {
+		return 60 * time.Second
+	}
+	d := 60*time.Second + time.Duration(fileCount)*5*time.Second
+	if d > 10*time.Minute {
+		return 10 * time.Minute
+	}
+	return d
+}
+
+func countSyncFiles(dir string) int {
+	if dir == "" {
+		return 0
+	}
+	count := 0
+	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || d == nil || d.IsDir() {
+			return nil
+		}
+		count++
+		return nil
+	})
+	return count
+}
+
 func (a *app) runSyncAsync(work func() func()) {
 	if a.syncBusy {
 		return
@@ -301,7 +328,7 @@ func (a *app) startSyncUpload() {
 				a.syncMessage = ""
 			}
 		}
-		reqCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		reqCtx, cancel := context.WithTimeout(context.Background(), syncTransferTimeout(countSyncFiles(filesDir)))
 		defer cancel()
 		finalManifest, err := syncpkg.UploadSync(reqCtx, client, cfg.RemoteDir, dbBytes, filesDir, baseManifest, cfg.EncryptEnabled, pkgPass)
 		if err != nil {
@@ -363,6 +390,10 @@ func (a *app) startSyncPull(force bool) {
 	pkgPass := a.syncPackagePassword
 	dataDir := a.dataDir
 	filesDir := filepath.Join(dataDir, "files")
+	knownRemoteFiles := -1
+	if a.syncRemoteStatus != nil && a.syncRemoteStatus.RemoteManifest != nil {
+		knownRemoteFiles = len(a.syncRemoteStatus.RemoteManifest.Files)
+	}
 
 	a.runSyncAsync(func() func() {
 		client, err := syncpkg.NewClient(cfg.WebDAVURL, cfg.Username, webdavPass)
@@ -372,16 +403,20 @@ func (a *app) startSyncPull(force bool) {
 				a.syncMessage = ""
 			}
 		}
-		reqCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
+		checkCtx, checkCancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer checkCancel()
 
+		fileCount := knownRemoteFiles
 		if !force {
-			status, err := syncpkg.CheckRemote(reqCtx, client, cfg.RemoteDir, dbID, localRev, cfg.LastSyncRev, cfg.LastPackageHash, localBatches)
+			status, err := syncpkg.CheckRemote(checkCtx, client, cfg.RemoteDir, dbID, localRev, cfg.LastSyncRev, cfg.LastPackageHash, localBatches)
 			if err != nil {
 				return func() {
 					a.syncError = err.Error()
 					a.syncMessage = ""
 				}
+			}
+			if status.RemoteManifest != nil {
+				fileCount = len(status.RemoteManifest.Files)
 			}
 			if status.Kind == syncpkg.StatusConflict {
 				return func() {
@@ -397,6 +432,13 @@ func (a *app) startSyncPull(force bool) {
 				}
 			}
 		}
+
+		downloadTimeout := 10 * time.Minute
+		if fileCount >= 0 {
+			downloadTimeout = syncTransferTimeout(fileCount)
+		}
+		reqCtx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
+		defer cancel()
 
 		// 1. 创建临时解压目录并下载解密
 		tempDir, err := os.MkdirTemp("", "tally-pull-*")
@@ -540,7 +582,7 @@ func (a *app) settingsSyncSection(c *ui.Context, p uiPalette) {
 			})
 
 			formFieldItem(c, p, locales.SettingsDeviceName(), locales.SettingsDeviceNameHint(), false, func() {
-				textField(c, &a.syncSettings.DeviceName, locales.SettingsDeviceName(), "Office PC")
+				textField(c, &a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
 			})
 
 			// 4. 数据包加密开关与同步密码

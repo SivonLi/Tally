@@ -970,6 +970,7 @@
   "settingsRemoteDirHint": "Default Tally; manages packages and files in this folder",
   "settingsDeviceName": "Device Name",
   "settingsDeviceNameHint": "Identifies this computer, e.g. Office PC or Home PC",
+  "settingsDeviceNamePlaceholder": "Office PC",
   "settingsEncryptSync": "Package Encryption",
   "settingsEncryptSyncHint": "Uses AES-256-GCM and scrypt key derivation to protect student privacy",
   "settingsSyncPassword": "Sync Password",

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo"
 
@@ -88,63 +89,111 @@ func (a *app) saveSchoolSettings() {
 	a.notifySettings(locales.SettingsSchoolSaved())
 }
 
-func (a *app) backupNow() {
-	if a.store == nil {
+var (
+	backupBusyMu   sync.Mutex
+	backupBusyApps = map[*app]bool{}
+)
+
+func tryStartBackup(a *app) bool {
+	backupBusyMu.Lock()
+	defer backupBusyMu.Unlock()
+	if backupBusyApps[a] {
+		return false
+	}
+	backupBusyApps[a] = true
+	return true
+}
+
+func finishBackup(a *app) {
+	backupBusyMu.Lock()
+	delete(backupBusyApps, a)
+	backupBusyMu.Unlock()
+}
+
+func (a *app) runBackupOp(op func(dataDir string) error, onSuccess func(ctx context.Context)) {
+	if a.store == nil || !tryStartBackup(a) {
 		return
 	}
-	ctx := context.Background()
 	if err := a.store.Close(); err != nil {
+		finishBackup(a)
 		a.settingsError = err.Error()
+		a.invalidateSettings()
 		return
 	}
 	a.store = nil
-	if _, err := store.CreateBackup(a.dataDir); err != nil {
-		a.settingsError = err.Error()
-		a.reopenStore()
+	dataDir := a.dataDir
+	dbPath := filepath.Join(dataDir, "tally.db")
+
+	finishInUI := func(opErr error, opened *store.Store, openErr error) {
+		defer finishBackup(a)
+		if openErr != nil {
+			a.loadError = openErr.Error()
+		} else {
+			a.store = opened
+		}
+		if opErr != nil {
+			a.settingsError = opErr.Error()
+			a.invalidateSettings()
+			return
+		}
+		if openErr != nil {
+			a.invalidateSettings()
+			return
+		}
+		a.settingsError = ""
+		onSuccess(context.Background())
+	}
+
+	if a.win == nil {
+		opErr := op(dataDir)
+		opened, openErr := store.Open(context.Background(), dbPath)
+		finishInUI(opErr, opened, openErr)
 		return
 	}
-	if !a.reopenStore() {
-		return
-	}
-	a.settingsError = ""
-	a.reloadSchoolSettings(ctx)
-	a.notifySettings(locales.SettingsBackupCreated())
+
+	win := a.win
+	go func() {
+		opErr := op(dataDir)
+		opened, openErr := store.Open(context.Background(), dbPath)
+		win.Update(func() {
+			finishInUI(opErr, opened, openErr)
+		})
+	}()
+}
+
+func (a *app) backupNow() {
+	a.runBackupOp(func(dataDir string) error {
+		_, err := store.CreateBackup(dataDir)
+		return err
+	}, func(ctx context.Context) {
+		a.reloadSchoolSettings(ctx)
+		a.notifySettings(locales.SettingsBackupCreated())
+	})
 }
 
 func (a *app) restoreBackup(name string) {
-	if a.store == nil || name == "" {
+	if name == "" {
 		return
 	}
-	ctx := context.Background()
-	if err := a.store.Close(); err != nil {
-		a.settingsError = err.Error()
-		return
-	}
-	a.store = nil
-	if err := store.RestoreBackup(a.dataDir, name); err != nil {
-		a.settingsError = err.Error()
-		a.reopenStore()
-		return
-	}
-	if !a.reopenStore() {
-		return
-	}
-	a.restoreOpen = false
-	a.restoreBackupName = ""
-	a.settingsError = ""
-	a.reloadPlans(ctx)
-	a.reloadCohorts(ctx)
-	a.reloadExams(ctx)
-	a.reloadAssessments(ctx)
-	a.reloadSchoolSettings(ctx)
-	if soffice, err := a.store.SofficePath(ctx); err != nil {
-		a.settingsError = err.Error()
-	} else {
-		a.sofficePath = soffice
-		a.sofficeDraft = soffice
-		a.refreshSofficeStatus()
-	}
-	a.notifySettings(locales.SettingsBackupRestored())
+	a.runBackupOp(func(dataDir string) error {
+		return store.RestoreBackup(dataDir, name)
+	}, func(ctx context.Context) {
+		a.restoreOpen = false
+		a.restoreBackupName = ""
+		a.reloadPlans(ctx)
+		a.reloadCohorts(ctx)
+		a.reloadExams(ctx)
+		a.reloadAssessments(ctx)
+		a.reloadSchoolSettings(ctx)
+		if soffice, err := a.store.SofficePath(ctx); err != nil {
+			a.settingsError = err.Error()
+		} else {
+			a.sofficePath = soffice
+			a.sofficeDraft = soffice
+			a.refreshSofficeStatus()
+		}
+		a.notifySettings(locales.SettingsBackupRestored())
+	})
 }
 
 func (a *app) reopenStore() bool {

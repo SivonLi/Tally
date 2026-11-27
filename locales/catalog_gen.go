@@ -9664,6 +9664,16 @@ func (msgs Messages) SettingsDeviceNameHint() string {
 	return Catalog.Format(msgs.locale, "settingsDeviceNameHint", nil)
 }
 
+// SettingsDeviceNamePlaceholder says "Office PC"
+// in the language the app shows.
+func SettingsDeviceNamePlaceholder() string { return In(i18n.Locale()).SettingsDeviceNamePlaceholder() }
+
+// SettingsDeviceNamePlaceholder says "Office PC"
+// in the language of msgs.
+func (msgs Messages) SettingsDeviceNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsDeviceNamePlaceholder", nil)
+}
+
 // SettingsEncryptSync says "Package Encryption"
 // in the language the app shows.
 func SettingsEncryptSync() string { return In(i18n.Locale()).SettingsEncryptSync() }

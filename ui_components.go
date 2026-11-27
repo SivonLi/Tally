@@ -75,7 +75,7 @@ func panel(c *ui.Context, p uiPalette) ui.Element {
 	return ui.Column(c).
 		Background(p.panel).
 		Border(1, p.border).
-		Radius(sunbeam.Radius2XL)
+		Radius(sunbeam.Radius3XL)
 }
 
 // section 是页面内的平面分区，通过统一的分割线与间距划分层次。
@@ -186,10 +186,10 @@ func badge(c *ui.Context, p uiPalette, text string, tone badgeTone) {
 		col := p.danger
 		dotColor = &col
 	}
-	ui.Row(c).Height(24).PaddingX(10).Gap(6).Radius(12).
+	ui.Row(c).Height(t.Space(6)).PaddingX(t.Space(2.5)).Gap(t.Space(1.5)).Radius(sunbeam.RadiusFull).
 		Shrink(0).AlignItems(ui.Center).Background(p.fill).Children(func() {
 		if dotColor != nil {
-			ui.Box(c).Size(6, 6).Radius(3).Background(*dotColor).Shrink(0)
+			ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(*dotColor).Shrink(0)
 		}
 		ui.Text(c, text).FontSize(captionSize(t)).FontWeight(500).
 			TextColor(p.inkSecondary).SingleLine()
@@ -340,8 +340,9 @@ func applyMicroPress(element ui.Element) {
 }
 
 func sunbeamPillBase(c *ui.Context, h float32, label string) ui.Element {
+	t := *c.Theme()
 	return ui.ButtonBase(c).Height(h).MinWidth(h).Radius(h / 2).
-		PaddingX(16).Gap(8).Center().Cursor(ui.CursorPointer).
+		PaddingX(20).Gap(t.Space(2)).Center().Cursor(ui.CursorPointer).
 		Label(label).Shrink(0)
 }
 
@@ -603,7 +604,7 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 				text.Tooltip(labels[chosen])
 			}
 		})
-		arrow := ui.Icon(c, iconUpDown).Size(14, 14).TextColor(sb.MutedForeground).Shrink(0)
+		arrow := ui.Icon(c, iconUpDown).Size(16, 16).TextColor(sb.MutedForeground).Shrink(0)
 		if sel.Open() {
 			arrow.Rotate(180)
 		}
@@ -633,7 +634,7 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 						opt.Children(func() {
 							ui.Text(c, item).Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(item)
 							if selected {
-								ui.Icon(c, iconCheck).Size(14, 14).TextColor(sb.Foreground).
+								ui.Icon(c, iconCheck).Size(16, 16).TextColor(sb.Foreground).
 									Shrink(0).Margin(0, 0, 0, 8)
 							}
 						})
@@ -972,10 +973,10 @@ func toggleCodeGroup(c *ui.Context, values *[]string, options []toggleCodeOption
 // formGroup 是替代 lobe-mygo/pkg/form.Group 的 Sunbeam 表单卡片分组。
 func formGroup(c *ui.Context, p uiPalette, title, desc string, extra func(), body func()) {
 	t := p.theme
-	panel(c, p).FillWidth().Padding(20).Gap(16).Children(func() {
+	panel(c, p).FillWidth().Padding(t.Space(5)).Gap(t.Space(4)).Children(func() {
 		if title != "" || desc != "" || extra != nil {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
 					if title != "" {
 						ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).TextColor(p.ink).SingleLine()
 					}
@@ -989,7 +990,7 @@ func formGroup(c *ui.Context, p uiPalette, title, desc string, extra func(), bod
 			})
 			rule(c)
 		}
-		ui.Column(c).FillWidth().Gap(16).Children(body)
+		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(body)
 	})
 }
 
@@ -1228,8 +1229,8 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 		panel.Children(func() {
 			sunbeam.Layer(sunbeam.Raised, func() {
 				if p.Title != "" {
-					ui.Row(c).MinHeight(56).Padding(16, 24, 12, 24).
-						AlignItems(ui.Center).Gap(12).Children(func() {
+					ui.Row(c).MinHeight(t.Space(14)).Padding(t.Space(4), t.Space(6), t.Space(3), t.Space(6)).
+						AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 						ui.Text(c, p.Title).FontSize(sectionSize(t)).FontWeight(500).
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(p.Title)
 						if modalCloseButton(c, sb).Clicked() {
@@ -1238,14 +1239,14 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 					})
 				}
 				ui.Scroll(c).Shrink(1).Children(func() {
-					contentColumn := ui.Column(c).Padding(0, 24, 20, 24)
+					contentColumn := ui.Column(c).Padding(0, t.Space(6), t.Space(5), t.Space(6))
 					if p.Title == "" {
-						contentColumn.Padding(24)
+						contentColumn.Padding(t.Space(6))
 					}
 					contentColumn.Children(content)
 				})
 				if !p.NoFooter {
-					ui.Row(c).Gap(8).Padding(12, 24, 20, 24).
+					ui.Row(c).Gap(t.Space(2)).Padding(t.Space(3), t.Space(6), t.Space(5), t.Space(6)).
 						Justify(ui.End).Children(func() {
 						if plainButton(c, textOr(p.CancelText, locales.Close())).Clicked() {
 							*open = false
@@ -1449,7 +1450,7 @@ func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
 		key = props.Title
 	}
 	btn := ui.ButtonBase(c.Key("kpi-"+key)).Grow(1).Shrink(1).MinWidth(0).
-		Background(p.panel).Border(1, p.border).Radius(sunbeam.Radius2XL).
+		Background(p.panel).Border(1, p.border).Radius(sunbeam.Radius3XL).
 		Padding(t.Space(4), t.Space(4.5)).Cursor(ui.CursorPointer).
 		Label(props.Title).TextColor(p.ink)
 	switch {
@@ -1586,7 +1587,7 @@ func fileDropZone(c *ui.Context, p uiPalette, props fileDropZoneProps) (clicked 
 					heading = props.ActiveTitle
 				}
 			}
-			ui.Icon(c, iconUpload).Size(28, 28).TextColor(iconColor)
+			ui.Icon(c, iconUpload).Size(32, 32).TextColor(iconColor)
 			ui.Text(c, heading).FontSize(bodySize(t)).FontWeight(600).
 				TextColor(p.ink).TextAlign(ui.Center)
 			if props.Hint != "" {
@@ -1594,9 +1595,9 @@ func fileDropZone(c *ui.Context, p uiPalette, props fileDropZoneProps) (clicked 
 					TextAlign(ui.Center).Pretty().MaxWidth(t.Space(140))
 			}
 			if props.ButtonLabel != "" {
-				ui.Row(c).Margin(t.Space(1), 0, 0, 0).Padding(0, 16).Height(34).Radius(17).
-					AlignItems(ui.Center).Gap(6).Background(p.fill).TextColor(p.ink).Children(func() {
-					ui.Icon(c, iconFolder).Size(14, 14)
+				ui.Row(c).Margin(t.Space(1), 0, 0, 0).Padding(0, t.Space(4)).Height(34).Radius(sunbeam.RadiusFull).
+					AlignItems(ui.Center).Gap(t.Space(1.5)).Background(p.fill).TextColor(p.ink).Children(func() {
+					ui.Icon(c, iconFolder).Size(16, 16)
 					ui.Text(c, props.ButtonLabel).FontSize(captionSize(t)).FontWeight(500).SingleLine()
 				})
 			}
@@ -1690,19 +1691,19 @@ func sideDrawer(c *ui.Context, open *bool, props sideDrawerProps, body func(), f
 		drawerPanel.Children(func() {
 			sunbeam.Layer(sunbeam.Raised, func() {
 				ui.Column(c).Fill().Children(func() {
-					ui.Column(c).FillWidth().Padding(16, 20, 12, 20).Children(func() {
+					ui.Column(c).FillWidth().Padding(t.Space(4), t.Space(5), t.Space(3), t.Space(5)).Children(func() {
 						detailInspectorHeader(c, p, props.Title, props.Subtitle, func() {
 							*open = false
 						})
 					})
 					rule(c)
 					ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
-						ui.Column(c).FillWidth().Padding(16, 20).Gap(t.Space(3)).Children(body)
+						ui.Column(c).FillWidth().Padding(t.Space(4), t.Space(5)).Gap(t.Space(3)).Children(body)
 					})
 					if footer != nil {
 						rule(c)
 						ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).
-							Gap(t.Space(2)).Padding(12, 20, 16, 20).Children(footer)
+							Gap(t.Space(2)).Padding(t.Space(3), t.Space(5), t.Space(4), t.Space(5)).Children(footer)
 					}
 				})
 			})

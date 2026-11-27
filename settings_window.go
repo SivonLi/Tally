@@ -259,19 +259,11 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 			status := a.sofficeStatus
 			statusTone := toneWarning
 			badgeLabel := locales.ImportCenterChecklistMissing()
-			statusText := locales.SettingsSofficeStatusMissing()
 			if status.Found {
 				statusTone = toneSuccess
 				badgeLabel = locales.ImportCenterChecklistReady()
-				sourceLabel := locales.SettingsSofficeSourceAuto()
-				switch status.Source {
-				case "configured", "custom":
-					sourceLabel = locales.SettingsSofficeSourceCustom()
-				case "env":
-					sourceLabel = locales.SettingsSofficeSourceEnv()
-				}
-				statusText = fmt.Sprintf(locales.SettingsSofficeStatusReady(), sourceLabel, status.Path)
 			}
+			statusText := a.sofficeStatusText()
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 				badge(c, p, badgeLabel, statusTone)
 				ui.Text(c, statusText).FontSize(captionSize(t)).TextColor(p.inkSecondary).
@@ -288,7 +280,7 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 						}
 						if plainButton(c, locales.SettingsSofficeTest()).Clicked() {
 							a.refreshSofficeStatus()
-							a.invalidateSettings()
+							a.notifySettings(a.sofficeStatusText())
 						}
 						if primaryButton(c, locales.Save()).Clicked() {
 							a.saveSofficePath()
@@ -306,6 +298,21 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 func (a *app) settingsDataDirText(c *ui.Context, p uiPalette) {
 	ui.Text(c, dashOr(a.dataDir)).FontSize(captionSize(p.theme)).TextColor(p.muted).
 		Selectable().SingleLine().TruncateMiddle().MinWidth(0).Tooltip(a.dataDir)
+}
+
+func (a *app) sofficeStatusText() string {
+	status := a.sofficeStatus
+	if !status.Found {
+		return locales.SettingsSofficeStatusMissing()
+	}
+	sourceLabel := locales.SettingsSofficeSourceAuto()
+	switch status.Source {
+	case "configured", "custom":
+		sourceLabel = locales.SettingsSofficeSourceCustom()
+	case "env":
+		sourceLabel = locales.SettingsSofficeSourceEnv()
+	}
+	return fmt.Sprintf(locales.SettingsSofficeStatusReady(), sourceLabel, status.Path)
 }
 
 func (a *app) settingsAppearanceSection(c *ui.Context, p uiPalette) {

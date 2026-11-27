@@ -430,14 +430,14 @@ func (a *app) navItem(c *ui.Context, p uiPalette, page pageID, icon *ui.SVG, lab
 		weight = 500
 	}
 	b.Children(func() {
-		ui.Icon(c, icon).Size(17, 17).TextColor(iconColor).Shrink(0)
+		ui.Icon(c, icon).Size(16, 16).TextColor(iconColor).Shrink(0)
 		ui.Text(c, label).FontSize(bodySize(p.theme)).FontWeight(weight).TextColor(color).
 			SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if alertCount > 0 {
-			ui.Row(c).Height(20).PaddingX(7).Radius(10).Gap(4).
+			ui.Row(c).Height(p.theme.Space(5)).PaddingX(p.theme.Space(1.5)).Radius(sunbeam.RadiusFull).Gap(p.theme.Space(1)).
 				AlignItems(ui.Center).Background(p.dangerSoft).Shrink(0).Children(func() {
-				ui.Box(c).Size(5, 5).Radius(3).Background(p.danger).Shrink(0)
-				ui.Text(c, formatInt(alertCount)).FontSize(12).FontWeight(600).
+				ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.danger).Shrink(0)
+				ui.Text(c, formatInt(alertCount)).FontSize(captionSize(p.theme)).FontWeight(600).
 					FontFeatures("tnum").TextColor(p.danger).SingleLine()
 			})
 		}

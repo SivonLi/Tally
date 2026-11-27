@@ -84,7 +84,7 @@ func (a *app) overviewGraduatedBanner(c *ui.Context, p uiPalette) {
 	row := linkRow(c, p, text, func() {
 		ui.Icon(c, iconCohort).Size(16, 16).TextColor(p.muted).Shrink(0)
 		ui.Text(c, text).FontSize(bodySize(t)).TextColor(p.inkSecondary).Grow(1).Shrink(1).MinWidth(0)
-		ui.Icon(c, iconArrowRight).Size(15, 15).TextColor(p.muted).Shrink(0)
+		ui.Icon(c, iconArrowRight).Size(16, 16).TextColor(p.muted).Shrink(0)
 	})
 	if row.Clicked() {
 		a.cohortArchiveFilter = 1
@@ -97,7 +97,7 @@ func (a *app) overviewCohortCard(c *ui.Context, p uiPalette, card store.CohortOv
 	t := p.theme
 	cohort := card.Cohort
 	title := a.cohortName(cohort.EnrollmentYear)
-	panel(c, p).FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
+	panel(c, p).FillWidth().Padding(t.Space(5)).Gap(t.Space(3)).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
 				ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).
@@ -397,7 +397,7 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 		sectionHeading(c, p, locales.OverviewRemindersTitle(), len(alerts))
 		if len(alerts) == 0 {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2.5)).Padding(t.Space(2), 0).Children(func() {
-				ui.Icon(c, iconCircleCheck).Size(18, 18).TextColor(p.success).Shrink(0)
+				ui.Icon(c, iconCircleCheck).Size(20, 20).TextColor(p.success).Shrink(0)
 				ui.Text(c, locales.OverviewRemindersClear()).FontSize(bodySize(t)).
 					TextColor(p.inkSecondary).Pretty().Grow(1).Shrink(1).MinWidth(0)
 			})
@@ -418,7 +418,7 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 					ui.Box(c).Size(8, 8).Radius(4).Background(dotColor).Shrink(0)
 					ui.Text(c, alert.Text).FontSize(bodySize(t)).TextColor(p.ink).
 						Grow(1).Shrink(1).MinWidth(0).Pretty()
-					ui.Icon(c, iconArrowRight).Size(15, 15).TextColor(p.muted).Shrink(0)
+					ui.Icon(c, iconArrowRight).Size(16, 16).TextColor(p.muted).Shrink(0)
 				})
 				if row.Clicked() && alert.Action != nil {
 					alert.Action()
@@ -434,8 +434,7 @@ func (a *app) stageReviewBanner(c *ui.Context, p uiPalette) {
 		return
 	}
 	t := p.theme
-	panel(c, p).FillWidth().Padding(t.Space(3)).Gap(t.Space(2)).
-		Background(p.warningSoft).Border(1, p.warning.Alpha(0.35)).Children(func() {
+	panel(c, p).FillWidth().Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Start).Gap(t.Space(3)).Children(func() {
 			ui.Row(c).Grow(1).Shrink(1).MinWidth(t.Space(60)).AlignItems(ui.Start).Gap(t.Space(2)).Children(func() {
 				ui.Icon(c, iconAlert).FontSize(t.Space(4)).TextColor(p.warning).Shrink(0)

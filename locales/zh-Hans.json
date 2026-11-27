@@ -961,6 +961,7 @@
   "settingsRemoteDirHint": "默认 Tally，将在该目录下管理数据包与原始文件",
   "settingsDeviceName": "本设备名称",
   "settingsDeviceNameHint": "用于标识当前电脑，例如「办公室电脑」或「家里电脑」",
+  "settingsDeviceNamePlaceholder": "办公室电脑",
   "settingsEncryptSync": "数据包强加密",
   "settingsEncryptSyncHint": "使用 AES-256-GCM 与 scrypt 派生密钥，保护成绩数据隐私",
   "settingsSyncPassword": "同步密码",

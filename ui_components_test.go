@@ -548,3 +548,46 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 		t.Fatalf("Save on guard modal = %v (open=%v pending=%v)", guardResult, guardOpen, tt.FramePending())
 	}
 }
+
+func TestSyncTransferTimeoutDynamic(t *testing.T) {
+	if got := syncTransferTimeout(-1); got != 60*time.Second {
+		t.Fatalf("syncTransferTimeout(-1) = %v, want 60s", got)
+	}
+	if got := syncTransferTimeout(0); got != 60*time.Second {
+		t.Fatalf("syncTransferTimeout(0) = %v, want 60s", got)
+	}
+	if got := syncTransferTimeout(12); got != 120*time.Second {
+		t.Fatalf("syncTransferTimeout(12) = %v, want 120s", got)
+	}
+	if got := syncTransferTimeout(500); got != 10*time.Minute {
+		t.Fatalf("syncTransferTimeout(500) = %v, want 10m", got)
+	}
+}
+
+func TestSettingsSofficeCheckShowsToast(t *testing.T) {
+	a := newTestApp(t)
+	a.settingsPageID = "data"
+	tt := ui.NewTester(a.settingsView, 760, 620)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	if err := tt.Click(locales.SettingsSofficeTest()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	want := a.sofficeStatusText()
+	if !tt.HasText(want) {
+		t.Fatalf("expected soffice check toast %q, got texts: %q", want, tt.Texts())
+	}
+}
+
+func TestSettingsDeviceNamePlaceholderLocalized(t *testing.T) {
+	t.Setenv("MYGO_LOCALE", "en")
+	if got := locales.SettingsDeviceNamePlaceholder(); got != "Office PC" {
+		t.Fatalf("en SettingsDeviceNamePlaceholder() = %q, want %q", got, "Office PC")
+	}
+	t.Setenv("MYGO_LOCALE", "zh-Hans")
+	if got := locales.SettingsDeviceNamePlaceholder(); got != "办公室电脑" {
+		t.Fatalf("zh-Hans SettingsDeviceNamePlaceholder() = %q, want %q", got, "办公室电脑")
+	}
+}
