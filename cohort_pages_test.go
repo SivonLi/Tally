@@ -203,6 +203,10 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
+	if err := tt.Click(locales.TeachersToggleInactive()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
 	if a.teacherProfile.Occupancy.Status != store.TeacherStatusInactive {
 		t.Fatalf("status after deactivate = %q", a.teacherProfile.Occupancy.Status)
 	}

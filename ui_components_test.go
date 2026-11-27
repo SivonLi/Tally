@@ -582,11 +582,11 @@ func TestSettingsSofficeCheckShowsToast(t *testing.T) {
 }
 
 func TestSettingsDeviceNamePlaceholderLocalized(t *testing.T) {
-	t.Setenv("MYGO_LOCALE", "en")
+	setFixedLocale(t, nil, "en")
 	if got := locales.SettingsDeviceNamePlaceholder(); got != "Office PC" {
 		t.Fatalf("en SettingsDeviceNamePlaceholder() = %q, want %q", got, "Office PC")
 	}
-	t.Setenv("MYGO_LOCALE", "zh-Hans")
+	setFixedLocale(t, nil, "zh-Hans")
 	if got := locales.SettingsDeviceNamePlaceholder(); got != "办公室电脑" {
 		t.Fatalf("zh-Hans SettingsDeviceNamePlaceholder() = %q, want %q", got, "办公室电脑")
 	}
