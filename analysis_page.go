@@ -32,10 +32,9 @@ func (a *app) analysisPage(c *ui.Context, p uiPalette) {
 					}
 
 					if a.analysisSelectedViewID > 0 {
-						if labelledButton(c, locales.AnalysisDeleteView(), iconTrash, false).Clicked() {
-							a.analysisDeleteViewID = a.analysisSelectedViewID
-							a.analysisDeleteViewName = a.analysisSavedViewName(a.analysisSelectedViewID)
-							a.analysisDeleteViewOpen = a.analysisDeleteViewName != ""
+						if plainButton(c, locales.AnalysisDeleteView()).Clicked() {
+							a.deleteSavedView(ctx, a.analysisSelectedViewID)
+							a.analysisSelectedViewID = 0
 						}
 					}
 
@@ -51,8 +50,8 @@ func (a *app) analysisPage(c *ui.Context, p uiPalette) {
 		pageHeading(c, p, locales.NavAnalysis(), locales.AnalysisPageSubtitle(), actions)
 
 		if cohort == nil {
-			emptyState(c, p, iconCohort, locales.WorkspaceEmpty(), locales.WorkspaceEmptyHint(), func() {
-				if labelledButton(c, locales.WorkspaceCreate(), iconPlus, true).Clicked() {
+			emptyState(c, p, iconCohort, locales.CohortEmptyActive(), locales.CohortEmptyActiveHint(), func() {
+				if labelledButton(c, locales.CohortCreate(), iconPlus, true).Clicked() {
 					a.openNewCohort()
 				}
 			})
@@ -116,13 +115,6 @@ func (a *app) analysisSavedViewName(id int64) string {
 }
 
 func (a *app) analysisDeleteViewDialog(c *ui.Context, p uiPalette) {
-	title := fmt.Sprintf(locales.AnalysisDeleteViewTitle(), a.analysisDeleteViewName)
-	confirm := fmt.Sprintf(locales.AnalysisDeleteViewConfirm(), a.analysisDeleteViewName)
-	if confirmDangerModal(c, p, "analysis-delete-view", &a.analysisDeleteViewOpen, title,
-		locales.AnalysisDeleteViewBody(), locales.AnalysisCancelBtn(), confirm) {
-		a.deleteSavedView(context.Background(), a.analysisDeleteViewID)
-		a.analysisDeleteViewID = 0
-	}
 }
 
 func (a *app) analysisSavedViewsSelector(c *ui.Context, p uiPalette) {
@@ -200,6 +192,29 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 	ctx := context.Background()
 
 	ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Padding(t.Space(2), 0).Children(func() {
+		if len(a.cohorts) > 0 {
+			cohortOptions := make([]string, 0, len(a.cohorts))
+			cohortByLabel := make(map[string]int64, len(a.cohorts))
+			currentCohort := ""
+			cur := a.selectedCohort()
+			for _, co := range a.cohorts {
+				lbl := a.cohortName(co.EnrollmentYear)
+				cohortOptions = append(cohortOptions, lbl)
+				cohortByLabel[lbl] = co.ID
+				if cur != nil && co.ID == cur.ID {
+					currentCohort = lbl
+				}
+			}
+			nextCohort := currentCohort
+			selectField(c, "analysis-filter-cohort", &nextCohort, cohortOptions, locales.AnalysisCohortLabel()).Width(t.Space(40))
+			if nextCohort != currentCohort {
+				if id, ok := cohortByLabel[nextCohort]; ok {
+					a.switchWorkspaceCohort(id)
+					a.reloadAnalysis(ctx)
+				}
+			}
+		}
+
 		switch a.analysisTabIndex {
 		case 0:
 			// 教师筛选
@@ -263,18 +278,22 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 			}
 
 		case 3:
-			// 学生追踪筛选（支持输入搜索）
-			studentNames := make([]string, 0, len(a.students))
+			// 学生追踪筛选（支持全量学生输入搜索）
+			students := a.analysisState().allStudents
+			if len(students) == 0 {
+				students = a.students
+			}
+			studentNames := make([]string, 0, len(students))
 			studentMap := map[string]int64{}
-			for _, s := range a.students {
-				lbl := fmt.Sprintf("%s (%s - %s)", s.Name, s.StudentNo, s.ClassName)
+			for _, s := range students {
+				lbl := fmt.Sprintf(locales.LabelQualifier(), s.Name, s.StudentNo+" "+s.ClassName)
 				studentNames = append(studentNames, lbl)
 				studentMap[lbl] = s.ID
 			}
 			currentLabel := ""
-			for _, s := range a.students {
+			for _, s := range students {
 				if s.ID == a.analysisStudentID {
-					currentLabel = fmt.Sprintf("%s (%s - %s)", s.Name, s.StudentNo, s.ClassName)
+					currentLabel = fmt.Sprintf(locales.LabelQualifier(), s.Name, s.StudentNo+" "+s.ClassName)
 					break
 				}
 			}
@@ -283,20 +302,14 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 				selectField(c, "analysis-filter-student", &empty, nil, locales.AnalysisFilterStudent()).Width(t.Space(56))
 			} else {
 				nextStudent := currentLabel
-				combo := ui.Combobox(c, &nextStudent, studentNames).
-					Label(locales.AnalysisFilterStudent()).Width(t.Space(72)).
-					MinHeight(t.Space(9)).FontSize(bodySize(t))
-				if combo.Changed() && nextStudent != currentLabel {
+				comboboxField(c, "analysis-filter-student", &nextStudent, studentNames, locales.AnalysisFilterStudent()).Width(t.Space(72))
+				if nextStudent != currentLabel {
 					if id, ok := studentMap[nextStudent]; ok {
 						a.analysisStudentID = id
 						a.reloadAnalysis(ctx)
 					}
 				}
 			}
-
-		case 4:
-			// 考核对比：提示选定考核
-			ui.Text(c, locales.AnalysisSelectExamHint()).FontSize(captionSize(t)).TextColor(p.muted)
 		}
 	})
 }
@@ -324,8 +337,8 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 	sectionRule(c, p, func() {
 		sectionHeading(c, p, res.TeacherName+" · "+a.subjectName(res.Subject, res.Subject), -1)
 		ui.Row(c).Wrap().Gap(t.Space(8)).Children(func() {
-			a.analysisMetric(c, p, locales.AnalysisLatestScore(), formatDecimal(res.LatestPersonalScore, 1))
-			a.analysisMetric(c, p, locales.AnalysisAvgScore(), formatDecimal(res.AveragePersonalScore, 1))
+			a.analysisMetric(c, p, locales.AnalysisLatestScore(), formatScore(res.LatestPersonalScore))
+			a.analysisMetric(c, p, locales.AnalysisAvgScore(), formatScore(res.AveragePersonalScore))
 			a.analysisMetric(c, p, locales.AnalysisExamsCount(), formatInt(len(res.Points)))
 		})
 	})
@@ -333,7 +346,7 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 	// 柱状图对比
 	if len(res.Points) > 0 {
 		sectionRule(c, p, func() {
-			ui.Text(c, locales.AnalysisTabTeacherTrend()).FontSize(sectionSize(t)).FontWeight(600)
+			sectionHeading(c, p, locales.AnalysisTabTeacherTrend(), -1)
 			labels := make([]string, 0, len(res.Points))
 			values := make([]float64, 0, len(res.Points))
 			for _, pt := range res.Points {
@@ -346,7 +359,7 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 
 	// 历次明细列表
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisHistoryDetails()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisHistoryDetails(), -1)
 		ui.Column(c).FillWidth().Gap(0).Dividers(1, p.border).Children(func() {
 			for _, pt := range res.Points {
 				pt := pt
@@ -356,7 +369,7 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(pt.ExamName)
 						ui.Text(c, pt.ExamDate).FontSize(captionSize(t)).TextColor(p.muted).
 							FontFeatures("tnum").Shrink(0)
-						ui.Text(c, fmt.Sprintf(locales.AnalysisScorePoints(), formatDecimal(pt.PersonalScore, 1))).
+						ui.Text(c, fmt.Sprintf(locales.AnalysisScorePoints(), formatScore(pt.PersonalScore))).
 							FontSize(bodySize(t)).FontWeight(600).FontFeatures("tnum").Shrink(0)
 					})
 					for _, r := range pt.Rows {
@@ -366,25 +379,25 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 								ui.Text(c, dashOr(groupTitle)).FontSize(bodySize(t)).FontWeight(500).
 									Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(groupTitle)
-								ui.Textf(c, "%s %s", locales.AnalysisRank(), formatInt(r.Rank)).
+								ui.Textf(c, "%s %s", locales.AnalysisRank(), formatRank(r.Rank)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-								ui.Textf(c, "%s %s", locales.AnalysisTier(), formatInt(r.TierIndex)).
+								ui.Textf(c, "%s %s", locales.AnalysisTier(), levelLabel(r.TierIndex)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-								ui.Text(c, formatDecimal(r.Total, 1)).FontSize(bodySize(t)).
+								ui.Text(c, formatScore(r.Total)).FontSize(bodySize(t)).
 									FontFeatures("tnum").FontWeight(600).Shrink(0)
 							})
 							ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-								ui.Textf(c, "%s: %s", locales.AnalysisClassAvg(), formatDecimal(r.ClassAverage, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisClassAvg(), formatScore(r.ClassAverage)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 								if r.BaselineRatio > 0 {
-									ui.Textf(c, "%s: %s", locales.AnalysisBaselineRatio(), formatDecimal(r.BaselineRatio, 4)).
+									ui.Textf(c, "%s %s", locales.AnalysisBaselineRatio(), formatBaselineRatio(r.BaselineRatio)).
 										FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 								}
-								ui.Textf(c, "%s: %s", locales.AnalysisImprovementScore(), formatDecimal(r.ImprovementScore, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisImprovementScore(), formatScore(r.ImprovementScore)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
-								ui.Textf(c, "%s: %s", locales.AnalysisPassScore(), formatDecimal(r.PassRateScore, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisPassScore(), formatScore(r.PassRateScore)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
-								ui.Textf(c, "%s: %s", locales.AnalysisCompletionScore(), formatDecimal(r.CompletionScore, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisCompletionScore(), formatScore(r.CompletionScore)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 							})
 						})
@@ -415,7 +428,7 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 	sectionRule(c, p, func() {
 		sectionHeading(c, p, res.ClassName, -1)
 		ui.Row(c).Wrap().Gap(t.Space(8)).Children(func() {
-			a.analysisMetric(c, p, locales.AnalysisCompletionScore(), formatDecimal(res.AverageCompletionScore, 1))
+			a.analysisMetric(c, p, locales.AnalysisCompletionScore(), formatScore(res.AverageCompletionScore))
 			a.analysisMetric(c, p, locales.AnalysisExamsCount(), formatInt(len(res.Points)))
 		})
 	})
@@ -423,7 +436,7 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 	// 柱状图对比（完成率）
 	if len(res.Points) > 0 {
 		sectionRule(c, p, func() {
-			ui.Text(c, locales.AnalysisCompletionScore()).FontSize(sectionSize(t)).FontWeight(600)
+			sectionHeading(c, p, locales.AnalysisCompletionScore(), -1)
 			labels := make([]string, 0, len(res.Points))
 			values := make([]float64, 0, len(res.Points))
 			for _, pt := range res.Points {
@@ -436,7 +449,7 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 
 	// 历次学科表现
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisHistoryDetails()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisHistoryDetails(), -1)
 		ui.Column(c).FillWidth().Gap(0).Dividers(1, p.border).Children(func() {
 			for _, pt := range res.Points {
 				pt := pt
@@ -446,7 +459,7 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(pt.ExamName)
 						ui.Text(c, pt.ExamDate).FontSize(captionSize(t)).TextColor(p.muted).
 							FontFeatures("tnum").Shrink(0)
-						ui.Text(c, locales.AnalysisCompletionScore()+": "+formatDecimal(pt.CompletionScore, 1)).
+						ui.Textf(c, "%s %s", locales.AnalysisCompletionScore(), formatScore(pt.CompletionScore)).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
 					})
 					for _, r := range pt.Rows {
@@ -459,21 +472,21 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 									Shrink(0).SingleLine().Tooltip(subjectText)
 								ui.Text(c, dashOr(teachers)).FontSize(captionSize(t)).TextColor(p.muted).
 									Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(teachers)
-								ui.Textf(c, "%s %s", locales.AnalysisRank(), formatInt(r.Rank)).
+								ui.Textf(c, "%s %s", locales.AnalysisRank(), formatRank(r.Rank)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-								ui.Text(c, formatDecimal(r.Total, 1)).FontSize(bodySize(t)).
+								ui.Text(c, formatScore(r.Total)).FontSize(bodySize(t)).
 									FontFeatures("tnum").FontWeight(600).Shrink(0)
 							})
 							ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-								ui.Textf(c, "%s: %s", locales.AnalysisClassAvg(), formatDecimal(r.ClassAverage, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisClassAvg(), formatScore(r.ClassAverage)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 								if r.BaselineRatio > 0 {
-									ui.Textf(c, "%s: %s", locales.AnalysisBaselineRatio(), formatDecimal(r.BaselineRatio, 4)).
+									ui.Textf(c, "%s %s", locales.AnalysisBaselineRatio(), formatBaselineRatio(r.BaselineRatio)).
 										FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 								}
-								ui.Textf(c, "%s: %s", locales.AnalysisImprovementScore(), formatDecimal(r.ImprovementScore, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisImprovementScore(), formatScore(r.ImprovementScore)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
-								ui.Textf(c, "%s: %s", locales.AnalysisPassScore(), formatDecimal(r.PassRateScore, 1)).
+								ui.Textf(c, "%s %s", locales.AnalysisPassScore(), formatScore(r.PassRateScore)).
 									FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 							})
 						})
@@ -501,15 +514,28 @@ func (a *app) analysisSubjectComparisonTab(c *ui.Context, p uiPalette) {
 		sectionHeading(c, p, res.ExamName+" · "+a.subjectName(res.Subject, res.Subject), -1)
 		ui.Row(c).Wrap().Gap(t.Space(8)).Children(func() {
 			a.analysisMetric(c, p, locales.AnalysisGroupCount(), formatInt(res.GroupCount))
-			a.analysisMetric(c, p, locales.AnalysisAverageScore(), formatDecimal(res.AverageScore, 1))
-			a.analysisMetric(c, p, locales.AnalysisAverageImprovement(), formatDecimal(res.AverageImprovement, 1))
-			a.analysisMetric(c, p, locales.AnalysisPassTotal(), formatDecimal(res.AveragePassRate, 1))
+			a.analysisMetric(c, p, locales.AnalysisAverageScore(), formatScore(res.AverageScore))
+			a.analysisMetric(c, p, locales.AnalysisAverageImprovement(), formatScore(res.AverageImprovement))
+			a.analysisMetric(c, p, locales.AnalysisAvgPassScore(), formatScore(res.AveragePassRate))
 		})
+		if len(res.TierIndexCounts) > 0 {
+			tierKeys := make([]int, 0, len(res.TierIndexCounts))
+			for idx := range res.TierIndexCounts {
+				tierKeys = append(tierKeys, idx)
+			}
+			sort.Ints(tierKeys)
+			ui.Row(c).Wrap().Gap(t.Space(2)).Children(func() {
+				for _, idx := range tierKeys {
+					count := res.TierIndexCounts[idx]
+					badge(c, p, fmt.Sprintf(locales.LabelQualifier(), levelLabel(idx), formatInt(count)), toneNeutral)
+				}
+			})
+		}
 	})
 
 	// 柱状图横向对比
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisByClass()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisByClass(), -1)
 		labels := make([]string, 0, len(res.Groups))
 		values := make([]float64, 0, len(res.Groups))
 		for _, g := range res.Groups {
@@ -521,34 +547,34 @@ func (a *app) analysisSubjectComparisonTab(c *ui.Context, p uiPalette) {
 
 	// 详细排名列表（两行结构：主行展示排名/班级/教师/总分，次行 Wrap 展示指标明细）
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisRankings()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisRankings(), -1)
 		ui.Column(c).FillWidth().Gap(0).Dividers(1, p.border).Children(func() {
 			for _, g := range res.Groups {
 				g := g
 				teachers := strings.Join(g.TeacherNames, locales.ListSeparator())
 				ui.Column(c).FillWidth().Padding(t.Space(2), t.Space(3)).Gap(t.Space(1)).Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Text(c, "#"+formatInt(g.Rank)).FontSize(bodySize(t)).FontWeight(600).
+						ui.Text(c, "#"+formatRank(g.Rank)).FontSize(bodySize(t)).FontWeight(600).
 							FontFeatures("tnum").MinWidth(t.Space(10)).Shrink(0)
 						ui.Text(c, dashOr(g.LeadClassName)).FontSize(bodySize(t)).FontWeight(500).
 							SingleLine().Shrink(0).Tooltip(g.LeadClassName)
 						ui.Text(c, dashOr(teachers)).FontSize(captionSize(t)).TextColor(p.muted).
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(teachers)
-						ui.Text(c, formatDecimal(g.Total, 1)).FontSize(bodySize(t)).
+						ui.Text(c, formatScore(g.Total)).FontSize(bodySize(t)).
 							FontFeatures("tnum").FontWeight(600).Shrink(0)
 						ui.Text(c, a.analysisDelta(g.Total, res.AverageScore)).FontSize(captionSize(t)).
 							TextColor(p.muted).FontFeatures("tnum").MinWidth(t.Space(12)).TextAlign(ui.End).Shrink(0)
 					})
 					ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Textf(c, "%s: %s", locales.AnalysisClassAvg(), formatDecimal(g.ClassAverage, 1)).
+						ui.Textf(c, "%s %s", locales.AnalysisClassAvg(), formatScore(g.ClassAverage)).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 						if g.BaselineRatio > 0 {
-							ui.Textf(c, "%s: %s", locales.AnalysisBaselineRatio(), formatDecimal(g.BaselineRatio, 4)).
+							ui.Textf(c, "%s %s", locales.AnalysisBaselineRatio(), formatBaselineRatio(g.BaselineRatio)).
 								FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 						}
-						ui.Textf(c, "%s: %s", locales.AnalysisPassScore(), formatDecimal(g.PassRateScore, 1)).
+						ui.Textf(c, "%s %s", locales.AnalysisPassScore(), formatScore(g.PassRateScore)).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
-						ui.Textf(c, "%s: %s", locales.AnalysisCompletionScore(), formatDecimal(g.CompletionScore, 1)).
+						ui.Textf(c, "%s %s", locales.AnalysisCompletionScore(), formatScore(g.CompletionScore)).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
 					})
 				})
@@ -576,24 +602,31 @@ func (a *app) analysisStudentTrackTab(c *ui.Context, p uiPalette) {
 
 	// 概览信息
 	sectionRule(c, p, func() {
-		trackLabel := res.Track
-		if trackLabel == "physics" {
-			trackLabel = locales.TrackPhysics()
-		} else if trackLabel == "history" {
-			trackLabel = locales.TrackHistory()
-		}
-		sectionHeading(c, p, res.StudentName+" ("+res.StudentNo+" · "+res.ClassName+" · "+trackLabel+")", -1)
+		trackLabel := a.trackName(res.Track, res.Track)
+		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+			title := res.StudentName
+			if res.StudentNo != "" {
+				title = fmt.Sprintf(locales.LabelQualifier(), res.StudentName, res.StudentNo)
+			}
+			ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).SingleLine().Shrink(1).MinWidth(0)
+			if res.ClassName != "" {
+				badge(c, p, res.ClassName, toneNeutral)
+			}
+			if trackLabel != "" {
+				badge(c, p, trackLabel, toneNeutral)
+			}
+		})
 		ui.Row(c).Wrap().Gap(t.Space(8)).Children(func() {
 			a.analysisMetric(c, p, locales.AnalysisExamsCount(), formatInt(len(res.Points)))
 			lastPt := res.Points[len(res.Points)-1]
-			a.analysisMetric(c, p, locales.AnalysisStudentScore(), formatDecimal(lastPt.TotalScore, 1))
-			a.analysisMetric(c, p, locales.AnalysisGradeRank(), formatInt(lastPt.GradeRank)+" / "+formatInt(lastPt.TotalStudents))
+			a.analysisMetric(c, p, locales.AnalysisStudentScore(), formatScore(lastPt.TotalScore))
+			a.analysisMetric(c, p, locales.AnalysisGradeRank(), formatRankOf(lastPt.GradeRank, lastPt.TotalStudents))
 		})
 	})
 
 	// 柱状图：总分变化
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisStudentScore()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisStudentScore(), -1)
 		labels := make([]string, 0, len(res.Points))
 		values := make([]float64, 0, len(res.Points))
 		overall := 0.0
@@ -610,7 +643,7 @@ func (a *app) analysisStudentTrackTab(c *ui.Context, p uiPalette) {
 
 	// 历次学科成绩列表
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisHistoryDetails()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisHistoryDetails(), -1)
 		ui.Column(c).FillWidth().Gap(0).Dividers(1, p.border).Children(func() {
 			for _, pt := range res.Points {
 				pt := pt
@@ -620,9 +653,9 @@ func (a *app) analysisStudentTrackTab(c *ui.Context, p uiPalette) {
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(pt.ExamName)
 						ui.Text(c, pt.ExamDate).FontSize(captionSize(t)).TextColor(p.muted).
 							FontFeatures("tnum").Shrink(0)
-						ui.Textf(c, "%s: %s", locales.AnalysisStudentScore(), formatDecimal(pt.TotalScore, 1)).
+						ui.Textf(c, "%s %s", locales.AnalysisStudentScore(), formatScore(pt.TotalScore)).
 							FontSize(bodySize(t)).FontFeatures("tnum").FontWeight(600).Shrink(0)
-						ui.Textf(c, "%s: %s / %s", locales.AnalysisGradeRank(), formatInt(pt.GradeRank), formatInt(pt.TotalStudents)).
+						ui.Textf(c, "%s %s", locales.AnalysisGradeRank(), formatRankOf(pt.GradeRank, pt.TotalStudents)).
 							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
 					})
 					// 逐科小胶囊
@@ -635,7 +668,7 @@ func (a *app) analysisStudentTrackTab(c *ui.Context, p uiPalette) {
 						for _, k := range subjKeys {
 							sc := pt.Scores[k]
 							ui.Box(c).Padding(t.Space(0.5), t.Space(2)).Radius(t.Space(1)).Background(p.fill).Children(func() {
-								ui.Textf(c, "%s: %s", a.subjectName(k, k), formatDecimal(sc, 1)).FontSize(captionSize(t)).FontFeatures("tnum")
+								ui.Textf(c, "%s %s", a.subjectName(k, k), formatScore(sc)).FontSize(captionSize(t)).FontFeatures("tnum")
 							})
 						}
 					})
@@ -655,7 +688,7 @@ func (a *app) analysisAssessmentComparisonTab(c *ui.Context, p uiPalette) {
 
 	// 顶部多选框供用户勾选要对比的考核批次
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisSelectExamHint()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisSelectExamHint(), -1)
 		ui.Row(c).Wrap().Gap(t.Space(4)).Children(func() {
 			for _, item := range a.assessments {
 				item := item
@@ -685,26 +718,23 @@ func (a *app) analysisAssessmentComparisonTab(c *ui.Context, p uiPalette) {
 
 	// 并排卡片对比（支持多场考试自动换行，避免窄屏挤压溢出）
 	sectionRule(c, p, func() {
-		ui.Text(c, locales.AnalysisTabAssessmentComparison()).FontSize(sectionSize(t)).FontWeight(600)
+		sectionHeading(c, p, locales.AnalysisTabAssessmentComparison(), -1)
 		ui.Row(c).FillWidth().Wrap().Gap(t.Space(4)).Children(func() {
 			for _, item := range res.Items {
 				item := item
-				ui.Box(c).Grow(1).Shrink(1).MinWidth(t.Space(56)).Padding(t.Space(4)).
-					Radius(t.Space(2)).Border(1, p.border).Background(p.panel).Children(func() {
-					ui.Column(c).FillWidth().MinWidth(0).Gap(t.Space(2)).Children(func() {
-						ui.Text(c, item.ExamName).FontSize(sectionSize(t)).FontWeight(600).
-							SingleLine().MinWidth(0).Shrink(1).Tooltip(item.ExamName)
-						meta := item.ExamDate + " · " + item.AcademicYear + " " + item.Semester
-						ui.Text(c, meta).FontSize(captionSize(t)).TextColor(p.muted).
-							SingleLine().MinWidth(0).Shrink(1).Tooltip(meta)
-						rule(c)
-						a.analysisMetric(c, p, locales.AnalysisTotalStudents(), formatInt(item.ParticipantCount))
-						a.analysisMetric(c, p, locales.AnalysisGroupCount(), formatInt(item.GroupCount))
-						a.analysisMetric(c, p, locales.AnalysisAverageScore(), formatDecimal(item.AverageScore, 1))
-						a.analysisMetric(c, p, locales.AnalysisAverageClass(), formatDecimal(item.AverageClass, 1))
-						a.analysisMetric(c, p, locales.AnalysisAverageImprovement(), formatDecimal(item.AverageImprovement, 1))
-						a.analysisMetric(c, p, locales.AnalysisPassTotal(), formatInt(item.PassTotal))
-					})
+				panel(c, p).Grow(1).Shrink(1).MinWidth(t.Space(56)).Padding(t.Space(4)).Gap(t.Space(2)).Children(func() {
+					ui.Text(c, item.ExamName).FontSize(sectionSize(t)).FontWeight(500).
+						SingleLine().MinWidth(0).Shrink(1).Tooltip(item.ExamName)
+					meta := item.ExamDate + " · " + item.AcademicYear + " " + a.semesterLabel(item.Semester)
+					ui.Text(c, meta).FontSize(captionSize(t)).TextColor(p.muted).
+						SingleLine().MinWidth(0).Shrink(1).Tooltip(meta)
+					rule(c)
+					a.analysisMetric(c, p, locales.AnalysisTotalStudents(), formatInt(item.ParticipantCount))
+					a.analysisMetric(c, p, locales.AnalysisGroupCount(), formatInt(item.GroupCount))
+					a.analysisMetric(c, p, locales.AnalysisAverageScore(), formatScore(item.AverageScore))
+					a.analysisMetric(c, p, locales.AnalysisAverageClass(), formatScore(item.AverageClass))
+					a.analysisMetric(c, p, locales.AnalysisAverageImprovement(), formatScore(item.AverageImprovement))
+					a.analysisMetric(c, p, locales.AnalysisPassTotal(), formatInt(item.PassTotal))
 				})
 			}
 		})
@@ -722,8 +752,18 @@ func (a *app) uniqueTeacherNames() []string {
 			set[t.Name] = true
 		}
 	}
+	sep := locales.ListSeparator()
 	for _, row := range a.assessmentRows {
-		for _, name := range strings.Split(decodeNames(row.TeacherNames), "、") {
+		decoded := decodeNames(row.TeacherNames)
+		parts := strings.Split(decoded, sep)
+		if sep != "、" {
+			var expanded []string
+			for _, part := range parts {
+				expanded = append(expanded, strings.Split(part, "、")...)
+			}
+			parts = expanded
+		}
+		for _, name := range parts {
 			name = strings.TrimSpace(name)
 			if name != "" {
 				set[name] = true
@@ -820,7 +860,7 @@ func (a *app) analysisBars(c *ui.Context, p uiPalette, labels []string, values [
 					ui.Box(c).WidthPercent(width).MaxWidthPercent(100).FillHeight().
 						Radius(t.Space(1)).Background(p.ink)
 				})
-				ui.Text(c, formatDecimal(value, 1)).FontSize(captionSize(t)).
+				ui.Text(c, formatScore(value)).FontSize(captionSize(t)).
 					FontFeatures("tnum").Width(t.Space(18)).Shrink(0).TextAlign(ui.End)
 			})
 		}
@@ -830,10 +870,10 @@ func (a *app) analysisBars(c *ui.Context, p uiPalette, labels []string, values [
 func (a *app) analysisDelta(value, mean float64) string {
 	delta := value - mean
 	if delta > 0.05 {
-		return "+" + formatDecimal(delta, 1)
+		return "+" + formatScore(delta)
 	}
 	if delta < -0.05 {
-		return formatDecimal(delta, 1)
+		return formatScore(delta)
 	}
-	return formatDecimal(0, 1)
+	return formatScore(0)
 }
