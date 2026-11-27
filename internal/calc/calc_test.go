@@ -408,3 +408,68 @@ func TestBoundaryOverridesAndStaleError(t *testing.T) {
 		t.Fatalf("unexpected stale issues: %+v", staleErr.Issues)
 	}
 }
+
+func TestRankBoundariesUsesFormula(t *testing.T) {
+	config := assessment.BoundaryConfig{
+		Mode:   "ratio",
+		First:  "floor(n / 4)",
+		Second: "round(3 * n / 4)",
+	}
+	first, second, err := rankBoundaries(config, "chinese", 12)
+	if err != nil {
+		t.Fatalf("rankBoundaries: %v", err)
+	}
+	if first != 3 || second != 9 {
+		t.Fatalf("expected (3, 9), got (%d, %d)", first, second)
+	}
+}
+
+func TestCrossSubjectGroupRankingAndOverride(t *testing.T) {
+	input := baseInput()
+	input.Plan.Ranking.GroupBy = []string{"grade"}
+	input.TeachingGroups = append(input.TeachingGroups,
+		TeachingGroup{ID: "T4", Name: "一班数学", Subject: "math", AdminClassID: "C1"},
+	)
+	input.StatGroups = append(input.StatGroups,
+		StatGroup{ID: "SG4", Name: "一班数学", Subject: "math", LeadClassID: "C1", MemberTeachingGroupIDs: []string{"T4"}, Target: 10, BaselineAverage: 90},
+	)
+	input.Students[0].Scores["math"] = 95
+	input.Students[0].TeachingGroups["math"] = "T4"
+	input.Students[1].Scores["math"] = 95
+	input.Students[1].TeachingGroups["math"] = "T4"
+	input.References["math"] = SubjectReference{GradeAverage: 90, GradeBaselineAverage: 90, Cutoff: 60}
+
+	// 按分组键 "grade" 覆盖，不应误用 "chinese" 覆盖
+	result, err := Calculate(input, Options{
+		BoundaryOverrides: map[string]BoundaryOverride{
+			"chinese": {GroupCount: 3, First: 1, Second: 2, Reason: "仅语文"},
+			"grade":   {GroupCount: 4, First: 2, Second: 3, Reason: "全年级分组"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Calculate cross-subject: %v", err)
+	}
+	if len(result.Boundaries) != 1 || result.Boundaries[0].Subject != "grade" ||
+		result.Boundaries[0].GroupCount != 4 || result.Boundaries[0].First != 2 || result.Boundaries[0].Second != 3 ||
+		result.Boundaries[0].Source != "override" {
+		t.Fatalf("unexpected cross-subject boundaries: %+v", result.Boundaries)
+	}
+}
+
+func TestZeroScoreSkippedInCalculateRow(t *testing.T) {
+	input := baseInput()
+	// 给 SG1 增加一个语文 0 分学生，应按未参考跳过，不拉低均分和人数
+	input.Students = append(input.Students, Student{
+		ID: "S7", Name: "庚", AdminClassID: "C1", Registered: true,
+		Scores:         map[string]float64{"chinese": 0},
+		TeachingGroups: map[string]string{"chinese": "T1"},
+	})
+	result, err := Calculate(input, Options{})
+	if err != nil {
+		t.Fatalf("Calculate: %v", err)
+	}
+	sg1 := rowByStatGroup(t, result, "SG1")
+	if sg1.ClassCount != 2 || sg1.ClassAverage != 100 {
+		t.Fatalf("expected 0 score skipped (count=2, avg=100), got count=%d avg=%v", sg1.ClassCount, sg1.ClassAverage)
+	}
+}

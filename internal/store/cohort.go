@@ -504,11 +504,26 @@ func (s *Store) GraduateCohort(ctx context.Context, cohortID int64) (GraduateRes
 		return GraduateResult{}, err
 	}
 
-	gradClasses, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
-	gradGroups, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
-	gradStudents, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE cohort_id = ? AND status IN ('active','suspended','borrowed')`, cohortID)
-	endedAssign, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments WHERE cohort_id = ? AND status = 'active'`, cohortID)
-	endedHeads, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM class_head_teachers WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	gradClasses, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	gradGroups, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	gradStudents, err := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE cohort_id = ? AND status IN ('active','suspended','borrowed')`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	endedAssign, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	endedHeads, err := s.countQuery(ctx, `SELECT COUNT(*) FROM class_head_teachers WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
 
 	nowTime := s.now()
 	now := nowTime.Format(time.RFC3339Nano)

@@ -210,6 +210,9 @@ func TestAnalysisQueries(t *testing.T) {
 	if subjComp.Groups[0].Total != 96.0 {
 		t.Fatalf("unexpected total score: %f", subjComp.Groups[0].Total)
 	}
+	if subjComp.Groups[0].TierIndex != 1 || subjComp.Groups[0].Tier != "二档" {
+		t.Fatalf("expected TierIndex=1 -> 二档, got TierIndex=%d Tier=%q", subjComp.Groups[0].TierIndex, subjComp.Groups[0].Tier)
+	}
 	if len(subjComp.Groups[0].TeacherNames) != 1 || subjComp.Groups[0].TeacherNames[0] != "李老师" {
 		t.Fatalf("expected clean decoded TeacherNames in subject comparison, got %+v", subjComp.Groups[0].TeacherNames)
 	}

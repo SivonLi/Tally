@@ -647,14 +647,53 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 	if err != nil {
 		return 0, err
 	}
-	// 构建教师 ID -> 姓名快照映射。
-	tRows, err := s.db.Query(ctx, `SELECT id, name FROM teachers`)
-	if err != nil {
-		return 0, err
+	// 仅查询本次涉及的教师 ID（或姓名回退）-> 姓名快照映射。
+	teacherIDSet := map[int64]bool{}
+	teacherNameFallbackSet := map[string]bool{}
+	for _, row := range result.Rows {
+		hasID := false
+		for _, tidStr := range row.TeacherIDs {
+			if tid, pErr := strconv.ParseInt(tidStr, 10, 64); pErr == nil && tid > 0 {
+				teacherIDSet[tid] = true
+				hasID = true
+			}
+		}
+		if !hasID {
+			for _, name := range row.TeacherNames {
+				if name = strings.TrimSpace(name); name != "" {
+					teacherNameFallbackSet[name] = true
+				}
+			}
+		}
 	}
-	teacherNameMap := make(map[int64]string, len(tRows.Values))
-	for _, r := range tRows.Values {
-		teacherNameMap[intValue(r[0])] = stringValue(r[1])
+	for _, ps := range result.Personal {
+		if tid, pErr := strconv.ParseInt(ps.TeacherID, 10, 64); pErr == nil && tid > 0 {
+			teacherIDSet[tid] = true
+		}
+	}
+	teacherNameMap := make(map[int64]string, len(teacherIDSet))
+	if len(teacherIDSet) > 0 || len(teacherNameFallbackSet) > 0 {
+		var conds []string
+		var tArgs []any
+		if len(teacherIDSet) > 0 {
+			conds = append(conds, "id IN ("+placeholders(len(teacherIDSet))+")")
+			for tid := range teacherIDSet {
+				tArgs = append(tArgs, tid)
+			}
+		}
+		if len(teacherNameFallbackSet) > 0 {
+			conds = append(conds, "name IN ("+placeholders(len(teacherNameFallbackSet))+")")
+			for name := range teacherNameFallbackSet {
+				tArgs = append(tArgs, name)
+			}
+		}
+		tRows, err := s.db.Query(ctx, `SELECT id, name FROM teachers WHERE `+strings.Join(conds, " OR "), tArgs...)
+		if err != nil {
+			return 0, err
+		}
+		for _, r := range tRows.Values {
+			teacherNameMap[intValue(r[0])] = stringValue(r[1])
+		}
 	}
 
 	summaryText := ""
@@ -732,8 +771,9 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO result_row_teachers(result_row_id, teacher_id, teacher_name_snapshot)
-					VALUES ((SELECT MAX(id) FROM result_rows), ?, ?) ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
-				Args: []any{tid, tName},
+					VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND stat_group_id = ? AND subject = ?), ?, ?)
+					ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
+				Args: []any{assessmentID, groupID, row.Subject, tid, tName},
 			})
 		}
 		if len(seenTIDs) == 0 && len(row.TeacherNames) > 0 {
@@ -743,8 +783,9 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 						seenTIDs[tid] = true
 						statements = append(statements, sqlite.Statement{
 							SQL: `INSERT INTO result_row_teachers(result_row_id, teacher_id, teacher_name_snapshot)
-								VALUES ((SELECT MAX(id) FROM result_rows), ?, ?) ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
-							Args: []any{tid, tName},
+								VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND stat_group_id = ? AND subject = ?), ?, ?)
+								ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
+							Args: []any{assessmentID, groupID, row.Subject, tid, tName},
 						})
 						break
 					}
@@ -1040,18 +1081,24 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 	}
 	ecID := intValue(rows.Values[0][1])
 
-	cutRows, _ := s.db.Query(ctx, `SELECT track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject' AND "key" = ?`,
+	cutRows, err := s.db.Query(ctx, `SELECT track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject' AND "key" = ?`,
 		ecID, subject)
+	if err != nil {
+		return nil, err
+	}
 	cutoffs := map[string]float64{}
 	for _, cr := range cutRows.Values {
 		cutoffs[stringValue(cr[0])] = floatValue(cr[1])
 	}
 
-	scRows, _ := s.db.Query(ctx, `SELECT st.student_no, st.id, ep.class_name_snapshot, ep.track_snapshot, es.score, es.flag
+	scRows, err := s.db.Query(ctx, `SELECT st.student_no, st.id, ep.class_name_snapshot, ep.track_snapshot, es.score, es.flag
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		LEFT JOIN exam_scores es ON es.exam_participant_id = ep.id AND es.subject = ?
 		WHERE ep.exam_cohort_id = ?`, subject, ecID)
+	if err != nil {
+		return nil, err
+	}
 	type stuSnap struct {
 		id        int64
 		className string
@@ -1216,31 +1263,11 @@ func (s *Store) ListExamStatGroups(ctx context.Context, assessmentID int64) ([]E
 		return nil, err
 	}
 	out := make([]ExamStatGroupRow, 0, len(rows.Values))
+	sgIDs := make([]int64, 0, len(rows.Values))
 	for _, r := range rows.Values {
 		sgID := intValue(r[0])
+		sgIDs = append(sgIDs, sgID)
 		target, _ := nullableFloat(r[6])
-		mRows, err := s.db.Query(ctx, `SELECT m.teaching_group_id, tg.subject, tg.name, tg.kind,
-			CASE WHEN tg.kind = 'walking' THEN (SELECT COUNT(*) FROM teaching_group_students tgs WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL)
-			ELSE (SELECT COUNT(*) FROM students st WHERE st.current_class_id = tg.admin_class_id) END,
-			CASE WHEN tg.kind = 'walking' THEN COALESCE((SELECT GROUP_CONCAT(DISTINCT c.name) FROM teaching_group_students tgs JOIN students st ON st.id = tgs.student_id JOIN classes c ON c.id = st.current_class_id WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL), '')
-			ELSE COALESCE((SELECT c.name FROM classes c WHERE c.id = tg.admin_class_id), '') END
-			FROM assessment_stat_group_members m
-			JOIN teaching_groups tg ON tg.id = m.teaching_group_id
-			WHERE m.stat_group_id = ? ORDER BY tg.name`, sgID)
-		if err != nil {
-			return nil, err
-		}
-		members := make([]ExamStatGroupMember, 0, len(mRows.Values))
-		for _, mr := range mRows.Values {
-			members = append(members, ExamStatGroupMember{
-				TeachingGroupID: intValue(mr[0]),
-				Subject:         stringValue(mr[1]),
-				Name:            stringValue(mr[2]),
-				Kind:            stringValue(mr[3]),
-				StudentCount:    int(intValue(mr[4])),
-				ClassNames:      stringValue(mr[5]),
-			})
-		}
 		out = append(out, ExamStatGroupRow{
 			ID:              sgID,
 			AssessmentID:    intValue(r[1]),
@@ -1253,8 +1280,42 @@ func (s *Store) ListExamStatGroups(ctx context.Context, assessmentID int64) ([]E
 			BaselineRatio:   floatValue(r[8]),
 			BaselineSource:  stringValue(r[9]),
 			Explicit:        intValue(r[10]) != 0,
-			Members:         members,
+			Members:         []ExamStatGroupMember{},
 		})
+	}
+	if len(sgIDs) > 0 {
+		args := make([]any, 0, len(sgIDs))
+		for _, id := range sgIDs {
+			args = append(args, id)
+		}
+		mRows, err := s.db.Query(ctx, `SELECT m.stat_group_id, m.teaching_group_id, tg.subject, tg.name, tg.kind,
+			CASE WHEN tg.kind = 'walking' THEN (SELECT COUNT(*) FROM teaching_group_students tgs WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL)
+			ELSE (SELECT COUNT(*) FROM students st WHERE st.current_class_id = tg.admin_class_id) END,
+			CASE WHEN tg.kind = 'walking' THEN COALESCE((SELECT GROUP_CONCAT(DISTINCT c.name) FROM teaching_group_students tgs JOIN students st ON st.id = tgs.student_id JOIN classes c ON c.id = st.current_class_id WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL), '')
+			ELSE COALESCE((SELECT c.name FROM classes c WHERE c.id = tg.admin_class_id), '') END
+			FROM assessment_stat_group_members m
+			JOIN teaching_groups tg ON tg.id = m.teaching_group_id
+			WHERE m.stat_group_id IN (`+placeholders(len(sgIDs))+`) ORDER BY tg.name`, args...)
+		if err != nil {
+			return nil, err
+		}
+		membersBySG := make(map[int64][]ExamStatGroupMember, len(sgIDs))
+		for _, mr := range mRows.Values {
+			sgID := intValue(mr[0])
+			membersBySG[sgID] = append(membersBySG[sgID], ExamStatGroupMember{
+				TeachingGroupID: intValue(mr[1]),
+				Subject:         stringValue(mr[2]),
+				Name:            stringValue(mr[3]),
+				Kind:            stringValue(mr[4]),
+				StudentCount:    int(intValue(mr[5])),
+				ClassNames:      stringValue(mr[6]),
+			})
+		}
+		for i := range out {
+			if m, ok := membersBySG[out[i].ID]; ok {
+				out[i].Members = m
+			}
+		}
 	}
 	return out, nil
 }
@@ -1378,7 +1439,11 @@ func (s *Store) assessmentTierKeys(ctx context.Context, assessmentID int64) ([]s
 		}
 	}
 	if len(keys) == 0 {
-		keys = []string{"qingbei", "c9", "project985", "project211", "special_control", "undergraduate"}
+		for _, tier := range assessment.DefaultConfig().Tiers {
+			if tier.Key != "" {
+				keys = append(keys, tier.Key)
+			}
+		}
 	}
 	return keys, nil
 }

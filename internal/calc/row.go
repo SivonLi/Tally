@@ -31,7 +31,7 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 			continue
 		}
 		score, ok := student.Scores[group.Subject]
-		if !ok {
+		if !ok || score <= 0 {
 			continue
 		}
 		count++

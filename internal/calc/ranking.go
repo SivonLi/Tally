@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
+	"strings"
+	"unicode"
 
 	"tally/internal/assessment"
+	"tally/internal/formula"
 )
 
 func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[string]BoundaryOverride) ([]EffectiveBoundary, error) {
@@ -26,12 +30,11 @@ func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[st
 
 	for _, key := range groupKeys {
 		indexes := groups[key]
-		subject := rows[indexes[0]].Subject
 		n := len(indexes)
-		if override, ok := overrides[subject]; ok {
+		if override, ok := overrides[key]; ok {
 			if n != override.GroupCount || override.First < 1 || override.Second < override.First || override.Second > n {
 				staleIssues = append(staleIssues, BoundaryStaleIssue{
-					Subject:          subject,
+					Subject:          key,
 					SavedGroupCount:  override.GroupCount,
 					ActualGroupCount: n,
 					First:            override.First,
@@ -41,7 +44,7 @@ func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[st
 			}
 			groupBounds[key] = [2]int{override.First, override.Second}
 			effective = append(effective, EffectiveBoundary{
-				Subject:    subject,
+				Subject:    key,
 				GroupCount: n,
 				First:      override.First,
 				Second:     override.Second,
@@ -50,13 +53,13 @@ func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[st
 			})
 			continue
 		}
-		first, second, err := DefaultRankBoundaries(ranking.Boundary, subject, n)
+		first, second, err := DefaultRankBoundaries(ranking.Boundary, key, n)
 		if err != nil {
 			return nil, err
 		}
 		groupBounds[key] = [2]int{first, second}
 		effective = append(effective, EffectiveBoundary{
-			Subject:    subject,
+			Subject:    key,
 			GroupCount: n,
 			First:      first,
 			Second:     second,
@@ -149,11 +152,27 @@ func rankBoundaries(boundary assessment.BoundaryConfig, subject string, n int) (
 			first = n
 			second = n
 		} else {
-			first = n / 3
+			if strings.TrimSpace(boundary.First) != "" {
+				var err error
+				first, err = evalBoundaryFormula(boundary.First, n)
+				if err != nil {
+					return 0, 0, err
+				}
+			} else {
+				first = n / 3
+			}
 			if first < 1 {
 				first = 1
 			}
-			second = int(math.Round(float64(2*n) / 3.0))
+			if strings.TrimSpace(boundary.Second) != "" {
+				var err error
+				second, err = evalBoundaryFormula(boundary.Second, n)
+				if err != nil {
+					return 0, 0, err
+				}
+			} else {
+				second = int(math.Round(float64(2*n) / 3.0))
+			}
 			if second < first {
 				second = first
 			}
@@ -183,6 +202,44 @@ func rankBoundaries(boundary assessment.BoundaryConfig, subject string, n int) (
 		first = n
 	}
 	return first, second, nil
+}
+
+func evalBoundaryFormula(source string, n int) (int, error) {
+	resolved := replaceBoundaryN(source, strconv.Itoa(n))
+	expr, err := formula.Compile(resolved, formula.Options{})
+	if err != nil {
+		return 0, fmt.Errorf("分档边界公式 %q 编译失败: %w", source, err)
+	}
+	value, err := expr.Eval(formula.Env{"n": formula.Number(float64(n))})
+	if err != nil {
+		return 0, fmt.Errorf("分档边界公式 %q 求值失败: %w", source, err)
+	}
+	number, ok := value.Number()
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
+		return 0, fmt.Errorf("分档边界公式 %q 返回值不是有限数值", source)
+	}
+	return int(math.Round(number)), nil
+}
+
+func replaceBoundaryN(source, replacement string) string {
+	runes := []rune(source)
+	var b strings.Builder
+	b.Grow(len(source))
+	isIdent := func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+	}
+	for i := 0; i < len(runes); i++ {
+		if runes[i] == 'n' {
+			prevIdent := i > 0 && isIdent(runes[i-1])
+			nextIdent := i+1 < len(runes) && isIdent(runes[i+1])
+			if !prevIdent && !nextIdent {
+				b.WriteString(replacement)
+				continue
+			}
+		}
+		b.WriteRune(runes[i])
+	}
+	return b.String()
 }
 
 func assignRanks(rows []Row, indexes []int, mode string) {

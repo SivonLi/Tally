@@ -1012,3 +1012,106 @@ func TestAddStudentEventAndUpdateTeacher(t *testing.T) {
 		t.Fatalf("updated teacher mismatch: %+v", updated)
 	}
 }
+
+func TestGetStudentProfilePreviousChainExams(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t)
+
+	// 创建两届：2024 届（往届）与 2025 届（本届）
+	c1, err := s.CreateCohort(ctx, 2024, 2024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st1, err := s.GetCohortStage(ctx, c1.ID, 2024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyStageImport(ctx, c1.ID, st1.ID, store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Classes:  []string{"1班"},
+			Students: []store.ImportStudent{{StudentNo: "OLD01", Name: "复读生", ClassName: "1班", Track: "physics", Status: "active"}},
+		},
+		Report: store.ImportReport{FileHash: "chain-s1", Path: "s1.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	c2, err := s.CreateCohort(ctx, 2025, 2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st2, err := s.GetCohortStage(ctx, c2.ID, 2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyStageImport(ctx, c2.ID, st2.ID, store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Classes:  []string{"1班"},
+			Students: []store.ImportStudent{{StudentNo: "NEW01", Name: "复读生", ClassName: "1班", Track: "physics", Status: "active"}},
+		},
+		Report: store.ImportReport{FileHash: "chain-s2", Path: "s2.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	oldList, _, err := s.ListStudents(ctx, store.StudentFilter{CohortID: c1.ID})
+	if err != nil || len(oldList) != 1 {
+		t.Fatalf("ListStudents c1: %+v err=%v", oldList, err)
+	}
+	newList, _, err := s.ListStudents(ctx, store.StudentFilter{CohortID: c2.ID})
+	if err != nil || len(newList) != 1 {
+		t.Fatalf("ListStudents c2: %+v err=%v", newList, err)
+	}
+	if err := s.SetStudentPreviousLink(ctx, newList[0].ID, oldList[0].ID); err != nil {
+		t.Fatalf("SetStudentPreviousLink: %v", err)
+	}
+
+	// 往届考试与本届考试
+	ex1, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2024, Term: store.ExamTermFirst, ExamType: store.ExamMidterm,
+		Name: "2024期中", ExamDate: "2024-11-10", CohortIDs: []int64{c1.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: ex1.ID, CohortID: c1.ID, Kind: store.ExamImportRoster,
+		Report: store.ImportReport{FileHash: "chain-r1", Path: "r1.xlsx", RowCount: 1},
+		Data:   store.ImportData{Roster: []store.ImportRoster{{StudentNo: "OLD01", Name: "复读生", ClassName: "1班", Track: "physics", TotalScore: fp64(500)}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	ex2, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025, Term: store.ExamTermFirst, ExamType: store.ExamMidterm,
+		Name: "2025期中", ExamDate: "2025-11-10", CohortIDs: []int64{c2.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: ex2.ID, CohortID: c2.ID, Kind: store.ExamImportRoster,
+		Report: store.ImportReport{FileHash: "chain-r2", Path: "r2.xlsx", RowCount: 1},
+		Data:   store.ImportData{Roster: []store.ImportRoster{{StudentNo: "NEW01", Name: "复读生", ClassName: "1班", Track: "physics", TotalScore: fp64(560)}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	prof, err := s.GetStudentProfile(ctx, newList[0].ID)
+	if err != nil {
+		t.Fatalf("GetStudentProfile: %v", err)
+	}
+	if prof.PreviousStudent == nil || prof.PreviousStudent.ID != oldList[0].ID {
+		t.Fatalf("expected PreviousStudent=%d, got %+v", oldList[0].ID, prof.PreviousStudent)
+	}
+	if len(prof.Exams) != 2 {
+		t.Fatalf("expected 2 merged exams across chain, got %d (%+v)", len(prof.Exams), prof.Exams)
+	}
+	if prof.Exams[0].ExamName != "2024期中" || prof.Exams[1].ExamName != "2025期中" {
+		t.Fatalf("expected chronological order [2024期中, 2025期中], got [%s, %s]", prof.Exams[0].ExamName, prof.Exams[1].ExamName)
+	}
+}
+
+func fp64(v float64) *float64 { return &v }

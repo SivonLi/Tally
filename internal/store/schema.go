@@ -384,6 +384,8 @@ func schemaV1Statements() []sqlite.Statement {
 			is_official INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL
 		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_runs_assessment_official
+			ON result_runs(assessment_id, is_official)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS result_rows (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,
@@ -415,6 +417,10 @@ func schemaV1Statements() []sqlite.Statement {
 			participants_json TEXT NOT NULL DEFAULT '[]',
 			indicator_values_json TEXT NOT NULL DEFAULT '{}'
 		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_run
+			ON result_rows(run_id)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_lead_class
+			ON result_rows(lead_class_id)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS result_run_boundaries(
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,

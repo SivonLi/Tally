@@ -392,6 +392,9 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	for _, target := range data.ClassTargets {
 		counts := make(map[string]*float64, len(target.Counts))
 		for key, value := range target.Counts {
+			if value == nil {
+				continue
+			}
 			copied := *value
 			counts[key] = &copied
 		}
@@ -528,7 +531,7 @@ func statGroupHasStudents(data store.BatchData, group store.StatGroup, config as
 		if !calc.IsValidStudent(toCalcStudent(student), config) {
 			continue
 		}
-		if _, ok := student.Scores[group.Subject]; !ok {
+		if score, ok := student.Scores[group.Subject]; !ok || score <= 0 {
 			continue
 		}
 		if members[student.TeachingGroups[group.Subject]] {

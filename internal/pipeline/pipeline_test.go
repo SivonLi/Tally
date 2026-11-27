@@ -512,3 +512,48 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		}
 	})
 }
+
+func TestZeroScoreConsistencyAcrossPipelineAndCalc(t *testing.T) {
+	ctx := context.Background()
+	normalCounts := map[string]*float64{
+		"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+		"project211": fp(1), "special_control": fp(1), "undergraduate": fp(1),
+	}
+	s, assessID, verID, _ := setupPipelineTestAssessment(t, normalCounts, normalCounts)
+
+	// 将 1班 学生 001 的语文成绩改为 0 分（单科 0 分按未参考处理）
+	// 此时 1班 统计组应因无有效参考学生而被跳过，且年级均分也不计入该 0 分
+	ac, err := s.LoadAssessmentContext(ctx, assessID)
+	if err != nil {
+		t.Fatalf("LoadAssessmentContext: %v", err)
+	}
+	data, err := s.LoadAssessmentData(ctx, assessID)
+	if err != nil {
+		t.Fatalf("LoadAssessmentData: %v", err)
+	}
+	var stu1ID int64
+	for _, st := range data.Students {
+		if st.StudentNo == "001" {
+			stu1ID = st.ID
+			break
+		}
+	}
+	if stu1ID == 0 {
+		t.Fatal("student 001 not found")
+	}
+	if err := s.UpdateExamScore(ctx, ac.Exam.ID, ac.Cohort.ID, stu1ID, "chinese", fp(0), ""); err != nil {
+		t.Fatalf("UpdateExamScore: %v", err)
+	}
+	res, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
+	if err != nil {
+		t.Fatalf("CalculateAssessment: %v", err)
+	}
+	if len(res.Rows) != 2 {
+		t.Fatalf("expected 2 rows (1班 skipped due to 0 score), got %d", len(res.Rows))
+	}
+	for _, row := range res.Rows {
+		if math.Abs(row.GradeAverage-85) > 1e-9 {
+			t.Fatalf("expected grade average 85 ((90+80)/2), got %v", row.GradeAverage)
+		}
+	}
+}

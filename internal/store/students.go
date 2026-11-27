@@ -632,7 +632,11 @@ func (s *Store) ListBaselines(ctx context.Context, stageID, classID int64, query
 		existing := itemsByKey[key]
 		cnt := existing.Count
 		if cnt == 0 && cid > 0 {
-			cnt, _ = s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE current_class_id = ?`, cid)
+			var err error
+			cnt, err = s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE current_class_id = ?`, cid)
+			if err != nil {
+				return nil, err
+			}
 		}
 		itemsByKey[key] = BaselineRow{
 			BaselineSetID: cohort.ID,

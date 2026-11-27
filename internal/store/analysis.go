@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -246,71 +247,107 @@ func (s *Store) QueryTeacherTrends(ctx context.Context, cohortID int64, teacherN
 		return result, err
 	}
 
+	type teacherTrendEntry struct {
+		examID    int64
+		assessID  int64
+		examName  string
+		examDate  string
+		yearStart int
+		term      string
+		runID     int64
+		planID    int64
+		subj      string
+		score     float64
+		teacherID int64
+	}
+	entries := make([]teacherTrendEntry, 0, len(rows.Values))
+	runIDSet := map[int64]bool{}
+	teacherIDSet := map[int64]bool{}
 	planIDs := map[int64]bool{}
 	var sum float64
 	for _, r := range rows.Values {
-		examID := intValue(r[0])
-		assessID := intValue(r[1])
-		runID := intValue(r[6])
-		planID := intValue(r[7])
-		planIDs[planID] = true
-		subj := stringValue(r[8])
-		score := floatValue(r[9])
-		teacherID := intValue(r[10])
-		if result.Subject == "" {
-			result.Subject = subj
+		e := teacherTrendEntry{
+			examID:    intValue(r[0]),
+			assessID:  intValue(r[1]),
+			examName:  stringValue(r[2]),
+			examDate:  stringValue(r[3]),
+			yearStart: int(intValue(r[4])),
+			term:      stringValue(r[5]),
+			runID:     intValue(r[6]),
+			planID:    intValue(r[7]),
+			subj:      stringValue(r[8]),
+			score:     floatValue(r[9]),
+			teacherID: intValue(r[10]),
 		}
-		sum += score
+		planIDs[e.planID] = true
+		if result.Subject == "" {
+			result.Subject = e.subj
+		}
+		sum += e.score
+		runIDSet[e.runID] = true
+		teacherIDSet[e.teacherID] = true
+		entries = append(entries, e)
+	}
 
-		rrRows, err := s.db.Query(ctx, `SELECT rr.stat_group_id, rr.stat_group_name, rr.lead_class_name, rr.subject,
+	trendRowsByKey := map[[2]int64][]TeacherTrendRow{}
+	if len(runIDSet) > 0 && len(teacherIDSet) > 0 {
+		var rrArgs []any
+		for rid := range runIDSet {
+			rrArgs = append(rrArgs, rid)
+		}
+		for tid := range teacherIDSet {
+			rrArgs = append(rrArgs, tid)
+		}
+		rrRows, err := s.db.Query(ctx, `SELECT rr.run_id, rrt.teacher_id,
+			rr.stat_group_id, rr.stat_group_name, rr.lead_class_name, rr.subject,
 			rr.class_average, rr.grade_average, rr.baseline_average, rr.baseline_ratio,
 			rr.improvement_score, rr.pass_score, rr.completion_score, rr.total_score,
 			rr.rank, rr.tier_index, rr.points
 			FROM result_rows rr
 			JOIN result_row_teachers rrt ON rrt.result_row_id = rr.id
-			WHERE rr.run_id = ? AND rrt.teacher_id = ?
-			ORDER BY rr.subject, rr.stat_group_name`, runID, teacherID)
+			WHERE rr.run_id IN (`+placeholders(len(runIDSet))+`) AND rrt.teacher_id IN (`+placeholders(len(teacherIDSet))+`)
+			ORDER BY rr.subject, rr.stat_group_name`, rrArgs...)
 		if err != nil {
 			return result, err
 		}
-		var trendRows []TeacherTrendRow
 		for _, rr := range rrRows.Values {
-			tierIdx := int(intValue(rr[13]))
-			trendRows = append(trendRows, TeacherTrendRow{
-				StatGroupID:      intValue(rr[0]),
-				StatGroupName:    stringValue(rr[1]),
-				LeadClassName:    stringValue(rr[2]),
-				Subject:          stringValue(rr[3]),
-				ClassAverage:     floatValue(rr[4]),
-				GradeAverage:     floatValue(rr[5]),
-				BaselineAverage:  floatValue(rr[6]),
-				BaselineRatio:    floatValue(rr[7]),
-				ImprovementScore: floatValue(rr[8]),
-				PassRateScore:    floatValue(rr[9]),
-				CompletionScore:  floatValue(rr[10]),
-				Total:            floatValue(rr[11]),
-				Rank:             int(intValue(rr[12])),
+			key := [2]int64{intValue(rr[0]), intValue(rr[1])}
+			tierIdx := int(intValue(rr[15]))
+			trendRowsByKey[key] = append(trendRowsByKey[key], TeacherTrendRow{
+				StatGroupID:      intValue(rr[2]),
+				StatGroupName:    stringValue(rr[3]),
+				LeadClassName:    stringValue(rr[4]),
+				Subject:          stringValue(rr[5]),
+				ClassAverage:     floatValue(rr[6]),
+				GradeAverage:     floatValue(rr[7]),
+				BaselineAverage:  floatValue(rr[8]),
+				BaselineRatio:    floatValue(rr[9]),
+				ImprovementScore: floatValue(rr[10]),
+				PassRateScore:    floatValue(rr[11]),
+				CompletionScore:  floatValue(rr[12]),
+				Total:            floatValue(rr[13]),
+				Rank:             int(intValue(rr[14])),
 				TierIndex:        tierIdx,
 				Tier:             tierLabel(tierIdx),
-				Points:           floatValue(rr[14]),
+				Points:           floatValue(rr[16]),
 			})
 		}
+	}
 
-		yearStart := int(intValue(r[4]))
-		term := stringValue(r[5])
+	for _, e := range entries {
 		result.Points = append(result.Points, TeacherTrendPoint{
-			ExamID:            examID,
-			AssessmentID:      assessID,
-			ExamName:          stringValue(r[2]),
-			ExamDate:          stringValue(r[3]),
-			AcademicYear:      school.AcademicYearLabel(yearStart),
-			Semester:          term,
-			AcademicYearStart: yearStart,
-			Term:              term,
-			Subject:           subj,
-			PlanVersionID:     planID,
-			PersonalScore:     score,
-			Rows:              trendRows,
+			ExamID:            e.examID,
+			AssessmentID:      e.assessID,
+			ExamName:          e.examName,
+			ExamDate:          e.examDate,
+			AcademicYear:      school.AcademicYearLabel(e.yearStart),
+			Semester:          e.term,
+			AcademicYearStart: e.yearStart,
+			Term:              e.term,
+			Subject:           e.subj,
+			PlanVersionID:     e.planID,
+			PersonalScore:     e.score,
+			Rows:              trendRowsByKey[[2]int64{e.runID, e.teacherID}],
 		})
 	}
 	if len(result.Points) > 0 {
@@ -385,6 +422,33 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 		return result, err
 	}
 
+	rrIDs := make([]int64, 0, len(rows.Values))
+	for _, r := range rows.Values {
+		rrIDs = append(rrIDs, intValue(r[6]))
+	}
+	teacherNamesByRow := map[int64][]string{}
+	if len(rrIDs) > 0 {
+		tArgs := make([]any, 0, len(rrIDs))
+		for _, id := range rrIDs {
+			tArgs = append(tArgs, id)
+		}
+		tRows, err := s.db.Query(ctx, `SELECT result_row_id, teacher_name_snapshot FROM result_row_teachers
+			WHERE result_row_id IN (`+placeholders(len(rrIDs))+`) ORDER BY teacher_name_snapshot`, tArgs...)
+		if err != nil {
+			return result, err
+		}
+		for _, tr := range tRows.Values {
+			if n := stringValue(tr[1]); n != "" {
+				rid := intValue(tr[0])
+				teacherNamesByRow[rid] = append(teacherNamesByRow[rid], n)
+			}
+		}
+		for rid, names := range teacherNamesByRow {
+			sort.Strings(names)
+			teacherNamesByRow[rid] = names
+		}
+	}
+
 	pointIndex := map[int64]int{}
 	for _, r := range rows.Values {
 		assessID := intValue(r[1])
@@ -402,7 +466,6 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 			})
 		}
 		rrID := intValue(r[6])
-		tNames := s.loadResultRowTeacherNames(ctx, rrID)
 		tierIdx := int(intValue(r[18]))
 		compScore := floatValue(r[15])
 		row := ClassTrendRow{
@@ -420,7 +483,7 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 			TierIndex:        tierIdx,
 			Tier:             tierLabel(tierIdx),
 			Points:           floatValue(r[19]),
-			TeacherNames:     tNames,
+			TeacherNames:     teacherNamesByRow[rrID],
 		}
 		result.Points[idx].Rows = append(result.Points[idx].Rows, row)
 	}
@@ -549,6 +612,26 @@ func (s *Store) QueryStudentTracking(ctx context.Context, cohortID int64, studen
 	if err != nil {
 		return StudentTrackResult{}, err
 	}
+	epIDs := make([]int64, 0, len(pRows.Values))
+	for _, r := range pRows.Values {
+		epIDs = append(epIDs, intValue(r[0]))
+	}
+	scoresByEP := map[int64][][]any{}
+	if len(epIDs) > 0 {
+		scArgs := make([]any, 0, len(epIDs))
+		for _, id := range epIDs {
+			scArgs = append(scArgs, id)
+		}
+		scRows, err := s.db.Query(ctx, `SELECT exam_participant_id, subject, score, flag, subject_grade_rank
+			FROM exam_scores WHERE exam_participant_id IN (`+placeholders(len(epIDs))+`)`, scArgs...)
+		if err != nil {
+			return StudentTrackResult{}, err
+		}
+		for _, sr := range scRows.Values {
+			epID := intValue(sr[0])
+			scoresByEP[epID] = append(scoresByEP[epID], sr)
+		}
+	}
 	for _, r := range pRows.Values {
 		epID := intValue(r[0])
 		pt := StudentTrackPoint{
@@ -570,20 +653,15 @@ func (s *Store) QueryStudentTracking(ctx context.Context, cohortID int64, studen
 			Flags:           map[string]string{},
 			SubjectRanks:    map[string]int{},
 		}
-		scRows, err := s.db.Query(ctx, `SELECT subject, score, flag, subject_grade_rank
-			FROM exam_scores WHERE exam_participant_id = ?`, epID)
-		if err != nil {
-			return StudentTrackResult{}, err
-		}
-		for _, sr := range scRows.Values {
-			subj := stringValue(sr[0])
-			if val, ok := nullableFloat(sr[1]); ok && val != nil {
+		for _, sr := range scoresByEP[epID] {
+			subj := stringValue(sr[1])
+			if val, ok := nullableFloat(sr[2]); ok && val != nil {
 				pt.Scores[subj] = *val
 			}
-			if fl := stringValue(sr[2]); fl != "" {
+			if fl := stringValue(sr[3]); fl != "" {
 				pt.Flags[subj] = fl
 			}
-			if rk, ok := nullableInt64(sr[3]); ok && rk > 0 {
+			if rk, ok := nullableInt64(sr[4]); ok && rk > 0 {
 				pt.SubjectRanks[subj] = int(rk)
 			}
 		}
@@ -603,19 +681,31 @@ func (s *Store) QueryAssessmentComparison(ctx context.Context, assessmentIDs []i
 	for idx, aid := range assessmentIDs {
 		ac, err := s.LoadAssessmentContext(ctx, aid)
 		if err != nil {
-			continue
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			return AssessmentComparisonResult{}, err
 		}
 		run, rows, _, err := s.LatestOfficialAssessmentRun(ctx, aid)
 		if err != nil {
-			continue
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			return AssessmentComparisonResult{}, err
 		}
 		ver, err := s.GetVersion(ctx, run.PlanVersionID)
 		if err != nil {
-			continue
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			return AssessmentComparisonResult{}, err
 		}
 		planHashes[ver.ConfigHash] = true
 
-		partCnt, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ?`, ac.ExamCohort.ID)
+		partCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ?`, ac.ExamCohort.ID)
+		if err != nil {
+			return AssessmentComparisonResult{}, err
+		}
 		var sumTotal, sumClass, sumImp float64
 		passTotal := 0
 		bySubj := map[string][]float64{}
@@ -685,13 +775,13 @@ func (s *Store) loadResultRowTeacherNames(ctx context.Context, resultRowID int64
 
 func tierLabel(tierIndex int) string {
 	switch tierIndex {
-	case 1:
+	case 0:
 		return "一档"
-	case 2:
+	case 1:
 		return "二档"
-	case 3:
+	case 2:
 		return "三档"
 	default:
-		return fmt.Sprintf("%d档", tierIndex)
+		return fmt.Sprintf("%d档", tierIndex+1)
 	}
 }

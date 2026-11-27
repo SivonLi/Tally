@@ -173,17 +173,49 @@ func (s *Store) ListExams(ctx context.Context) ([]Exam, error) {
 		return nil, err
 	}
 	exams := make([]Exam, 0, len(rows.Values))
+	examIDs := make([]int64, 0, len(rows.Values))
+	yearByExam := make(map[int64]int, len(rows.Values))
 	for _, row := range rows.Values {
 		exam, err := examFromRow(row)
 		if err != nil {
 			return nil, err
 		}
-		cohorts, err := s.loadExamCohorts(ctx, exam.ID, exam.AcademicYearStart)
+		examIDs = append(examIDs, exam.ID)
+		yearByExam[exam.ID] = exam.AcademicYearStart
+		exams = append(exams, exam)
+	}
+	if len(examIDs) > 0 {
+		args := make([]any, 0, len(examIDs))
+		for _, id := range examIDs {
+			args = append(args, id)
+		}
+		cRows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
+			c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
+			(SELECT COUNT(*) FROM exam_participants ep WHERE ep.exam_cohort_id = ec.id),
+			(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
+			COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
+			COALESCE((SELECT COUNT(*) FROM assessment_stat_groups asg JOIN assessments a ON a.id = asg.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+			FROM exam_cohorts ec
+			JOIN cohorts c ON c.id = ec.cohort_id
+			JOIN exams e ON e.id = ec.exam_id
+			WHERE ec.exam_id IN (`+placeholders(len(examIDs))+`) ORDER BY c.enrollment_year DESC`, args...)
 		if err != nil {
 			return nil, err
 		}
-		exam.Cohorts = cohorts
-		exams = append(exams, exam)
+		cohortsByExam := make(map[int64][]ExamCohort, len(examIDs))
+		for _, cr := range cRows.Values {
+			ec, err := examCohortFromRow(cr)
+			if err != nil {
+				return nil, err
+			}
+			if ec.AcademicYearStart == 0 {
+				ec.AcademicYearStart = yearByExam[ec.ExamID]
+			}
+			cohortsByExam[ec.ExamID] = append(cohortsByExam[ec.ExamID], ec)
+		}
+		for i := range exams {
+			exams[i].Cohorts = cohortsByExam[exams[i].ID]
+		}
 	}
 	return exams, nil
 }
@@ -211,7 +243,7 @@ func (s *Store) GetExamCohort(ctx context.Context, examID, cohortID int64) (Exam
 	if len(rows.Values) == 0 {
 		return ExamCohort{}, ErrExamCohort
 	}
-	return examCohortFromRow(rows.Values[0]), nil
+	return examCohortFromRow(rows.Values[0])
 }
 
 func (s *Store) loadExamCohorts(ctx context.Context, examID int64, academicYearStart int) ([]ExamCohort, error) {
@@ -230,7 +262,10 @@ func (s *Store) loadExamCohorts(ctx context.Context, examID int64, academicYearS
 	}
 	cohorts := make([]ExamCohort, 0, len(rows.Values))
 	for _, row := range rows.Values {
-		ec := examCohortFromRow(row)
+		ec, err := examCohortFromRow(row)
+		if err != nil {
+			return nil, err
+		}
 		if ec.AcademicYearStart == 0 {
 			ec.AcademicYearStart = academicYearStart
 		}
@@ -257,12 +292,16 @@ func examFromRow(row []any) (Exam, error) {
 	}, nil
 }
 
-func examCohortFromRow(row []any) ExamCohort {
+func examCohortFromRow(row []any) (ExamCohort, error) {
 	cohortID := intValue(row[2])
 	phase := stringValue(row[3])
 	enrollYear := int(intValue(row[4]))
 	var subs []ExamSubject
-	_ = json.Unmarshal([]byte(stringValue(row[6])), &subs)
+	if rawSubs := strings.TrimSpace(stringValue(row[6])); rawSubs != "" {
+		if err := json.Unmarshal([]byte(rawSubs), &subs); err != nil {
+			return ExamCohort{}, err
+		}
+	}
 	enabledCnt := 0
 	for _, sub := range subs {
 		if sub.Enabled {
@@ -284,7 +323,7 @@ func examCohortFromRow(row []any) ExamCohort {
 		SubjectCount:      enabledCnt,
 		ClassTargetCount:  int(intValue(row[10])),
 		StatGroupCount:    int(intValue(row[11])),
-	}
+	}, nil
 }
 
 func phaseForStage(phase string) string {
@@ -682,7 +721,10 @@ func (s *Store) ExamScoreBands(ctx context.Context, examID, cohortID int64) ([]E
 	if err != nil {
 		return nil, err
 	}
-	subs, _ := s.ListExamSubjects(ctx, examID, cohortID)
+	subs, err := s.ListExamSubjects(ctx, examID, cohortID)
+	if err != nil {
+		return nil, err
+	}
 	fullMarkMap := map[string]float64{}
 	for _, sub := range subs {
 		if sub.FullMark > 0 {
@@ -1334,22 +1376,43 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		return ExamPrepSummary{}, nil, err
 	}
 	phase := phaseForStage(ec.GradeLevelAtExam)
-	classCnt, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, phase)
-	missingTrack, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ? AND track_snapshot = ''`, ec.ID)
-	scoreCnt, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ?`, ec.ID)
+	classCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, phase)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
+	missingTrack, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ? AND track_snapshot = ''`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
+	scoreCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ?`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
 
 	assessment, err := s.findAssessmentByExamCohort(ctx, ec.ID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return ExamPrepSummary{}, nil, err
+	}
 	statGroupCnt := 0
 	targetCnt := 0
 	zeroTarget := 0
 	if err == nil {
-		statGroupCnt, _ = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_stat_groups WHERE assessment_id = ?`, assessment.ID)
-		targetCnt, _ = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_class_targets WHERE assessment_id = ?`, assessment.ID)
-		zeroTarget, _ = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_class_targets act
+		statGroupCnt, err = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_stat_groups WHERE assessment_id = ?`, assessment.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
+		targetCnt, err = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_class_targets WHERE assessment_id = ?`, assessment.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
+		zeroTarget, err = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_class_targets act
 			WHERE act.assessment_id = ? AND COALESCE(act.target_count, 0) = 0
 			AND NOT EXISTS (SELECT 1 FROM assessment_target_adjustments adj
 				WHERE adj.assessment_id = act.assessment_id AND adj.class_id = act.class_id AND adj.excluded = 1)`,
 			assessment.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
 	}
 
 	var issues []ExamQualityIssue
@@ -1357,10 +1420,13 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		issues = append(issues, ExamQualityIssue{Severity: "blocking", Code: "no_roster"})
 	}
 	if missingTrack > 0 {
-		mtRows, _ := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
+		mtRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
 			FROM exam_participants ep JOIN students st ON st.id = ep.student_id
 			WHERE ep.exam_cohort_id = ? AND ep.track_snapshot = ''
 			ORDER BY st.student_no`, ec.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
 		for _, r := range mtRows.Values {
 			issues = append(issues, ExamQualityIssue{
 				Severity:    "blocking",
@@ -1372,12 +1438,15 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 			})
 		}
 	}
-	msRows, _ := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
+	msRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		WHERE ep.exam_cohort_id = ?
 		AND NOT EXISTS (SELECT 1 FROM exam_scores es WHERE es.exam_participant_id = ep.id)
 		ORDER BY st.student_no LIMIT 200`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
 	for _, r := range msRows.Values {
 		issues = append(issues, ExamQualityIssue{
 			Severity:    "warning",
@@ -1388,7 +1457,10 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 			ImportRunID: intValue(r[3]),
 		})
 	}
-	examSubjects, _ := s.ListExamSubjects(ctx, examID, cohortID)
+	examSubjects, err := s.ListExamSubjects(ctx, examID, cohortID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
 	fullMarks := map[string]float64{}
 	for _, sub := range examSubjects {
 		if sub.Enabled {
@@ -1396,12 +1468,15 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		}
 	}
 	if len(fullMarks) > 0 {
-		scRows, _ := s.db.Query(ctx, `SELECT st.student_no, st.name, es.subject, es.score, COALESCE(es.import_run_id, 0), es.source_row
+		scRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, es.subject, es.score, COALESCE(es.import_run_id, 0), es.source_row
 			FROM exam_scores es
 			JOIN exam_participants ep ON ep.id = es.exam_participant_id
 			JOIN students st ON st.id = ep.student_id
 			WHERE ep.exam_cohort_id = ? AND es.score IS NOT NULL
 			ORDER BY st.student_no, es.subject`, ec.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
 		outOfRange := 0
 		for _, r := range scRows.Values {
 			if outOfRange >= 200 {
@@ -1430,13 +1505,16 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 	}
 	if assessment.ID > 0 {
 		if zeroTarget > 0 {
-			ztRows, _ := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), act.tier_key
+			ztRows, err := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), act.tier_key
 				FROM assessment_class_targets act
 				LEFT JOIN classes c ON c.id = act.class_id
 				WHERE act.assessment_id = ? AND COALESCE(act.target_count, 0) = 0
 				AND NOT EXISTS (SELECT 1 FROM assessment_target_adjustments adj
 					WHERE adj.assessment_id = act.assessment_id AND adj.class_id = act.class_id AND adj.excluded = 1)`,
 				assessment.ID)
+			if err != nil {
+				return ExamPrepSummary{}, nil, err
+			}
 			for _, r := range ztRows.Values {
 				issues = append(issues, ExamQualityIssue{
 					Severity:  "warning",
@@ -1447,29 +1525,34 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 				})
 			}
 		}
-		if groups, gErr := s.ListExamStatGroups(ctx, assessment.ID); gErr == nil {
-			for _, group := range groups {
-				if len(group.Members) == 0 {
-					issues = append(issues, ExamQualityIssue{
-						Severity: "blocking",
-						Code:     "empty_stat_group",
-						Subject:  group.Subject,
-						Args:     []string{group.Name},
-					})
-				}
-				if group.Target == nil || *group.Target == 0 {
-					issues = append(issues, ExamQualityIssue{
-						Severity: "warning",
-						Code:     "zero_stat_group_target",
-						Subject:  group.Subject,
-						Args:     []string{group.Name},
-					})
-				}
+		groups, gErr := s.ListExamStatGroups(ctx, assessment.ID)
+		if gErr != nil {
+			return ExamPrepSummary{}, nil, gErr
+		}
+		for _, group := range groups {
+			if len(group.Members) == 0 {
+				issues = append(issues, ExamQualityIssue{
+					Severity: "blocking",
+					Code:     "empty_stat_group",
+					Subject:  group.Subject,
+					Args:     []string{group.Name},
+				})
+			}
+			if group.Target == nil || *group.Target == 0 {
+				issues = append(issues, ExamQualityIssue{
+					Severity: "warning",
+					Code:     "zero_stat_group_target",
+					Subject:  group.Subject,
+					Args:     []string{group.Name},
+				})
 			}
 		}
 	}
 	existingSubjectCutoffs := map[string]bool{}
-	cutRows, _ := s.db.Query(ctx, `SELECT DISTINCT "key" FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject'`, ec.ID)
+	cutRows, err := s.db.Query(ctx, `SELECT DISTINCT "key" FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject'`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
 	for _, r := range cutRows.Values {
 		existingSubjectCutoffs[stringValue(r[0])] = true
 	}
@@ -1483,7 +1566,10 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		}
 	}
 
-	cutoffCnt, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_cutoffs WHERE exam_cohort_id = ?`, ec.ID)
+	cutoffCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_cutoffs WHERE exam_cohort_id = ?`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
 	return ExamPrepSummary{
 		ExamID:       examID,
 		ExamName:     exam.Name,

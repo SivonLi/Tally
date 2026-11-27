@@ -824,17 +824,41 @@ func (s *Store) queryImportRuns(ctx context.Context, where string, args ...any) 
 		return nil, err
 	}
 	runs := make([]ImportRun, 0, len(rows.Values))
+	runIDs := make([]int64, 0, len(rows.Values))
 	for _, r := range rows.Values {
 		run, err := importRunFromRow(r)
 		if err != nil {
 			return nil, err
 		}
-		sheets, err := s.importRunSheets(ctx, run.ID)
+		runIDs = append(runIDs, run.ID)
+		runs = append(runs, run)
+	}
+	if len(runIDs) > 0 {
+		sArgs := make([]any, 0, len(runIDs))
+		for _, id := range runIDs {
+			sArgs = append(sArgs, id)
+		}
+		sRows, err := s.db.Query(ctx, `SELECT import_run_id, sheet_name, role, header_row, data_range, is_current
+			FROM import_sheets WHERE import_run_id IN (`+placeholders(len(runIDs))+`) ORDER BY id`, sArgs...)
 		if err != nil {
 			return nil, err
 		}
-		run.Sheets = sheets
-		runs = append(runs, run)
+		sheetsByRun := make(map[int64][]ImportSheetInfo, len(runIDs))
+		for _, sr := range sRows.Values {
+			rid := intValue(sr[0])
+			rowCnt := 0
+			_, _ = fmt.Sscanf(stringValue(sr[4]), "%d", &rowCnt)
+			sheetsByRun[rid] = append(sheetsByRun[rid], ImportSheetInfo{
+				Name:      stringValue(sr[1]),
+				Role:      stringValue(sr[2]),
+				HeaderRow: int(intValue(sr[3])),
+				Rows:      rowCnt,
+				Current:   intValue(sr[5]) != 0,
+			})
+		}
+		for i := range runs {
+			runs[i].Sheets = sheetsByRun[runs[i].ID]
+		}
 	}
 	return runs, nil
 }
