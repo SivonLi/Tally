@@ -105,8 +105,8 @@ func TestSyncAndAnalysisBilingualStrings(t *testing.T) {
 	}
 
 	enRemote := locales.In("en").SettingsSyncCheckRemote()
-	if enRemote != "Check Remote" {
-		t.Errorf("expected Check Remote, got %q", enRemote)
+	if enRemote != "Check remote" {
+		t.Errorf("expected Check remote, got %q", enRemote)
 	}
 }
 
