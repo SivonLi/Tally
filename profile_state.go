@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -21,6 +24,44 @@ type studentProfileNavEntry struct {
 	CohortID  int64
 	StudentID int64
 	Name      string
+}
+
+type pendingExportToast struct {
+	message string
+	path    string
+}
+
+var (
+	exportToastMu     sync.Mutex
+	exportToastStates = map[weak.Pointer[app]]pendingExportToast{}
+)
+
+func (a *app) setPendingExportToast(message, path string) {
+	wp := weak.Make(a)
+	exportToastMu.Lock()
+	if _, exists := exportToastStates[wp]; !exists {
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			exportToastMu.Lock()
+			delete(exportToastStates, key)
+			exportToastMu.Unlock()
+		}, wp)
+	}
+	exportToastStates[wp] = pendingExportToast{message: message, path: path}
+	exportToastMu.Unlock()
+	if a.win != nil {
+		a.win.Invalidate()
+	}
+}
+
+func (a *app) takePendingExportToast() (pendingExportToast, bool) {
+	wp := weak.Make(a)
+	exportToastMu.Lock()
+	defer exportToastMu.Unlock()
+	item, ok := exportToastStates[wp]
+	if ok {
+		delete(exportToastStates, wp)
+	}
+	return item, ok
 }
 
 // invalidateProfileCaches 清空学生与教师档案缓存，在数据变更后调用以保证下次读取最新数据。
@@ -350,7 +391,7 @@ func (a *app) chooseStudentProfileExport() {
 			a.dataError = err.Error()
 			return
 		}
-		a.notifyMain(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path))
+		a.setPendingExportToast(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path), path)
 		return
 	}
 	go func() {
@@ -368,7 +409,7 @@ func (a *app) chooseStudentProfileExport() {
 				a.dataError = err.Error()
 				return
 			}
-			a.notifyMain(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path))
+			a.setPendingExportToast(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path), path)
 		})
 	}()
 }
@@ -412,7 +453,7 @@ func (a *app) chooseTeacherProfileExport() {
 			a.dataError = err.Error()
 			return
 		}
-		a.notifyMain(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path))
+		a.setPendingExportToast(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path), path)
 		return
 	}
 	go func() {
@@ -430,7 +471,7 @@ func (a *app) chooseTeacherProfileExport() {
 				a.dataError = err.Error()
 				return
 			}
-			a.notifyMain(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path))
+			a.setPendingExportToast(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path), path)
 		})
 	}()
 }
@@ -596,7 +637,7 @@ func (a *app) toggleTeacherProfileStatus() {
 	a.reloadTeacherDirectory(context.Background())
 	a.reloadSchoolOverview(context.Background())
 	a.openTeacherProfileWithReturn(prof.Teacher.ID, a.teacherProfileReturnCohort)
-	a.notifyMain(fmt.Sprintf(locales.TeacherProfileUpdatedToast(), prof.Teacher.Name))
+	a.notifyMain(locales.TeacherStatusUpdatedToast())
 }
 
 func (a *app) studentForeignLangName(code string) string {
@@ -606,6 +647,29 @@ func (a *app) studentForeignLangName(code string) string {
 	default:
 		return locales.SubjectEnglish()
 	}
+}
+
+func (a *app) studentEventBadge(ev store.StudentEvent) (string, badgeTone) {
+	if ev.EventType == "status_changed" {
+		tone := toneWarning
+		if ev.ToValueJSON != "" && ev.ToValueJSON != "{}" {
+			var toMap map[string]any
+			if err := json.Unmarshal([]byte(ev.ToValueJSON), &toMap); err == nil {
+				switch strings.TrimSpace(fmt.Sprint(toMap["status"])) {
+				case "active":
+					tone = toneSuccess
+				case "left_school":
+					tone = toneDanger
+				case "transferred", "suspended", "borrowed":
+					tone = toneWarning
+				case "graduated":
+					tone = toneNeutral
+				}
+			}
+		}
+		return locales.StudentEventTypeStatusChanged(), tone
+	}
+	return a.studentEventTypeLabel(ev.EventType)
 }
 
 func (a *app) studentEventTypeLabel(eventType string) (string, badgeTone) {
@@ -659,7 +723,7 @@ func (a *app) formatStudentEventTransition(ev store.StudentEvent) string {
 		fromT := dashOr(a.trackName(strVal(fromMap, "track"), strVal(fromMap, "track")))
 		toT := dashOr(a.trackName(strVal(toMap, "track"), strVal(toMap, "track")))
 		if el := strVal(toMap, "elective"); el != "" {
-			toT = toT + " · " + el
+			toT = fmt.Sprintf(locales.LabelQualifier(), toT, el)
 		}
 		return fmt.Sprintf(locales.StudentEventTransition(), fromT, toT)
 	case "status_changed":

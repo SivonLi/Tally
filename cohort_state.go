@@ -342,7 +342,7 @@ func (a *app) createCohort() {
 		case errors.Is(err, store.ErrCohortExists):
 			a.newCohortError = fmt.Sprintf(locales.CohortExists(), year)
 		case errors.Is(err, school.ErrEnrollmentYear):
-			a.newCohortError = fmt.Sprintf(locales.CohortYearRange(), 1990, a.academicYearStart)
+			a.newCohortError = fmt.Sprintf(locales.CohortYearRange(), school.MinAcademicYear, a.academicYearStart)
 		default:
 			a.newCohortError = err.Error()
 		}

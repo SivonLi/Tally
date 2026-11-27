@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -100,11 +101,23 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	}
 	settleTester(tt)
 
-	// 回到「概览与周期」执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
+	// 回到「概览与周期」继续升级到高三，再执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
 	if err := tt.Click(locales.CohortTabOverview()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
+	if err := tt.Click(locales.CohortPromoteAction()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.CohortPromoteConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.promoteOpen || a.selectedCohort() == nil || a.selectedCohort().CurrentPhase != store.PhaseG3 {
+		t.Fatalf("promote to G3 failed: open=%v cohort=%+v err=%q", a.promoteOpen, a.selectedCohort(), a.promoteError)
+	}
+
 	if err := tt.Click(locales.CohortGraduateAction()); err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +135,10 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	}
 	captureDualSnapshot(t, tt, "modal_graduate_cohort")
 
+	if err := tt.Click(locales.CohortGraduateIrreversibleCheck()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
 	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
 		t.Fatal(err)
 	}
@@ -173,16 +190,14 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 	a.newTeacherNo = "T99"
 	a.newTeacherName = "王老师"
 	a.newTeacherSubject = "english"
-	if err := tt.Click(locales.Save()); err != nil {
-		t.Fatal(err)
-	}
+	clickLastModalButton(t, tt, locales.TeachersNewTeacher())
 	settleTester(tt)
 	if a.newTeacherOpen || !tt.HasText("王老师") {
 		t.Fatalf("created teacher missing: open=%v err=%q texts=%q", a.newTeacherOpen, a.newTeacherError, tt.Texts())
 	}
 
 	// 点击「空闲」筛选胶囊仅展示王老师。
-	idlePill := fmt.Sprintf("%s (%s)", locales.TeachersFilterIdle(), formatInt(1))
+	idlePill := fmt.Sprintf(locales.LabelQualifier(), locales.TeachersFilterIdle(), formatInt(1))
 	if err := tt.Click(idlePill); err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +206,7 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatalf("idle filter unexpected: %q", tt.Texts())
 	}
 
-	// 点击王老师打开教师执教档案详情页，并切换停用状态。
+	// 点击王老师打开教师执教档案详情页，空闲教师停用直接执行，无需二次弹窗。
 	if err := tt.Click("王老师"); err != nil {
 		t.Fatal(err)
 	}
@@ -203,12 +218,16 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if err := tt.Click(locales.TeachersToggleInactive()); err != nil {
+	if a.teacherProfile.Occupancy.Status != store.TeacherStatusInactive {
+		t.Fatalf("status after deactivate = %q", a.teacherProfile.Occupancy.Status)
+	}
+	// 恢复在职同样直接执行，无需二次弹窗。
+	if err := tt.Click(locales.TeachersToggleActive()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.teacherProfile.Occupancy.Status != store.TeacherStatusInactive {
-		t.Fatalf("status after deactivate = %q", a.teacherProfile.Occupancy.Status)
+	if a.teacherProfile.Occupancy.Status != store.TeacherStatusIdle {
+		t.Fatalf("status after reactivate = %q", a.teacherProfile.Occupancy.Status)
 	}
 }
 
@@ -285,4 +304,106 @@ func TestStage2AWalkingStudentsModalFullCandidates(t *testing.T) {
 	if len(a.walkingCandidateStudents) != total {
 		t.Fatalf("walkingCandidateStudents = %d, want full %d active students", len(a.walkingCandidateStudents), total)
 	}
+}
+
+func TestCohortGraduateAckGuardAndNewClassAssignable(t *testing.T) {
+	useChineseUI(t)
+	a := newChinesePopulatedTestApp(t)
+	ctx := context.Background()
+	cohortID := a.cohorts[0].ID
+
+	// 把年级推进到高三阶段以验证「毕业封存」仅高三可见及勾选保护。
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG2,
+		ToAcademicYearStart: a.academicYearStart + 1,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG3,
+		ToAcademicYearStart: a.academicYearStart + 2,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.selectedStageID = 0
+	a.reloadCohorts(ctx)
+	a.page = pageCohorts
+	a.openCohortDetail(cohortID)
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 在班级页签新建班级，验证自动生成常规教学班且立即可用于任课分配。
+	if err := tt.Click(locales.CohortTabClasses()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.CohortNewClass()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	a.newClassName = "高三(99)班"
+	clickLastModalButton(t, tt, locales.CohortNewClass())
+	settleTester(tt)
+	if a.newClassOpen || !tt.HasText("高三(99)班") {
+		t.Fatalf("new class failed: open=%v err=%q texts=%q", a.newClassOpen, a.newClassError, tt.Texts())
+	}
+	hasGroup := false
+	for _, g := range a.teachingGroups {
+		if strings.Contains(g.ClassNames, "高三(99)班") {
+			hasGroup = true
+			break
+		}
+	}
+	if !hasGroup {
+		t.Fatalf("expected auto-created admin teaching group for 高三(99)班, got %+v", a.teachingGroups)
+	}
+
+	// 回到概览页签打开毕业封存弹窗：未勾选确认不可提交，勾选后可提交。
+	if err := tt.Click(locales.CohortTabOverview()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.CohortGraduateAction()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !a.graduateOpen || !tt.HasText(locales.CohortGraduateIrreversibleCheck()) {
+		t.Fatalf("graduate modal missing irreversible check: open=%v texts=%q", a.graduateOpen, tt.Texts())
+	}
+	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !a.graduateOpen {
+		t.Fatal("graduate modal should remain open when ack checkbox is unchecked")
+	}
+	if err := tt.Click(locales.CohortGraduateIrreversibleCheck()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.graduateOpen || a.selectedCohort().CurrentPhase != store.PhaseGraduated {
+		t.Fatalf("expected graduated after ack, open=%v phase=%q", a.graduateOpen, a.selectedCohort().CurrentPhase)
+	}
+}
+
+func clickLastModalButton(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	var target *ui.AccessInfo
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == label {
+			cp := info
+			target = &cp
+		}
+	}
+	if target == nil {
+		t.Fatalf("button %q not found in %q", label, tt.Texts())
+	}
+	cx := target.Bounds.X + target.Bounds.W/2
+	cy := target.Bounds.Y + target.Bounds.H/2
+	tt.ClickAt(cx, cy)
 }

@@ -14,16 +14,17 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/importer"
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
 
 type cohortDangerConfirmState struct {
-	deleteClassOpen bool
-	deleteClass     store.SchoolClass
-	unassignOpen    bool
-	unassignID      int64
-	unassignLabel   string
+	deleteClassOpen        bool
+	deleteClass            store.SchoolClass
+	reclassifyBannerCohort int64
+	reclassifyStudentCount int
+	pendingEnterCohort     bool
 }
 
 var (
@@ -49,6 +50,14 @@ func (a *app) cohortDangerState() *cohortDangerConfirmState {
 }
 
 func (a *app) cohortsHubPage(c *ui.Context, p uiPalette) {
+	st := a.cohortDangerState()
+	if st.pendingEnterCohort && !a.newCohortOpen {
+		st.pendingEnterCohort = false
+		if co := a.selectedCohort(); co != nil {
+			a.cohortDetailTab = 0
+			a.openCohortDetail(co.ID)
+		}
+	}
 	if a.cohortDetailOpen && a.selectedCohort() != nil {
 		if a.studentProfileOpen {
 			a.studentProfilePage(c, p)
@@ -75,10 +84,16 @@ func (a *app) cohortsListPage(c *ui.Context, p uiPalette) {
 		}
 	}
 
-	ui.Scroll(c).Fill().Children(func() {
+	scroll := ui.Scroll(c).Fill()
+	maxCols := 3
+	if w := scroll.Bounds().W; w > 0 && w < 880 {
+		maxCols = 2
+	}
+	scroll.Children(func() {
 		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			pageHeading(c, p, locales.NavCohorts(), locales.CohortListSubtitle(), func() {
+			pageHeading(c, p, locales.NavCohorts(), "", func() {
 				if labelledButton(c, locales.NewCohort(), iconPlus, true).Clicked() {
+					a.cohortDangerState().pendingEnterCohort = true
 					a.openNewCohort()
 				}
 			})
@@ -105,6 +120,7 @@ func (a *app) cohortsListPage(c *ui.Context, p uiPalette) {
 				} else {
 					action = func() {
 						if labelledButton(c, locales.NewCohort(), iconPlus, true).Clicked() {
+							a.cohortDangerState().pendingEnterCohort = true
 							a.openNewCohort()
 						}
 					}
@@ -115,7 +131,7 @@ func (a *app) cohortsListPage(c *ui.Context, p uiPalette) {
 				return
 			}
 
-			cols := min(len(filtered), 3)
+			cols := min(len(filtered), maxCols)
 			ui.Grid(c).FillWidth().Columns(cols).Gap(t.Space(3)).Children(func() {
 				for _, cohort := range filtered {
 					cohort := cohort
@@ -142,7 +158,7 @@ func (a *app) cohortArchiveCard(c *ui.Context, p uiPalette, cohort store.Cohort)
 	}
 
 	btn := ui.ButtonBase(c.Key("cohort-card-"+strconv.FormatInt(cohort.ID, 10))).
-		FillWidth().Padding(t.Space(4)).Radius(sunbeam.Radius2XL).
+		FillWidth().Padding(t.Space(4)).Radius(sunbeam.Radius3XL).
 		Background(p.panel).Border(1, p.border).Cursor(ui.CursorPointer).
 		Label(title).TextColor(p.ink)
 	switch {
@@ -152,12 +168,12 @@ func (a *app) cohortArchiveCard(c *ui.Context, p uiPalette, cohort store.Cohort)
 		btn.Background(p.panelHover).Border(1, p.borderStrong)
 	}
 	btn.Children(func() {
-		ui.Column(c).FillWidth().Gap(t.Space(2.5)).Children(func() {
+		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 					ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).
 						TextColor(p.ink).SingleLine().Tooltip(title)
-					ui.Text(c, fmt.Sprintf("%s · %s", a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
+					ui.Text(c, fmt.Sprintf(locales.LabelQualifier(), a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
 						FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 				})
 				badge(c, p, a.stageName(cohort.CurrentPhase), cardTone)
@@ -166,7 +182,7 @@ func (a *app) cohortArchiveCard(c *ui.Context, p uiPalette, cohort store.Cohort)
 				ui.Row(c).FillWidth().Wrap().Gap(t.Space(4)).Children(func() {
 					metricInline(c, p, uint64(cardCard.ClassCount), locales.ReadinessClasses())
 					metricInline(c, p, uint64(cardCard.ActiveStudents), locales.ReadinessStudents())
-					metricInline(c, p, uint64(cardCard.ExamCount), locales.OverviewRecentExamsTitle())
+					metricInline(c, p, uint64(cardCard.ExamCount), locales.CohortMetricExams())
 				})
 			} else if cohort.GraduatedAt != nil {
 				ui.Text(c, fmt.Sprintf(locales.CohortGraduatedAtLabel(), formatTime(*cohort.GraduatedAt))).
@@ -209,7 +225,7 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 				a.dataMessage = ""
 				return
 			}
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					ui.Text(c, cohortTitle).FontSize(titleSize(t)).FontWeight(500).
 						Role(ui.RoleHeading).Level(1).SingleLine()
@@ -218,13 +234,11 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 						phaseTone = toneNeutral
 					}
 					badge(c, p, a.stageName(cohort.CurrentPhase), phaseTone)
-					if cohort.CurrentPhase == store.PhaseGraduated {
-						badge(c, p, locales.StageGraduated(), toneNeutral)
-					} else {
+					if cohort.CurrentPhase != store.PhaseGraduated {
 						badge(c, p, locales.CohortActive(), toneSuccess)
 					}
 				})
-				ui.Text(c, fmt.Sprintf("%s · %s", a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
+				ui.Text(c, fmt.Sprintf(locales.LabelQualifier(), a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
 					FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 			})
 
@@ -239,7 +253,7 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 				}
 				nextLabel := chosenLabel
 				selectField(c, "cohort-phase-switch", &nextLabel, labels, locales.CohortPhaseSwitcher()).
-					Width(t.Space(48))
+					MinWidth(220)
 				if nextLabel != chosenLabel {
 					for idx, lbl := range labels {
 						if lbl == nextLabel {
@@ -261,6 +275,30 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 		}
 		a.stageReviewBanner(c, p)
 
+		if st := a.cohortDangerState(); st.reclassifyBannerCohort == cohort.ID && a.stageEditable() {
+			bannerText := fmt.Sprintf(locales.CohortReclassifyNextBanner(), formatInt(st.reclassifyStudentCount))
+			panel(c, p).FillWidth().Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).Children(func() {
+				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+					ui.Text(c, bannerText).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).
+						Grow(1).Shrink(1).MinWidth(0).Pretty()
+					if labelledButton(c, locales.CohortNewClass(), iconPlus, true).Clicked() {
+						a.cohortDetailTab = 1
+						a.newClassOpen = true
+						a.newClassName = ""
+						a.newClassTrack = ""
+						a.newClassRoom = ""
+						a.newClassError = ""
+					}
+					if labelledButton(c, locales.ImportStudents(), iconImports, false).Clicked() {
+						a.openDataImport(importer.KindStudents, 0, cohort.ID)
+					}
+					if modalCloseButton(c, p.sb).Clicked() {
+						st.reclassifyBannerCohort = 0
+					}
+				})
+			})
+		}
+
 		if a.dataError != "" {
 			notice(c, p, noticeDanger, a.dataError)
 		}
@@ -279,7 +317,7 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 		if a.cohortDetailTab < 0 || a.cohortDetailTab >= len(tabLabels) {
 			a.cohortDetailTab = 0
 		}
-		ui.Tabs(c, &a.cohortDetailTab, tabLabels...).Label(locales.CohortTabGroupLabel())
+		tabBar(c, p, "cohort-detail-tabs", &a.cohortDetailTab, tabLabels, locales.CohortTabGroupLabel())
 		rule(c)
 
 		ui.Column(c).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
@@ -304,20 +342,13 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 
 func (a *app) cohortDangerConfirmModals(c *ui.Context, p uiPalette) {
 	st := a.cohortDangerState()
-	delTitle := fmt.Sprintf("%s %s", locales.CohortClassDeleteBtn(), st.deleteClass.Name)
+	delTitle := fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassDeleteBtn(), st.deleteClass.Name)
+	delBody := fmt.Sprintf(locales.CohortDeleteEmptyClassBody(), st.deleteClass.Name)
 	if confirmDangerModal(c, p, "cohort-delete-class", &st.deleteClassOpen, delTitle,
-		st.deleteClass.Name, locales.PlanCancel(), locales.CohortClassDeleteBtn()) {
+		delBody, locales.PlanCancel(), locales.CohortClassDeleteBtn()) {
 		cls := st.deleteClass
 		st.deleteClass = store.SchoolClass{}
 		a.deleteCohortClass(cls)
-	}
-	unassignTitle := fmt.Sprintf("%s · %s", locales.CohortUnassignBtn(), st.unassignLabel)
-	if confirmDangerModal(c, p, "cohort-unassign-teacher", &st.unassignOpen, unassignTitle,
-		st.unassignLabel, locales.PlanCancel(), locales.CohortUnassignBtn()) {
-		id := st.unassignID
-		st.unassignID = 0
-		st.unassignLabel = ""
-		a.endCohortAssignment(id)
 	}
 }
 
@@ -336,8 +367,10 @@ func (a *app) cohortOverviewLifecycleTab(c *ui.Context, p uiPalette, cohort *sto
 								a.openPromoteCohortModal(cohort)
 							}
 						}
-						if plainButton(c, locales.CohortGraduateAction()).Clicked() {
-							a.openGraduateCohortModal(cohort)
+						if cohort.CurrentPhase == store.PhaseG3 {
+							if plainButton(c, locales.CohortGraduateAction()).Clicked() {
+								a.openGraduateCohortModal(cohort)
+							}
 						}
 					} else if cohort.GraduatedAt != nil {
 						badge(c, p, fmt.Sprintf(locales.CohortGraduatedAtLabel(), formatTime(*cohort.GraduatedAt)), toneNeutral)
@@ -382,41 +415,77 @@ func (a *app) cohortOverviewLifecycleTab(c *ui.Context, p uiPalette, cohort *sto
 				})
 			})
 
-			ui.Row(c).FillWidth().Wrap().Gap(t.Space(2.5)).Children(func() {
+			kpiReadyBadge := func(count int) (string, badgeTone) {
+				if count > 0 {
+					return locales.ReadinessReady(), toneSuccess
+				}
+				return locales.ReadinessMissing(), toneNeutral
+			}
+			ui.Row(c).FillWidth().Wrap().Gap(t.Space(3)).Children(func() {
+				clsBadge, clsTone := kpiReadyBadge(a.stageCounts.Classes)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
-					kpiCard(c, p, kpiCardProps{
-						Key:   "co-kpi-classes",
-						Title: locales.ReadinessClasses(),
-						Value: formatInt(a.stageCounts.Classes),
-					})
+					if kpiCard(c, p, kpiCardProps{
+						Key:       "co-kpi-classes",
+						Title:     locales.ReadinessClasses(),
+						Value:     formatInt(a.stageCounts.Classes),
+						BadgeText: clsBadge,
+						BadgeTone: clsTone,
+						Clickable: true,
+					}) {
+						a.cohortDetailTab = 1
+					}
 				})
+				stuBadge, stuTone := kpiReadyBadge(a.stageCounts.Students)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
-					kpiCard(c, p, kpiCardProps{
-						Key:   "co-kpi-students",
-						Title: locales.ReadinessStudents(),
-						Value: formatInt(a.stageCounts.Students),
-					})
+					if kpiCard(c, p, kpiCardProps{
+						Key:       "co-kpi-students",
+						Title:     locales.ReadinessStudents(),
+						Value:     formatInt(a.stageCounts.Students),
+						BadgeText: stuBadge,
+						BadgeTone: stuTone,
+						Clickable: true,
+					}) {
+						a.cohortDetailTab = 2
+					}
 				})
+				tchBadge, tchTone := kpiReadyBadge(a.stageCounts.Teachers)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
-					kpiCard(c, p, kpiCardProps{
-						Key:   "co-kpi-teachers",
-						Title: locales.ReadinessTeachers(),
-						Value: formatInt(a.stageCounts.Teachers),
-					})
+					if kpiCard(c, p, kpiCardProps{
+						Key:       "co-kpi-teachers",
+						Title:     locales.ReadinessTeachers(),
+						Value:     formatInt(a.stageCounts.Teachers),
+						BadgeText: tchBadge,
+						BadgeTone: tchTone,
+						Clickable: true,
+					}) {
+						a.cohortDetailTab = 3
+					}
 				})
+				blBadge, blTone := kpiReadyBadge(a.stageCounts.Baselines)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
-					kpiCard(c, p, kpiCardProps{
-						Key:   "co-kpi-baselines",
-						Title: locales.ReadinessBaseline(),
-						Value: formatInt(a.stageCounts.Baselines),
-					})
+					if kpiCard(c, p, kpiCardProps{
+						Key:       "co-kpi-baselines",
+						Title:     locales.ReadinessBaseline(),
+						Value:     formatInt(a.stageCounts.Baselines),
+						BadgeText: blBadge,
+						BadgeTone: blTone,
+						Clickable: true,
+					}) {
+						a.cohortDetailTab = 4
+					}
 				})
+				exBadge, exTone := kpiReadyBadge(len(a.cohortExams))
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
-					kpiCard(c, p, kpiCardProps{
-						Key:   "co-kpi-exams",
-						Title: locales.CohortTabExams(),
-						Value: formatInt(len(a.cohortExams)),
-					})
+					if kpiCard(c, p, kpiCardProps{
+						Key:       "co-kpi-exams",
+						Title:     locales.CohortTabExams(),
+						Value:     formatInt(len(a.cohortExams)),
+						BadgeText: exBadge,
+						BadgeTone: exTone,
+						Clickable: true,
+					}) {
+						a.cohortDetailTab = 5
+					}
 				})
 			})
 		})
@@ -463,29 +532,29 @@ func (a *app) cohortClassesGroupsTab(c *ui.Context, p uiPalette, cohort *store.C
 									contLabel = name
 								}
 							} else {
-								contLabel = "#" + strconv.FormatInt(*cls.ContinuedFromClassID, 10)
+								contLabel = locales.CohortUnknownOriginClass()
 							}
 						}
 						panel(c, p).FillWidth().Padding(t.Space(3), t.Space(4)).Children(func() {
 							ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 									ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 										ui.Text(c, cls.Name).FontSize(bodySize(t)).FontWeight(600).SingleLine()
 										if cls.TrackHint != "" {
 											badge(c, p, a.trackName(cls.TrackHint, cls.TrackHint), toneNeutral)
 										}
 										if cls.ContinuedFromClassID != nil {
-											badge(c, p, locales.CohortClassContinuedFrom()+": "+contLabel, toneAccent)
+											badge(c, p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
 										}
 									})
 									htLabel := dashOr(cls.HeadTeacher)
-									ui.Text(c, fmt.Sprintf("%s: %s · %s: %s",
-										locales.ClassHeadTeacher(), htLabel,
-										locales.ReadinessStudents(), formatInt(cls.Students))).
-										FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+									ui.Text(c, fmt.Sprintf(locales.LabelQualifier(),
+										fmt.Sprintf("%s %s", locales.ClassHeadTeacher(), htLabel),
+										fmt.Sprintf("%s %s", locales.ReadinessStudents(), formatInt(cls.Students)))).
+										FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
 								})
 								ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(4)).Children(func() {
-									ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
+									ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 										if plainButton(c.Key("cls-trend-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassTrendBtn()).Clicked() {
 											a.openClassTrendModal(cls.ID)
 										}
@@ -495,8 +564,11 @@ func (a *app) cohortClassesGroupsTab(c *ui.Context, p uiPalette, cohort *store.C
 											a.openHeadTeacherModal(cls)
 										}
 									})
-									delBtn := dangerButton(c.Key("cls-del-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassDeleteBtn())
-									delBtn.Disabled(!editable)
+									delBtn := dangerIconButton(c.Key("cls-del-"+strconv.FormatInt(cls.ID, 10)), iconTrash, locales.CohortClassDeleteBtn())
+									delBtn.Disabled(!editable || cls.Students > 0)
+									if cls.Students > 0 {
+										delBtn.Tooltip(locales.CohortDeleteClassDisabledHint())
+									}
 									if delBtn.Clicked() {
 										st := a.cohortDangerState()
 										st.deleteClass = cls
@@ -538,15 +610,15 @@ func (a *app) cohortClassesGroupsTab(c *ui.Context, p uiPalette, cohort *store.C
 						g := g
 						panel(c, p).FillWidth().Padding(t.Space(3), t.Space(4)).Children(func() {
 							ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 									ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 										ui.Text(c, g.Name).FontSize(bodySize(t)).FontWeight(600).SingleLine()
 										badge(c, p, a.subjectName(g.Subject, g.Subject), toneAccent)
 									})
-									ui.Text(c, fmt.Sprintf("%s: %s · %s: %s",
-										locales.GroupTeachers(), dashOr(g.Teachers),
-										locales.GroupStudents(), formatInt(g.Students))).
-										FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+									ui.Text(c, fmt.Sprintf(locales.LabelQualifier(),
+										fmt.Sprintf("%s %s", locales.GroupTeachers(), dashOr(g.Teachers)),
+										fmt.Sprintf("%s %s", locales.GroupStudents(), formatInt(g.Students)))).
+										FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
 								})
 								if plainButton(c.Key("walk-stu-"+strconv.FormatInt(g.ID, 10)), locales.CohortWalkingManageStudents()).Clicked() {
 									a.openWalkingStudentsModal(g)
@@ -634,7 +706,7 @@ func (a *app) cohortStudentsTab(c *ui.Context, p uiPalette, cohort *store.Cohort
 		}
 		a.studentTable.Selected = &selected
 		a.studentTable.Key = func(row int) any { return a.students[row].ID }
-		table := ui.Table(c, &a.studentTable, studentColumns(t), len(a.students), func(row, col int) {
+		table := ui.Table(c, &a.studentTable, studentColumns(c, t), len(a.students), func(row, col int) {
 			student := a.students[row]
 			switch col {
 			case 0:
@@ -651,7 +723,7 @@ func (a *app) cohortStudentsTab(c *ui.Context, p uiPalette, cohort *store.Cohort
 				if student.TotalScore == nil {
 					ui.Text(c, "-").TextColor(p.muted)
 				} else {
-					ui.Text(c, formatDecimal(*student.TotalScore, 1)).FontFeatures("tnum")
+					ui.Text(c, formatScore(*student.TotalScore)).FontFeatures("tnum")
 				}
 			}
 		}).Label(locales.NavStudents()).Grow(1).Shrink(1).MinHeight(0).Fill()
@@ -685,6 +757,14 @@ func (a *app) cohortAssignmentsTab(c *ui.Context, p uiPalette, cohort *store.Coh
 				}
 			})
 
+			if len(a.classes) == 0 {
+				emptyState(c, p, iconGroups, locales.CohortNoClasses(), locales.CohortEmptyClassHint(), func() {
+					if labelledButton(c, locales.CohortTabClasses(), iconArrowRight, true).Clicked() {
+						a.cohortDetailTab = 1
+					}
+				})
+				return
+			}
 			if len(a.teachingGroups) == 0 {
 				smallEmptyState(c, p, locales.GroupsEmpty())
 				return
@@ -733,17 +813,15 @@ func (a *app) cohortAssignmentsTab(c *ui.Context, p uiPalette, cohort *store.Coh
 								ui.Text(c, dashOr(g.Teachers)).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 							}
 						})
-						ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
+						ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 							for _, ar := range rows {
 								ar := ar
 								relBtn := plainButton(c.Key("unassign-"+strconv.FormatInt(ar.ID, 10)),
-									ar.TeacherName+" · "+locales.CohortUnassignBtn())
+									fmt.Sprintf(locales.LabelQualifier(), locales.CohortUnassignBtn(), ar.TeacherName))
 								relBtn.Disabled(!editable)
 								if relBtn.Clicked() {
-									st := a.cohortDangerState()
-									st.unassignID = ar.ID
-									st.unassignLabel = g.Name + " · " + ar.TeacherName
-									st.unassignOpen = true
+									a.endCohortAssignment(ar.ID)
+									a.notifyMain(fmt.Sprintf(locales.TeacherUnassignedToast(), ar.TeacherName))
 								}
 							}
 							addBtn := plainButton(c.Key("assign-grp-"+strconv.FormatInt(g.ID, 10)), locales.CohortAssignBtn())
@@ -782,17 +860,15 @@ func (a *app) cohortAssignmentsTab(c *ui.Context, p uiPalette, cohort *store.Coh
 									ui.Text(c, dashOr(g.Teachers)).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 								}
 							})
-							ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
+							ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 								for _, ar := range rows {
 									ar := ar
 									relBtn := plainButton(c.Key("unassign-w-"+strconv.FormatInt(ar.ID, 10)),
-										ar.TeacherName+" · "+locales.CohortUnassignBtn())
+										fmt.Sprintf(locales.LabelQualifier(), locales.CohortUnassignBtn(), ar.TeacherName))
 									relBtn.Disabled(!editable)
 									if relBtn.Clicked() {
-										st := a.cohortDangerState()
-										st.unassignID = ar.ID
-										st.unassignLabel = g.Name + " · " + ar.TeacherName
-										st.unassignOpen = true
+										a.endCohortAssignment(ar.ID)
+										a.notifyMain(fmt.Sprintf(locales.TeacherUnassignedToast(), ar.TeacherName))
 									}
 								}
 								addBtn := plainButton(c.Key("assign-wgrp-"+strconv.FormatInt(g.ID, 10)), locales.CohortAssignBtn())
@@ -854,13 +930,13 @@ func (a *app) cohortBaselinesTab(c *ui.Context, p uiPalette, cohort *store.Cohor
 			return fmt.Sprintf("%s:%s:%s", item.ClassName, item.Subject, item.SetName)
 		}
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnClass(), Width: t.Space(18)},
-			{Title: locales.BaselineSubject(), Width: t.Space(20)},
+			{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(18), locales.ColumnClass(), "高三(12)班", 0)},
+			{Title: locales.BaselineSubject(), Width: tableColWidth(c, t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
 			{Title: locales.BaselineAverage(), Width: 0, Align: ui.End},
-			{Title: locales.BaselineCount(), Width: t.Space(18), Align: ui.End},
-			{Title: locales.BaselineRatio(), Width: t.Space(18), Align: ui.End},
+			{Title: locales.BaselineCount(), Width: tableColWidth(c, t.Space(18), locales.BaselineCount(), "1,000", 0), Align: ui.End},
+			{Title: locales.BaselineRatio(), Width: tableColWidth(c, t.Space(18), locales.BaselineRatio(), "1.0000", 0), Align: ui.End},
 			{Title: locales.BaselineSet(), Width: 0},
-			{Title: locales.ColumnSource(), Width: t.Space(28)},
+			{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 		}
 		ui.Table(c, &a.baselineTable, columns, len(a.baselines), func(row, col int) {
 			item := a.baselines[row]
@@ -870,11 +946,11 @@ func (a *app) cohortBaselinesTab(c *ui.Context, p uiPalette, cohort *store.Cohor
 			case 1:
 				cellText(c, p, a.subjectName(item.Subject, item.Subject))
 			case 2:
-				ui.Text(c, formatDecimal(item.Average, 2)).FontFeatures("tnum")
+				ui.Text(c, formatScore(item.Average)).FontFeatures("tnum")
 			case 3:
 				ui.Text(c, formatInt(item.Count)).FontFeatures("tnum")
 			case 4:
-				ui.Text(c, formatRatio(item.Ratio)).FontFeatures("tnum")
+				ui.Text(c, formatBaselineRatio(item.Ratio)).FontFeatures("tnum")
 			case 5:
 				mutedCellText(c, p, item.SetName)
 			case 6:
@@ -928,12 +1004,15 @@ func (a *app) cohortExamsTab(c *ui.Context, p uiPalette, cohort *store.Cohort) {
 								badge(c, p, a.stageName(phaseAtExam), toneAccent)
 							}
 						})
-						ui.Text(c, fmt.Sprintf("%s · %s · %s",
-							a.academicYearLabel(exam.AcademicYearStart), a.examTermName(exam.Term), dashOr(exam.ExamDate))).
+						ui.Text(c, strings.Join([]string{
+							a.academicYearLabel(exam.AcademicYearStart),
+							a.examTermName(exam.Term),
+							dashOr(exam.ExamDate),
+						}, locales.ListSeparator())).
 							FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 					})
 					if rosterCount > 0 {
-						metricInline(c, p, uint64(rosterCount), locales.OverviewMetricStudents())
+						metricInline(c, p, uint64(rosterCount), locales.ExamRosterCountLabel())
 					}
 					statusBadge(c, p, exam.Status, a.examStatusName(exam.Status))
 					if hasOv {
@@ -982,11 +1061,11 @@ func (a *app) promoteCohortModal(c *ui.Context, p uiPalette) {
 		title = fmt.Sprintf(locales.CohortPromoteTitle(), a.cohortName(cohort.EnrollmentYear))
 	}
 	wasOpen := a.promoteOpen
-	confirmed := modal(c, &a.promoteOpen, modalProps{
-		Key:        "promote-cohort",
-		Title:      title,
-		OkText:     locales.CohortPromoteConfirm(),
-		CancelText: locales.PlanCancel(),
+	confirmed := false
+	modal(c, &a.promoteOpen, modalProps{
+		Key:      "promote-cohort",
+		Title:    title,
+		NoFooter: true,
 	}, func() {
 		if cohort == nil {
 			return
@@ -996,7 +1075,7 @@ func (a *app) promoteCohortModal(c *ui.Context, p uiPalette) {
 			a.detailRow(c, p, locales.CohortPromoteTargetPhase(), a.stageName(a.promoteToPhase))
 			a.dialogField(c, "promote-year", locales.CohortPromoteTargetYear(),
 				a.academicYearLabel(int(a.promoteYear)), func() {
-					numberField(c, &a.promoteYear, 1990, 2100, 1, locales.CohortPromoteTargetYear())
+					numberField(c, &a.promoteYear, float64(school.MinAcademicYear), float64(school.MaxAcademicYear), 1, locales.CohortPromoteTargetYear())
 				})
 			a.dialogField(c, "promote-mode", locales.CohortPromoteModeLabel(), "", func() {
 				modeLabels := []string{
@@ -1008,7 +1087,7 @@ func (a *app) promoteCohortModal(c *ui.Context, p uiPalette) {
 					chosen = modeLabels[1]
 				}
 				next := chosen
-				sunbeam.RadioGroup(c, &next, modeLabels...).Label(locales.CohortPromoteModeLabel())
+				scaledRadioGroup(c, p, &next, modeLabels, locales.CohortPromoteModeLabel())
 				if next == modeLabels[1] {
 					a.promoteMode = store.PromoteReclassify
 				} else {
@@ -1016,13 +1095,37 @@ func (a *app) promoteCohortModal(c *ui.Context, p uiPalette) {
 				}
 			})
 			if a.promoteMode == store.PromoteReclassify {
-				notice(c, p, noticeInfo, locales.CohortPromoteModeReclassifyDesc())
+				notice(c, p, noticeWarning, locales.CohortPromoteModeReclassifyDesc())
+				inlineNotice(c, p, noticeWarning, fmt.Sprintf(
+					locales.CohortPromoteImpactSummary(),
+					formatInt(a.stageCounts.Classes),
+					formatInt(a.stageCounts.Students),
+					formatInt(a.stageCounts.Assignments),
+				))
 			} else {
 				notice(c, p, noticeInfo, locales.CohortPromoteModeDirectDesc())
 			}
 			if a.promoteError != "" {
 				notice(c, p, noticeDanger, a.promoteError)
 			}
+			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+				cancelBtn := plainButton(c, locales.PlanCancel())
+				if a.promoteMode == store.PromoteReclassify {
+					cancelBtn.AutoFocus()
+				}
+				if cancelBtn.Clicked() {
+					a.promoteOpen = false
+				}
+				if a.promoteMode == store.PromoteReclassify {
+					if dangerButton(c, locales.CohortPromoteConfirm()).Clicked() {
+						confirmed = true
+					}
+				} else {
+					if primaryButton(c, locales.CohortPromoteConfirm()).Clicked() {
+						confirmed = true
+					}
+				}
+			})
 		})
 	})
 	if confirmed && cohort != nil {
@@ -1040,6 +1143,11 @@ func (a *app) promoteCohortModal(c *ui.Context, p uiPalette) {
 		a.promoteError = ""
 		a.selectedStageID = 0
 		a.reloadCohorts(context.Background())
+		if res.Mode == store.PromoteReclassify {
+			st := a.cohortDangerState()
+			st.reclassifyBannerCohort = cohort.ID
+			st.reclassifyStudentCount = a.stageCounts.Students
+		}
 		a.notifyMain(fmt.Sprintf(locales.CohortPromoteDoneToast(),
 			a.cohortName(cohort.EnrollmentYear), a.stageName(res.ToPhase)))
 	} else if wasOpen && !a.promoteOpen {
@@ -1072,12 +1180,18 @@ func (a *app) graduateCohortModal(c *ui.Context, p uiPalette) {
 		title = fmt.Sprintf(locales.CohortGraduateTitle(), a.cohortName(cohort.EnrollmentYear))
 	}
 	wasOpen := a.graduateOpen
-	confirmed := modal(c, &a.graduateOpen, modalProps{
-		Key:        "graduate-cohort",
-		Title:      title,
-		Width:      modalWidthWide,
-		OkText:     locales.CohortGraduateConfirm(),
-		CancelText: locales.PlanCancel(),
+	confirmed := false
+	ackChecked := ui.Local(ui.Box(c.Key("graduate-ack-state")).Absolute().Size(0, 0), "ack", func() bool {
+		return false
+	})
+	if !wasOpen {
+		*ackChecked = false
+	}
+	modal(c, &a.graduateOpen, modalProps{
+		Key:      "graduate-cohort",
+		Title:    title,
+		Width:    modalWidthWide,
+		NoFooter: true,
 	}, func() {
 		pv := a.graduatePreview
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
@@ -1110,9 +1224,22 @@ func (a *app) graduateCohortModal(c *ui.Context, p uiPalette) {
 				FontSize(bodySize(t)).FontWeight(600)
 			ui.Text(c, crossText).FontSize(captionSize(t)).TextColor(p.inkSecondary).Pretty()
 
+			inlineNotice(c, p, noticeDanger, locales.CohortGraduateIrreversibleHint())
+			scaledCheckbox(c, p, ackChecked, locales.CohortGraduateIrreversibleCheck())
+
 			if a.graduateError != "" {
 				notice(c, p, noticeDanger, a.graduateError)
 			}
+			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+				if plainButton(c, locales.PlanCancel()).AutoFocus().Clicked() {
+					a.graduateOpen = false
+				}
+				okBtn := dangerButton(c, locales.CohortGraduateConfirm())
+				okBtn.Disabled(!*ackChecked)
+				if okBtn.Clicked() {
+					confirmed = true
+				}
+			})
 		})
 	})
 	if confirmed && cohort != nil {
@@ -1124,12 +1251,14 @@ func (a *app) graduateCohortModal(c *ui.Context, p uiPalette) {
 		}
 		a.graduateOpen = false
 		a.graduateError = ""
+		*ackChecked = false
 		a.selectedStageID = 0
 		a.reloadCohorts(context.Background())
 		a.notifyMain(fmt.Sprintf(locales.CohortGraduateDoneToast(),
 			a.cohortName(cohort.EnrollmentYear), formatInt(res.ReleasedToIdle)))
 	} else if wasOpen && !a.graduateOpen {
 		a.graduateError = ""
+		*ackChecked = false
 	}
 }
 
@@ -1141,16 +1270,16 @@ func (a *app) newClassModal(c *ui.Context, p uiPalette) {
 	confirmed := modal(c, &a.newClassOpen, modalProps{
 		Key:        "new-class",
 		Title:      locales.CohortNewClass(),
-		OkText:     locales.Save(),
+		OkText:     locales.CohortNewClass(),
 		CancelText: locales.PlanCancel(),
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
 			a.dialogForm(c, func() {
 				a.dialogField(c, "class-name", locales.CohortClassName(), "", func() {
-					textField(c, &a.newClassName, locales.CohortClassName(), locales.CohortClassName())
+					textField(c, &a.newClassName, locales.CohortClassName(), "")
 				})
 				a.dialogField(c, "class-track", locales.CohortClassTrackHint(), "", func() {
-					labels := []string{locales.DataAllTracks(), locales.TrackPhysics(), locales.TrackHistory()}
+					labels := []string{locales.CohortTrackUnassigned(), locales.TrackPhysics(), locales.TrackHistory()}
 					codes := []string{"", "physics", "history"}
 					chosen := labels[0]
 					for i, code := range codes {
@@ -1167,7 +1296,7 @@ func (a *app) newClassModal(c *ui.Context, p uiPalette) {
 					}
 				})
 				a.dialogField(c, "class-room", locales.CohortClassRoom(), "", func() {
-					textField(c, &a.newClassRoom, locales.CohortClassRoom(), locales.CohortClassRoom())
+					textField(c, &a.newClassRoom, locales.CohortClassRoom(), "")
 				})
 			})
 			if a.newClassError != "" {
@@ -1305,9 +1434,21 @@ func (a *app) headTeacherModal(c *ui.Context, p uiPalette) {
 				labels = append(labels, a.formatTeacherPickerLabel(occ))
 			}
 			prev := a.headTeacherChoice
-			a.dialogField(c, "ht-teacher", locales.CohortTeacherSelectLabel(), "", func() {
-				selectField(c, "ht-teacher-sel", &a.headTeacherChoice, labels, locales.CohortTeacherSelectLabel())
-			})
+			if len(labels) == 0 {
+				inlineNotice(c, p, noticeWarning, locales.FacultyEmptyHint())
+				if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
+					a.headTeacherOpen = false
+					a.newTeacherNo = ""
+					a.newTeacherName = ""
+					a.newTeacherSubject = ""
+					a.newTeacherError = ""
+					a.newTeacherOpen = true
+				}
+			} else {
+				a.dialogField(c, "ht-teacher", locales.CohortTeacherSelectLabel(), "", func() {
+					selectField(c, "ht-teacher-sel", &a.headTeacherChoice, labels, locales.CohortTeacherSelectLabel())
+				})
+			}
 			if a.headTeacherChoice != prev {
 				if occ := a.teacherByPickerLabel(a.headTeacherChoice); occ != nil {
 					a.headTeacherID = occ.TeacherID
@@ -1382,7 +1523,7 @@ func (a *app) classTrendModal(c *ui.Context, p uiPalette) {
 						if i > 0 {
 							ui.Icon(c, iconArrowRight).Size(16, 16).TextColor(p.muted)
 						}
-						badge(c, p, fmt.Sprintf("%s %s (%s)", a.stageName(n.Phase), n.Name, formatInt(n.StudentCount)), toneAccent)
+						badge(c, p, fmt.Sprintf(locales.LabelQualifier(), fmt.Sprintf("%s %s", a.stageName(n.Phase), n.Name), formatInt(n.StudentCount)), toneAccent)
 					}
 				})
 			}
@@ -1395,8 +1536,8 @@ func (a *app) classTrendModal(c *ui.Context, p uiPalette) {
 				a.classTrendTable.Key = func(row int) any { return pts[row].AssessmentID }
 				cols := []ui.TableColumn{
 					{Title: locales.ExamName(), Width: 0},
-					{Title: locales.ExamDate(), Width: t.Space(28)},
-					{Title: locales.AnalysisCompletionScore(), Width: t.Space(26), Align: ui.End},
+					{Title: locales.ExamDate(), Width: tableColWidth(c, t.Space(28), locales.ExamDate(), "2028-11-08", 0)},
+					{Title: locales.AnalysisCompletionScore(), Width: tableColWidth(c, t.Space(26), locales.AnalysisCompletionScore(), "100.0", 0), Align: ui.End},
 				}
 				ui.Table(c, &a.classTrendTable, cols, len(pts), func(row, col int) {
 					pt := pts[row]
@@ -1427,7 +1568,7 @@ func (a *app) newWalkingGroupModal(c *ui.Context, p uiPalette) {
 	confirmed := modal(c, &a.newWalkingGroupOpen, modalProps{
 		Key:        "new-walking-group",
 		Title:      locales.CohortNewWalkingGroup(),
-		OkText:     locales.Save(),
+		OkText:     locales.CohortNewWalkingGroup(),
 		CancelText: locales.PlanCancel(),
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
@@ -1460,7 +1601,7 @@ func (a *app) newWalkingGroupModal(c *ui.Context, p uiPalette) {
 					}
 				})
 				a.dialogField(c, "walk-name", locales.CohortWalkingGroupName(), "", func() {
-					textField(c, &a.newWalkingName, locales.CohortWalkingGroupName(), locales.CohortWalkingGroupName())
+					textField(c, &a.newWalkingName, locales.CohortWalkingGroupName(), "")
 				})
 			})
 			if a.newWalkingError != "" {
@@ -1570,7 +1711,10 @@ func (a *app) walkingStudentsModal(c *ui.Context, p uiPalette) {
 							continue
 						}
 					}
-					lbl := fmt.Sprintf("%s (%s · %s)", s.Name, dashOr(s.StudentNo), dashOr(s.ClassName))
+					lbl := fmt.Sprintf(locales.LabelQualifier(), s.Name, dashOr(s.StudentNo))
+					if strings.TrimSpace(s.ClassName) != "" {
+						lbl = fmt.Sprintf(locales.LabelQualifier(), lbl, s.ClassName)
+					}
 					if lbl == a.walkingAddStudentChoice {
 						chosenStillValid = true
 					}
@@ -1620,7 +1764,7 @@ func (a *app) walkingStudentsModal(c *ui.Context, p uiPalette) {
 				for _, s := range a.walkingStudents {
 					s := s
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Text(c, fmt.Sprintf("%s · %s (%s)", s.Name, dashOr(s.StudentNo), dashOr(s.ClassName))).
+						ui.Text(c, fmt.Sprintf(locales.LabelQualifier(), s.Name, dashOr(s.ClassName))).
 							FontSize(bodySize(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 						if editable {
 							if plainButton(c.Key("walk-rm-"+strconv.FormatInt(s.ID, 10)), locales.CohortWalkingRemoveStudent()).Clicked() {
@@ -1673,7 +1817,7 @@ func (a *app) openAssignTeacherModal(groupID int64) {
 }
 
 func (a *app) formatGroupChoiceLabel(g store.DataTeachingGroup) string {
-	return fmt.Sprintf("%s · %s", a.subjectName(g.Subject, g.Subject), g.Name)
+	return fmt.Sprintf(locales.LabelQualifier(), a.subjectName(g.Subject, g.Subject), g.Name)
 }
 
 func (a *app) refreshAssignWarning() {
@@ -1713,16 +1857,36 @@ func (a *app) assignTeacherModal(c *ui.Context, p uiPalette) {
 				}
 			}
 			a.dialogForm(c, func() {
-				a.dialogField(c, "assign-grp", locales.CohortAssignGroupLabel(), "", func() {
-					selectField(c, "assign-grp-sel", &a.assignGroupChoice, grpLabels, locales.CohortAssignGroupLabel())
-					if gid := grpMap[a.assignGroupChoice]; gid > 0 {
-						a.assignGroupID = gid
+				if len(grpLabels) == 0 {
+					inlineNotice(c, p, noticeWarning, locales.CohortEmptyClassHint())
+					if labelledButton(c, locales.CohortTabClasses(), iconArrowRight, false).Clicked() {
+						a.assignTeacherOpen = false
+						a.cohortDetailTab = 1
 					}
-				})
+				} else {
+					a.dialogField(c, "assign-grp", locales.CohortAssignGroupLabel(), "", func() {
+						selectField(c, "assign-grp-sel", &a.assignGroupChoice, grpLabels, locales.CohortAssignGroupLabel())
+						if gid := grpMap[a.assignGroupChoice]; gid > 0 {
+							a.assignGroupID = gid
+						}
+					})
+				}
 				prevT := a.assignTeacherChoice
-				a.dialogField(c, "assign-teacher", locales.CohortTeacherSelectLabel(), "", func() {
-					selectField(c, "assign-t-sel", &a.assignTeacherChoice, tLabels, locales.CohortTeacherSelectLabel())
-				})
+				if len(tLabels) == 0 {
+					inlineNotice(c, p, noticeWarning, locales.FacultyEmptyHint())
+					if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
+						a.assignTeacherOpen = false
+						a.newTeacherNo = ""
+						a.newTeacherName = ""
+						a.newTeacherSubject = ""
+						a.newTeacherError = ""
+						a.newTeacherOpen = true
+					}
+				} else {
+					a.dialogField(c, "assign-teacher", locales.CohortTeacherSelectLabel(), "", func() {
+						selectField(c, "assign-t-sel", &a.assignTeacherChoice, tLabels, locales.CohortTeacherSelectLabel())
+					})
+				}
 				if a.assignTeacherChoice != prevT {
 					a.refreshAssignWarning()
 				}
@@ -1777,10 +1941,16 @@ func (a *app) newStudentModal(c *ui.Context, p uiPalette) {
 	cohort := a.selectedCohort()
 	t := p.theme
 	wasOpen := a.newStudentOpen
+	entryText := ui.Local(ui.Box(c.Key("new-student-entry-text")).Absolute().Size(0, 0), "text", func() string {
+		return ""
+	})
+	if !wasOpen {
+		*entryText = ""
+	}
 	confirmed := modal(c, &a.newStudentOpen, modalProps{
 		Key:        "new-student",
 		Title:      locales.CohortNewStudent(),
-		OkText:     locales.Save(),
+		OkText:     locales.CohortNewStudent(),
 		CancelText: locales.PlanCancel(),
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
@@ -1799,14 +1969,27 @@ func (a *app) newStudentModal(c *ui.Context, p uiPalette) {
 			}
 			a.dialogForm(c, func() {
 				a.dialogField(c, "stu-no", locales.ColumnStudentNo(), "", func() {
-					textField(c, &a.newStudentNo, locales.ColumnStudentNo(), locales.ColumnStudentNo())
+					textField(c, &a.newStudentNo, locales.ColumnStudentNo(), "")
 				})
 				a.dialogField(c, "stu-name", locales.ColumnName(), "", func() {
-					textField(c, &a.newStudentName, locales.ColumnName(), locales.ColumnName())
+					textField(c, &a.newStudentName, locales.ColumnName(), "")
 				})
-				a.dialogField(c, "stu-class", locales.ColumnClass(), "", func() {
-					selectField(c, "stu-class-sel", &a.newStudentClassChoice, classLabels, locales.ColumnClass())
-				})
+				if len(classLabels) == 0 {
+					inlineNotice(c, p, noticeWarning, locales.CohortEmptyClassHint())
+					if labelledButton(c, locales.CohortNewClass(), iconPlus, false).Clicked() {
+						a.newStudentOpen = false
+						a.cohortDetailTab = 1
+						a.newClassOpen = true
+						a.newClassName = ""
+						a.newClassTrack = ""
+						a.newClassRoom = ""
+						a.newClassError = ""
+					}
+				} else {
+					a.dialogField(c, "stu-class", locales.ColumnClass(), "", func() {
+						selectField(c, "stu-class-sel", &a.newStudentClassChoice, classLabels, locales.ColumnClass())
+					})
+				}
 				a.dialogField(c, "stu-track", locales.ColumnTrack(), "", func() {
 					next := chosenTrack
 					selectField(c, "stu-track-sel", &next, trackLabels, locales.ColumnTrack())
@@ -1817,7 +2000,7 @@ func (a *app) newStudentModal(c *ui.Context, p uiPalette) {
 					}
 				})
 				a.dialogField(c, "stu-entry", locales.StudentProfileEntryTotal(), "", func() {
-					numberField(c, &a.newStudentEntryTotal, 0, 1000, 1, locales.StudentProfileEntryTotal())
+					textField(c, entryText, locales.StudentProfileEntryTotal(), "")
 				})
 			})
 			if a.newStudentError != "" {
@@ -1827,7 +2010,16 @@ func (a *app) newStudentModal(c *ui.Context, p uiPalette) {
 	})
 	if confirmed && cohort != nil {
 		var totalPtr *float64
-		if a.newStudentEntryTotal > 0 {
+		trimmedEntry := strings.TrimSpace(*entryText)
+		if trimmedEntry != "" {
+			v, err := strconv.ParseFloat(trimmedEntry, 64)
+			if err != nil || v < 0 || v > 1000 {
+				a.newStudentError = fmt.Sprintf(locales.ImportIssueInvalidNumber(), locales.StudentProfileEntryTotal())
+				a.newStudentOpen = true
+				return
+			}
+			totalPtr = &v
+		} else if a.newStudentEntryTotal > 0 {
 			v := a.newStudentEntryTotal
 			totalPtr = &v
 		}
@@ -1881,6 +2073,12 @@ func (a *app) baselineEditModal(c *ui.Context, p uiPalette) {
 	stage := a.selectedStage()
 	t := p.theme
 	wasOpen := a.baselineEditOpen
+	ratioText := ui.Local(ui.Box(c.Key("bl-ratio-text")).Absolute().Size(0, 0), "ratio", func() string {
+		return "1.0000"
+	})
+	if !wasOpen {
+		*ratioText = formatBaselineRatio(a.baselineEditRatio)
+	}
 	confirmed := modal(c, &a.baselineEditOpen, modalProps{
 		Key:        "baseline-edit",
 		Title:      locales.CohortBaselineModalTitle(),
@@ -1917,9 +2115,22 @@ func (a *app) baselineEditModal(c *ui.Context, p uiPalette) {
 					}
 				})
 				if a.baselineEditScope == "class" {
-					a.dialogField(c, "bl-class", locales.ColumnClass(), "", func() {
-						selectField(c, "bl-class-sel", &a.baselineEditClassChoice, classLabels, locales.ColumnClass())
-					})
+					if len(classLabels) == 0 {
+						inlineNotice(c, p, noticeWarning, locales.CohortEmptyClassHint())
+						if labelledButton(c, locales.CohortNewClass(), iconPlus, false).Clicked() {
+							a.baselineEditOpen = false
+							a.cohortDetailTab = 1
+							a.newClassOpen = true
+							a.newClassName = ""
+							a.newClassTrack = ""
+							a.newClassRoom = ""
+							a.newClassError = ""
+						}
+					} else {
+						a.dialogField(c, "bl-class", locales.ColumnClass(), "", func() {
+							selectField(c, "bl-class-sel", &a.baselineEditClassChoice, classLabels, locales.ColumnClass())
+						})
+					}
 				}
 				a.dialogField(c, "bl-subj", locales.BaselineSubject(), "", func() {
 					selectField(c, "bl-subj-sel", &a.baselineEditSubjectChoice, subjLabels, locales.BaselineSubject())
@@ -1928,7 +2139,7 @@ func (a *app) baselineEditModal(c *ui.Context, p uiPalette) {
 					numberField(c, &a.baselineEditAverage, 0, 1000, 0.5, locales.CohortBaselineAverageLabel())
 				})
 				a.dialogField(c, "bl-ratio", locales.CohortBaselineRatioLabel(), "", func() {
-					numberField(c, &a.baselineEditRatio, 0, 5, 0.01, locales.CohortBaselineRatioLabel())
+					textField(c, ratioText, locales.CohortBaselineRatioLabel(), "")
 				})
 			})
 			if a.baselineEditError != "" {
@@ -1954,7 +2165,15 @@ func (a *app) baselineEditModal(c *ui.Context, p uiPalette) {
 			}
 		}
 		var ratioPtr *float64
-		if a.baselineEditRatio > 0 {
+		if trimmedRatio := strings.TrimSpace(*ratioText); trimmedRatio != "" {
+			r, err := strconv.ParseFloat(trimmedRatio, 64)
+			if err != nil || r < 0 || r > 5 {
+				a.baselineEditError = fmt.Sprintf(locales.ImportIssueInvalidNumber(), locales.CohortBaselineRatioLabel())
+				a.baselineEditOpen = true
+				return
+			}
+			ratioPtr = &r
+		} else if a.baselineEditRatio > 0 {
 			r := a.baselineEditRatio
 			ratioPtr = &r
 		}
@@ -1979,7 +2198,7 @@ func (a *app) newTeacherModal(c *ui.Context, p uiPalette) {
 	confirmed := modal(c, &a.newTeacherOpen, modalProps{
 		Key:        "new-teacher",
 		Title:      locales.TeachersNewModalTitle(),
-		OkText:     locales.Save(),
+		OkText:     locales.TeachersNewTeacher(),
 		CancelText: locales.PlanCancel(),
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
@@ -2002,10 +2221,10 @@ func (a *app) newTeacherModal(c *ui.Context, p uiPalette) {
 			}
 			a.dialogForm(c, func() {
 				a.dialogField(c, "tc-no", locales.TeacherNo(), "", func() {
-					textField(c, &a.newTeacherNo, locales.TeacherNo(), locales.TeacherNo())
+					textField(c, &a.newTeacherNo, locales.TeacherNo(), "")
 				})
 				a.dialogField(c, "tc-name", locales.ColumnName(), "", func() {
-					textField(c, &a.newTeacherName, locales.ColumnName(), locales.ColumnName())
+					textField(c, &a.newTeacherName, locales.ColumnName(), "")
 				})
 				a.dialogField(c, "tc-subj", locales.TeacherSubject(), "", func() {
 					next := chosen
@@ -2046,10 +2265,10 @@ func (a *app) assignmentTeacherLink(c *ui.Context, p uiPalette, key, name, occSt
 	isMulti := occStatus == store.TeacherStatusActiveMulti
 	tip := name
 	if isMulti {
-		tip = name + " · " + locales.TeachersFilterActiveMulti()
+		tip = fmt.Sprintf(locales.LabelQualifier(), name, locales.TeachersFilterActiveMulti())
 	}
 	btn := ui.ButtonBase(c.Key(key)).Height(t.Space(6)).Padding(0, t.Space(2)).Radius(t.Space(3)).
-		Center().Cursor(ui.CursorPointer).Label(name).Tooltip(tip).TextColor(p.info)
+		Center().Cursor(ui.CursorPointer).Label(name).Tooltip(tip).TextColor(p.ink)
 	switch {
 	case btn.Pressed():
 		btn.Background(p.sb.FlatFacePressed)
@@ -2081,7 +2300,7 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 	}
 	t := p.theme
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.TeachersDirectoryTitle(), locales.TeachersDirectorySubtitle(), func() {
+		pageHeading(c, p, locales.TeachersDirectoryTitle(), "", func() {
 			if plainButton(c, locales.ImportTeachers()).Clicked() {
 				a.openDataImport(importer.KindTeachers, 0, 0)
 			}
@@ -2126,8 +2345,8 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 
 		filtered := a.filteredTeacherOccupancy()
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-			ui.Column(c).Width(t.Space(72)).Children(func() {
-				searchField(c, &a.teacherQuery, locales.DataSearchFaculty(), locales.DataSearchFaculty())
+			ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
+				searchField(c, &a.teacherQuery, locales.DataSearchFaculty(), "")
 			})
 			subjLabels := []string{locales.DataAllSubjects()}
 			subjCodes := []string{""}
@@ -2192,11 +2411,15 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 		}
 		a.teacherDirectoryTable.Selected = &selected
 		a.teacherDirectoryTable.Key = func(row int) any { return filtered[row].TeacherID }
+		occSample := locales.TeachersFilterActiveSingle()
+		if len(locales.TeachersFilterActiveMulti()) > len(occSample) {
+			occSample = locales.TeachersFilterActiveMulti()
+		}
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnName(), Width: t.Space(28)},
-			{Title: locales.TeacherNo(), Width: t.Space(22)},
-			{Title: locales.TeacherSubject(), Width: t.Space(20)},
-			{Title: locales.TeachersOccupancyCol(), Width: t.Space(28)},
+			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳老师", 0)},
+			{Title: locales.TeacherNo(), Width: tableColWidth(c, t.Space(22), locales.TeacherNo(), "T2026001", 0)},
+			{Title: locales.TeacherSubject(), Width: tableColWidth(c, t.Space(20), locales.TeacherSubject(), "思想政治", 0)},
+			{Title: locales.TeachersOccupancyCol(), Width: tableColWidth(c, t.Space(34), locales.TeachersOccupancyCol(), occSample, t.Space(6))},
 			{Title: locales.TeachersAssignmentsCol(), Width: 0},
 		}
 		table := ui.Table(c, &a.teacherDirectoryTable, columns, len(filtered), func(row, col int) {
@@ -2266,7 +2489,7 @@ func (a *app) teacherDutiesSummary(occ store.TeacherOccupancy) string {
 		parts := make([]string, 0, len(occ.ActiveAssignments))
 		for _, item := range occ.ActiveAssignments {
 			if item.Role == "head_teacher" {
-				parts = append(parts, fmt.Sprintf("%s %s (%s)", a.cohortName(item.EnrollmentYear), item.ClassName, locales.ClassHeadTeacher()))
+				parts = append(parts, fmt.Sprintf(locales.LabelQualifier(), fmt.Sprintf("%s %s", a.cohortName(item.EnrollmentYear), item.ClassName), locales.ClassHeadTeacher()))
 			} else {
 				parts = append(parts, fmt.Sprintf("%s %s", a.cohortName(item.EnrollmentYear), item.TeachingGroupName))
 			}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -262,7 +263,8 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	// 向下滚动并点击历次考试行展开单科详情
 	tt.Scroll(600, 400, 0, 600)
 	settleTester(tt)
-	if err := tt.Click("高三一模 (2028-11-08)"); err != nil {
+	examLabel := fmt.Sprintf(locales.LabelQualifier(), "高三一模", "2028-11-08")
+	if err := tt.Click(examLabel); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -273,7 +275,7 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	// 滚回顶部验证复读前溯跳转与多层返回栈
 	tt.Scroll(600, 400, 0, -600)
 	settleTester(tt)
-	prevLink := "曾就读于 " + a.cohortName(2025) + " · 原档案（林往届）"
+	prevLink := fmt.Sprintf(locales.StudentProfilePreviousLink(), a.cohortName(2025), "林往届")
 	if err := tt.Click(prevLink); err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +394,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	if !aIdle.teacherProfileOpen || aIdle.teacherProfile.Occupancy.Status != store.TeacherStatusIdle {
 		t.Fatalf("expected idle teacher profile, open=%v occ=%+v", aIdle.teacherProfileOpen, aIdle.teacherProfile.Occupancy)
 	}
-	if !ttIdle.HasText(locales.TeacherProfileIdleCardTitle()) || !ttIdle.HasText(locales.TeacherProfileCrossChartEmpty()) {
+	if !ttIdle.HasText(locales.TeacherProfileIdleCardHint()) || !ttIdle.HasText(locales.TeacherProfileCrossChartEmpty()) {
 		t.Fatalf("missing idle teacher sections: %q", ttIdle.Texts())
 	}
 	captureDualSnapshot(t, ttIdle, "view_teacher_profile_empty")
@@ -540,7 +542,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	ttDir.Scroll(600, 400, 0, 700)
 	settleTester(ttDir)
 	beforeExpanded := a.teacherCohortExpanded[c2025.ID]
-	summary2025 := a.cohortName(2025) + " · " + locales.TeacherProfileHistoryCohortActive()
+	summary2025 := a.cohortName(2025) + locales.ListSeparator() + locales.TeacherProfileHistoryCohortActive()
 	for _, info := range ttDir.AccessAll() {
 		if info.Role == ui.RoleDisclosure || info.Role == ui.RoleButton {
 			if len(info.Name) >= len(summary2025) && info.Name[:len(summary2025)] == summary2025 {
