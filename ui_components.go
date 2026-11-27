@@ -42,7 +42,6 @@ var (
 	sunbeamEaseDrawer = ui.CubicBezier(0.32, 0.72, 0, 1)
 
 	buttonPress      = ui.Animation{Duration: sunbeam.DurationPress, Ease: sunbeamEaseOut}
-	microButtonPress = ui.Animation{Duration: 100 * time.Millisecond, Ease: sunbeamEaseOut}
 	selectTransition = ui.ElementTransition{Duration: sunbeam.DurationPress, Ease: sunbeamEaseOut, Colors: true}
 	segmentSpring    = ui.SpringOptions{Duration: sunbeam.DurationIndicator, Bounce: 0.2}
 	popupTransition  = ui.ElementTransition{
@@ -127,11 +126,11 @@ func pageHeading(c *ui.Context, p uiPalette, title, subtitle string, actions fun
 	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
-				ui.Text(c, title).FontSize(titleSize(t)).FontWeight(500).
+				ui.Text(c, title).FontSize(titleSize(t)).FontWeight(500).LineHeight(1.3).
 					SingleLine().MinWidth(0).Shrink(1).Tooltip(title).
 					Role(ui.RoleHeading).Level(1)
 				if subtitle != "" {
-					ui.Text(c, subtitle).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
+					ui.Text(c, subtitle).FontSize(bodySize(t)).LineHeight(1.5).TextColor(p.muted).Pretty()
 				}
 			})
 			if actions != nil {
@@ -144,7 +143,7 @@ func pageHeading(c *ui.Context, p uiPalette, title, subtitle string, actions fun
 func sectionHeading(c *ui.Context, p uiPalette, title string, count int) {
 	t := p.theme
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).
+		ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).LineHeight(1.3).
 			SingleLine().MinWidth(0).Shrink(1).Tooltip(title)
 		if count >= 0 {
 			ui.Text(c, formatInt(count)).FontSize(captionSize(t)).TextColor(p.muted).
@@ -186,7 +185,7 @@ func badge(c *ui.Context, p uiPalette, text string, tone badgeTone) {
 		col := p.danger
 		dotColor = &col
 	}
-	ui.Row(c).Height(t.Space(6)).PaddingX(t.Space(2.5)).Gap(t.Space(1.5)).Radius(sunbeam.RadiusFull).
+	ui.Row(c).Height(t.Space(6)).PaddingX(t.Space(3)).Gap(t.Space(1.5)).Radius(sunbeam.RadiusFull).
 		Shrink(0).AlignItems(ui.Center).Background(p.fill).Children(func() {
 		if dotColor != nil {
 			ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(*dotColor).Shrink(0)
@@ -219,7 +218,7 @@ func kindBadge(c *ui.Context, p uiPalette, kind string, label string) {
 
 func metric(c *ui.Context, p uiPalette, value, label string) {
 	t := p.theme
-	ui.Column(c).Gap(2).Children(func() {
+	ui.Column(c).Gap(t.Space(1)).Children(func() {
 		ui.Text(c, value).FontSize(titleSize(t)).FontWeight(500).FontFeatures("tnum")
 		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted)
 	})
@@ -247,13 +246,36 @@ func notice(c *ui.Context, p uiPalette, tone noticeTone, text string) {
 	case noticeDanger:
 		accent, icon = p.danger, iconCircleX
 	}
-	ui.Row(c).Gap(t.Space(2.5)).AlignSelf(ui.Stretch).AlignItems(ui.Start).
+	ui.Row(c).Gap(t.Space(3)).AlignSelf(ui.Stretch).AlignItems(ui.Start).
 		Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).
 		Background(p.panel).Border(1, p.border).Children(func() {
-		ui.Row(c).Height(t.Space(5.5)).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.Icon(c, icon).FontSize(t.Space(4)).TextColor(accent)
+		ui.Row(c).Height(t.Space(6)).AlignItems(ui.Center).Shrink(0).Children(func() {
+			ui.Icon(c, icon).Size(iconSizeSM, iconSizeSM).TextColor(accent)
 		})
-		ui.Text(c, text).FontSize(bodySize(t)).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).Pretty().Selectable()
+		ui.Text(c, text).FontSize(bodySize(t)).LineHeight(1.5).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).Pretty().Selectable()
+	})
+}
+
+// inlineNotice 是卡片或弹窗内部的无外边框平面提示条，杜绝卡片套卡片。
+func inlineNotice(c *ui.Context, p uiPalette, tone noticeTone, text string) {
+	text = localizeErrorMessage(text)
+	t := p.theme
+	accent, icon := p.info, iconInfo
+	switch tone {
+	case noticeSuccess:
+		accent, icon = p.success, iconCircleCheck
+	case noticeWarning:
+		accent, icon = p.warning, iconAlert
+	case noticeDanger:
+		accent, icon = p.danger, iconCircleX
+	}
+	ui.Row(c).Gap(t.Space(3)).AlignSelf(ui.Stretch).AlignItems(ui.Start).
+		Radius(sunbeam.RadiusLG).Padding(t.Space(3), t.Space(4)).
+		Background(p.fill).Children(func() {
+		ui.Row(c).Height(t.Space(6)).AlignItems(ui.Center).Shrink(0).Children(func() {
+			ui.Icon(c, icon).Size(iconSizeSM, iconSizeSM).TextColor(accent)
+		})
+		ui.Text(c, text).FontSize(bodySize(t)).LineHeight(1.5).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).Pretty().Selectable()
 	})
 }
 
@@ -298,14 +320,14 @@ func emptyState(c *ui.Context, p uiPalette, icon *ui.SVG, title, body string, ac
 	ui.Column(c).Grow(1).FillWidth().Center().Padding(t.Space(8)).Children(func() {
 		ui.Column(c).Gap(t.Space(1.5)).AlignItems(ui.Center).Children(func() {
 			if icon != nil {
-				ui.Icon(c, icon).FontSize(t.Space(8)).TextColor(p.muted)
+				ui.Icon(c, icon).Size(iconSizeLG, iconSizeLG).TextColor(p.muted)
 			}
 			if title != "" {
 				ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).
 					TextColor(p.ink).TextAlign(ui.Center)
 			}
 			if body != "" {
-				ui.Text(c, body).FontSize(captionSize(t)).TextColor(p.muted).
+				ui.Text(c, body).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).
 					TextAlign(ui.Center).Pretty().MaxWidth(t.Space(170))
 			}
 			if action != nil {
@@ -318,7 +340,7 @@ func emptyState(c *ui.Context, p uiPalette, icon *ui.SVG, title, body string, ac
 func smallEmptyState(c *ui.Context, p uiPalette, body string) {
 	t := p.theme
 	ui.Column(c).Grow(1).FillWidth().Center().Padding(t.Space(6)).Children(func() {
-		ui.Text(c, body).FontSize(captionSize(t)).TextColor(p.muted).
+		ui.Text(c, body).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).
 			TextAlign(ui.Center).Pretty().MaxWidth(t.Space(170))
 	})
 }
@@ -331,14 +353,6 @@ func applyButtonPress(element ui.Element) {
 	element.AnimatePose(pose, buttonPress)
 }
 
-func applyMicroPress(element ui.Element) {
-	pose := ui.Pose{}
-	if element.Pressed() && !element.IsDisabled() {
-		pose.Scale = 0.94
-	}
-	element.AnimatePose(pose, microButtonPress)
-}
-
 func sunbeamPillBase(c *ui.Context, h float32, label string) ui.Element {
 	t := *c.Theme()
 	return ui.ButtonBase(c).Height(h).MinWidth(h).Radius(h / 2).
@@ -348,19 +362,24 @@ func sunbeamPillBase(c *ui.Context, h float32, label string) ui.Element {
 
 func labelledButton(c *ui.Context, label string, icon *ui.SVG, primary bool) ui.Element {
 	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+	p := uiPaletteFor(c)
+	sb := p.sb
 	h := controlHeight(t)
 	element := sunbeamPillBase(c, h, label)
-	if primary {
+	switch {
+	case element.IsDisabled():
+		element.DimDisabled(false).Background(p.fill).Border(1, ui.Transparent).
+			TextColor(p.muted).Cursor(ui.CursorNotAllowed)
+	case primary:
 		element.TextColor(sb.PrimaryForeground)
 		sunbeam.PrimaryFace(c, element)
-	} else {
+	default:
 		element.TextColor(sb.Foreground)
 		sunbeam.Face(c, element)
 	}
 	element.Children(func() {
 		if icon != nil {
-			ui.Icon(c, icon).FontSize(16).Shrink(0)
+			ui.Icon(c, icon).Size(iconSizeSM, iconSizeSM).Shrink(0)
 		}
 		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
 	})
@@ -402,13 +421,19 @@ func textButton(c *ui.Context, label string) ui.Element {
 // dangerButton 是危险动作胶囊按钮：采用危险色细边与轻淡底色，避免大面积刺眼纯红块。
 func dangerButton(c *ui.Context, label string) ui.Element {
 	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+	p := uiPaletteFor(c)
+	sb := p.sb
 	h := controlHeight(t)
 	element := sunbeamPillBase(c, h, label).Transition(selectTransition)
 	bg := sb.Danger.Alpha(0.08)
 	border := sb.Danger.Alpha(0.32)
-	fg := sb.Danger
+	fg := p.dangerText
 	switch {
+	case element.IsDisabled():
+		element.DimDisabled(false).Cursor(ui.CursorNotAllowed)
+		bg = p.fill
+		border = ui.Transparent
+		fg = p.muted
 	case element.Pressed():
 		bg = sb.Danger.Alpha(0.20)
 		border = sb.Danger
@@ -426,36 +451,30 @@ func dangerButton(c *ui.Context, label string) ui.Element {
 // dangerIconButton 是用于删除列表行等轻量危险动作的圆形图标按钮。
 func dangerIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
 	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+	p := uiPaletteFor(c)
+	sb := p.sb
 	size := controlHeight(t)
 	element := ui.ButtonBase(c).Size(size, size).Radius(size/2).Center().
 		Cursor(ui.CursorPointer).Label(label).Tooltip(label).Shrink(0).
-		Border(1, ui.Transparent).TextColor(sb.MutedForeground)
+		Border(1, ui.Transparent).TextColor(p.muted)
 	switch {
+	case element.IsDisabled():
+		element.DimDisabled(false).Background(p.fill).TextColor(p.muted).Cursor(ui.CursorNotAllowed)
 	case element.Pressed():
-		element.Background(sb.Danger.Alpha(0.18)).TextColor(sb.Danger)
+		element.Background(sb.Danger.Alpha(0.18)).TextColor(p.dangerText)
 	case element.Hovered():
-		element.Background(sb.Danger.Alpha(0.10)).TextColor(sb.Danger)
+		element.Background(sb.Danger.Alpha(0.10)).TextColor(p.dangerText)
 	}
 	element.Children(func() {
-		ui.Icon(c, icon).Size(16, 16)
+		ui.Icon(c, icon).Size(iconSizeSM, iconSizeSM)
 	})
-	applyMicroPress(element)
+	applyButtonPress(element)
 	return element
 }
 
 // pageActionButton 是页面级主动作胶囊按钮。
 func pageActionButton(c *ui.Context, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	h := controlHeightLG(t)
-	element := sunbeamPillBase(c, h, label).PaddingX(20).TextColor(sb.PrimaryForeground)
-	sunbeam.PrimaryFace(c, element)
-	element.Children(func() {
-		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-	})
-	applyButtonPress(element)
-	return element
+	return labelledButton(c, label, nil, true)
 }
 
 func linkRow(c *ui.Context, p uiPalette, label string, body func()) ui.Element {
@@ -506,7 +525,7 @@ func backButton(c *ui.Context, p uiPalette) ui.Element {
 	}
 	element.Children(func() {
 		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-			ui.Icon(c, iconArrowLeft).Size(16, 16)
+			ui.Icon(c, iconArrowLeft).Size(iconSizeSM, iconSizeSM)
 			ui.Text(c, locales.Back()).FontSize(bodySize(t)).FontWeight(500).SingleLine()
 		})
 	})
@@ -514,7 +533,7 @@ func backButton(c *ui.Context, p uiPalette) ui.Element {
 	return element
 }
 
-// progressBar 是 Sunbeam 风格的进度条：凹槽轨道 + 暖墨填充（不用明黄，明黄仅留给唯一主按钮）。
+// progressBar 是 Sunbeam 风格的进度条，内部委托 sunbeam.Progress。
 func progressBar(c *ui.Context, p uiPalette, percent float32, label string) ui.Element {
 	t := p.theme
 	pct := min(max(percent, 0), 100)
@@ -522,18 +541,16 @@ func progressBar(c *ui.Context, p uiPalette, percent float32, label string) ui.E
 	if label != "" {
 		root.Label(label)
 	}
+	mounted := ui.Local(root, "progress-mounted", func() bool { return false })
 	root.Children(func() {
 		if label != "" {
 			ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 		}
-		bar := ui.Box(c).FillWidth().Height(6).Radius(3).Clip()
-		sunbeam.Well(c, bar)
-		bar.Children(func() {
-			if pct > 0 {
-				ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).WidthPercent(pct).
-					Radius(3).Background(p.ink)
-			}
-		})
+		bar := sunbeam.Progress(c, float64(pct)/100)
+		if !*mounted {
+			*mounted = true
+			bar.Jump("value", pct/100)
+		}
 	})
 	return root
 }
@@ -591,7 +608,7 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 	sunbeam.Field(c, trigger)
 	switch {
 	case empty:
-		trigger.Disabled(true).TextColor(sb.MutedForeground).Cursor(ui.CursorNotAllowed)
+		trigger.Disabled(true).Cursor(ui.CursorNotAllowed)
 	case sel.Open():
 		trigger.Border(1, sb.Ring)
 	case trigger.Hovered():
@@ -604,7 +621,7 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 				text.Tooltip(labels[chosen])
 			}
 		})
-		arrow := ui.Icon(c, iconUpDown).Size(16, 16).TextColor(sb.MutedForeground).Shrink(0)
+		arrow := ui.Icon(c, iconUpDown).Size(iconSizeSM, iconSizeSM).TextColor(sb.MutedForeground).Shrink(0)
 		if sel.Open() {
 			arrow.Rotate(180)
 		}
@@ -620,12 +637,12 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 			Transition(popupTransition).AttachedOrigin()
 		sunbeam.Layer(sunbeam.Raised, func() {
 			ui.Scroll(c).MaxHeight(256).Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(func() {
+				ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
 					for index, item := range labels {
 						index := index
 						selected := index == chosen
 						opt := sel.Item(strconv.Itoa(index)).Label(item).
-							Padding(0, 10).Height(34).
+							Padding(0, t.Space(3)).Height(t.Space(8)).
 							Gap(8).AlignItems(ui.Center).Radius(sunbeam.RadiusLG).
 							AlignSelf(ui.Stretch).FontSize(bodySize(t)).TextColor(sb.Foreground)
 						if opt.Highlighted() {
@@ -634,7 +651,7 @@ func selectField(c *ui.Context, key string, value *string, labels []string, labe
 						opt.Children(func() {
 							ui.Text(c, item).Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(item)
 							if selected {
-								ui.Icon(c, iconCheck).Size(16, 16).TextColor(sb.Foreground).
+								ui.Icon(c, iconCheck).Size(iconSizeSM, iconSizeSM).TextColor(sb.Foreground).
 									Shrink(0).Margin(0, 0, 0, 8)
 							}
 						})
@@ -732,7 +749,7 @@ func passwordField(c *ui.Context, value *string, label, placeholder string) ui.E
 			text, glyph = locales.HidePassword(), iconEye
 		}
 		toggle := ui.ButtonBase(c).Label(text).Size(28, 28).
-			Radius(6).Center().Cursor(ui.CursorPointer).
+			Radius(sunbeam.RadiusSM).Center().Cursor(ui.CursorPointer).
 			TextColor(sb.MutedForeground)
 		switch {
 		case toggle.Pressed():
@@ -740,12 +757,12 @@ func passwordField(c *ui.Context, value *string, label, placeholder string) ui.E
 		case toggle.Hovered():
 			toggle.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
 		}
-		applyMicroPress(toggle)
+		applyButtonPress(toggle)
 		if toggle.Clicked() {
 			*visible = !*visible
 		}
 		toggle.Children(func() {
-			ui.Icon(c, glyph).Size(16, 16)
+			ui.Icon(c, glyph).Size(iconSizeSM, iconSizeSM)
 		})
 	})
 	styleInputRow(c, root, input.Focused())
@@ -760,15 +777,33 @@ type numberDraft struct {
 
 // numberField 是 40 高、Sunbeam Field 外观的数字输入框，使用 ui.Local 托管输入草稿，无需调用点持有状态。
 func numberField(c *ui.Context, value *float64, lo, hi, step float64, label string) ui.Element {
+	return numericInputField(c, value, lo, hi, step, false, label)
+}
+
+// intField 是 40 高、Sunbeam Field 外观的整数输入框，步进为 1，失焦或回车时校验整数与范围。
+func intField(c *ui.Context, value *int, lo, hi int, label string) ui.Element {
+	floatVal := float64(*value)
+	el := numericInputField(c, &floatVal, float64(lo), float64(hi), 1, true, label)
+	*value = int(math.Round(floatVal))
+	return el
+}
+
+func numericInputField(c *ui.Context, value *float64, lo, hi, step float64, integerOnly bool, label string) ui.Element {
 	t := *c.Theme()
 	sb := sunbeam.Colors(c)
 	if step <= 0 {
 		step = 1
 	}
 	format := func(v float64) string {
+		if integerOnly {
+			return strconv.FormatInt(int64(math.Round(v)), 10)
+		}
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	}
 	clamp := func(v float64) float64 {
+		if integerOnly {
+			v = math.Round(v)
+		}
 		if lo != hi {
 			v = math.Min(math.Max(v, lo), hi)
 		}
@@ -783,8 +818,27 @@ func numberField(c *ui.Context, value *float64, lo, hi, step float64, label stri
 		return numberDraft{text: format(*value)}
 	})
 	commit := func() {
-		if parsed, err := strconv.ParseFloat(strings.TrimSpace(draft.text), 64); err == nil {
-			set(parsed)
+		raw := strings.TrimSpace(draft.text)
+		if integerOnly {
+			if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil {
+				clamped := clamp(float64(parsed))
+				if clamped != float64(parsed) && lo != hi && label != "" {
+					c.Toast(fmt.Sprintf(locales.LabelQualifier(), label, format(lo)+"–"+format(hi)))
+				}
+				*value = clamped
+			} else if raw != "" && label != "" {
+				c.Toast(fmt.Sprintf(locales.ImportIssueInvalidNumber(), label))
+			}
+		} else {
+			if parsed, err := strconv.ParseFloat(raw, 64); err == nil && !math.IsNaN(parsed) && !math.IsInf(parsed, 0) {
+				clamped := clamp(parsed)
+				if clamped != parsed && lo != hi && label != "" {
+					c.Toast(fmt.Sprintf(locales.LabelQualifier(), label, format(lo)+"–"+format(hi)))
+				}
+				*value = clamped
+			} else if raw != "" && label != "" {
+				c.Toast(fmt.Sprintf(locales.ImportIssueInvalidNumber(), label))
+			}
 		}
 		draft.text = format(*value)
 	}
@@ -836,9 +890,9 @@ func numberControl(c *ui.Context, glyph *ui.SVG, label string) bool {
 	case button.Hovered():
 		button.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
 	}
-	applyMicroPress(button)
+	applyButtonPress(button)
 	button.Children(func() {
-		ui.Icon(c, glyph).Size(12, 12)
+		ui.Icon(c, glyph).Size(iconSizeXS, iconSizeXS)
 	})
 	return button.Clicked()
 }
@@ -937,7 +991,7 @@ func toggleCodeGroup(c *ui.Context, values *[]string, options []toggleCodeOption
 			option := option
 			active := containsString(*values, option.code)
 			next := active
-			e := ui.ToggleBase(c, &next).Height(34).Padding(0, 14).Radius(17).
+			e := ui.ToggleBase(c, &next).Height(t.Space(8)).Padding(0, t.Space(4)).Radius(t.Space(4)).
 				Center().Cursor(ui.CursorPointer).Label(option.label)
 			switch {
 			case active:
@@ -952,7 +1006,7 @@ func toggleCodeGroup(c *ui.Context, values *[]string, options []toggleCodeOption
 			e.Children(func() {
 				ui.Text(c, option.label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
 			})
-			applyMicroPress(e)
+			applyButtonPress(e)
 			if next != active {
 				if next {
 					*values = append(*values, option.code)
@@ -978,10 +1032,10 @@ func formGroup(c *ui.Context, p uiPalette, title, desc string, extra func(), bod
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
 					if title != "" {
-						ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).TextColor(p.ink).SingleLine()
+						ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).LineHeight(1.3).TextColor(p.ink).SingleLine()
 					}
 					if desc != "" {
-						ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+						ui.Text(c, desc).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).Pretty()
 					}
 				})
 				if extra != nil {
@@ -999,25 +1053,25 @@ func formFieldItem(c *ui.Context, p uiPalette, label, desc string, horizontal bo
 	t := p.theme
 	if horizontal {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(4)).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 				if label != "" {
 					ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
 				}
 				if desc != "" {
-					ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+					ui.Text(c, desc).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).Pretty()
 				}
 			})
 			ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(control)
 		})
 		return
 	}
-	ui.Column(c).FillWidth().Gap(6).Children(func() {
+	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
 		if label != "" {
 			ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
 		}
 		control()
 		if desc != "" {
-			ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			ui.Text(c, desc).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).Pretty()
 		}
 	})
 }
@@ -1054,9 +1108,9 @@ func stepsBar(c *ui.Context, p uiPalette, labels []string, current int) {
 				}
 				dot.Children(func() {
 					if done {
-						ui.Icon(c, iconCheck).Size(12, 12)
+						ui.Icon(c, iconCheck).Size(iconSizeXS, iconSizeXS)
 					} else {
-						ui.Text(c, strconv.Itoa(index+1)).FontSize(12).FontWeight(600).FontFeatures("tnum")
+						ui.Text(c, strconv.Itoa(index+1)).FontSize(captionSize(t)).FontWeight(600).FontFeatures("tnum")
 					}
 				})
 				textColor := p.muted
@@ -1107,7 +1161,7 @@ func actionList(c *ui.Context, p uiPalette, items []actionListItem, borderless b
 				}
 				btn.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 							ui.Text(c, item.Label).FontSize(bodySize(t)).FontWeight(500).
 								TextColor(p.ink).SingleLine().Tooltip(item.Label)
 							if item.Description != "" {
@@ -1129,7 +1183,7 @@ func actionList(c *ui.Context, p uiPalette, items []actionListItem, borderless b
 			row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).
 				MinHeight(44).Padding(t.Space(2), t.Space(3))
 			row.Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 					ui.Text(c, item.Label).FontSize(bodySize(t)).FontWeight(500).
 						TextColor(p.ink).SingleLine().Tooltip(item.Label)
 					if item.Description != "" {
@@ -1155,6 +1209,7 @@ func actionList(c *ui.Context, p uiPalette, items []actionListItem, borderless b
 
 const (
 	modalWidthCompact float32 = 420
+	modalWidthConfirm float32 = 480
 	modalDefaultWidth float32 = 520
 	modalWidthWide    float32 = 680
 )
@@ -1214,7 +1269,11 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 		dim := backdrop.AnimateTo("dim", target, show)
 		done = state.closing && shown <= 0 && dim <= 0
 
-		backdrop.Padding(t.Space(8), t.Space(4)).
+		padY := t.Space(8)
+		if bh := backdrop.Bounds().H; bh > 0 && bh < 520 {
+			padY = t.Space(4)
+		}
+		backdrop.Padding(padY, t.Space(4)).
 			Background(sb.Scrim.Alpha(0.28 * dim))
 		width := p.Width
 		if width == 0 {
@@ -1231,7 +1290,7 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 				if p.Title != "" {
 					ui.Row(c).MinHeight(t.Space(14)).Padding(t.Space(4), t.Space(6), t.Space(3), t.Space(6)).
 						AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Text(c, p.Title).FontSize(sectionSize(t)).FontWeight(500).
+						ui.Text(c, p.Title).FontSize(sectionSize(t)).FontWeight(500).LineHeight(1.3).
 							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(p.Title)
 						if modalCloseButton(c, sb).Clicked() {
 							*open = false
@@ -1246,7 +1305,7 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 					contentColumn.Children(content)
 				})
 				if !p.NoFooter {
-					ui.Row(c).Gap(t.Space(2)).Padding(t.Space(3), t.Space(6), t.Space(5), t.Space(6)).
+					ui.Row(c).Wrap().Gap(t.Space(2)).Padding(t.Space(3), t.Space(6), t.Space(5), t.Space(6)).
 						Justify(ui.End).Children(func() {
 						if plainButton(c, textOr(p.CancelText, locales.Close())).Clicked() {
 							*open = false
@@ -1279,12 +1338,12 @@ func confirmDangerModal(c *ui.Context, p uiPalette, key string, open *bool, titl
 	modal(c, open, modalProps{
 		Key:      key,
 		Title:    title,
-		Width:    modalWidthCompact,
+		Width:    modalWidthConfirm,
 		NoFooter: true,
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
 			if body != "" {
-				ui.Text(c, body).FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
+				ui.Text(c, body).FontSize(bodySize(t)).LineHeight(1.5).TextColor(p.inkSecondary).Pretty()
 			}
 			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 				cancel := plainButton(c, textOr(cancelText, locales.PlanCancel())).AutoFocus()
@@ -1305,15 +1364,13 @@ func modalCloseButton(c *ui.Context, sb *sunbeam.Palette) ui.Element {
 	button := ui.ButtonBase(c).Label(locales.Close()).Size(32, 32).
 		Shrink(0).Radius(16).Center().Cursor(ui.CursorPointer).
 		TextColor(sb.MutedForeground)
-	switch {
-	case button.Pressed():
-		button.Background(sb.FlatFacePressed).TextColor(sb.Foreground)
-	case button.Hovered():
-		button.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
+	sunbeam.Face(c, button)
+	if button.Pressed() || button.Hovered() {
+		button.TextColor(sb.Foreground)
 	}
-	applyMicroPress(button)
+	applyButtonPress(button)
 	button.Children(func() {
-		ui.Icon(c, iconX).Size(16, 16)
+		ui.Icon(c, iconX).Size(iconSizeSM, iconSizeSM)
 	})
 	return button
 }
@@ -1428,7 +1485,7 @@ func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
 		ui.Text(c, props.Title).FontSize(captionSize(t)).FontWeight(500).
 			TextColor(p.muted).FillWidth().SingleLine().Tooltip(props.Title)
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, props.Value).FontSize(titleSize(t)).FontWeight(600).
+			ui.Text(c, props.Value).FontSize(titleSize(t)).FontWeight(500).
 				TextColor(p.ink).FontFeatures("tnum").SingleLine().Tooltip(props.Value).
 				Grow(1).Shrink(1).MinWidth(0)
 			if props.BadgeText != "" {
@@ -1441,7 +1498,7 @@ func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
 		}
 	}
 	if !props.Clickable {
-		panel(c, p).Grow(1).Shrink(1).MinWidth(0).Padding(t.Space(4), t.Space(4.5)).
+		panel(c, p).Grow(1).Shrink(1).MinWidth(0).Padding(t.Space(4), t.Space(5)).
 			Gap(t.Space(1.5)).Children(renderBody)
 		return false
 	}
@@ -1451,7 +1508,7 @@ func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
 	}
 	btn := ui.ButtonBase(c.Key("kpi-"+key)).Grow(1).Shrink(1).MinWidth(0).
 		Background(p.panel).Border(1, p.border).Radius(sunbeam.Radius3XL).
-		Padding(t.Space(4), t.Space(4.5)).Cursor(ui.CursorPointer).
+		Padding(t.Space(4), t.Space(5)).Cursor(ui.CursorPointer).
 		Label(props.Title).TextColor(p.ink)
 	switch {
 	case btn.Pressed():
@@ -1473,8 +1530,8 @@ func returnContextBanner(c *ui.Context, p uiPalette, contextText, returnLabel st
 	clicked := false
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).
 		Background(p.panel).Border(1, p.border).Radius(sunbeam.RadiusXL).
-		Padding(t.Space(2.5), t.Space(4)).Children(func() {
-		ui.Icon(c, iconImport).Size(16, 16).TextColor(p.muted).Shrink(0)
+		Padding(t.Space(3), t.Space(4)).Children(func() {
+		ui.Icon(c, iconImport).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).Shrink(0)
 		ui.Text(c, contextText).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).
 			Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(contextText)
 		if returnLabel != "" {
@@ -1508,10 +1565,10 @@ func filterPillBar(c *ui.Context, p uiPalette, active *string, options []filterP
 			next := selected
 			accessName := opt.Label
 			if opt.HasCount {
-				accessName = fmt.Sprintf("%s (%s)", opt.Label, formatInt(opt.Count))
+				accessName = fmt.Sprintf(locales.LabelQualifier(), opt.Label, formatInt(opt.Count))
 			}
 			pill := ui.ToggleBase(c.Key("fpill-"+opt.Key), &next).
-				Height(34).Padding(0, 14).Radius(17).Gap(6).
+				Height(t.Space(8)).Padding(0, t.Space(4)).Radius(t.Space(4)).Gap(t.Space(2)).
 				Center().Cursor(ui.CursorPointer).Label(accessName)
 			switch {
 			case selected:
@@ -1534,7 +1591,7 @@ func filterPillBar(c *ui.Context, p uiPalette, active *string, options []filterP
 						FontFeatures("tnum").TextColor(countColor).SingleLine()
 				}
 			})
-			applyMicroPress(pill)
+			applyButtonPress(pill)
 			if next && !selected {
 				*active = opt.Key
 				changed = true
@@ -1587,17 +1644,17 @@ func fileDropZone(c *ui.Context, p uiPalette, props fileDropZoneProps) (clicked 
 					heading = props.ActiveTitle
 				}
 			}
-			ui.Icon(c, iconUpload).Size(32, 32).TextColor(iconColor)
+			ui.Icon(c, iconUpload).Size(iconSizeLG, iconSizeLG).TextColor(iconColor)
 			ui.Text(c, heading).FontSize(bodySize(t)).FontWeight(600).
 				TextColor(p.ink).TextAlign(ui.Center)
 			if props.Hint != "" {
-				ui.Text(c, props.Hint).FontSize(captionSize(t)).TextColor(p.muted).
+				ui.Text(c, props.Hint).FontSize(captionSize(t)).LineHeight(1.4).TextColor(p.muted).
 					TextAlign(ui.Center).Pretty().MaxWidth(t.Space(140))
 			}
 			if props.ButtonLabel != "" {
-				ui.Row(c).Margin(t.Space(1), 0, 0, 0).Padding(0, t.Space(4)).Height(34).Radius(sunbeam.RadiusFull).
+				ui.Row(c).Margin(t.Space(1), 0, 0, 0).Padding(0, t.Space(4)).Height(t.Space(8)).Radius(sunbeam.RadiusFull).
 					AlignItems(ui.Center).Gap(t.Space(1.5)).Background(p.fill).TextColor(p.ink).Children(func() {
-					ui.Icon(c, iconFolder).Size(16, 16)
+					ui.Icon(c, iconFolder).Size(iconSizeSM, iconSizeSM)
 					ui.Text(c, props.ButtonLabel).FontSize(captionSize(t)).FontWeight(500).SingleLine()
 				})
 			}
@@ -1610,8 +1667,8 @@ func fileDropZone(c *ui.Context, p uiPalette, props fileDropZoneProps) (clicked 
 func detailInspectorHeader(c *ui.Context, p uiPalette, title, subtitle string, onClose func()) {
 	t := p.theme
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).TextColor(p.ink).
+		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
+			ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).LineHeight(1.3).TextColor(p.ink).
 				SingleLine().Tooltip(title)
 			if subtitle != "" {
 				ui.Text(c, subtitle).FontSize(captionSize(t)).TextColor(p.muted).
@@ -1726,10 +1783,10 @@ func deltaText(c *ui.Context, p uiPalette, text string, direction int) ui.Elemen
 	color := p.muted
 	weight := 400
 	if direction > 0 {
-		color = p.success
+		color = p.successText
 		weight = 600
 	} else if direction < 0 {
-		color = p.danger
+		color = p.dangerText
 		weight = 600
 	}
 	return ui.Text(c, text).FontSize(bodySize(t)).FontWeight(weight).
@@ -1753,12 +1810,12 @@ func unsavedGuardModal(c *ui.Context, p uiPalette, key string, open *bool, title
 	modal(c, open, modalProps{
 		Key:      key,
 		Title:    textOr(title, locales.UnsavedGuardTitle()),
-		Width:    modalWidthCompact,
+		Width:    modalWidthConfirm,
 		NoFooter: true,
 	}, func() {
 		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
 			ui.Text(c, textOr(body, locales.UnsavedGuardBody())).
-				FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
+				FontSize(bodySize(t)).LineHeight(1.5).TextColor(p.inkSecondary).Pretty()
 			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 				if plainButton(c, locales.UnsavedGuardStay()).AutoFocus().Clicked() {
 					action = unsavedGuardStay
@@ -1776,4 +1833,224 @@ func unsavedGuardModal(c *ui.Context, p uiPalette, key string, open *bool, title
 		})
 	})
 	return action
+}
+
+// avatarBadge 渲染遵循 captionSize(t) 缩放的圆形头像徽章。
+func avatarBadge(c *ui.Context, p uiPalette, text string, size float32) ui.Element {
+	t := p.theme
+	if size <= 0 {
+		size = t.Space(8)
+	}
+	box := ui.Box(c).Size(size, size).Radius(size / 2).Center().
+		Background(p.fill).TextColor(p.muted).
+		Role(ui.RoleImage).Label(text)
+	return box.Children(func() {
+		ui.Text(c, text).FontSize(captionSize(t)).FontWeight(500).SingleLine().AccessHidden(true)
+	})
+}
+
+// scaledCheckbox 是基于 ui.CheckboxBase 且文字跟随 bodySize(t) 缩放的 Sunbeam 复选框。
+func scaledCheckbox(c *ui.Context, p uiPalette, checked *bool, label string) ui.Element {
+	t := p.theme
+	boxSize := max(float32(18), bodySize(t)*1.25)
+	row := ui.CheckboxBase(c, checked).Row().Gap(t.Space(2)).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Label(label)
+	return row.Children(func() {
+		box := ui.Box(c).Size(boxSize, boxSize).Center().Radius(5).Shrink(0)
+		if *checked {
+			box.Background(p.ink).Border(1, p.ink)
+			box.Draw(func(pt *ui.Painter, r ui.Rect) {
+				path := new(ui.Path)
+				path.MoveTo(r.X+r.W*0.24, r.Y+r.H*0.52)
+				path.LineTo(r.X+r.W*0.42, r.Y+r.H*0.7)
+				path.LineTo(r.X+r.W*0.78, r.Y+r.H*0.3)
+				pt.StrokePath(path, 2, p.canvas)
+			})
+		} else {
+			sunbeam.Field(c, box)
+		}
+		ui.Text(c, label).FontSize(bodySize(t)).TextColor(p.ink)
+	})
+}
+
+// scaledRadioGroup 是基于 ui.RadioGroup 且文字跟随 bodySize(t) 缩放的 Sunbeam 单选组。
+func scaledRadioGroup(c *ui.Context, p uiPalette, selected *string, options []string, label string) ui.Element {
+	t := p.theme
+	dotSize := max(float32(18), bodySize(t)*1.25)
+	return ui.RadioGroup(c, func() {
+		for _, option := range options {
+			option := option
+			r := ui.RadioBase(c, selected, option).Row().Gap(t.Space(2)).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			r.Children(func() {
+				dot := ui.Box(c).Size(dotSize, dotSize).Radius(dotSize / 2).Center().Shrink(0)
+				if *selected == option {
+					dot.Background(p.ink).Border(1, p.ink)
+				} else {
+					sunbeam.Field(c, dot)
+					dot.Radius(dotSize / 2)
+				}
+				dot.Children(func() {
+					if *selected == option {
+						ui.Box(c).Size(6, 6).Radius(3).Background(p.canvas)
+					}
+				})
+				ui.Text(c, option).FontSize(bodySize(t)).TextColor(p.ink)
+			})
+		}
+	}).Gap(t.Space(2)).Label(label)
+}
+
+// tabBar 是 Sunbeam 暖墨指示条自适应标签栏：按内容自适应宽，窄屏或放大字体时自动横向滚动，不使用明黄。
+func tabBar(c *ui.Context, p uiPalette, key string, selected *int, labels []string, label string) bool {
+	if len(labels) == 0 {
+		return false
+	}
+	t := p.theme
+	prev := *selected
+	if *selected < 0 || *selected >= len(labels) {
+		*selected = 0
+	}
+	tabs := ui.TabsBase(c.Key(key), selected, len(labels))
+	ui.ScrollHorizontal(c.Key(key + "-scroll")).FillWidth().Children(func() {
+		tabs.List.Row().AlignItems(ui.Center).Gap(t.Space(1)).Label(label).Children(func() {
+			for index, title := range labels {
+				active := index == *selected
+				tab := tabs.Tab(index).Height(controlHeight(t)).Padding(0, t.Space(3)).
+					Radius(sunbeam.RadiusLG).Center().Cursor(ui.CursorPointer).Shrink(0)
+				weight := 400
+				fg := p.muted
+				switch {
+				case active:
+					weight = 500
+					fg = p.ink
+				case tab.Hovered():
+					tab.Background(p.hover)
+					fg = p.ink
+				}
+				tab.TextColor(fg).Children(func() {
+					ui.Text(c, title).FontSize(bodySize(t)).FontWeight(weight).SingleLine()
+					if active {
+						ui.Box(c).Absolute().Left(t.Space(3)).Right(t.Space(3)).Bottom(0).
+							Height(2).Radius(1).Background(p.ink).PassThrough()
+					}
+				})
+			}
+		})
+	})
+	return *selected != prev
+}
+
+type comboboxDraft struct {
+	text         string
+	lastSelected string
+}
+
+// comboboxField 是 40 高、基于 ui.ComboboxBase + sunbeam.Field + sunbeam.PanelSurface 的可过滤下拉输入控件。
+func comboboxField(c *ui.Context, key string, selected *string, options []string, label string) ui.Element {
+	t := *c.Theme()
+	sb := sunbeam.Colors(c)
+	anchor := ui.Box(c.Key(key)).FillWidth()
+	draft := ui.Local(anchor, "combo-draft", func() comboboxDraft {
+		return comboboxDraft{text: *selected, lastSelected: *selected}
+	})
+	if *selected != draft.lastSelected {
+		draft.text = *selected
+		draft.lastSelected = *selected
+	}
+
+	var input ui.Element
+	anchor.Children(func() {
+		cb := ui.ComboboxBase(c, &draft.text)
+		input = cb.Input.Height(controlHeight(t)).FillWidth().PaddingX(t.Space(3)).
+			FontSize(bodySize(t)).TextColor(sb.Foreground).Label(label)
+		sunbeam.Field(c, input)
+		if input.Focused() {
+			input.Border(1, sb.Ring)
+		}
+		width := input.Bounds().W
+		popupMaxWidth := max(width, t.Space(96))
+		cb.Popup(func(panel ui.Element) {
+			panel.Key(key + "-popup")
+			sunbeam.PanelSurface(c, panel)
+			panel.Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1)).Radius(sunbeam.RadiusXL).
+				MinWidth(max(width, 160)).MaxWidth(popupMaxWidth).
+				Transition(popupTransition).AttachedOrigin()
+			sunbeam.Layer(sunbeam.Raised, func() {
+				ui.Scroll(c).MaxHeight(256).Children(func() {
+					ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
+						query := strings.ToLower(strings.TrimSpace(draft.text))
+						for _, option := range options {
+							if cb.Filtering() && query != "" && !strings.Contains(strings.ToLower(option), query) {
+								continue
+							}
+							opt := cb.Item(option).Label(option).
+								Padding(0, t.Space(3)).Height(t.Space(8)).
+								Gap(t.Space(2)).AlignItems(ui.Center).Radius(sunbeam.RadiusLG).
+								AlignSelf(ui.Stretch).FontSize(bodySize(t)).TextColor(sb.Foreground)
+							if opt.Highlighted() {
+								opt.Background(sb.FlatFaceHover)
+							}
+							opt.Children(func() {
+								ui.Text(c, option).Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(option)
+								if option == *selected {
+									ui.Icon(c, iconCheck).Size(iconSizeSM, iconSizeSM).TextColor(sb.Foreground).Shrink(0)
+								}
+							})
+						}
+					})
+				})
+			})
+		})
+		if chosen, ok := cb.Chosen(); ok {
+			*selected = chosen
+			draft.text = chosen
+			draft.lastSelected = chosen
+		}
+	})
+	return input
+}
+
+// collapsibleSection 是基于 ui.AccordionBase 的 Sunbeam 样式折叠区。
+func collapsibleSection(c *ui.Context, p uiPalette, key string, open *bool, title string, body func()) ui.Element {
+	t := p.theme
+	acc := ui.AccordionBase(c.Key(key))
+	acc.Root.FillWidth()
+	acc.Root.Children(func() {
+		item := acc.Item(open)
+		item.Trigger.Row().Gap(t.Space(3)).Padding(t.Space(3), 0).
+			AlignItems(ui.Center).Cursor(ui.CursorPointer).
+			FocusRingColor(p.sb.Ring).TextColor(p.ink).Label(title)
+		item.Trigger.Children(func() {
+			ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).LineHeight(1.3).
+				Grow(1).Shrink(1).MinWidth(0)
+			ui.Icon(c, iconUpDown).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).
+				Rotate(180 * item.Progress())
+		})
+		item.Panel(func() {
+			ui.Column(c).FillWidth().Padding(0, 0, t.Space(3), 0).Gap(t.Space(2)).Children(body)
+		})
+		rule(c)
+	})
+	return acc.Root
+}
+
+// keyValueRow 渲染无冒号的键值行，左标签次要色、右数值主墨色等宽对齐。
+func keyValueRow(c *ui.Context, p uiPalette, label, value string) {
+	t := p.theme
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).
+			Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(label)
+		ui.Text(c, dashOr(value)).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).
+			FontFeatures("tnum").Shrink(0).SingleLine().Tooltip(value)
+	})
+}
+
+// tableColWidth 基于 c.MeasureText 计算适应双语与 textScale 的表格列宽，并预留至少 16px 余量。
+func tableColWidth(c *ui.Context, minWidth float32, header, sample string, extraChrome float32) float32 {
+	t := *c.Theme()
+	hw, _ := c.MeasureText(0, ui.Span{Text: header, Font: t.Font, Size: captionSize(t), Weight: 500})
+	sw, _ := c.MeasureText(0, ui.Span{Text: sample, Font: t.Font, Size: bodySize(t), Weight: 400})
+	need := max(hw, sw) + extraChrome + 16
+	width := max(minWidth, need)
+	return float32(math.Ceil(float64(width)/4) * 4)
 }

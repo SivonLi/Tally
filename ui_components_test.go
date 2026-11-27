@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -589,5 +590,115 @@ func TestSettingsDeviceNamePlaceholderLocalized(t *testing.T) {
 	setFixedLocale(t, nil, "zh-Hans")
 	if got := locales.SettingsDeviceNamePlaceholder(); got != "办公室电脑" {
 		t.Fatalf("zh-Hans SettingsDeviceNamePlaceholder() = %q, want %q", got, "办公室电脑")
+	}
+}
+
+func relativeLuminance(c ui.Color) float64 {
+	linear := func(v uint8) float64 {
+		s := float64(v) / 255.0
+		if s <= 0.03928 {
+			return s / 12.92
+		}
+		return math.Pow((s+0.055)/1.055, 2.4)
+	}
+	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
+}
+
+func contrastRatio(fg, bg ui.Color) float64 {
+	l1 := relativeLuminance(fg)
+	l2 := relativeLuminance(bg)
+	if l1 < l2 {
+		l1, l2 = l2, l1
+	}
+	return (l1 + 0.05) / (l2 + 0.05)
+}
+
+func TestPaletteSemanticTextContrastWCAGAA(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		dark bool
+	}{
+		{name: "light", dark: false},
+		{name: "dark", dark: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var p uiPalette
+			tt := ui.NewTester(func(c *ui.Context) {
+				p = uiPaletteFor(c)
+				ui.Text(c, "ok")
+			}, 200, 80)
+			tt.SetDark(tc.dark)
+			tt.Frame()
+
+			surfaces := []struct {
+				name string
+				bg   ui.Color
+			}{
+				{name: "canvas", bg: p.canvas},
+				{name: "panel", bg: p.panel},
+				{name: "panelMuted", bg: p.panelMuted},
+				{name: "fill", bg: p.fill},
+			}
+			for _, s := range surfaces {
+				if ratio := contrastRatio(p.dangerText, s.bg); ratio < 4.5 {
+					t.Errorf("%s dangerText on %s contrast = %.2f, want >= 4.5", tc.name, s.name, ratio)
+				}
+				if ratio := contrastRatio(p.successText, s.bg); ratio < 4.5 {
+					t.Errorf("%s successText on %s contrast = %.2f, want >= 4.5", tc.name, s.name, ratio)
+				}
+			}
+		})
+	}
+}
+
+func TestNewSunbeamComponentsAndDisabledButtons(t *testing.T) {
+	var (
+		checked     = true
+		radioChoice = "Alpha"
+		tabIndex    = 0
+		comboChoice = "Math"
+		collOpen    = true
+		intVal      = 10
+		colWidth    float32
+	)
+	view := func(c *ui.Context) {
+		p := uiPaletteFor(c)
+		ui.Column(c).Fill().Padding(p.theme.Space(5)).Gap(p.theme.Space(3)).Children(func() {
+			avatarBadge(c, p, "AB", 32)
+			scaledCheckbox(c, p, &checked, "Enable feature")
+			scaledRadioGroup(c, p, &radioChoice, []string{"Alpha", "Beta"}, "Mode")
+			tabBar(c, p, "test-tabs", &tabIndex, []string{"Overview", "Classes", "Students"}, "Sections")
+			comboboxField(c, "test-combo", &comboChoice, []string{"Chinese", "Math", "English"}, "Subject")
+			collapsibleSection(c, p, "test-coll", &collOpen, "Advanced", func() {
+				keyValueRow(c, p, "Total", "100")
+			})
+			inlineNotice(c, p, noticeInfo, "Inline message")
+			dangerIconButton(c, iconTrash, "Remove row")
+			intField(c, &intVal, 1, 50, "Count")
+			primaryButton(c, "Disabled Primary").Disabled(true)
+			plainButton(c, "Disabled Plain").Disabled(true)
+			dangerButton(c, "Disabled Danger").Disabled(true)
+			colWidth = tableColWidth(c, 80, "Header", "Sample Text", 16)
+		})
+	}
+
+	tt := ui.NewTester(view, 1024, 640)
+	tt.SetLocale("en")
+	settleTester(tt)
+	if tt.FramePending() {
+		t.Fatal("new components fixture did not settle")
+	}
+	if colWidth < 80 {
+		t.Fatalf("tableColWidth = %v, want >= 80", colWidth)
+	}
+	if !tt.HasText("AB") || !tt.HasText("Enable feature") || !tt.HasText("Inline message") || !tt.HasText("100") {
+		t.Fatalf("missing rendered content: %q", tt.Texts())
+	}
+	if err := tt.Click("Classes"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if tabIndex != 1 {
+		t.Fatalf("tabIndex = %d, want 1", tabIndex)
 	}
 }

@@ -55,10 +55,12 @@ type uiPalette struct {
 	accentInk    ui.Color
 	danger       ui.Color
 	dangerSoft   ui.Color
+	dangerText   ui.Color
 	warning      ui.Color
 	warningSoft  ui.Color
 	success      ui.Color
 	successSoft  ui.Color
+	successText  ui.Color
 	info         ui.Color
 	infoSoft     ui.Color
 }
@@ -67,6 +69,12 @@ func uiPaletteFor(c *ui.Context) uiPalette {
 	applySunbeamTheme(c)
 	t := *c.Theme()
 	sb := sunbeam.Colors(c)
+	dangerText := ui.Hex("#b82a0e")
+	successText := ui.Hex("#147544")
+	if t.Dark {
+		dangerText = ui.Hex("#ff7a5c")
+		successText = ui.Hex("#34d382")
+	}
 	return uiPalette{
 		theme:        t,
 		sb:           sb,
@@ -88,10 +96,12 @@ func uiPaletteFor(c *ui.Context) uiPalette {
 		accentInk:    sb.AccentForeground,
 		danger:       sb.Danger,
 		dangerSoft:   sb.Danger.Alpha(0.10),
+		dangerText:   dangerText,
 		warning:      sb.AccentForeground,
 		warningSoft:  sb.Accent,
 		success:      sb.Success,
 		successSoft:  sb.Success.Alpha(0.10),
+		successText:  successText,
 		info:         sb.Info,
 		infoSoft:     sb.Info.Alpha(0.10),
 	}

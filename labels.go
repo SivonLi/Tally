@@ -56,7 +56,7 @@ func decodeNames(value string) string {
 	if err := json.Unmarshal([]byte(value), &names); err != nil {
 		return value
 	}
-	return strings.Join(names, "、")
+	return strings.Join(names, locales.ListSeparator())
 }
 
 func (a *app) semesterLabel(value string) string {
