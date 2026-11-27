@@ -17,7 +17,7 @@ import (
 
 // CreateExam 新建一场考试及其覆盖的年级和考试学科设置。月考（monthly）按需创建考核，其余考试自动预建考核记录。
 func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, error) {
-	if input.AcademicYearStart < 1900 || input.AcademicYearStart > 2999 {
+	if input.AcademicYearStart < school.MinAcademicYear || input.AcademicYearStart > school.MaxAcademicYear {
 		return Exam{}, fmt.Errorf("学年起始年份超出范围")
 	}
 	if input.Term != ExamTermFirst && input.Term != ExamTermSecond {
@@ -139,6 +139,19 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 	statements = append(statements, bumpRevisionStatement(fmt.Sprintf("exam:%d", examID), now))
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return Exam{}, err
+	}
+	if input.ExamType != ExamMonthly {
+		aRows, qErr := s.db.Query(ctx, `SELECT a.id FROM assessments a
+			JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
+			WHERE ec.exam_id = ?`, examID)
+		if qErr != nil {
+			return Exam{}, qErr
+		}
+		for _, r := range aRows.Values {
+			if err := s.EnsureAssessmentStatGroups(ctx, intValue(r[0])); err != nil {
+				return Exam{}, err
+			}
+		}
 	}
 	return s.GetExam(ctx, examID)
 }
@@ -929,11 +942,20 @@ func (s *Store) UpdateExamRosterTrack(ctx context.Context, examID, cohortID, stu
 
 // UpdateExamScore 修改单个考生的单科成绩或标记，并原子重算该考试的排名快照。
 func (s *Store) UpdateExamScore(ctx context.Context, examID, cohortID, studentID int64, subject string, score *float64, flag string) error {
+	flag = strings.TrimSpace(flag)
+	switch flag {
+	case "", "absent", "violation", "cheating", "invalid", "not_selected":
+	default:
+		return fmt.Errorf("无效成绩标记 %q", flag)
+	}
 	ec, err := s.GetExamCohort(ctx, examID, cohortID)
 	if err != nil {
 		return err
 	}
 	if score != nil {
+		if math.IsNaN(*score) || math.IsInf(*score, 0) {
+			return fmt.Errorf("成绩必须是有限数值")
+		}
 		fullMark := 150.0
 		foundSubj := false
 		if subs, sErr := s.ListExamSubjects(ctx, examID, cohortID); sErr == nil {

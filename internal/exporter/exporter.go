@@ -51,22 +51,25 @@ func Write(input Input) error {
 	if generatedAt.IsZero() {
 		generatedAt = time.Now()
 	}
-	typeText := map[string]string{"midterm": "期中", "final": "期末", "gaokao": "高考"}
-	gradeText := map[string]string{"g1": "高一", "g2": "高二", "g3": "高三"}
+	typeText := map[string]string{"monthly": "月考", "midterm": "期中", "final": "期末", "mock": "模拟", "gaokao": "高考"}
+	gradeText := map[string]string{"g1": "高一", "g2": "高二", "g3": "高三", "graduated": "已毕业"}
 	var overrideBoundaries []store.ResultRunBoundary
 	for _, b := range input.Run.Boundaries {
 		if b.Source == "override" {
 			overrideBoundaries = append(overrideBoundaries, b)
 		}
 	}
+	planLabel := input.Plan.Config.Name
+	if input.Plan.Version > 0 {
+		planLabel = fmt.Sprintf("%s v%d", input.Plan.Config.Name, input.Plan.Version)
+	}
 	baseRows := [][]any{
 		{"项目", "值"},
-		{"学年学期", input.Batch.AcademicYear + " " + input.Batch.Semester},
-		{"考试类型", typeText[input.Batch.ExamType]},
-		{"年级", gradeText[input.Batch.Grade]},
+		{"学年学期", strings.TrimSpace(input.Batch.AcademicYear + " " + semesterLabel(input.Batch.Semester))},
+		{"考试类型", labelOrDefault(typeText, input.Batch.ExamType)},
+		{"年级", labelOrDefault(gradeText, input.Batch.Grade)},
 		{"考核方案", input.Plan.Config.Name},
-		{"方案版本", strconv.Itoa(input.Plan.Version)},
-		{"方案版本标识", strconv.FormatInt(input.Plan.ID, 10)},
+		{"方案版本", planLabel},
 		{"输入摘要", input.Run.InputHash},
 		{"核算时间", input.Run.CreatedAt.Local().Format("2006-01-02 15:04:05")},
 		{"导出时间", generatedAt.Local().Format("2006-01-02 15:04:05")},
@@ -134,22 +137,22 @@ func Write(input Input) error {
 	for _, row := range input.Rows {
 		teachers := decodeNames(row.TeacherNames)
 		quantRows = append(quantRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, row.ClassCount,
-			row.ClassAverage, row.GradeAverage, row.BaselineAverage, row.BaselineRatio,
-			row.ImprovementScore, row.PassCount, row.PassTarget, row.PassScore, row.CompletionScore, row.Total,
+			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			float1Cell(row.ClassAverage), float1Cell(row.GradeAverage), float1Cell(row.BaselineAverage), float4Cell(row.BaselineRatio),
+			float1Cell(row.ImprovementScore), intCell(row.PassCount), float1Cell(row.PassTarget), float1Cell(row.PassScore), float1Cell(row.CompletionScore), float1Cell(row.Total),
 		})
 		rankRows = append(rankRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, row.Total,
-			row.Rank, levelLabel(row.TierIndex), row.Points,
+			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, float1Cell(row.Total),
+			intCell(row.Rank), levelLabel(row.TierIndex), float1Cell(row.Points),
 		})
 		improvementRows = append(improvementRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, row.ClassCount,
-			row.ClassAverage, row.GradeAverage, row.BaselineAverage, row.BaselineRatio,
-			row.ImprovementRaw, row.ImprovementScore,
+			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			float1Cell(row.ClassAverage), float1Cell(row.GradeAverage), float1Cell(row.BaselineAverage), float4Cell(row.BaselineRatio),
+			float1Cell(row.ImprovementRaw), float1Cell(row.ImprovementScore),
 		})
 		passRows = append(passRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, row.ClassCount,
-			row.PassCount, row.PassTarget, row.PassRaw, row.PassScore,
+			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			intCell(row.PassCount), float1Cell(row.PassTarget), float1Cell(row.PassRaw), float1Cell(row.PassScore),
 		})
 		detailRows = append(detailRows, []any{row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, row.IndicatorJSON})
 	}
@@ -164,7 +167,7 @@ func Write(input Input) error {
 	personalRows := [][]any{{"教师", "年级", "学科", "任教统计组赋分", "个人得分"}}
 	for _, score := range input.Personal {
 		personalRows = append(personalRows, []any{
-			score.TeacherName, gradeText[score.Grade], subjectLabel(score.Subject), decodePoints(score.GroupPoints), score.Score,
+			score.TeacherName, labelOrDefault(gradeText, score.Grade), subjectLabel(score.Subject), decodePoints(score.GroupPoints), float1Cell(score.Score),
 		})
 	}
 	if err := addSheet(workbook, "个人得分", personalRows, styles); err != nil {
@@ -314,7 +317,6 @@ func buildClassSummaryRows(rows []store.StoredResultRow, subjects []string) [][]
 		total := 0.0
 		var completionVal any = "-"
 		if item.HasCompletion {
-			total += item.CompletionScore
 			completionVal = item.CompletionScore
 		}
 		row := []any{item.ClassName, completionVal}
@@ -398,12 +400,18 @@ type float1Cell float64
 
 type float2Cell float64
 
+type float4Cell float64
+
+type intCell int
+
 type workbookStyles struct {
 	header int
 	body   int
 	text   int
 	float1 int
 	float2 int
+	float4 int
+	intFmt int
 }
 
 func addSheet(workbook *excelize.File, name string, rows [][]any, styles workbookStyles) error {
@@ -435,6 +443,10 @@ func writeTableAt(workbook *excelize.File, sheet string, startRow int, rows [][]
 					cellValue = float64(v)
 				case float2Cell:
 					cellValue = float64(v)
+				case float4Cell:
+					cellValue = float64(v)
+				case intCell:
+					cellValue = int(v)
 				}
 			} else {
 				switch v := value.(type) {
@@ -447,6 +459,12 @@ func writeTableAt(workbook *excelize.File, sheet string, startRow int, rows [][]
 				case float2Cell:
 					cellValue = float64(v)
 					style = styles.float2
+				case float4Cell:
+					cellValue = float64(v)
+					style = styles.float4
+				case intCell:
+					cellValue = int(v)
+					style = styles.intFmt
 				}
 			}
 			if err := workbook.SetCellValue(sheet, cell, cellValue); err != nil {
@@ -458,6 +476,24 @@ func writeTableAt(workbook *excelize.File, sheet string, startRow int, rows [][]
 		}
 	}
 	return nil
+}
+
+func semesterLabel(code string) string {
+	switch strings.TrimSpace(code) {
+	case "first", "autumn":
+		return "第一学期"
+	case "second", "spring":
+		return "第二学期"
+	default:
+		return code
+	}
+}
+
+func labelOrDefault(m map[string]string, code string) string {
+	if label, ok := m[code]; ok {
+		return label
+	}
+	return code
 }
 
 func subjectLabel(code string) string {

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -806,10 +807,6 @@ func parseStudents(table excel.Table) ([]store.ImportStudent, error) {
 			number, status := parseNumber(text)
 			switch status {
 			case numberOK:
-				if number == 0 {
-					student.Flags[subject] = "zero"
-					continue
-				}
 				student.Scores[subject] = number
 			case numberFlag:
 				student.Flags[subject] = invalidFlag(text)
@@ -980,9 +977,6 @@ func parseTargets(table excel.Table) ([]store.ImportClassTarget, error) {
 					} else if !rowHasNote(row.Values) {
 						return nil, fmt.Errorf("工作表 %s 第 %d 行的 %s 目标 %q 无法读取", table.Sheet, row.Number, tier, text)
 					}
-				} else {
-					copied := 0.0
-					target.Counts[tier] = &copied
 				}
 			}
 			if col.actualCol >= 0 && col.actualCol < len(row.Values) {
@@ -1425,7 +1419,7 @@ func parseNumber(text string) (float64, int) {
 	}
 	cleaned := strings.ReplaceAll(text, ",", "")
 	number, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
 		return 0, numberInvalid
 	}
 	return number, numberOK

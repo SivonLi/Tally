@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -688,6 +689,11 @@ func (s *Store) CreateStudent(ctx context.Context, cohortID int64, input ImportS
 	if name == "" {
 		return DataStudent{}, fmt.Errorf("学生姓名不能为空")
 	}
+	if input.TotalScore != nil {
+		if math.IsNaN(*input.TotalScore) || math.IsInf(*input.TotalScore, 0) || *input.TotalScore < 0 {
+			return DataStudent{}, fmt.Errorf("入口总分必须是非负有限数值")
+		}
+	}
 	studentNo := strings.TrimSpace(input.StudentNo)
 	var classIDArg any
 	var classID int64
@@ -698,10 +704,11 @@ func (s *Store) CreateStudent(ctx context.Context, cohortID int64, input ImportS
 		if cErr != nil {
 			return DataStudent{}, cErr
 		}
-		if len(cRows.Values) > 0 {
-			classID = intValue(cRows.Values[0][0])
-			classIDArg = classID
+		if len(cRows.Values) == 0 {
+			return DataStudent{}, fmt.Errorf("未找到班级 %q", className)
 		}
+		classID = intValue(cRows.Values[0][0])
+		classIDArg = classID
 	}
 	track := normalizeTrackValue(input.Track)
 	status := strings.TrimSpace(input.Status)
@@ -752,6 +759,12 @@ func (s *Store) UpsertBaselineOverride(ctx context.Context, cohortID int64, phas
 	}
 	if scopeType == "grade" {
 		scopeID = 0
+	}
+	if math.IsNaN(average) || math.IsInf(average, 0) || average <= 0 {
+		return fmt.Errorf("基数均分必须大于 0")
+	}
+	if ratio != nil && (math.IsNaN(*ratio) || math.IsInf(*ratio, 0) || *ratio < 0) {
+		return fmt.Errorf("基数比值必须是非负有限数值")
 	}
 	if phase == "" {
 		phase = cohort.CurrentPhase

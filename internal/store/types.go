@@ -261,19 +261,21 @@ type ClassChainNode struct {
 
 // DataTeacher 是教师与全校占用列表项。
 type DataTeacher struct {
-	ID            int64
-	TeacherNo     string
-	Name          string
-	Subject       string
-	Status        string // active | inactive
-	Note          string
-	Occupancy     string // inactive | idle | active_single | active_multi
-	ActiveSummary string
-	Groups        int
-	Assignments   int
-	ImportRunID   int64
-	SourceSheet   string
-	SourceRow     int
+	ID                int64
+	TeacherNo         string
+	Name              string
+	Subject           string
+	Status            string // active | inactive
+	Note              string
+	Occupancy         string // inactive | idle | active_single | active_multi
+	ActiveSummary     string
+	ActiveAssignments []TeacherActiveAssignment
+	LastRelease       *TeacherLastRelease
+	Groups            int
+	Assignments       int
+	ImportRunID       int64
+	SourceSheet       string
+	SourceRow         int
 }
 
 // DataTeachingGroup 是教学班列表项。

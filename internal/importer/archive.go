@@ -2,6 +2,7 @@ package importer
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -723,27 +724,27 @@ func parseArchiveLongSheet(sheet archiveParsedSheet, subjects []store.Subject, e
 		}
 
 		blocked := false
-		if v, present, ok := parseArchiveIntField(archiveVal(values, countCol), rowNum, "class_count", false, &issues); !ok {
+		if v, present, ok := parseArchiveIntField(archiveVal(values, countCol), rowNum, "class_count", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.ClassCount = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, classAvgCol), rowNum, "class_average", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, classAvgCol), rowNum, "class_average", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.ClassAverage = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, gradeAvgCol), rowNum, "grade_average", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, gradeAvgCol), rowNum, "grade_average", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.GradeAverage = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, baseAvgCol), rowNum, "baseline_average", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, baseAvgCol), rowNum, "baseline_average", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.BaselineAverage = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, baseRatioCol), rowNum, "baseline_ratio", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, baseRatioCol), rowNum, "baseline_ratio", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.BaselineRatio = v
@@ -763,22 +764,22 @@ func parseArchiveLongSheet(sheet archiveParsedSheet, subjects []store.Subject, e
 		} else if present {
 			row.PassCount = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, passTargetCol), rowNum, "pass_target", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, passTargetCol), rowNum, "pass_target", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.PassTarget = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, passRawCol), rowNum, "pass_raw", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, passRawCol), rowNum, "pass_raw", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.PassRaw = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, passScoreCol), rowNum, "pass_score", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, passScoreCol), rowNum, "pass_score", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.PassScore = v
 		}
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, compCol), rowNum, "completion_score", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, compCol), rowNum, "completion_score", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.CompletionParticipate = true
@@ -786,7 +787,7 @@ func parseArchiveLongSheet(sheet archiveParsedSheet, subjects []store.Subject, e
 		}
 
 		hasTotal := false
-		if v, present, ok := parseArchiveFloatField(archiveVal(values, totalCol), rowNum, "quant_total_score", false, &issues); !ok {
+		if v, present, ok := parseArchiveFloatField(archiveVal(values, totalCol), rowNum, "quant_total_score", true, &issues); !ok {
 			blocked = true
 		} else if present {
 			row.Total = v
@@ -1016,22 +1017,22 @@ func parseArchiveWideSheet(sheet archiveParsedSheet, subjects []store.Subject, e
 			}
 
 			blocked := false
-			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.ClassAvgCol), rowNum, "class_average", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.ClassAvgCol), rowNum, "class_average", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.ClassAverage = v
 			}
-			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.GradeAvgCol), rowNum, "grade_average", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.GradeAvgCol), rowNum, "grade_average", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.GradeAverage = v
 			}
-			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.BaseAvgCol), rowNum, "baseline_average", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.BaseAvgCol), rowNum, "baseline_average", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.BaselineAverage = v
 			}
-			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.BaseRatioCol), rowNum, "baseline_ratio", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.BaseRatioCol), rowNum, "baseline_ratio", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.BaselineRatio = v
@@ -1046,18 +1047,18 @@ func parseArchiveWideSheet(sheet archiveParsedSheet, subjects []store.Subject, e
 			} else if present {
 				row.PassCount = v
 			}
-			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.PassTargetCol), rowNum, "pass_target", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(archiveVal(values, blk.PassTargetCol), rowNum, "pass_target", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.PassTarget = v
 			}
-			if v, present, ok := parseArchiveFloatField(passRaw, rowNum, "pass_score", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(passRaw, rowNum, "pass_score", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.PassScore = v
 			}
 			hasTotal := false
-			if v, present, ok := parseArchiveFloatField(totalRaw, rowNum, "quant_total_score", false, &issues); !ok {
+			if v, present, ok := parseArchiveFloatField(totalRaw, rowNum, "quant_total_score", true, &issues); !ok {
 				blocked = true
 			} else if present {
 				row.Total = v
@@ -1497,7 +1498,7 @@ func parseArchiveFloatField(raw string, row int, col string, nonNegative bool, i
 	}
 	cleaned := strings.ReplaceAll(trimmed, ",", "")
 	val, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil || (nonNegative && val < 0) {
+	if err != nil || math.IsNaN(val) || math.IsInf(val, 0) || (nonNegative && val < 0) {
 		*issues = append(*issues, store.ImportIssue{
 			Severity: "blocking", Row: row, Column: col, Code: "invalid_number", Args: []string{trimmed},
 		})
@@ -1513,7 +1514,7 @@ func parseArchiveIntField(raw string, row int, col string, nonNegative bool, iss
 	}
 	cleaned := strings.ReplaceAll(trimmed, ",", "")
 	val, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil || (nonNegative && val < 0) {
+	if err != nil || math.IsNaN(val) || math.IsInf(val, 0) || math.Trunc(val) != val || (nonNegative && val < 0) {
 		*issues = append(*issues, store.ImportIssue{
 			Severity: "blocking", Row: row, Column: col, Code: "invalid_number", Args: []string{trimmed},
 		})

@@ -64,8 +64,12 @@ type SyncFileEntry struct {
 // RemoteStatus 包含检测远端版本后的结果。
 type RemoteStatus struct {
 	Kind              RemoteStatusKind
+	StatusCode        string // remote_empty | up_to_date | can_upload | can_pull | conflict
 	Message           string
 	RemoteManifest    *SyncManifest
+	RemoteRevision    int64
+	RemoteDevice      string
+	RemoteExportedAt  time.Time
 	LocalRevision     int64
 	LastSyncRevision  int64
 	ConflictedBatches []string
@@ -374,6 +378,7 @@ func CheckRemote(
 		if errors.Is(err, ErrNotFound) {
 			return &RemoteStatus{
 				Kind:             StatusRemoteEmpty,
+				StatusCode:       "remote_empty",
 				Message:          "远端暂无同步数据，可进行首次上传",
 				LocalRevision:    localRev,
 				LastSyncRevision: lastSyncRev,
@@ -389,6 +394,9 @@ func CheckRemote(
 
 	status := &RemoteStatus{
 		RemoteManifest:   &remoteManifest,
+		RemoteRevision:   remoteManifest.Revision,
+		RemoteDevice:     remoteManifest.DeviceName,
+		RemoteExportedAt: remoteManifest.ExportedAt,
 		LocalRevision:    localRev,
 		LastSyncRevision: lastSyncRev,
 	}
@@ -400,11 +408,13 @@ func CheckRemote(
 	if localDBID != "" && remoteManifest.DatabaseID != "" && localDBID != remoteManifest.DatabaseID {
 		if isFreshEmptyLocal {
 			status.Kind = StatusCanPull
+			status.StatusCode = "can_pull"
 			status.Message = fmt.Sprintf("远端有新版本 (修订号 r%d)，来自 %s，可直接拉取",
 				remoteManifest.Revision, remoteManifest.DeviceName)
 			return status, nil
 		}
 		status.Kind = StatusConflict
+		status.StatusCode = "conflict"
 		status.Message = "检测到远端数据库标识与本地不一致，请确认是否覆盖本地数据"
 		status.ConflictedBatches = collectConflictedBatches(remoteManifest.BatchRevisions, localBatches)
 		return status, nil
@@ -414,6 +424,7 @@ func CheckRemote(
 	if remoteManifest.Revision == localRev {
 		if localRev == lastSyncRev || (lastSyncHash != "" && remoteManifest.PackageHash == lastSyncHash) {
 			status.Kind = StatusUpToDate
+			status.StatusCode = "up_to_date"
 			status.Message = fmt.Sprintf("已是最新，上次同步: %s，来自 %s",
 				remoteManifest.ExportedAt.Local().Format("01月02日 15:04"), remoteManifest.DeviceName)
 			return status, nil
@@ -427,6 +438,7 @@ func CheckRemote(
 	if remoteManifest.Revision > localRev {
 		if remoteManifest.BaseRevision == localRev || localRev == lastSyncRev || isFreshEmptyLocal {
 			status.Kind = StatusCanPull
+			status.StatusCode = "can_pull"
 			status.Message = fmt.Sprintf("远端有新版本 (修订号 r%d)，来自 %s，可直接拉取",
 				remoteManifest.Revision, remoteManifest.DeviceName)
 			return status, nil
@@ -437,6 +449,7 @@ func CheckRemote(
 	if remoteManifest.Revision < localRev {
 		if remoteManifest.Revision == lastSyncRev || (lastSyncHash != "" && remoteManifest.PackageHash == lastSyncHash) {
 			status.Kind = StatusCanUpload
+			status.StatusCode = "can_upload"
 			status.Message = fmt.Sprintf("本地有未同步的修改 (本地 r%d > 远端 r%d)，可直接上传",
 				localRev, remoteManifest.Revision)
 			return status, nil
@@ -445,6 +458,7 @@ func CheckRemote(
 
 	// 规则 4: 修订号不一致且两端均有修改，判定为冲突
 	status.Kind = StatusConflict
+	status.StatusCode = "conflict"
 	status.Message = "检测到并发修改冲突：远端与本地在上次同步后均有改动"
 	status.ConflictedBatches = collectConflictedBatches(remoteManifest.BatchRevisions, localBatches)
 	return status, nil

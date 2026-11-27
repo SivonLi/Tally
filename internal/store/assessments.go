@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -1208,12 +1209,15 @@ func (s *Store) EnsureAssessmentStatGroups(ctx context.Context, assessmentID int
 		subj := stringValue(r[1])
 		name := stringValue(r[2])
 		leadCID := intValue(r[3])
-		if explicitlyCovered[tgID] || anyCovered[tgID] {
+		if explicitlyCovered[tgID] {
 			continue
 		}
 		var targetArg any
 		if tv, ok := classTargets[leadCID]; ok {
 			targetArg = tv
+		}
+		if anyCovered[tgID] && targetArg == nil {
+			continue
 		}
 		bAvg := 0.0
 		bRatio := 0.0
@@ -1226,24 +1230,23 @@ func (s *Store) EnsureAssessmentStatGroups(ctx context.Context, assessmentID int
 				bRatio = rm[cidStr]
 			}
 		}
-		res, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_groups(
+		if _, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_groups(
 			assessment_id, subject, name, lead_class_id, target_count, baseline_average, baseline_ratio, baseline_source, explicit)
 			VALUES (?, ?, ?, ?, ?, ?, ?, '', 0)
 			ON CONFLICT(assessment_id, subject, name) DO UPDATE SET
 				target_count = COALESCE(assessment_stat_groups.target_count, excluded.target_count)`,
-			assessmentID, subj, name, nullableID(leadCID), targetArg, bAvg, bRatio)
+			assessmentID, subj, name, nullableID(leadCID), targetArg, bAvg, bRatio); err != nil {
+			return err
+		}
+		qRows, err := s.db.Query(ctx, `SELECT id FROM assessment_stat_groups WHERE assessment_id = ? AND subject = ? AND name = ?`,
+			assessmentID, subj, name)
 		if err != nil {
 			return err
 		}
-		sgID := res.LastInsertID
-		if sgID == 0 {
-			qRows, err := s.db.Query(ctx, `SELECT id FROM assessment_stat_groups WHERE assessment_id = ? AND subject = ? AND name = ?`,
-				assessmentID, subj, name)
-			if err != nil || len(qRows.Values) == 0 {
-				continue
-			}
-			sgID = intValue(qRows.Values[0][0])
+		if len(qRows.Values) == 0 {
+			continue
 		}
+		sgID := intValue(qRows.Values[0][0])
 		if _, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_group_members(stat_group_id, teaching_group_id)
 			VALUES (?, ?) ON CONFLICT(stat_group_id, teaching_group_id) DO NOTHING`, sgID, tgID); err != nil {
 			return err
@@ -1330,6 +1333,18 @@ func (s *Store) SaveStatGroup(ctx context.Context, input StatGroupInput) (int64,
 	}
 	if subj == "" || name == "" {
 		return 0, fmt.Errorf("统计组学科和名称不能为空")
+	}
+	if len(input.MemberGroupIDs) == 0 {
+		return 0, fmt.Errorf("统计组必须包含至少一个教学班")
+	}
+	if input.Target != nil && (math.IsNaN(*input.Target) || math.IsInf(*input.Target, 0) || *input.Target < 0) {
+		return 0, fmt.Errorf("统计组目标人数必须是非负有限数值")
+	}
+	if math.IsNaN(input.BaselineAverage) || math.IsInf(input.BaselineAverage, 0) || input.BaselineAverage < 0 {
+		return 0, fmt.Errorf("统计组基数均分必须是非负有限数值")
+	}
+	if math.IsNaN(input.BaselineRatio) || math.IsInf(input.BaselineRatio, 0) || input.BaselineRatio < 0 {
+		return 0, fmt.Errorf("统计组基数比值必须是非负有限数值")
 	}
 	var sgID int64
 	if input.ID > 0 {
@@ -1472,6 +1487,13 @@ func (s *Store) ListClassTargets(ctx context.Context, assessmentID int64) ([]Ass
 
 // SetClassTarget 设置或更新单个班级的某个档位目标人数。
 func (s *Store) SetClassTarget(ctx context.Context, assessmentID, classID int64, tierKey string, target float64) error {
+	tierKey = strings.TrimSpace(tierKey)
+	if tierKey == "" {
+		return fmt.Errorf("档位键不能为空")
+	}
+	if math.IsNaN(target) || math.IsInf(target, 0) || target < 0 {
+		return fmt.Errorf("目标人数必须是非负有限数值")
+	}
 	_, err := s.db.Execute(ctx, `INSERT INTO assessment_class_targets(assessment_id, class_id, tier_key, target_count)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT(assessment_id, class_id, tier_key) DO UPDATE SET target_count = excluded.target_count`,
@@ -1479,11 +1501,21 @@ func (s *Store) SetClassTarget(ctx context.Context, assessmentID, classID int64,
 	if err != nil {
 		return err
 	}
+	if err := s.EnsureAssessmentStatGroups(ctx, assessmentID); err != nil {
+		return err
+	}
 	return s.markAssessmentStale(ctx, 0, assessmentID)
 }
 
 // AdjustAssessmentTarget 微调一个班在某个档位的考核目标人数。
 func (s *Store) AdjustAssessmentTarget(ctx context.Context, assessmentID, classID int64, tierKey string, value float64, reason string) error {
+	tierKey = strings.TrimSpace(tierKey)
+	if tierKey == "" {
+		return fmt.Errorf("档位键不能为空")
+	}
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return fmt.Errorf("调整后的目标人数必须是非负有限数值")
+	}
 	now := s.now().Format(time.RFC3339Nano)
 	_, err := s.db.Execute(ctx, `INSERT INTO assessment_target_adjustments(
 		assessment_id, class_id, tier_key, adjusted_target, excluded, reason, updated_at)
@@ -1542,7 +1574,14 @@ func (s *Store) ApplyZeroTargetBatch(ctx context.Context, assessmentID int64, it
 			})
 			continue
 		}
-		addTarget := func(tierKey string, val float64) {
+		addTarget := func(tierKey string, val float64) error {
+			tierKey = strings.TrimSpace(tierKey)
+			if tierKey == "" {
+				return fmt.Errorf("档位键不能为空")
+			}
+			if math.IsNaN(val) || math.IsInf(val, 0) || val < 0 {
+				return fmt.Errorf("目标人数必须是非负有限数值")
+			}
 			statements = append(statements,
 				sqlite.Statement{
 					SQL: `INSERT INTO assessment_class_targets(assessment_id, class_id, tier_key, target_count)
@@ -1557,16 +1596,21 @@ func (s *Store) ApplyZeroTargetBatch(ctx context.Context, assessmentID int64, it
 					Args: []any{assessmentID, item.ClassID, tierKey, val, reason, now},
 				},
 			)
+			return nil
 		}
 		for tier, val := range item.Targets {
-			addTarget(tier, val)
+			if err := addTarget(tier, val); err != nil {
+				return err
+			}
 		}
 		if item.Target != nil {
 			tierKey := item.TierKey
 			if tierKey == "" {
 				tierKey = "undergraduate"
 			}
-			addTarget(tierKey, *item.Target)
+			if err := addTarget(tierKey, *item.Target); err != nil {
+				return err
+			}
 		}
 	}
 	if len(statements) == 0 {

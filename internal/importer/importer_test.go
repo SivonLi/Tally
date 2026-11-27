@@ -108,14 +108,20 @@ func TestParseStudentsTreatsZeroAsMissingSubject(t *testing.T) {
 	if len(students) != 1 {
 		t.Fatalf("students = %+v", students)
 	}
-	if _, ok := students[0].Scores["chinese"]; ok {
-		t.Errorf("chinese score should be missing: %+v", students[0].Scores)
+	sc, ok := students[0].Scores["chinese"]
+	if !ok || sc != 0 {
+		t.Errorf("chinese score = (%v, %v), want (0, true)", sc, ok)
 	}
-	if students[0].Flags["chinese"] != "zero" {
-		t.Errorf("flags = %+v", students[0].Flags)
+	if students[0].Flags["chinese"] != "" {
+		t.Errorf("flags = %+v, want empty for real 0", students[0].Flags)
 	}
 	if students[0].Scores["math"] != 100 {
 		t.Errorf("math = %v", students[0].Scores["math"])
+	}
+	for _, bad := range []string{"NaN", "Inf", "+Inf", "-Inf"} {
+		if _, status := parseNumber(bad); status != numberInvalid {
+			t.Errorf("parseNumber(%q) status = %d, want numberInvalid", bad, status)
+		}
 	}
 }
 

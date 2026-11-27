@@ -25,6 +25,24 @@ func TestWebDAVClientInsecureCheck(t *testing.T) {
 	if c == nil {
 		t.Fatal("client is nil")
 	}
+
+	// 缺少主机名应被拦截
+	if _, err := sync.NewClient("https:///dav", "user", "pass"); err == nil {
+		t.Fatal("expected error for empty host, got nil")
+	}
+}
+
+func TestValidateRemoteDir(t *testing.T) {
+	for _, valid := range []string{"", "Tally", "Tally/sync-2026", "学校同步/高一"} {
+		if err := sync.ValidateRemoteDir(valid); err != nil {
+			t.Errorf("ValidateRemoteDir(%q) unexpected error: %v", valid, err)
+		}
+	}
+	for _, invalid := range []string{"..", "a/../b", "Tally?x=1", "Tally#frag", "Tally\\sub", "bad\x00dir"} {
+		if err := sync.ValidateRemoteDir(invalid); err == nil {
+			t.Errorf("ValidateRemoteDir(%q) expected error, got nil", invalid)
+		}
+	}
 }
 
 func TestWebDAVClientOperations(t *testing.T) {

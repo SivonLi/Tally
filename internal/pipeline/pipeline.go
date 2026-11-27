@@ -279,9 +279,17 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 		}
 		return false
 	}
+	hasNonZeroTarget := func(tierKey string) bool {
+		for _, target := range data.ClassTargets {
+			if target.Counts != nil && target.Counts[tierKey] != nil && *target.Counts[tierKey] > 0 {
+				return true
+			}
+		}
+		return false
+	}
 	for _, tier := range plan.Tiers {
 		if len(tierCutoffs[tier.Key]) == 0 {
-			if (data.Batch.ExamType == "gaokao" && hasActualCounts(tier.Key)) || hasAnyTierCutoff {
+			if (data.Batch.ExamType == "gaokao" && hasActualCounts(tier.Key)) || (hasAnyTierCutoff && !hasNonZeroTarget(tier.Key)) {
 				continue
 			}
 			add("missing_tier_cutoff", fmt.Sprintf("档位 %s 缺少总分分数线", tier.Label))
@@ -292,7 +300,7 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 		studentTracks[normalizeTrack(student)] = true
 	}
 	for _, tier := range plan.Tiers {
-		if len(tierCutoffs[tier.Key]) == 0 && hasAnyTierCutoff {
+		if len(tierCutoffs[tier.Key]) == 0 && hasAnyTierCutoff && !hasNonZeroTarget(tier.Key) {
 			continue
 		}
 		for track := range studentTracks {

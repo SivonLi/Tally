@@ -203,6 +203,9 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 	if toYear <= 0 {
 		toYear = cohort.EnrollmentYear + PhaseIndex(toPhase) - 1
 	}
+	if toYear < school.MinAcademicYear || toYear > school.MaxAcademicYear || toYear < cohort.EnrollmentYear {
+		return PromoteResult{}, fmt.Errorf("升学学年起始年份 %d 超出有效范围", toYear)
+	}
 
 	fromPhase := cohort.CurrentPhase
 	now := s.now().Format(time.RFC3339Nano)

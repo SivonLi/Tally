@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -278,7 +279,7 @@ func (s *Store) AcademicYear(ctx context.Context) (int, error) {
 
 // SetAcademicYear 保存当前学年起始年份。
 func (s *Store) SetAcademicYear(ctx context.Context, start int) error {
-	if start < 1900 || start > 2999 {
+	if start < school.MinAcademicYear || start > school.MaxAcademicYear {
 		return fmt.Errorf("学年起始年份超出范围")
 	}
 	now := s.now().Format(time.RFC3339Nano)
@@ -335,11 +336,11 @@ func (s *Store) SaveSubjects(ctx context.Context, subjects []Subject) error {
 		key := strings.TrimSpace(subject.Key)
 		name := strings.TrimSpace(subject.Name)
 		if key == "" || name == "" {
-			continue
+			return fmt.Errorf("学科编码和名称不能为空")
 		}
 		fullMark := subject.FullMark
-		if fullMark <= 0 {
-			fullMark = 100
+		if math.IsNaN(fullMark) || math.IsInf(fullMark, 0) || fullMark <= 0 {
+			return fmt.Errorf("学科 %s 满分必须大于 0", name)
 		}
 		sortOrder := subject.Sort
 		if sortOrder == 0 {

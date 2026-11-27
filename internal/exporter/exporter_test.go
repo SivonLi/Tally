@@ -214,6 +214,11 @@ func TestWriteAllStandardSheets(t *testing.T) {
 	if classRows[1][0] != "高二(1)班" {
 		t.Errorf("expected first row class '高二(1)班', got %s", classRows[1][0])
 	}
+	// 各科 Total (86.5 + 83.0) 已包含完成率得分，汇总总分不得重复累加 CompletionScore (20.0)
+	lastCol := classRows[1][len(classRows[1])-1]
+	if lastCol != "169.5" {
+		t.Fatalf("expected class total '169.5' (without double-counting completion), got %q (row=%v)", lastCol, classRows[1])
+	}
 
 	// 检查均分提升率
 	impRows, err := wb.GetRows("均分提升率")

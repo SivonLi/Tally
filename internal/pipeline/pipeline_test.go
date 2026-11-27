@@ -305,7 +305,7 @@ func TestBoundaryOverridesPipelineAndExportGuard(t *testing.T) {
 func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 	ctx := context.Background()
 
-	setupTwoTrackExam := func(t *testing.T, tierCutoffs []store.ImportTierCutoff) (*store.Store, int64, int64) {
+	setupTwoTrackExam := func(t *testing.T, tierCutoffs []store.ImportTierCutoff, counts map[string]*float64) (*store.Store, int64, int64) {
 		t.Helper()
 		s, err := store.Open(ctx, filepath.Join(t.TempDir(), "tally.db"))
 		if err != nil {
@@ -406,10 +406,6 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		counts := map[string]*float64{
-			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
-			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
-		}
 		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets,
 			Report: store.ImportReport{FileHash: "t-targets", Path: "targets.xlsx", RowCount: 2},
@@ -434,7 +430,7 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		return s, assess.ID, ver.ID
 	}
 
-	// 1. 部分档位未划定任何总分线（清北、C9 全未划线，其余四档双类均已划线）：豁免阻断并按 0 达线计，目标仍计入分母
+	// 1. 部分档位未划定任何总分线且目标为 0（清北、C9 全未划线且目标为 0，其余四档双类均已划线）：豁免阻断
 	t.Run("exempt_unlined_tier_when_other_tiers_exist", func(t *testing.T) {
 		s, assessID, verID := setupTwoTrackExam(t, []store.ImportTierCutoff{
 			{TierKey: "project985", Track: "physics", Value: 600},
@@ -445,6 +441,9 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			{TierKey: "special_control", Track: "history", Value: 500},
 			{TierKey: "undergraduate", Track: "physics", Value: 460},
 			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		})
 		res, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		if err != nil {
@@ -454,18 +453,43 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			t.Fatalf("expected 2 result rows, got %d", len(res.Rows))
 		}
 		for _, r := range res.Rows {
-			// c9(权重 40 * 1) + special_control(10 * 1) + undergraduate(8 * 1) = 58
-			// 实际达线最高档为 project985(权重 30 * 1) = 30，c9 未划线按 0 计
-			wantScore := (30.0 / 58.0) * 20.0
-			if r.CompletionBase != 58 || r.CompletionActual != 30 || math.Abs(r.CompletionScore-wantScore) > 1e-6 {
-				t.Fatalf("unexpected completion metrics (want base=58, actual=30, score=%.6f): got %+v", wantScore, r)
+			// special_control(10 * 1) + undergraduate(8 * 1) = 18
+			// 实际达线最高档为 project985(权重 30 * 1) = 30
+			wantScore := (30.0 / 18.0) * 20.0
+			if r.CompletionBase != 18 || r.CompletionActual != 30 || math.Abs(r.CompletionScore-wantScore) > 1e-6 {
+				t.Fatalf("unexpected completion metrics (want base=18, actual=30, score=%.6f): got %+v", wantScore, r)
 			}
+		}
+	})
+
+	// 1b. 存在非零目标的档位缺少总分线：返回 missing_tier_cutoff 阻断
+	t.Run("block_when_non_zero_target_tier_missing_cutoffs", func(t *testing.T) {
+		s, assessID, verID := setupTwoTrackExam(t, []store.ImportTierCutoff{
+			{TierKey: "project985", Track: "physics", Value: 600},
+			{TierKey: "project985", Track: "history", Value: 580},
+			{TierKey: "project211", Track: "physics", Value: 560},
+			{TierKey: "project211", Track: "history", Value: 540},
+			{TierKey: "special_control", Track: "physics", Value: 520},
+			{TierKey: "special_control", Track: "history", Value: 500},
+			{TierKey: "undergraduate", Track: "physics", Value: 460},
+			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
+		})
+		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
+		issueErr, ok := err.(*pipeline.ValidationError)
+		if !ok || len(issueErr.Issues) == 0 || issueErr.Issues[0].Kind != "missing_tier_cutoff" {
+			t.Fatalf("expected missing_tier_cutoff error, got %v", err)
 		}
 	})
 
 	// 2. 全部档位均没有任何总分线：继续报 missing_tier_cutoff 阻断
 	t.Run("block_when_all_tiers_missing_cutoffs", func(t *testing.T) {
-		s, assessID, verID := setupTwoTrackExam(t, nil)
+		s, assessID, verID := setupTwoTrackExam(t, nil, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
+		})
 		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		issueErr, ok := err.(*pipeline.ValidationError)
 		if !ok {
@@ -494,6 +518,9 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			{TierKey: "special_control", Track: "history", Value: 500},
 			{TierKey: "undergraduate", Track: "physics", Value: 460},
 			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		})
 		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		issueErr, ok := err.(*pipeline.ValidationError)

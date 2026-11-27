@@ -512,7 +512,7 @@ func archivedResultRowStatement(scope archivedAssessmentScope, row ImportArchive
 	if groupName == "" {
 		groupName = className
 	}
-	tierIndex := 0
+	tierIndex := -1
 	if row.TierIndex != nil {
 		tierIndex = *row.TierIndex
 	}

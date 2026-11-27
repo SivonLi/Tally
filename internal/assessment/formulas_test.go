@@ -40,3 +40,32 @@ func TestValidateFormulasRejectsCycle(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestValidateFormulasRejectsInvalidBoundaryFormula(t *testing.T) {
+	config := assessment.DefaultConfig()
+	config.Ranking.Boundary.First = "unknown_var / 2"
+	if err := config.ValidateFormulas(); err == nil {
+		t.Fatal("expected error for invalid boundary.first formula, got nil")
+	}
+
+	config2 := assessment.DefaultConfig()
+	config2.Ranking.Boundary.Second = "n / 0"
+	if err := config2.ValidateFormulas(); err == nil {
+		t.Fatal("expected error for non-finite boundary.second formula, got nil")
+	}
+}
+
+func TestValidateFormulasRejectsProgramOverrideCycle(t *testing.T) {
+	config := assessment.DefaultConfig()
+	config.Programs = append(config.Programs, assessment.ProgramConfig{
+		When: assessment.ProgramWhen{ExamType: "monthly"},
+		IndicatorOverrides: map[string]assessment.IndicatorOverride{
+			"improvement": {Formula: `indicator["pass"]`},
+			"pass":        {Formula: `indicator["improvement"]`},
+		},
+	})
+	err := config.ValidateFormulas()
+	if err == nil || !strings.Contains(err.Error(), "循环引用") {
+		t.Fatalf("expected cycle error for program overrides, got %v", err)
+	}
+}

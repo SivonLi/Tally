@@ -796,7 +796,7 @@ func parseRosterSheet(table excel.Table, mapping map[string]string, subjects []s
 			text := valueAt(row.Values, index)
 			if text != "" {
 				number, status := parseNumber(text)
-				if status == numberOK {
+				if status == numberOK && number >= 0 {
 					student.TotalScore = &number
 				} else {
 					issues = append(issues, invalidNumberIssue(row.Number, mapping[FieldTotalScore], text))
@@ -1198,7 +1198,7 @@ func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects [
 				continue
 			}
 			number, status := parseNumber(text)
-			if status != numberOK {
+			if status != numberOK || number <= 0 {
 				issues = append(issues, invalidNumberIssue(row.Number, mapping["subject:"+column.subject], text))
 				continue
 			}
@@ -1218,7 +1218,7 @@ func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects [
 			if column.ratio >= 0 {
 				ratioText := valueAt(row.Values, column.ratio)
 				if ratioText != "" {
-					if ratio, ratioStatus := parseNumber(ratioText); ratioStatus == numberOK {
+					if ratio, ratioStatus := parseNumber(ratioText); ratioStatus == numberOK && ratio >= 0 {
 						baseline.Ratio = &ratio
 					} else {
 						issues = append(issues, invalidNumberIssue(row.Number, mapping["ratio:"+column.subject], ratioText))
@@ -1394,10 +1394,6 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 			number, status := parseNumber(text)
 			switch status {
 			case numberOK:
-				if number == 0 {
-					student.Flags[column.subject] = "zero"
-					continue
-				}
 				student.Scores[column.subject] = number
 			case numberFlag:
 				student.Flags[column.subject] = invalidFlag(text)
@@ -1647,8 +1643,8 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 				}
 				if value <= 0 {
 					issues = append(issues, store.ImportIssue{
-						Severity: "warning", Row: row.Number, Column: line.header,
-						Code: "cutoff_zero", Args: []string{subjectText, group.track},
+						Severity: "blocking", Row: row.Number, Column: line.header,
+						Code: "cutoff_not_positive", Args: []string{subjectText, group.track},
 					})
 					continue
 				}
@@ -1740,8 +1736,6 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		for _, column := range columns {
 			text := strings.TrimSpace(valueAt(row.Values, column.index))
 			if text == "" {
-				copied := 0.0
-				target.Counts[column.key] = &copied
 				continue
 			}
 			number, status := parseNumber(text)

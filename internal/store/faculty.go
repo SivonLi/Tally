@@ -446,7 +446,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 	return classes, nil
 }
 
-// CreateClass 在指定级和阶段下手动新建行政班，并可选建立默认常规教学班。
+// CreateClass 在指定级和阶段下手动新建行政班，并在事务内为已启用学科自动生成常规教学班。
 func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, trackHint, room string, continuedFromClassID *int64) (SchoolClass, error) {
 	cohort, err := s.GetCohort(ctx, cohortID)
 	if err != nil {
@@ -462,20 +462,46 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	if !ValidSchoolPhase(phase) {
 		return SchoolClass{}, fmt.Errorf("无效阶段 %q", phase)
 	}
+	subjects, err := s.ListSubjects(ctx)
+	if err != nil {
+		return SchoolClass{}, err
+	}
+	alloc := newTableIDAllocator(s)
+	classID, err := alloc.Next(ctx, "classes")
+	if err != nil {
+		return SchoolClass{}, err
+	}
 	now := s.now().Format(time.RFC3339Nano)
 	var contArg any
 	if continuedFromClassID != nil && *continuedFromClassID > 0 {
 		contArg = *continuedFromClassID
 	}
-	res, err := s.db.Execute(ctx, `INSERT INTO classes(
-		cohort_id, phase, name, continued_from_class_id, track_hint, room, status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
-		cohortID, phase, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now)
-	if err != nil {
+	statements := []sqlite.Statement{
+		{
+			SQL: `INSERT INTO classes(
+				id, cohort_id, phase, name, continued_from_class_id, track_hint, room, status, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+			Args: []any{classID, cohortID, phase, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now},
+		},
+	}
+	for _, subj := range subjects {
+		if !subj.Enabled {
+			continue
+		}
+		statements = append(statements, sqlite.Statement{
+			SQL: `INSERT INTO teaching_groups(
+				cohort_id, phase, subject, name, kind, admin_class_id, status, created_at)
+				VALUES (?, ?, ?, ?, 'admin', ?, 'active', ?)
+				ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+					admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
+			Args: []any{cohortID, phase, subj.Key, name, classID, now},
+		})
+	}
+	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return SchoolClass{}, err
 	}
 	return SchoolClass{
-		ID:                   res.LastInsertID,
+		ID:                   classID,
 		CohortID:             cohortID,
 		Name:                 name,
 		StageID:              EncodeStageID(cohortID, phase),
@@ -488,7 +514,7 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	}, nil
 }
 
-// DeleteClass 删除尚未关联任何学生、考试快照或衍生外键引用的空班级。
+// DeleteClass 删除尚未关联任何学生、考试快照或衍生外键引用的空班级（同时清理未被引用的常规教学班）。
 func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 	for _, check := range []struct {
 		query string
@@ -497,7 +523,12 @@ func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 		{`SELECT COUNT(*) FROM students WHERE current_class_id = ?`, "学生"},
 		{`SELECT COUNT(*) FROM exam_participants WHERE class_id = ?`, "考试快照"},
 		{`SELECT COUNT(*) FROM classes WHERE continued_from_class_id = ?`, "后续阶段延续班级"},
-		{`SELECT COUNT(*) FROM teaching_groups WHERE admin_class_id = ?`, "常规教学班"},
+		{`SELECT COUNT(*) FROM teaching_groups g WHERE g.admin_class_id = ? AND (
+			EXISTS (SELECT 1 FROM teaching_assignments ta WHERE ta.teaching_group_id = g.id)
+			OR EXISTS (SELECT 1 FROM teaching_group_students tgs WHERE tgs.teaching_group_id = g.id)
+			OR EXISTS (SELECT 1 FROM exam_scores es WHERE es.teaching_group_id_snapshot = g.id)
+			OR EXISTS (SELECT 1 FROM assessment_stat_group_members sgm WHERE sgm.teaching_group_id = g.id)
+		)`, "已使用的常规教学班"},
 		{`SELECT COUNT(*) FROM assessment_stat_groups WHERE lead_class_id = ?`, "考核统计组"},
 	} {
 		cnt, err := s.countQuery(ctx, check.query, classID)
@@ -508,7 +539,10 @@ func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 			return fmt.Errorf("%w: 仍存在关联的%s", ErrClassNotEmpty, check.label)
 		}
 	}
-	_, err := s.db.Execute(ctx, `DELETE FROM classes WHERE id = ?`, classID)
+	_, err := s.db.Transaction(ctx, []sqlite.Statement{
+		{SQL: `DELETE FROM teaching_groups WHERE admin_class_id = ?`, Args: []any{classID}},
+		{SQL: `DELETE FROM classes WHERE id = ?`, Args: []any{classID}},
+	})
 	return err
 }
 
@@ -577,6 +611,8 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 			if occ, ok := occMap[teachers[i].ID]; ok {
 				teachers[i].Occupancy = occ.Status
 				teachers[i].ActiveSummary = formatOccupancySummary(occ)
+				teachers[i].ActiveAssignments = occ.ActiveAssignments
+				teachers[i].LastRelease = occ.LastRelease
 			}
 		}
 	}

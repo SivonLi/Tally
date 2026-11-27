@@ -602,8 +602,8 @@ func TestPromoteDirectWithPartialExistingTargetClasses(t *testing.T) {
 		}
 	}
 
-	// 验证教学班与活跃任课关系均已延续。
-	g2Groups, err := s.ListTeachingGroups(ctx, g2StageID, "")
+	// 验证语文教学班与活跃任课关系均已延续。
+	g2Groups, err := s.ListTeachingGroups(ctx, g2StageID, "chinese")
 	if err != nil || len(g2Groups) != 2 {
 		t.Fatalf("g2Groups = %+v err=%v", g2Groups, err)
 	}
@@ -768,12 +768,20 @@ func TestDeleteClassChecksAllForeignKeys(t *testing.T) {
 	if err := s.DeleteClass(ctx, c2.ID); err != nil {
 		t.Fatalf("DeleteClass c2: %v", err)
 	}
-	// 2. teaching_groups.admin_class_id 引用阻断
-	if _, err := s.CreateTeachingGroup(ctx, cohort.ID, store.PhaseG1, "chinese", "1班", "admin", c1.ID); err != nil {
+	// 2. teaching_groups 已被任课引用时阻断删除
+	groups, err := s.ListTeachingGroups(ctx, store.EncodeStageID(cohort.ID, store.PhaseG1), "chinese")
+	if err != nil || len(groups) == 0 {
+		t.Fatalf("ListTeachingGroups = (%+v, %v)", groups, err)
+	}
+	teacher, err := s.CreateTeacher(ctx, store.ImportTeacher{Name: "张老师", Subject: "chinese"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AssignTeacherToGroup(ctx, groups[0].ID, teacher.ID, "primary"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteClass(ctx, c1.ID); !errors.Is(err, store.ErrClassNotEmpty) {
-		t.Fatalf("expected ErrClassNotEmpty for teaching_groups.admin_class_id, got %v", err)
+		t.Fatalf("expected ErrClassNotEmpty for active teaching_groups, got %v", err)
 	}
 	// 3. assessment_stat_groups.lead_class_id 引用阻断
 	c3, err := s.CreateClass(ctx, cohort.ID, store.PhaseG1, "3班", "", "", nil)
@@ -790,9 +798,20 @@ func TestDeleteClassChecksAllForeignKeys(t *testing.T) {
 	ec, _ := s.GetExamCohort(ctx, exam.ID, cohort.ID)
 	assess, _ := s.AssessmentForExamCohort(ctx, ec.ID)
 	tgt := 5.0
+	tg3, err := s.ListTeachingGroups(ctx, store.EncodeStageID(cohort.ID, store.PhaseG1), "chinese")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c3ChineseID int64
+	for _, g := range tg3 {
+		if g.AdminClassID == c3.ID {
+			c3ChineseID = g.ID
+			break
+		}
+	}
 	if _, err := s.SaveStatGroup(ctx, store.StatGroupInput{
 		AssessmentID: assess.ID, Subject: "chinese", Name: "3班合并组",
-		LeadClassID: c3.ID, Target: &tgt,
+		LeadClassID: c3.ID, Target: &tgt, MemberGroupIDs: []int64{c3ChineseID},
 	}); err != nil {
 		t.Fatal(err)
 	}

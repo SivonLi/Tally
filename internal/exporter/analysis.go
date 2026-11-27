@@ -939,7 +939,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			teacherAcademicTerm(pt.AcademicYear, pt.Semester, pt.AcademicYearStart, pt.Term),
 			opt.subjectLabel(pt.Subject),
 			planVersionCell(pt.PlanVersionID),
-			formatScore(pt.PersonalScore),
+			float1Cell(pt.PersonalScore),
 			len(pt.Rows),
 			formatPointList(pt.GroupPoints),
 		})
@@ -1258,12 +1258,30 @@ func createStyles(workbook *excelize.File) (workbookStyles, error) {
 	if err != nil {
 		return workbookStyles{}, err
 	}
+	fmt4 := "0.0000"
+	float4Style, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmt4,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	fmtInt := "#,##0"
+	intStyle, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmtInt,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
 	return workbookStyles{
 		header: headerStyle,
 		body:   bodyStyle,
 		text:   textStyle,
 		float1: float1Style,
 		float2: float2Style,
+		float4: float4Style,
+		intFmt: intStyle,
 	}, nil
 }
 

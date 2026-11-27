@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"math"
 	"path/filepath"
 	"testing"
 
@@ -673,5 +674,89 @@ func TestApplyExamImportMissingRosterStudentsAtomicAndUndoable(t *testing.T) {
 		if c.Name == "9班" {
 			t.Fatalf("expected class 9班 removed after undo, still present: %+v", c)
 		}
+	}
+}
+
+func TestCreateClassAutoCreatesAdminTeachingGroups(t *testing.T) {
+	s, _ := openCohortStorePath(t)
+	t.Cleanup(func() { s.Close() })
+	ctx := context.Background()
+	cohort, err := s.CreateCohort(ctx, 2026, 2026)
+	if err != nil {
+		t.Fatalf("CreateCohort: %v", err)
+	}
+	cls, err := s.CreateClass(ctx, cohort.ID, store.PhaseG1, "10班", "physics", "101", nil)
+	if err != nil {
+		t.Fatalf("CreateClass: %v", err)
+	}
+	subjects, err := s.ListSubjects(ctx)
+	if err != nil {
+		t.Fatalf("ListSubjects: %v", err)
+	}
+	enabledCount := 0
+	for _, subj := range subjects {
+		if subj.Enabled {
+			enabledCount++
+		}
+	}
+	groups, err := s.ListTeachingGroups(ctx, store.EncodeStageID(cohort.ID, store.PhaseG1), "")
+	if err != nil {
+		t.Fatalf("ListTeachingGroups: %v", err)
+	}
+	matched := 0
+	for _, g := range groups {
+		if g.AdminClassID == cls.ID && g.Kind == "admin" && g.Name == "10班" {
+			matched++
+		}
+	}
+	if matched != enabledCount {
+		t.Fatalf("expected %d admin teaching groups for new class, got %d", enabledCount, matched)
+	}
+}
+
+func TestUpdateExamScoreValidation(t *testing.T) {
+	f := newExamFixture(t)
+	ctx := context.Background()
+	students, _, err := f.Store.ListStudents(ctx, store.StudentFilter{StageID: f.StageID})
+	if err != nil || len(students) == 0 {
+		t.Fatalf("ListStudents: %v, len=%d", err, len(students))
+	}
+	if _, err := f.Store.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: f.ExamID, CohortID: f.CohortID, Kind: store.ExamImportRoster,
+		Data: store.ImportData{
+			Roster: []store.ImportRoster{
+				{StudentNo: students[0].StudentNo, Name: students[0].Name, ClassName: "1班", Track: "physics"},
+			},
+		},
+		Report: store.ImportReport{FileHash: "r1", Path: "r.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport roster: %v", err)
+	}
+	badNaN := math.NaN()
+	if err := f.Store.UpdateExamScore(ctx, f.ExamID, f.CohortID, students[0].ID, "chinese", &badNaN, ""); err == nil {
+		t.Fatal("expected error for NaN score, got nil")
+	}
+	badInf := math.Inf(1)
+	if err := f.Store.UpdateExamScore(ctx, f.ExamID, f.CohortID, students[0].ID, "chinese", &badInf, ""); err == nil {
+		t.Fatal("expected error for +Inf score, got nil")
+	}
+	if err := f.Store.UpdateExamScore(ctx, f.ExamID, f.CohortID, students[0].ID, "chinese", nil, "void"); err == nil {
+		t.Fatal("expected error for invalid flag 'void', got nil")
+	}
+	if err := f.Store.UpdateExamScore(ctx, f.ExamID, f.CohortID, students[0].ID, "chinese", nil, "absent"); err != nil {
+		t.Fatalf("expected valid flag 'absent' to succeed, got %v", err)
+	}
+}
+
+func TestAutoEnsureAssessmentStatGroups(t *testing.T) {
+	f := newExamFixture(t)
+	ctx := context.Background()
+	assess := f.assessment(t)
+	groups, err := f.Store.ListExamStatGroups(ctx, assess.ID)
+	if err != nil {
+		t.Fatalf("ListExamStatGroups: %v", err)
+	}
+	if len(groups) == 0 {
+		t.Fatal("expected default 1:1 stat groups auto-created on CreateExam, got 0")
 	}
 }

@@ -112,6 +112,17 @@ func (s *Store) ApplyExamImport(ctx context.Context, req ExamImportRequest) (Imp
 			return ImportSummary{}, err
 		}
 	}
+	if req.Kind == ExamImportRoster || req.Kind == ExamImportScores || req.Kind == ExamImportTargets {
+		aRows, qErr := s.db.Query(ctx, `SELECT id FROM assessments WHERE exam_cohort_id = ?`, ec.ID)
+		if qErr != nil {
+			return ImportSummary{}, qErr
+		}
+		for _, r := range aRows.Values {
+			if err := s.EnsureAssessmentStatGroups(ctx, intValue(r[0])); err != nil {
+				return ImportSummary{}, err
+			}
+		}
+	}
 	if err := s.markAssessmentStale(ctx, ec.ID); err != nil {
 		return ImportSummary{}, err
 	}
@@ -220,6 +231,15 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 		entry, ok := roster.findMulti(sno, student.CandidateCode, name, student.ClassName)
 		if !ok {
 			if sno != "" && name != "" && normalizeClassName(student.ClassName) != "" {
+				if seen[sno] {
+					preview.Issues = append(preview.Issues, ImportIssue{
+						Severity: "warning", Row: student.SourceRow, Column: "student_no",
+						Code: "duplicate_score_student", Args: []string{sno},
+					})
+					preview.Skip++
+					continue
+				}
+				seen[sno] = true
 				// 成绩表中包含足够建档信息，ApplyExamImport 会自动补建参考学生。
 				for subj := range student.Scores {
 					if maxScore, known := fullMarks[subj]; !known {
@@ -277,8 +297,8 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 				preview.New++
 			}
 		}
-		for subj, flag := range student.Flags {
-			if flag == "zero" || subj == "total" {
+		for subj := range student.Flags {
+			if subj == "total" {
 				continue
 			}
 			if _, known := fullMarks[subj]; !known {
@@ -329,7 +349,8 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 	seenTier := map[string]bool{}
 
 	for _, c := range req.Data.SubjectCutoffs {
-		if _, ok := subjects[c.Subject]; !ok {
+		maxMark, ok := subjects[c.Subject]
+		if !ok {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_subject", Code: "unknown_subject", Args: []string{c.Subject},
 			})
@@ -344,6 +365,12 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 		if c.Value <= 0 {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_value", Code: "cutoff_not_positive", Args: []string{c.Subject, c.Track},
+			})
+			continue
+		}
+		if maxMark > 0 && c.Value > maxMark {
+			preview.Issues = append(preview.Issues, ImportIssue{
+				Severity: "blocking", Column: "cutoff_value", Code: "cutoff_exceeds_full_mark", Args: []string{c.Subject, c.Track},
 			})
 			continue
 		}
@@ -392,6 +419,40 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 			preview.Update++
 		} else {
 			preview.New++
+		}
+	}
+	if len(req.Data.SubjectCutoffs) == 0 && len(req.Data.TierCutoffs) == 0 {
+		preview.Issues = append(preview.Issues, ImportIssue{
+			Severity: "blocking", Column: "cutoff_value", Code: "no_rows",
+		})
+	}
+	// 同选科多档总分线必须按档位从低到高严格单调递增（tiers 切片顺序从高档到低档）。
+	tierByTrack := map[string]map[string]float64{}
+	for _, c := range req.Data.TierCutoffs {
+		if c.Value <= 0 || !tierSet[c.TierKey] || !tracks[c.Track] {
+			continue
+		}
+		if tierByTrack[c.Track] == nil {
+			tierByTrack[c.Track] = map[string]float64{}
+		}
+		tierByTrack[c.Track][c.TierKey] = c.Value
+	}
+	for track, byTier := range tierByTrack {
+		var prevTier string
+		var prevVal float64
+		for _, tk := range tiers {
+			val, ok := byTier[tk]
+			if !ok {
+				continue
+			}
+			if prevTier != "" && val >= prevVal {
+				preview.Issues = append(preview.Issues, ImportIssue{
+					Severity: "blocking", Column: "cutoff_tier", Code: "cutoff_tier_order", Args: []string{track, prevTier, tk},
+				})
+				break
+			}
+			prevTier = tk
+			prevVal = val
 		}
 	}
 	return nil
@@ -709,7 +770,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 				writeScore(subj, &v, "")
 			}
 			for subj, fl := range st.Flags {
-				if fl == "zero" || subj == "total" {
+				if subj == "total" {
 					continue
 				}
 				writeScore(subj, nil, fl)

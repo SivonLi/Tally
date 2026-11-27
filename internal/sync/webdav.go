@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 )
 
 var (
@@ -42,6 +43,9 @@ func NewClient(rawURL, username, password string) (*Client, error) {
 	if parsed.Scheme != "https" && parsed.Scheme != "http" {
 		return nil, errors.New("URL 必须使用 https 或 http 协议")
 	}
+	if strings.TrimSpace(parsed.Host) == "" {
+		return nil, errors.New("WebDAV 服务器地址缺少主机名")
+	}
 	if parsed.Scheme == "http" && !isPrivateOrLoopback(parsed.Hostname()) {
 		return nil, ErrInsecureHTTP
 	}
@@ -70,9 +74,48 @@ func isPrivateOrLoopback(host string) bool {
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }
 
+// ValidateRemoteDir 校验 WebDAV 远端目录路径是否安全合法。
+func ValidateRemoteDir(dir string) error {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return nil
+	}
+	for _, r := range dir {
+		if unicode.IsControl(r) {
+			return errors.New("远端目录不能包含控制字符")
+		}
+		switch r {
+		case '?', '#', '\\', '<', '>', '"', '|', '*', ':':
+			return fmt.Errorf("远端目录包含非法字符 %q", r)
+		}
+	}
+	for _, seg := range strings.Split(dir, "/") {
+		if seg == ".." || seg == "." {
+			return errors.New("远端目录不能包含相对路径段 '.' 或 '..'")
+		}
+	}
+	return nil
+}
+
 func (c *Client) resolveURL(relPath string) string {
 	relPath = strings.TrimPrefix(relPath, "/")
-	return c.BaseURL + relPath
+	if relPath == "" {
+		return c.BaseURL
+	}
+	trailingSlash := strings.HasSuffix(relPath, "/")
+	parts := strings.Split(relPath, "/")
+	escaped := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		escaped = append(escaped, url.PathEscape(part))
+	}
+	joined := strings.Join(escaped, "/")
+	if trailingSlash && joined != "" {
+		joined += "/"
+	}
+	return c.BaseURL + joined
 }
 
 func (c *Client) do(ctx context.Context, method, relPath string, body []byte, headers map[string]string) (*http.Response, error) {

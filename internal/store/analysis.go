@@ -158,6 +158,7 @@ type SubjectComparisonResult struct {
 	AverageImprovement float64                  `json:"averageImprovement"`
 	AveragePassRate    float64                  `json:"averagePassRate"`
 	TierCounts         map[string]int           `json:"tierCounts"`
+	TierIndexCounts    map[int]int              `json:"tierIndexCounts,omitempty"`
 	Groups             []SubjectComparisonGroup `json:"groups"`
 }
 
@@ -515,10 +516,11 @@ func (s *Store) QuerySubjectComparison(ctx context.Context, assessmentID int64, 
 		return SubjectComparisonResult{}, err
 	}
 	res := SubjectComparisonResult{
-		AssessmentID: assessmentID,
-		ExamName:     ac.Exam.Name,
-		Subject:      subject,
-		TierCounts:   map[string]int{},
+		AssessmentID:    assessmentID,
+		ExamName:        ac.Exam.Name,
+		Subject:         subject,
+		TierCounts:      map[string]int{},
+		TierIndexCounts: map[int]int{},
 	}
 	run, rows, _, err := s.LatestOfficialAssessmentRun(ctx, assessmentID)
 	if err != nil {
@@ -533,6 +535,7 @@ func (s *Store) QuerySubjectComparison(ctx context.Context, assessmentID int64, 
 		}
 		tLabel := tierLabel(r.TierIndex)
 		res.TierCounts[tLabel]++
+		res.TierIndexCounts[r.TierIndex]++
 		sumTotal += r.Total
 		sumImp += r.ImprovementScore
 		sumPass += r.PassScore
