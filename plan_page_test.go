@@ -147,3 +147,30 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanProgramOverridePreservesSpacesUntilSave(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pagePlans
+	a.loadPlanConfig()
+	if len(a.planConfig.Programs) == 0 {
+		t.Fatal("expected default programs")
+	}
+	a.setProgramOverride(&a.planConfig.Programs[0], "improvement", "10 + 5 ")
+	if got := a.planConfig.Programs[0].IndicatorOverrides["improvement"].Formula; got != "10 + 5 " {
+		t.Fatalf("formula trailing space was trimmed during input: %q", got)
+	}
+	if !a.planConfigDirty() {
+		t.Fatal("expected planConfigDirty() == true after modifying program override")
+	}
+	a.planConfig.Name = "新方案测试"
+	a.savePlan(false)
+	if a.planError != "" {
+		t.Fatalf("unexpected planError: %s", a.planError)
+	}
+	if got := a.planConfig.Programs[0].IndicatorOverrides["improvement"].Formula; got != "10 + 5" {
+		t.Fatalf("expected trimmed formula after save, got %q", got)
+	}
+	if a.planConfigDirty() {
+		t.Fatal("expected planConfigDirty() == false right after save")
+	}
+}

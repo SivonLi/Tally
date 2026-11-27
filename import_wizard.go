@@ -387,38 +387,103 @@ func (a *app) wizardParse() bool {
 
 func (a *app) wizardValidate() {
 	wizard := a.importWizard
-	if wizard == nil || !a.wizardParse() {
+	if wizard == nil || wizard.Busy || wizard.Workbook == nil {
 		return
 	}
-	var preview store.ImportPreview
-	var err error
-	if wizard.ExamID != 0 {
-		preview, err = a.store.ValidateExamImport(context.Background(), store.ExamImportRequest{
-			ExamID: wizard.ExamID, CohortID: wizard.ExamCohortID, Kind: examImportKind(wizard.Kind),
-			Data: wizard.Data, Report: wizard.Report, Mapping: wizard.Mapping, Issues: wizard.Issues,
-		})
-	} else {
-		cohort := a.selectedCohort()
-		stage := a.selectedStage()
-		if cohort == nil || stage == nil {
-			wizard.Error = locales.ImportNoStage()
+	win := a.win
+	st := a.store
+	wb := wizard.Workbook
+	sheet := wizard.Sheet
+	kind := wizard.Kind
+	examID := wizard.ExamID
+	examCohortID := wizard.ExamCohortID
+	filePath := wizard.FilePath
+	subjects := append([]store.Subject(nil), a.subjects...)
+	tiers := append([]string(nil), a.wizardTierKeys()...)
+	grade := a.wizardGrade()
+	mapping := make(map[string]string, len(wizard.Mapping))
+	for k, v := range wizard.Mapping {
+		mapping[k] = v
+	}
+	cohort := a.selectedCohort()
+	stage := a.selectedStage()
+	sheetMissingMsg := locales.ImportWizardSheetMissing()
+	noStageMsg := locales.ImportNoStage()
+
+	work := func() (store.ImportData, store.ImportReport, []store.ImportIssue, store.ImportPreview, error) {
+		table, ok := wb.Sheet(sheet)
+		if !ok {
+			return store.ImportData{}, store.ImportReport{}, nil, store.ImportPreview{}, errors.New(sheetMissingMsg)
+		}
+		data, issues, err := importer.ParseSheetForGrade(wb, sheet, kind, mapping, subjects, tiers, grade)
+		if err != nil {
+			return store.ImportData{}, store.ImportReport{}, nil, store.ImportPreview{}, err
+		}
+		report := store.ImportReport{
+			FileHash: wb.FileHash,
+			Path:     filePath,
+			Format:   wb.Format,
+			RowCount: len(table.Rows),
+			Sheets: []store.ImportSheet{{
+				Name: sheet, Role: kind,
+				HeaderRow: table.HeaderRow, Rows: len(table.Rows),
+			}},
+		}
+		if wb.ConvertedPath != "" {
+			report.ConvertedPath = wb.ConvertedPath
+			report.Conversion = wb.Conversion
+		}
+		var preview store.ImportPreview
+		if examID != 0 {
+			preview, err = st.ValidateExamImport(context.Background(), store.ExamImportRequest{
+				ExamID: examID, CohortID: examCohortID, Kind: examImportKind(kind),
+				Data: data, Report: report, Mapping: mapping, Issues: issues,
+			})
+		} else {
+			if cohort == nil || stage == nil {
+				return data, report, issues, store.ImportPreview{}, errors.New(noStageMsg)
+			}
+			preview, err = st.ValidateStageImport(context.Background(), cohort.ID, stage.ID,
+				store.StageImportRequest{
+					Kind: kind, Data: data, Report: report,
+					Mapping: mapping, Issues: issues,
+				})
+		}
+		return data, report, issues, preview, err
+	}
+	finish := func(data store.ImportData, report store.ImportReport, issues []store.ImportIssue, preview store.ImportPreview, err error) {
+		wizard.Busy = false
+		if err != nil {
+			wizard.Error = err.Error()
 			return
 		}
-		preview, err = a.store.ValidateStageImport(context.Background(), cohort.ID, stage.ID,
-			store.StageImportRequest{
-				Kind: wizard.Kind, Data: wizard.Data, Report: wizard.Report,
-				Mapping: wizard.Mapping, Issues: wizard.Issues,
-			})
+		wizard.Data = data
+		wizard.Report = report
+		wizard.Preview = preview
+		wizard.Issues = preview.Issues
+		if wizard.Issues == nil {
+			wizard.Issues = issues
+		}
+		wizard.ConfirmedWarnings = false
+		wizard.Error = ""
+		wizard.Step = wizardStepValidate
 	}
-	if err != nil {
-		wizard.Error = err.Error()
+	if win == nil {
+		data, report, issues, preview, err := work()
+		finish(data, report, issues, preview, err)
 		return
 	}
-	wizard.Preview = preview
-	wizard.Issues = preview.Issues
-	wizard.ConfirmedWarnings = false
+	wizard.Busy = true
 	wizard.Error = ""
-	wizard.Step = wizardStepValidate
+	go func() {
+		data, report, issues, preview, err := work()
+		win.Update(func() {
+			if a.importWizard != wizard {
+				return
+			}
+			finish(data, report, issues, preview, err)
+		})
+	}()
 }
 
 // wizardZeroScoreCount 统计成绩数据里按未参加处理的单科 0 分数。
@@ -488,21 +553,69 @@ func (a *app) wizardSkipUnknownRoster(wizard *importWizardState) {
 
 // wizardAddUnknownRoster 把报名名单之外的考生补建并加入本场考试报名名单，然后重新校验。
 func (a *app) wizardAddUnknownRoster(wizard *importWizardState) {
+	if wizard == nil || wizard.Busy {
+		return
+	}
 	entries := a.wizardUnknownRosterEntries(wizard)
 	if len(entries) == 0 {
 		return
 	}
-	exam, err := a.store.GetExamCohort(context.Background(), wizard.ExamID, wizard.ExamCohortID)
-	if err != nil {
-		wizard.Error = err.Error()
+	win := a.win
+	st := a.store
+	examID := wizard.ExamID
+	examCohortID := wizard.ExamCohortID
+	kind := wizard.Kind
+	data := wizard.Data
+	report := wizard.Report
+	mapping := make(map[string]string, len(wizard.Mapping))
+	for k, v := range wizard.Mapping {
+		mapping[k] = v
+	}
+	issues := append([]store.ImportIssue(nil), wizard.Issues...)
+
+	work := func() (store.ImportPreview, error) {
+		ctx := context.Background()
+		exam, err := st.GetExamCohort(ctx, examID, examCohortID)
+		if err != nil {
+			return store.ImportPreview{}, err
+		}
+		if _, _, err := st.AddExamRosterStudents(ctx, exam, entries); err != nil {
+			return store.ImportPreview{}, err
+		}
+		return st.ValidateExamImport(ctx, store.ExamImportRequest{
+			ExamID: examID, CohortID: examCohortID, Kind: examImportKind(kind),
+			Data: data, Report: report, Mapping: mapping, Issues: issues,
+		})
+	}
+	finish := func(preview store.ImportPreview, err error) {
+		wizard.Busy = false
+		if err != nil {
+			wizard.Error = err.Error()
+			return
+		}
+		a.reloadExamData(context.Background())
+		wizard.Preview = preview
+		wizard.Issues = preview.Issues
+		wizard.ConfirmedWarnings = false
+		wizard.Error = ""
+		wizard.Step = wizardStepValidate
+	}
+	if win == nil {
+		preview, err := work()
+		finish(preview, err)
 		return
 	}
-	if _, _, err := a.store.AddExamRosterStudents(context.Background(), exam, entries); err != nil {
-		wizard.Error = err.Error()
-		return
-	}
-	a.reloadExamData(context.Background())
-	a.wizardValidate()
+	wizard.Busy = true
+	wizard.Error = ""
+	go func() {
+		preview, err := work()
+		win.Update(func() {
+			if a.importWizard != wizard {
+				return
+			}
+			finish(preview, err)
+		})
+	}()
 }
 
 // wizardExportIssues 把当前问题清单保存为 Excel。
@@ -784,7 +897,7 @@ func (a *app) importWizardPage(c *ui.Context, p uiPalette) {
 				a.closeImportWizard()
 			}
 			ui.Column(c).Grow(1).Gap(0).Children(func() {
-				ui.Text(c, locales.ImportWizardTitle()).FontSize(titleSize(t)).FontWeight(600).
+				ui.Text(c, locales.ImportWizardTitle()).FontSize(titleSize(t)).FontWeight(500).
 					Level(1).Role(ui.RoleHeading)
 				if wizard.Kind != "" {
 					ui.Text(c, importKindName(wizard.Kind)).FontSize(bodySize(t)).TextColor(p.muted)
@@ -1008,8 +1121,13 @@ func (a *app) wizardMappingStep(c *ui.Context, p uiPalette, wizard *importWizard
 					}
 					ui.Column(c).Width(t.Space(40)).Gap(0).Children(func() {
 						ui.Text(c, label).FontSize(bodySize(t)).SingleLine()
-						ui.Text(c, importFieldSample(field.Key, table, wizard.Mapping, a.subjects)).
-							FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+						sample := importFieldSample(field.Key, table, wizard.Mapping, a.subjects)
+						sampleText := ui.Text(c, sample).
+							FontSize(captionSize(t)).TextColor(p.muted).SingleLine().
+							MinWidth(0).Shrink(1)
+						if sample != "" {
+							sampleText.Tooltip(sample)
+						}
 					})
 					labels := append([]string{locales.ImportWizardUnmapped()}, table.Headers...)
 					chosen := wizard.Mapping[field.Key]

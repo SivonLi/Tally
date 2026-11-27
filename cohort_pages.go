@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo/ui"
@@ -14,6 +17,36 @@ import (
 	"tally/internal/store"
 	"tally/locales"
 )
+
+type cohortDangerConfirmState struct {
+	deleteClassOpen bool
+	deleteClass     store.SchoolClass
+	unassignOpen    bool
+	unassignID      int64
+	unassignLabel   string
+}
+
+var (
+	cohortDangerMu     sync.Mutex
+	cohortDangerStates = map[weak.Pointer[app]]*cohortDangerConfirmState{}
+)
+
+func (a *app) cohortDangerState() *cohortDangerConfirmState {
+	wp := weak.Make(a)
+	cohortDangerMu.Lock()
+	defer cohortDangerMu.Unlock()
+	st, ok := cohortDangerStates[wp]
+	if !ok {
+		st = &cohortDangerConfirmState{}
+		cohortDangerStates[wp] = st
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			cohortDangerMu.Lock()
+			delete(cohortDangerStates, key)
+			cohortDangerMu.Unlock()
+		}, wp)
+	}
+	return st
+}
 
 func (a *app) cohortsHubPage(c *ui.Context, p uiPalette) {
 	if a.cohortDetailOpen && a.selectedCohort() != nil {
@@ -266,6 +299,26 @@ func (a *app) cohortDetailPage(c *ui.Context, p uiPalette) {
 			}
 		})
 	})
+	a.cohortDangerConfirmModals(c, p)
+}
+
+func (a *app) cohortDangerConfirmModals(c *ui.Context, p uiPalette) {
+	st := a.cohortDangerState()
+	delTitle := fmt.Sprintf("%s %s", locales.CohortClassDeleteBtn(), st.deleteClass.Name)
+	if confirmDangerModal(c, p, "cohort-delete-class", &st.deleteClassOpen, delTitle,
+		st.deleteClass.Name, locales.PlanCancel(), locales.CohortClassDeleteBtn()) {
+		cls := st.deleteClass
+		st.deleteClass = store.SchoolClass{}
+		a.deleteCohortClass(cls)
+	}
+	unassignTitle := fmt.Sprintf("%s · %s", locales.CohortUnassignBtn(), st.unassignLabel)
+	if confirmDangerModal(c, p, "cohort-unassign-teacher", &st.unassignOpen, unassignTitle,
+		st.unassignLabel, locales.PlanCancel(), locales.CohortUnassignBtn()) {
+		id := st.unassignID
+		st.unassignID = 0
+		st.unassignLabel = ""
+		a.endCohortAssignment(id)
+	}
 }
 
 func (a *app) cohortOverviewLifecycleTab(c *ui.Context, p uiPalette, cohort *store.Cohort) {
@@ -329,31 +382,41 @@ func (a *app) cohortOverviewLifecycleTab(c *ui.Context, p uiPalette, cohort *sto
 				})
 			})
 
-			ui.Grid(c).FillWidth().Columns(5).Gap(t.Space(2.5)).Children(func() {
-				kpiCard(c, p, kpiCardProps{
-					Key:   "co-kpi-classes",
-					Title: locales.ReadinessClasses(),
-					Value: formatInt(a.stageCounts.Classes),
+			ui.Row(c).FillWidth().Wrap().Gap(t.Space(2.5)).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
+					kpiCard(c, p, kpiCardProps{
+						Key:   "co-kpi-classes",
+						Title: locales.ReadinessClasses(),
+						Value: formatInt(a.stageCounts.Classes),
+					})
 				})
-				kpiCard(c, p, kpiCardProps{
-					Key:   "co-kpi-students",
-					Title: locales.ReadinessStudents(),
-					Value: formatInt(a.stageCounts.Students),
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
+					kpiCard(c, p, kpiCardProps{
+						Key:   "co-kpi-students",
+						Title: locales.ReadinessStudents(),
+						Value: formatInt(a.stageCounts.Students),
+					})
 				})
-				kpiCard(c, p, kpiCardProps{
-					Key:   "co-kpi-teachers",
-					Title: locales.ReadinessTeachers(),
-					Value: formatInt(a.stageCounts.Teachers),
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
+					kpiCard(c, p, kpiCardProps{
+						Key:   "co-kpi-teachers",
+						Title: locales.ReadinessTeachers(),
+						Value: formatInt(a.stageCounts.Teachers),
+					})
 				})
-				kpiCard(c, p, kpiCardProps{
-					Key:   "co-kpi-baselines",
-					Title: locales.ReadinessBaseline(),
-					Value: formatInt(a.stageCounts.Baselines),
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
+					kpiCard(c, p, kpiCardProps{
+						Key:   "co-kpi-baselines",
+						Title: locales.ReadinessBaseline(),
+						Value: formatInt(a.stageCounts.Baselines),
+					})
 				})
-				kpiCard(c, p, kpiCardProps{
-					Key:   "co-kpi-exams",
-					Title: locales.CohortTabExams(),
-					Value: formatInt(len(a.cohortExams)),
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(30)).Children(func() {
+					kpiCard(c, p, kpiCardProps{
+						Key:   "co-kpi-exams",
+						Title: locales.CohortTabExams(),
+						Value: formatInt(len(a.cohortExams)),
+					})
 				})
 			})
 		})
@@ -421,19 +484,23 @@ func (a *app) cohortClassesGroupsTab(c *ui.Context, p uiPalette, cohort *store.C
 										locales.ReadinessStudents(), formatInt(cls.Students))).
 										FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 								})
-								ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-									if plainButton(c.Key("cls-trend-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassTrendBtn()).Clicked() {
-										a.openClassTrendModal(cls.ID)
-									}
-									htBtn := plainButton(c.Key("cls-ht-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassSetHeadBtn())
-									htBtn.Disabled(!editable)
-									if htBtn.Clicked() {
-										a.openHeadTeacherModal(cls)
-									}
+								ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(4)).Children(func() {
+									ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
+										if plainButton(c.Key("cls-trend-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassTrendBtn()).Clicked() {
+											a.openClassTrendModal(cls.ID)
+										}
+										htBtn := plainButton(c.Key("cls-ht-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassSetHeadBtn())
+										htBtn.Disabled(!editable)
+										if htBtn.Clicked() {
+											a.openHeadTeacherModal(cls)
+										}
+									})
 									delBtn := dangerButton(c.Key("cls-del-"+strconv.FormatInt(cls.ID, 10)), locales.CohortClassDeleteBtn())
 									delBtn.Disabled(!editable)
 									if delBtn.Clicked() {
-										a.deleteCohortClass(cls)
+										st := a.cohortDangerState()
+										st.deleteClass = cls
+										st.deleteClassOpen = true
 									}
 								})
 							})
@@ -673,7 +740,10 @@ func (a *app) cohortAssignmentsTab(c *ui.Context, p uiPalette, cohort *store.Coh
 									ar.TeacherName+" · "+locales.CohortUnassignBtn())
 								relBtn.Disabled(!editable)
 								if relBtn.Clicked() {
-									a.endCohortAssignment(ar.ID)
+									st := a.cohortDangerState()
+									st.unassignID = ar.ID
+									st.unassignLabel = g.Name + " · " + ar.TeacherName
+									st.unassignOpen = true
 								}
 							}
 							addBtn := plainButton(c.Key("assign-grp-"+strconv.FormatInt(g.ID, 10)), locales.CohortAssignBtn())
@@ -719,7 +789,10 @@ func (a *app) cohortAssignmentsTab(c *ui.Context, p uiPalette, cohort *store.Coh
 										ar.TeacherName+" · "+locales.CohortUnassignBtn())
 									relBtn.Disabled(!editable)
 									if relBtn.Clicked() {
-										a.endCohortAssignment(ar.ID)
+										st := a.cohortDangerState()
+										st.unassignID = ar.ID
+										st.unassignLabel = g.Name + " · " + ar.TeacherName
+										st.unassignOpen = true
 									}
 								}
 								addBtn := plainButton(c.Key("assign-wgrp-"+strconv.FormatInt(g.ID, 10)), locales.CohortAssignBtn())
@@ -1307,7 +1380,7 @@ func (a *app) classTrendModal(c *ui.Context, p uiPalette) {
 				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					for i, n := range a.classTrendNodes {
 						if i > 0 {
-							ui.Icon(c, iconArrowRight).Size(14, 14).TextColor(p.muted)
+							ui.Icon(c, iconArrowRight).Size(16, 16).TextColor(p.muted)
 						}
 						badge(c, p, fmt.Sprintf("%s %s (%s)", a.stageName(n.Phase), n.Name, formatInt(n.StudentCount)), toneAccent)
 					}
@@ -1474,18 +1547,45 @@ func (a *app) walkingStudentsModal(c *ui.Context, p uiPalette) {
 				for _, s := range a.walkingStudents {
 					inGroup[s.ID] = true
 				}
+				queryPtr := ui.Local(ui.Box(c.Key("walk-stu-search")).Absolute().Size(0, 0), "query", func() string {
+					return ""
+				})
+				nextQuery := *queryPtr
+				searchField(c, &nextQuery, locales.DataSearchStudents(), locales.DataSearchStudents()).FillWidth()
+				if nextQuery != *queryPtr {
+					*queryPtr = nextQuery
+				}
+				q := strings.ToLower(strings.TrimSpace(*queryPtr))
+				const maxWalkingCandidateOptions = 100
 				var candidateLabels []string
 				candidateIDs := map[string]int64{}
+				chosenStillValid := false
 				for _, s := range a.walkingCandidateStudents {
 					if inGroup[s.ID] {
 						continue
 					}
+					if q != "" {
+						haystack := strings.ToLower(s.Name + " " + s.StudentNo + " " + s.ClassName)
+						if !strings.Contains(haystack, q) {
+							continue
+						}
+					}
 					lbl := fmt.Sprintf("%s (%s · %s)", s.Name, dashOr(s.StudentNo), dashOr(s.ClassName))
+					if lbl == a.walkingAddStudentChoice {
+						chosenStillValid = true
+					}
 					candidateLabels = append(candidateLabels, lbl)
 					candidateIDs[lbl] = s.ID
+					if len(candidateLabels) >= maxWalkingCandidateOptions {
+						break
+					}
 				}
-				if a.walkingAddStudentChoice == "" && len(candidateLabels) > 0 {
-					a.walkingAddStudentChoice = candidateLabels[0]
+				if !chosenStillValid {
+					if len(candidateLabels) > 0 {
+						a.walkingAddStudentChoice = candidateLabels[0]
+					} else {
+						a.walkingAddStudentChoice = ""
+					}
 				}
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					selectField(c, "walk-add-stu", &a.walkingAddStudentChoice, candidateLabels, locales.CohortWalkingAddStudent()).
@@ -1968,7 +2068,7 @@ func (a *app) assignmentTeacherLink(c *ui.Context, p uiPalette, key, name, occSt
 				ui.Text(c, locales.TeachersFilterActiveMulti()).FontSize(captionSize(t)).
 					TextColor(p.muted).SingleLine()
 			}
-			ui.Icon(c, iconExternalLink).Size(12, 12)
+			ui.Icon(c, iconExternalLink).Size(16, 16)
 		})
 	})
 	return btn

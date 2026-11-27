@@ -276,6 +276,26 @@ func examTargetKey(classID int64, tier string) string {
 	return fmt.Sprintf("%d\x00%s", classID, tier)
 }
 
+// examTargetsDirty 判断当前考试的目标草稿相对已保存目标是否有未保存的变动。
+func (a *app) examTargetsDirty() bool {
+	if a.exam.ID == 0 || a.examAssessment.Archived || len(a.examTargetDrafts) == 0 {
+		return false
+	}
+	existing := make(map[string]float64, len(a.examTargets))
+	for _, target := range a.examTargets {
+		existing[examTargetKey(target.ClassID, target.TierKey)] = target.Target
+	}
+	for key, draft := range a.examTargetDrafts {
+		if draft == nil {
+			continue
+		}
+		if *draft != existing[key] {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *app) openNewExam() {
 	a.newExamOpen = true
 	a.newExamYear = float64(a.academicYearStart)

@@ -42,12 +42,12 @@ func (a *app) prepPage(c *ui.Context, p uiPalette) {
 	}
 	editable := a.stageEditable()
 	ui.Column(c).Fill().Gap(t.Space(5)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+		ui.Row(c).AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 			if backButton(c, p).Clicked() {
 				a.prepOpen = false
 			}
 			ui.Column(c).Grow(1).Gap(0).Children(func() {
-				ui.Text(c, locales.PrepTitle()).FontSize(titleSize(t)).FontWeight(600).
+				ui.Text(c, locales.PrepTitle()).FontSize(titleSize(t)).FontWeight(500).
 					Role(ui.RoleHeading).Level(1)
 				ui.Text(c, locales.PrepSubtitle()).FontSize(bodySize(t)).TextColor(p.muted)
 			})

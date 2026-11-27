@@ -84,7 +84,7 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 			}
 
 			// 2. 顶部名片与主操作栏
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+			ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 				if backButton(c, p).Clicked() {
 					a.closeStudentProfile()
 					return
@@ -92,7 +92,7 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 				sunbeam.Avatar(c, prof.Student.Name)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(48)).Gap(1).Children(func() {
 					ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Text(c, prof.Student.Name).FontSize(titleSize(t)).FontWeight(600).
+						ui.Text(c, prof.Student.Name).FontSize(titleSize(t)).FontWeight(500).
 							Role(ui.RoleHeading).Level(1).SingleLine()
 						stTone := toneAccent
 						switch prof.Student.Status {
@@ -149,7 +149,7 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 				row := linkRow(c, p, linkText, func() {
 					ui.Icon(c, iconUndo).Size(16, 16).TextColor(p.info).Shrink(0)
 					ui.Text(c, linkText).FontSize(bodySize(t)).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0)
-					ui.Icon(c, iconArrowRight).Size(15, 15).TextColor(p.muted).Shrink(0)
+					ui.Icon(c, iconArrowRight).Size(16, 16).TextColor(p.muted).Shrink(0)
 				})
 				if row.Clicked() {
 					a.openStudentProfilePrevious(prof.PreviousCohort.ID, prof.PreviousStudent.ID)
@@ -520,7 +520,7 @@ func (a *app) studentChartSummaryStrip(c *ui.Context, p uiPalette, isRank bool, 
 				Value:    latestText,
 				Subtitle: latest.FullLabel,
 			})
-			panel(c, p).Grow(1).Shrink(1).MinWidth(0).Padding(t.Space(4), t.Space(4.5)).Gap(t.Space(1.5)).Children(func() {
+			panel(c, p).Grow(1).Shrink(1).MinWidth(0).Padding(t.Space(4)).Gap(t.Space(1.5)).Children(func() {
 				ui.Text(c, locales.StudentProfileChangePrev()).FontSize(captionSize(t)).FontWeight(500).
 					TextColor(p.muted).FillWidth().SingleLine()
 				deltaText(c, p, changeVal, changeDir).FontSize(titleSize(t))
@@ -620,7 +620,7 @@ func (a *app) renderStudentTrendPlot(c *ui.Context, p uiPalette, isRank bool, xL
 	}
 
 	axisLabel := func(_ chart.Side, tick chart.Tick) {
-		ui.Text(c, tick.Label).NoWrap().FontSize(11).TextColor(p.muted)
+		ui.Text(c, tick.Label).NoWrap().FontSize(captionSize(t)).TextColor(p.muted)
 	}
 
 	chart.Plot(c, chart.Axes{Left: yTicks, Bottom: xTicks, Label: axisLabel}, func(area ui.Element) {
@@ -696,8 +696,8 @@ func (a *app) renderStudentTrendPlot(c *ui.Context, p uiPalette, isRank bool, xL
 				}
 			}
 			chart.Anchor(c, xs[idx], 1, ui.Center, ui.Start, func() {
-				ui.Text(c, describe(idx)).NoWrap().FontSize(11).FontWeight(500).
-					TextColor(p.ink).Padding(3, 8).Radius(6).
+				ui.Text(c, describe(idx)).NoWrap().FontSize(captionSize(t)).FontWeight(500).
+					TextColor(p.ink).Padding(t.Space(1), t.Space(2)).Radius(sunbeam.RadiusMD).
 					Background(p.panel).Border(1, p.borderStrong)
 			})
 		}
@@ -713,75 +713,88 @@ func (a *app) studentProfileExamTableSection(c *ui.Context, p uiPalette, prof st
 			return
 		}
 
-		a.studentProfileExamTable.RowHeight = tableRowHeight(t)
-		selected := a.studentSelectedExamIdx
-		if selected < -1 || selected >= len(prof.Exams) {
-			selected = -1
-		}
-		a.studentProfileExamTable.Selected = &selected
-		a.studentProfileExamTable.Key = func(row int) any { return prof.Exams[row].ExamID }
+		ui.Column(c).FillWidth().Gap(0).Children(func() {
+			// 表头
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).
+				Padding(t.Space(2), t.Space(2)).Children(func() {
+				ui.Text(c, locales.StudentProfileColPhase()).Width(t.Space(14)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).SingleLine()
+				ui.Text(c, locales.StudentProfileColExam()).Width(t.Space(36)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).SingleLine()
+				ui.Text(c, locales.StudentProfileColClassSnapshot()).Width(t.Space(18)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).SingleLine()
+				ui.Text(c, locales.ColumnStudentTotal()).Width(t.Space(16)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).TextAlign(ui.End).SingleLine()
+				ui.Text(c, locales.StudentProfileColGradeRank()).Width(t.Space(20)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).TextAlign(ui.End).SingleLine()
+				ui.Text(c, locales.StudentProfileColTrackRank()).Width(t.Space(20)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).TextAlign(ui.End).SingleLine()
+				ui.Text(c, locales.StudentProfileColClassRank()).Width(t.Space(18)).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).TextAlign(ui.End).SingleLine()
+				ui.Text(c, locales.StudentProfileColSubjects()).Grow(1).Shrink(1).MinWidth(0).FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted).SingleLine()
+			})
+			rule(c)
+			for row := range prof.Exams {
+				row := row
+				ex := prof.Exams[row]
+				selected := a.studentSelectedExamIdx == row
+				rowBtn := listRowButton(c.Key("sp-exam-row-"+strconv.FormatInt(ex.ExamID, 10)), ex.ExamName).
+					Height(0).MinHeight(tableRowHeight(t)).Padding(t.Space(2), t.Space(2))
+				if selected {
+					rowBtn.Background(p.fill)
+				}
+				rowBtn.Children(func() {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+						ui.Text(c, a.stageName(ex.PhaseAtExam)).Width(t.Space(14)).FontSize(bodySize(t)).SingleLine()
+						label := ex.ExamName
+						if ex.ExamDate != "" {
+							label += " (" + ex.ExamDate + ")"
+						}
+						ui.Text(c, label).Width(t.Space(36)).FontSize(bodySize(t)).SingleLine().Tooltip(label)
+						ui.Text(c, dashOr(ex.ClassName)).Width(t.Space(18)).FontSize(bodySize(t)).SingleLine()
+						ui.Text(c, formatDecimal(ex.TotalScore, 1)).Width(t.Space(16)).FontSize(bodySize(t)).FontFeatures("tnum").TextAlign(ui.End).SingleLine()
 
-		columns := []ui.TableColumn{
-			{Title: locales.StudentProfileColPhase(), Width: t.Space(14)},
-			{Title: locales.StudentProfileColExam(), Width: t.Space(36)},
-			{Title: locales.StudentProfileColClassSnapshot(), Width: t.Space(18)},
-			{Title: locales.ColumnStudentTotal(), Width: t.Space(16), Align: ui.End},
-			{Title: locales.StudentProfileColGradeRank(), Width: t.Space(20), Align: ui.End},
-			{Title: locales.StudentProfileColTrackRank(), Width: t.Space(20), Align: ui.End},
-			{Title: locales.StudentProfileColClassRank(), Width: t.Space(18), Align: ui.End},
-			{Title: locales.StudentProfileColSubjects(), Width: 0},
-		}
+						gradeRankText := "-"
+						if ex.GradeRank > 0 {
+							gradeRankText = fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.GradeRank))
+							if ex.TotalStudents > 0 {
+								gradeRankText = fmt.Sprintf(locales.StudentProfileRankOutOf(), formatInt(ex.GradeRank), formatInt(ex.TotalStudents))
+							}
+						}
+						gradeRankNode := ui.Text(c, gradeRankText).Width(t.Space(20)).FontSize(bodySize(t)).TextAlign(ui.End).SingleLine()
+						if ex.GradeRank > 0 {
+							gradeRankNode.FontFeatures("tnum")
+						} else {
+							gradeRankNode.TextColor(p.muted)
+						}
 
-		tableH := min(float32(len(prof.Exams)+1)*tableRowHeight(t)+t.Space(2), t.Space(72))
-		table := ui.Table(c, &a.studentProfileExamTable, columns, len(prof.Exams), func(row, col int) {
-			ex := prof.Exams[row]
-			switch col {
-			case 0:
-				cellText(c, p, a.stageName(ex.PhaseAtExam))
-			case 1:
-				label := ex.ExamName
-				if ex.ExamDate != "" {
-					label += " (" + ex.ExamDate + ")"
+						trackRankText := "-"
+						if ex.TrackRank > 0 {
+							trackRankText = fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.TrackRank))
+							if ex.TrackTotalCount > 0 {
+								trackRankText = fmt.Sprintf(locales.StudentProfileRankOutOf(), formatInt(ex.TrackRank), formatInt(ex.TrackTotalCount))
+							}
+						}
+						trackRankNode := ui.Text(c, trackRankText).Width(t.Space(20)).FontSize(bodySize(t)).TextAlign(ui.End).SingleLine()
+						if ex.TrackRank > 0 {
+							trackRankNode.FontFeatures("tnum")
+						} else {
+							trackRankNode.TextColor(p.muted)
+						}
+
+						classRankText := "-"
+						if ex.ClassRank > 0 {
+							classRankText = fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.ClassRank))
+						}
+						classRankNode := ui.Text(c, classRankText).Width(t.Space(18)).FontSize(bodySize(t)).TextAlign(ui.End).SingleLine()
+						if ex.ClassRank > 0 {
+							classRankNode.FontFeatures("tnum")
+						} else {
+							classRankNode.TextColor(p.muted)
+						}
+
+						subjText := a.formatExamSubjectsBrief(ex)
+						ui.Text(c, subjText).Grow(1).Shrink(1).MinWidth(0).FontSize(bodySize(t)).SingleLine().Tooltip(subjText)
+					})
+				})
+				if rowBtn.Clicked() {
+					a.studentSelectedExamIdx = row
 				}
-				cellText(c, p, label)
-			case 2:
-				cellText(c, p, dashOr(ex.ClassName))
-			case 3:
-				ui.Text(c, formatDecimal(ex.TotalScore, 1)).FontFeatures("tnum")
-			case 4:
-				if ex.GradeRank > 0 {
-					txt := fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.GradeRank))
-					if ex.TotalStudents > 0 {
-						txt = fmt.Sprintf(locales.StudentProfileRankOutOf(), formatInt(ex.GradeRank), formatInt(ex.TotalStudents))
-					}
-					ui.Text(c, txt).FontFeatures("tnum")
-				} else {
-					ui.Text(c, "-").TextColor(p.muted)
-				}
-			case 5:
-				if ex.TrackRank > 0 {
-					txt := fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.TrackRank))
-					if ex.TrackTotalCount > 0 {
-						txt = fmt.Sprintf(locales.StudentProfileRankOutOf(), formatInt(ex.TrackRank), formatInt(ex.TrackTotalCount))
-					}
-					ui.Text(c, txt).FontFeatures("tnum")
-				} else {
-					ui.Text(c, "-").TextColor(p.muted)
-				}
-			case 6:
-				if ex.ClassRank > 0 {
-					ui.Text(c, fmt.Sprintf(locales.StudentProfileRankValue(), formatInt(ex.ClassRank))).FontFeatures("tnum")
-				} else {
-					ui.Text(c, "-").TextColor(p.muted)
-				}
-			case 7:
-				cellText(c, p, a.formatExamSubjectsBrief(ex))
 			}
-		}).Label(locales.StudentProfileExamTableTitle()).FillWidth().Height(tableH)
-
-		if table.Changed() && selected >= 0 {
-			a.studentSelectedExamIdx = selected
-		}
+		})
 
 		if a.studentSelectedExamIdx >= 0 && a.studentSelectedExamIdx < len(prof.Exams) {
 			ex := prof.Exams[a.studentSelectedExamIdx]
@@ -1101,8 +1114,15 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 				}
 			}
 
+			confirmOpen := ui.Local(ui.Box(c.Key("teacher-toggle-confirm-state")).Absolute().Size(0, 0), "open", func() bool {
+				return false
+			})
+			toggleLbl := locales.TeachersToggleInactive()
+			if prof.Teacher.Status == store.TeacherStatusInactive {
+				toggleLbl = locales.TeachersToggleActive()
+			}
 			// 2. 顶部名片与编辑/停用操作
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+			ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 				if backButton(c, p).Clicked() {
 					a.closeTeacherProfile()
 					return
@@ -1110,7 +1130,7 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 				sunbeam.Avatar(c, prof.Teacher.Name)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(48)).Gap(1).Children(func() {
 					ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Text(c, prof.Teacher.Name).FontSize(titleSize(t)).FontWeight(600).
+						ui.Text(c, prof.Teacher.Name).FontSize(titleSize(t)).FontWeight(500).
 							Role(ui.RoleHeading).Level(1).SingleLine()
 						occLabel, occTone := a.teacherOccupancyBadge(prof.Occupancy.Status)
 						badge(c, p, occLabel, occTone)
@@ -1139,15 +1159,16 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 					if labelledButton(c, locales.TeacherProfileExportExcel(), iconExport, true).Clicked() {
 						a.chooseTeacherProfileExport()
 					}
-					toggleLbl := locales.TeachersToggleInactive()
-					if prof.Teacher.Status == store.TeacherStatusInactive {
-						toggleLbl = locales.TeachersToggleActive()
-					}
 					if plainButton(c, toggleLbl).Clicked() {
-						a.toggleTeacherProfileStatus()
+						*confirmOpen = true
 					}
 				})
 			})
+			confirmTitle := fmt.Sprintf("%s · %s", toggleLbl, prof.Teacher.Name)
+			if confirmDangerModal(c, p, "teacher-toggle-status", confirmOpen, confirmTitle,
+				prof.Teacher.Name, locales.PlanCancel(), toggleLbl) {
+				a.toggleTeacherProfileStatus()
+			}
 
 			if a.dataError != "" {
 				notice(c, p, noticeDanger, a.dataError)
@@ -1418,7 +1439,7 @@ func (a *app) teacherProfileChartSection(c *ui.Context, p uiPalette, prof store.
 		}
 
 		axisLabel := func(_ chart.Side, tick chart.Tick) {
-			ui.Text(c, tick.Label).NoWrap().FontSize(11).TextColor(p.muted)
+			ui.Text(c, tick.Label).NoWrap().FontSize(captionSize(t)).TextColor(p.muted)
 		}
 
 		chart.Plot(c, chart.Axes{Left: yTicks, Bottom: xTicks, Label: axisLabel}, func(area ui.Element) {
@@ -1480,8 +1501,8 @@ func (a *app) teacherProfileChartSection(c *ui.Context, p uiPalette, prof store.
 				chart.RuleX(c, xs[idx], 1).Background(p.borderStrong)
 				chart.Point(c, xs[idx], ys[idx], 12, 12).Radius(6).Background(col).Border(2, p.panel)
 				chart.Anchor(c, xs[idx], 1, ui.Center, ui.Start, func() {
-					ui.Text(c, describe(idx)).NoWrap().FontSize(11).FontWeight(500).
-						TextColor(p.ink).Padding(3, 8).Radius(6).
+					ui.Text(c, describe(idx)).NoWrap().FontSize(captionSize(t)).FontWeight(500).
+						TextColor(p.ink).Padding(t.Space(1), t.Space(2)).Radius(sunbeam.RadiusMD).
 						Background(p.panel).Border(1, p.borderStrong)
 				})
 			}

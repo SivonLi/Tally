@@ -138,6 +138,7 @@ func (a *app) reloadAssessments(ctx context.Context) {
 		a.selectedAssessmentID = 0
 		a.assessmentRows = nil
 		a.assessmentPersonal = nil
+		a.invalidateClassSummaryCache()
 		if len(items) > 0 {
 			a.selectAssessment(items[0].AssessmentID)
 		}
@@ -159,6 +160,8 @@ func (a *app) selectedAssessmentOverview() *store.AssessmentOverview {
 
 func (a *app) selectAssessment(id int64) {
 	a.selectedAssessmentID = id
+	a.assessmentBusy = false
+	a.nextAssessmentReqID()
 	a.assessmentError = ""
 	a.assessmentMessage = ""
 	a.assessmentRunChosen = false
@@ -200,6 +203,7 @@ func (a *app) loadAssessmentDetail(ctx context.Context) {
 		a.assessmentRun = store.ResultRun{}
 		a.assessmentRows = nil
 		a.assessmentPersonal = nil
+		a.invalidateClassSummaryCache()
 		a.assessmentOfficialStale = false
 		a.assessmentOfficialStaleItems = nil
 		a.refreshBoundaryOverrideCount(ctx)
@@ -217,6 +221,7 @@ func (a *app) loadAssessmentDetail(ctx context.Context) {
 		a.assessmentRun = store.ResultRun{}
 		a.assessmentRows = nil
 		a.assessmentPersonal = nil
+		a.invalidateClassSummaryCache()
 		a.assessmentOfficialStale = false
 		a.assessmentOfficialStaleItems = nil
 		return
@@ -224,6 +229,7 @@ func (a *app) loadAssessmentDetail(ctx context.Context) {
 	a.assessmentRun = run
 	a.assessmentRows = rows
 	a.assessmentPersonal = personal
+	a.invalidateClassSummaryCache()
 	a.loadAssessmentStaleness(ctx)
 	a.refreshBoundaryOverrideCount(ctx)
 }
@@ -378,7 +384,7 @@ func (a *app) assessmentList(c *ui.Context, p uiPalette) {
 					item := item
 					selected := item.AssessmentID == a.selectedAssessmentID
 					label := a.assessmentOverviewLabel(item)
-					row := listRowButton(c, label).
+					row := listRowButton(c.Key("assessment-row-"+strconv.FormatInt(item.AssessmentID, 10)), label).
 						Height(0).MinHeight(t.Space(14)).Padding(t.Space(3), t.Space(3)).
 						AlignItems(ui.Start)
 					if selected {
@@ -452,10 +458,10 @@ func (a *app) assessmentDetail(c *ui.Context, p uiPalette) {
 		stage = 1
 	}
 	ui.Column(c).Fill().MinHeight(0).Gap(t.Space(1.5)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(t.Space(3)).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
-				ui.Text(c, overview.ExamName).FontSize(titleSize(t)).FontWeight(600).
-					LetterSpacing(-0.2).SingleLine().MinWidth(0).Shrink(1).Tooltip(overview.ExamName).
+				ui.Text(c, overview.ExamName).FontSize(titleSize(t)).FontWeight(500).
+					SingleLine().MinWidth(0).Shrink(1).Tooltip(overview.ExamName).
 					Role(ui.RoleHeading).Level(1)
 				ui.Row(c).FillWidth().Wrap().Gap(t.Space(1)).Children(func() {
 					badge(c, p, a.examTypeName(overview.ExamType), toneAccent)
@@ -829,6 +835,16 @@ type classSummaryItem struct {
 }
 
 func (a *app) classSummaryData() ([]string, []classSummaryItem) {
+	st := a.boundaryState()
+	n := len(a.assessmentRows)
+	var firstID, lastID int64
+	if n > 0 {
+		firstID = a.assessmentRows[0].ID
+		lastID = a.assessmentRows[n-1].ID
+	}
+	if st.summaryCached && st.summaryRowsLen == n && st.summaryFirstID == firstID && st.summaryLastID == lastID {
+		return st.summarySubjects, st.summaryItems
+	}
 	subjects := a.distinctAssessmentSubjects()
 	classOrder := make([]string, 0)
 	classMap := make(map[string]*classSummaryItem)
@@ -863,6 +879,12 @@ func (a *app) classSummaryData() ([]string, []classSummaryItem) {
 		item.Total = total
 		items = append(items, item)
 	}
+	st.summaryCached = true
+	st.summaryRowsLen = n
+	st.summaryFirstID = firstID
+	st.summaryLastID = lastID
+	st.summarySubjects = subjects
+	st.summaryItems = items
 	return subjects, items
 }
 
@@ -1206,7 +1228,7 @@ func (a *app) startAssessmentCalculate() {
 }
 
 func (a *app) runAssessmentCalculate(trial bool) {
-	if a.store == nil || a.selectedAssessmentID == 0 {
+	if a.store == nil || a.selectedAssessmentID == 0 || a.assessmentBusy {
 		return
 	}
 	assessmentID := a.selectedAssessmentID
@@ -1219,6 +1241,7 @@ func (a *app) runAssessmentCalculate(trial bool) {
 		a.assessmentError = locales.BatchSelectVersion()
 		return
 	}
+	reqID := a.nextAssessmentReqID()
 	a.assessmentBusy = true
 	a.assessmentError = ""
 	if trial {
@@ -1239,11 +1262,11 @@ func (a *app) runAssessmentCalculate(trial bool) {
 	run := func() {
 		result, err := work()
 		if a.win == nil {
-			a.finishAssessmentCalculate(result, err, trial)
+			a.finishAssessmentCalculate(reqID, result, err, trial)
 			return
 		}
 		a.win.Update(func() {
-			a.finishAssessmentCalculate(result, err, trial)
+			a.finishAssessmentCalculate(reqID, result, err, trial)
 		})
 	}
 	if a.win == nil {
@@ -1253,7 +1276,10 @@ func (a *app) runAssessmentCalculate(trial bool) {
 	go run()
 }
 
-func (a *app) finishAssessmentCalculate(result calc.Result, err error, trial bool) {
+func (a *app) finishAssessmentCalculate(reqID uint64, result calc.Result, err error, trial bool) {
+	if !a.matchesAssessmentReqID(reqID) {
+		return
+	}
 	a.assessmentBusy = false
 	if err != nil {
 		if zero, ok := err.(*calc.ZeroTargetError); ok {
@@ -1312,21 +1338,22 @@ func (a *app) chooseAssessmentExport() {
 }
 
 func (a *app) startAssessmentExport(path string) {
-	if a.store == nil || a.selectedAssessmentID == 0 {
+	if a.store == nil || a.selectedAssessmentID == 0 || a.assessmentBusy {
 		return
 	}
 	assessmentID := a.selectedAssessmentID
+	reqID := a.nextAssessmentReqID()
 	a.assessmentBusy = true
 	a.assessmentError = ""
 	run := func() {
 		ctx := context.Background()
 		err := pipeline.ExportAssessment(ctx, a.store, assessmentID, path)
 		if a.win == nil {
-			a.finishAssessmentExport(path, err)
+			a.finishAssessmentExport(reqID, path, err)
 			return
 		}
 		a.win.Update(func() {
-			a.finishAssessmentExport(path, err)
+			a.finishAssessmentExport(reqID, path, err)
 		})
 	}
 	if a.win == nil {
@@ -1336,7 +1363,10 @@ func (a *app) startAssessmentExport(path string) {
 	go run()
 }
 
-func (a *app) finishAssessmentExport(path string, err error) {
+func (a *app) finishAssessmentExport(reqID uint64, path string, err error) {
+	if !a.matchesAssessmentReqID(reqID) {
+		return
+	}
 	a.assessmentBusy = false
 	if err != nil {
 		a.assessmentError = localizeErrorMessage(err.Error())
@@ -1693,6 +1723,9 @@ func (a *app) startExcludeAssessmentClass(classID int64) {
 }
 
 func (a *app) runZeroWork(work func(ctx context.Context, assessmentID int64) error) {
+	if a.assessmentBusy {
+		return
+	}
 	if a.selectedAssessmentID == 0 {
 		a.zeroError = locales.AssessmentSelectHint()
 		return
@@ -1703,6 +1736,7 @@ func (a *app) runZeroWork(work func(ctx context.Context, assessmentID int64) err
 		return
 	}
 	assessmentID := a.selectedAssessmentID
+	reqID := a.nextAssessmentReqID()
 	a.assessmentBusy = true
 	a.zeroError = ""
 	run := func() {
@@ -1717,11 +1751,11 @@ func (a *app) runZeroWork(work func(ctx context.Context, assessmentID int64) err
 			}
 		}
 		if a.win == nil {
-			a.finishZeroWork(result, err)
+			a.finishZeroWork(reqID, result, err)
 			return
 		}
 		a.win.Update(func() {
-			a.finishZeroWork(result, err)
+			a.finishZeroWork(reqID, result, err)
 		})
 	}
 	if a.win == nil {
@@ -1731,7 +1765,10 @@ func (a *app) runZeroWork(work func(ctx context.Context, assessmentID int64) err
 	go run()
 }
 
-func (a *app) finishZeroWork(result calc.Result, err error) {
+func (a *app) finishZeroWork(reqID uint64, result calc.Result, err error) {
+	if !a.matchesAssessmentReqID(reqID) {
+		return
+	}
 	a.assessmentBusy = false
 	if err != nil {
 		if zero, ok := err.(*calc.ZeroTargetError); ok {
@@ -1847,6 +1884,31 @@ type boundaryModalState struct {
 	rows          []boundaryModalRow
 	staleIssues   []calc.BoundaryStaleIssue
 	errorText     string
+
+	reqID           uint64
+	summaryCached   bool
+	summaryRowsLen  int
+	summaryFirstID  int64
+	summaryLastID   int64
+	summarySubjects []string
+	summaryItems    []classSummaryItem
+}
+
+func (a *app) nextAssessmentReqID() uint64 {
+	st := a.boundaryState()
+	st.reqID++
+	return st.reqID
+}
+
+func (a *app) matchesAssessmentReqID(reqID uint64) bool {
+	return a.boundaryState().reqID == reqID
+}
+
+func (a *app) invalidateClassSummaryCache() {
+	st := a.boundaryState()
+	st.summaryCached = false
+	st.summarySubjects = nil
+	st.summaryItems = nil
 }
 
 var (

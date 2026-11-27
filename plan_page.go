@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo/ui"
@@ -15,6 +18,56 @@ import (
 	"tally/internal/store"
 	"tally/locales"
 )
+
+type planRuntimeState struct {
+	baselineVersionID int64
+	baselinePlanID    string
+	baselineJSON      string
+	nextSeq           uint64
+	overrideKeys      []uint64
+	manualKeys        []uint64
+	programKeys       []uint64
+}
+
+var (
+	planStatesMu sync.Mutex
+	planStates   = map[weak.Pointer[app]]*planRuntimeState{}
+)
+
+func (a *app) planRuntime() *planRuntimeState {
+	wp := weak.Make(a)
+	planStatesMu.Lock()
+	defer planStatesMu.Unlock()
+	st, ok := planStates[wp]
+	if !ok {
+		st = &planRuntimeState{}
+		planStates[wp] = st
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			planStatesMu.Lock()
+			delete(planStates, key)
+			planStatesMu.Unlock()
+		}, wp)
+	}
+	return st
+}
+
+func (st *planRuntimeState) syncKeys(keys []uint64, n int) []uint64 {
+	if len(keys) > n {
+		return keys[:n]
+	}
+	for len(keys) < n {
+		st.nextSeq++
+		keys = append(keys, st.nextSeq)
+	}
+	return keys
+}
+
+func removeKeyAt(keys []uint64, idx int) []uint64 {
+	if idx < 0 || idx >= len(keys) {
+		return keys
+	}
+	return append(keys[:idx], keys[idx+1:]...)
+}
 
 type planSaveChoice int
 
@@ -184,13 +237,29 @@ func clonePlanConfig(src assessment.Config) assessment.Config {
 // loadPlanConfig 把当前方案的版本读入可编辑配置。
 func (a *app) loadPlanConfig() {
 	version := a.selectedVersion()
+	st := a.planRuntime()
 	if version == nil {
 		a.planConfigVersionID = 0
+		st.baselineVersionID = 0
+		st.baselinePlanID = ""
+		st.baselineJSON = ""
 		return
 	}
 	a.planConfig = clonePlanConfig(version.Config)
 	a.planConfigVersionID = version.ID
 	a.planConfigBaseline = a.selectedPlanID
+	if saved, err := json.Marshal(version.Config); err == nil {
+		st.baselineVersionID = version.ID
+		st.baselinePlanID = a.selectedPlanID
+		st.baselineJSON = string(saved)
+	} else {
+		st.baselineVersionID = 0
+		st.baselinePlanID = ""
+		st.baselineJSON = ""
+	}
+	st.overrideKeys = nil
+	st.manualKeys = nil
+	st.programKeys = nil
 }
 
 // planConfigDirty 判断当前考核方案编辑区是否存在未保存的改动。
@@ -202,12 +271,21 @@ func (a *app) planConfigDirty() bool {
 	if version == nil || version.ID != a.planConfigVersionID {
 		return false
 	}
-	saved, err1 := json.Marshal(version.Config)
-	current, err2 := json.Marshal(a.planConfig)
-	if err1 != nil || err2 != nil {
+	st := a.planRuntime()
+	if st.baselineVersionID != version.ID || st.baselinePlanID != a.selectedPlanID || st.baselineJSON == "" {
+		saved, err := json.Marshal(version.Config)
+		if err != nil {
+			return false
+		}
+		st.baselineVersionID = version.ID
+		st.baselinePlanID = a.selectedPlanID
+		st.baselineJSON = string(saved)
+	}
+	current, err := json.Marshal(a.planConfig)
+	if err != nil {
 		return false
 	}
-	return string(saved) != string(current)
+	return st.baselineJSON != string(current)
 }
 
 // switchPlan 切换当前编辑的方案，并读出它最新的版本。
@@ -417,8 +495,8 @@ func (a *app) planIndicatorsSection(c *ui.Context, p uiPalette) {
 		for index := range a.planConfig.Indicators {
 			indicator := &a.planConfig.Indicators[index]
 			key := indicator.Key
-			ui.Column(c).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(16).Gap(t.Space(3)).Children(func() {
+			ui.Column(c.Key("plan-indicator-" + key)).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
+				FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					ui.Text(c, planIndicatorLabel(key)).FontSize(bodySize(t)).FontWeight(600)
 				})
@@ -520,7 +598,11 @@ func (a *app) planTiersSection(c *ui.Context, p uiPalette) {
 		for index := range a.planConfig.Tiers {
 			index := index
 			tier := &a.planConfig.Tiers[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
+			rowKey := tier.Key
+			if rowKey == "" {
+				rowKey = fmt.Sprintf("idx-%d", index)
+			}
+			ui.Row(c.Key("plan-tier-" + rowKey)).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					a.planField(c, locales.PlanTierLabel(), "", func() {
 						textField(c, &tier.Label, locales.PlanTierLabel(), "")
@@ -538,9 +620,15 @@ func (a *app) planTiersSection(c *ui.Context, p uiPalette) {
 			})
 		}
 		if plainButton(c, locales.PlanAddTier()).Clicked() {
+			n := len(a.planConfig.Tiers) + 1
+			tierKey := fmt.Sprintf("tier_%d", n)
+			for hasTierKey(a.planConfig.Tiers, tierKey) {
+				n++
+				tierKey = fmt.Sprintf("tier_%d", n)
+			}
 			a.planConfig.Tiers = append(a.planConfig.Tiers, assessment.TierConfig{
-				Key:    fmt.Sprintf("tier_%d", len(a.planConfig.Tiers)+1),
-				Label:  fmt.Sprintf("%s %d", locales.PlanTierLabel(), len(a.planConfig.Tiers)+1),
+				Key:    tierKey,
+				Label:  fmt.Sprintf("%s %d", locales.PlanTierLabel(), n),
 				Weight: 10,
 			})
 		}
@@ -548,6 +636,15 @@ func (a *app) planTiersSection(c *ui.Context, p uiPalette) {
 	if removed >= 0 && len(a.planConfig.Tiers) > 1 {
 		a.planConfig.Tiers = append(a.planConfig.Tiers[:removed], a.planConfig.Tiers[removed+1:]...)
 	}
+}
+
+func hasTierKey(tiers []assessment.TierConfig, key string) bool {
+	for _, tier := range tiers {
+		if tier.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) planRankingSection(c *ui.Context, p uiPalette) {
@@ -648,13 +745,16 @@ func (a *app) planBoundaryRatioField(c *ui.Context, p uiPalette) {
 
 func (a *app) planOverrides(c *ui.Context, p uiPalette) {
 	t := p.theme
+	st := a.planRuntime()
+	st.overrideKeys = st.syncKeys(st.overrideKeys, len(a.planConfig.Ranking.Boundary.Overrides))
 	removed := -1
 	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
 		ui.Text(c, locales.PlanOverridesLabel()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
 		for index := range a.planConfig.Ranking.Boundary.Overrides {
 			index := index
 			row := &a.planConfig.Ranking.Boundary.Overrides[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
+			rowKey := st.overrideKeys[index]
+			ui.Row(c.Key("plan-override-" + strconv.FormatUint(rowKey, 10))).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					a.planField(c, locales.PlanOverrideSubject(), "", func() {
 						a.codeField(c, &row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
@@ -695,18 +795,22 @@ func (a *app) planOverrides(c *ui.Context, p uiPalette) {
 		a.planConfig.Ranking.Boundary.Overrides = append(
 			a.planConfig.Ranking.Boundary.Overrides[:removed],
 			a.planConfig.Ranking.Boundary.Overrides[removed+1:]...)
+		st.overrideKeys = removeKeyAt(st.overrideKeys, removed)
 	}
 }
 
 func (a *app) planManualBoundaries(c *ui.Context, p uiPalette) {
 	t := p.theme
+	st := a.planRuntime()
+	st.manualKeys = st.syncKeys(st.manualKeys, len(a.planConfig.Ranking.Boundary.Manual))
 	removed := -1
 	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
 		ui.Text(c, locales.PlanManualLabel()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
 		for index := range a.planConfig.Ranking.Boundary.Manual {
 			index := index
 			row := &a.planConfig.Ranking.Boundary.Manual[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
+			rowKey := st.manualKeys[index]
+			ui.Row(c.Key("plan-manual-" + strconv.FormatUint(rowKey, 10))).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					a.planField(c, locales.PlanOverrideSubject(), "", func() {
 						a.codeField(c, &row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
@@ -740,6 +844,7 @@ func (a *app) planManualBoundaries(c *ui.Context, p uiPalette) {
 		a.planConfig.Ranking.Boundary.Manual = append(
 			a.planConfig.Ranking.Boundary.Manual[:removed],
 			a.planConfig.Ranking.Boundary.Manual[removed+1:]...)
+		st.manualKeys = removeKeyAt(st.manualKeys, removed)
 	}
 }
 
@@ -772,13 +877,16 @@ func (a *app) planPersonalSection(c *ui.Context, p uiPalette) {
 
 func (a *app) planProgramsSection(c *ui.Context, p uiPalette) {
 	t := p.theme
+	st := a.planRuntime()
+	st.programKeys = st.syncKeys(st.programKeys, len(a.planConfig.Programs))
 	removed := -1
 	a.planSection(c, p, locales.PlanSectionPrograms(), locales.PlanSectionProgramsHint(), func() {
 		for index := range a.planConfig.Programs {
 			index := index
 			program := &a.planConfig.Programs[index]
-			ui.Column(c).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(16).Gap(t.Space(3)).Children(func() {
+			rowKey := st.programKeys[index]
+			ui.Column(c.Key("plan-program-" + strconv.FormatUint(rowKey, 10))).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
+				FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 					ui.Textf(c, "%s %d", locales.PlanProgramTitle(), index+1).
 						FontSize(bodySize(t)).FontWeight(600)
@@ -801,12 +909,14 @@ func (a *app) planProgramsSection(c *ui.Context, p uiPalette) {
 					FontWeight(600).TextColor(p.muted)
 				for _, key := range []string{"improvement", "pass", "completion"} {
 					key := key
-					a.planField(c, planIndicatorLabel(key), "", func() {
-						if key == "completion" {
-							a.planCompletionOverrideField(c, p, program)
-							return
-						}
-						a.planProgramOverrideField(c, program, key)
+					ui.Column(c.Key("plan-program-ind-" + key)).FillWidth().Children(func() {
+						a.planField(c, planIndicatorLabel(key), "", func() {
+							if key == "completion" {
+								a.planCompletionOverrideField(c, p, program)
+								return
+							}
+							a.planProgramOverrideField(c, program, key)
+						})
 					})
 				}
 			})
@@ -820,6 +930,7 @@ func (a *app) planProgramsSection(c *ui.Context, p uiPalette) {
 	})
 	if removed >= 0 {
 		a.planConfig.Programs = append(a.planConfig.Programs[:removed], a.planConfig.Programs[removed+1:]...)
+		st.programKeys = removeKeyAt(st.programKeys, removed)
 	}
 }
 
@@ -840,9 +951,8 @@ func (a *app) planProgramOverrideField(c *ui.Context, program *assessment.Progra
 	a.setProgramOverride(program, key, formula)
 }
 
-// setProgramOverride 把覆盖表达式写入专项规则；空表达式移除该指标的覆盖。
+// setProgramOverride 把覆盖表达式写入专项规则；输入阶段保留首尾空格，仅空字符串移除该指标覆盖。
 func (a *app) setProgramOverride(program *assessment.ProgramConfig, key, formula string) {
-	formula = strings.TrimSpace(formula)
 	switch {
 	case formula == "" && program.IndicatorOverrides != nil:
 		delete(program.IndicatorOverrides, key)
@@ -1035,7 +1145,9 @@ func (a *app) planSaveDialog(c *ui.Context, p uiPalette) {
 	case planSaveUpdate:
 		a.savePlan(true)
 	}
-	if a.planError == "" && a.planMessage != "" {
+	if a.planError != "" {
+		c.Toast(a.planError)
+	} else if a.planMessage != "" {
 		c.Toast(a.planMessage)
 		a.planMessage = ""
 	}
@@ -1044,6 +1156,18 @@ func (a *app) planSaveDialog(c *ui.Context, p uiPalette) {
 // savePlan 保存可视化配置。update 为真时更新当前方案，否则保存成新的方案。
 // 两种保存都会发布结果，核算页可以直接选用。
 func (a *app) savePlan(update bool) {
+	for index := range a.planConfig.Programs {
+		overrides := a.planConfig.Programs[index].IndicatorOverrides
+		for key, ov := range overrides {
+			trimmed := strings.TrimSpace(ov.Formula)
+			if trimmed == "" {
+				delete(overrides, key)
+			} else if trimmed != ov.Formula {
+				ov.Formula = trimmed
+				overrides[key] = ov
+			}
+		}
+	}
 	a.planConfig.Name = strings.TrimSpace(a.planConfig.Name)
 	if a.planConfig.Name == "" {
 		a.planError = locales.PlanNameRequired()

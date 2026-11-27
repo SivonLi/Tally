@@ -256,7 +256,7 @@ func TestAssessmentCalculateWithoutVersion(t *testing.T) {
 func TestAssessmentExportError(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	a.finishAssessmentExport("out.xlsx", os.ErrPermission)
+	a.finishAssessmentExport(a.boundaryState().reqID, "out.xlsx", os.ErrPermission)
 	if a.assessmentError == "" {
 		t.Fatal("expected export error")
 	}
@@ -321,5 +321,37 @@ func TestAssessmentOverviewSortsRecentFirst(t *testing.T) {
 	}
 	if a.assessments[0].ExamID != exam.ID {
 		t.Fatalf("first exam = %d", a.assessments[0].ExamID)
+	}
+}
+
+func TestAssessmentStaleReqIDIgnoredAndDrawerSettles(t *testing.T) {
+	fixture := newAssessmentPageFixture(t, false)
+	a := fixture.App
+	a.assessmentBusy = true
+	oldSeq := a.boundaryState().reqID
+	newerSeq := a.nextAssessmentReqID()
+
+	// 过期请求回调不得清除 busy 或写入错误
+	a.finishAssessmentExport(oldSeq, "stale.xlsx", os.ErrPermission)
+	if !a.assessmentBusy || a.assessmentError != "" {
+		t.Fatalf("stale export callback mutated state: busy=%v err=%q", a.assessmentBusy, a.assessmentError)
+	}
+
+	// 最新请求回调应正常更新
+	a.finishAssessmentExport(newerSeq, "ok.xlsx", nil)
+	if a.assessmentBusy || a.assessmentError != "" {
+		t.Fatalf("current export callback failed: busy=%v err=%q", a.assessmentBusy, a.assessmentError)
+	}
+
+	// 对比抽屉打开后关闭应完整播放退出动画并收敛
+	a.page = pageAssessments
+	a.runCompareOpen = true
+	tt := ui.NewTester(a.view, 1280, 800)
+	settleTester(tt)
+	a.runCompareOpen = false
+	tt.Frame()
+	settleTester(tt)
+	if tt.FramePending() {
+		t.Fatal("expected runCompareDrawer exit animation to settle with FramePending() == false")
 	}
 }

@@ -18,7 +18,7 @@ func (a *app) analysisPage(c *ui.Context, p uiPalette) {
 
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
 		a.examHubSubnav(c, p, 3)
-		cohort := a.ensureAnalysisCohort(ctx)
+		cohort := a.selectedCohort()
 		var actions func()
 		if cohort != nil {
 			actions = func() {
@@ -204,10 +204,6 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 		case 0:
 			// 教师筛选
 			teacherNames := a.uniqueTeacherNames()
-			if len(teacherNames) > 0 && a.analysisTeacherName == "" {
-				a.analysisTeacherName = teacherNames[0]
-				a.reloadAnalysis(ctx)
-			}
 			nextTeacher := a.analysisTeacherName
 			selectField(c, "analysis-filter-teacher", &nextTeacher, teacherNames, locales.AnalysisFilterTeacher()).Width(t.Space(40))
 			if len(teacherNames) > 0 && nextTeacher != a.analysisTeacherName {
@@ -229,11 +225,6 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 					currentName = cls.Name
 					break
 				}
-			}
-			if currentName == "" && len(a.classes) > 0 {
-				currentName = classNames[0]
-				a.analysisClassID = classMap[currentName]
-				a.reloadAnalysis(ctx)
 			}
 			nextClass := currentName
 			selectField(c, "analysis-filter-class", &nextClass, classNames, locales.AnalysisFilterClass()).Width(t.Space(40))
@@ -286,11 +277,6 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 					currentLabel = fmt.Sprintf("%s (%s - %s)", s.Name, s.StudentNo, s.ClassName)
 					break
 				}
-			}
-			if currentLabel == "" && len(a.students) > 0 {
-				currentLabel = studentNames[0]
-				a.analysisStudentID = studentMap[currentLabel]
-				a.reloadAnalysis(ctx)
 			}
 			if len(studentNames) == 0 {
 				empty := ""

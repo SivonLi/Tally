@@ -54,9 +54,6 @@ func (a *app) reloadRunCompare() {
 }
 
 func (a *app) runCompareDrawer(c *ui.Context, p uiPalette) {
-	if !a.runCompareOpen {
-		return
-	}
 	t := p.theme
 	subtitle := ""
 	if ov := a.selectedAssessmentOverview(); ov != nil {

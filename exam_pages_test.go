@@ -429,3 +429,22 @@ func TestExamPagesAtMinimumSizeInChineseAndDarkTheme(t *testing.T) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
+
+func TestExamTargetsDirtyAndArchivedGuard(t *testing.T) {
+	f := newExamPageFixture(t)
+	a := f.App
+	if a.examTargetsDirty() {
+		t.Fatal("expected clean targets initially")
+	}
+	for k, ptr := range a.examTargetDrafts {
+		*ptr += 5
+		if !a.examTargetsDirty() {
+			t.Fatalf("expected examTargetsDirty() == true after editing %q", k)
+		}
+		break
+	}
+	a.examAssessment.Archived = true
+	if a.examTargetsDirty() {
+		t.Fatal("expected examTargetsDirty() == false when archived")
+	}
+}

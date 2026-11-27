@@ -51,6 +51,7 @@ func (a *app) reloadAnalysis(ctx context.Context) {
 	if cohort == nil {
 		return
 	}
+	a.ensureAnalysisDefaults()
 
 	switch a.analysisTabIndex {
 	case 0:
@@ -63,6 +64,38 @@ func (a *app) reloadAnalysis(ctx context.Context) {
 		a.queryStudentTracking(ctx)
 	case 4:
 		a.queryAssessmentComparison(ctx)
+	}
+}
+
+func (a *app) ensureAnalysisDefaults() {
+	if a.analysisTeacherName == "" {
+		if teacherNames := a.uniqueTeacherNames(); len(teacherNames) > 0 {
+			a.analysisTeacherName = teacherNames[0]
+		}
+	}
+	if len(a.classes) > 0 {
+		foundClass := false
+		for _, cls := range a.classes {
+			if cls.ID == a.analysisClassID {
+				foundClass = true
+				break
+			}
+		}
+		if !foundClass {
+			a.analysisClassID = a.classes[0].ID
+		}
+	}
+	if len(a.students) > 0 {
+		foundStudent := false
+		for _, s := range a.students {
+			if s.ID == a.analysisStudentID {
+				foundStudent = true
+				break
+			}
+		}
+		if !foundStudent {
+			a.analysisStudentID = a.students[0].ID
+		}
 	}
 }
 

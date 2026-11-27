@@ -198,12 +198,34 @@ func (a *app) chooseImportCenterFile() {
 }
 
 func (a *app) loadImportCenterWorkbook(path string) {
-	a.importCenterError = ""
-	wb, err := importer.InspectWorkbook(path, importer.Options{
+	if a.win == nil {
+		a.importCenterError = ""
+		wb, err := importer.InspectWorkbook(path, importer.Options{
+			ConversionDir: filepath.Join(a.dataDir, "converted"),
+			SofficePath:   a.sofficePath,
+		})
+		a.applyImportCenterWorkbook(path, wb, err)
+		return
+	}
+	if a.importCenterReading {
+		return
+	}
+	win := a.win
+	opts := importer.Options{
 		ConversionDir: filepath.Join(a.dataDir, "converted"),
 		SofficePath:   a.sofficePath,
-	})
-	a.applyImportCenterWorkbook(path, wb, err)
+	}
+	a.importCenterReading = true
+	a.importCenterError = ""
+	a.importCenterFilePath = path
+	a.importCenterFileName = filepath.Base(path)
+	go func() {
+		wb, inspectErr := importer.InspectWorkbook(path, opts)
+		win.Update(func() {
+			a.importCenterReading = false
+			a.applyImportCenterWorkbook(path, wb, inspectErr)
+		})
+	}()
 }
 
 func (a *app) applyImportCenterWorkbook(path string, wb *importer.Workbook, err error) {
@@ -242,7 +264,7 @@ func (a *app) importCenterDetectedSheets(c *ui.Context, p uiPalette) {
 	t := p.theme
 	panel(c, p).FillWidth().Padding(t.Space(4)).Gap(t.Space(3)).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Icon(c, iconSpreadsheet).Size(18, 18).TextColor(p.ink).Shrink(0)
+			ui.Icon(c, iconSpreadsheet).Size(20, 20).TextColor(p.ink).Shrink(0)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
 				ui.Textf(c, locales.ImportCenterSheetsDetected(), formatInt(len(a.importCenterSheets))).
 					FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink).SingleLine()
@@ -646,9 +668,6 @@ func (a *app) importDetailPanel(c *ui.Context, p uiPalette) {
 }
 
 func (a *app) importUndoConfirmModal(c *ui.Context, p uiPalette) {
-	if !a.importUndoConfirmOpen && a.importDetail == nil {
-		return
-	}
 	name := ""
 	if a.importDetail != nil {
 		name = importFileLabel(a.importDetail.Run)

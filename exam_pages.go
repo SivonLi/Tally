@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -58,7 +59,7 @@ func (a *app) examsPage(c *ui.Context, p uiPalette) {
 				for _, exam := range a.exams {
 					exam := exam
 					title := a.examBatchLabel(exam)
-					row := linkRow(c, p, title, func() {
+					row := linkRow(c.Key("exam-row-"+strconv.FormatInt(exam.ID, 10)), p, title, func() {
 						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
 							ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 								ui.Text(c, title).FontSize(bodySize(t)).FontWeight(600).
@@ -93,7 +94,7 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 		return
 	}
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+		ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 			if backButton(c, p).Clicked() {
 				a.selectedExamID = 0
 				a.exam = store.Exam{}
@@ -103,7 +104,7 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 			}
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Text(c, a.exam.Name).FontSize(titleSize(t)).FontWeight(600).
+					ui.Text(c, a.exam.Name).FontSize(titleSize(t)).FontWeight(500).
 						SingleLine().MinWidth(0).Shrink(1).Tooltip(a.exam.Name).
 						Role(ui.RoleHeading).Level(1)
 					badge(c, p, a.examTypeName(a.exam.ExamType), toneAccent)
@@ -264,10 +265,14 @@ func (a *app) examRosterTab(c *ui.Context, p uiPalette) {
 				}
 			}
 			ui.Spacer(c)
-			if labelledButton(c, locales.ExamGenerateRoster(), iconStudents, false).Clicked() {
+			genBtn := labelledButton(c, locales.ExamGenerateRoster(), iconStudents, false)
+			genBtn.Disabled(a.examAssessment.Archived)
+			if genBtn.Clicked() {
 				a.generateExamRoster()
 			}
-			if labelledButton(c, locales.ExamImportRoster(), iconImports, !a.examAssessment.Archived).Clicked() {
+			impBtn := labelledButton(c, locales.ExamImportRoster(), iconImports, !a.examAssessment.Archived)
+			impBtn.Disabled(a.examAssessment.Archived)
+			if impBtn.Clicked() {
 				a.openDataImport(importer.KindRoster, a.exam.ID, a.examCohort.CohortID)
 			}
 		})
@@ -372,7 +377,9 @@ func (a *app) examScoresTab(c *ui.Context, p uiPalette) {
 				}
 			}
 			ui.Spacer(c)
-			if labelledButton(c, locales.ExamImportScores(), iconImports, !a.examAssessment.Archived).Clicked() {
+			impBtn := labelledButton(c, locales.ExamImportScores(), iconImports, !a.examAssessment.Archived)
+			impBtn.Disabled(a.examAssessment.Archived)
+			if impBtn.Clicked() {
 				a.openDataImport(importer.KindScores, a.exam.ID, a.examCohort.CohortID)
 			}
 		})
@@ -557,7 +564,9 @@ func (a *app) examCutoffsTab(c *ui.Context, p uiPalette) {
 	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(3)).Children(func() {
 		ui.Row(c).Children(func() {
 			ui.Spacer(c)
-			if labelledButton(c, locales.ExamImportCutoffs(), iconImports, !a.examAssessment.Archived).Clicked() {
+			impBtn := labelledButton(c, locales.ExamImportCutoffs(), iconImports, !a.examAssessment.Archived)
+			impBtn.Disabled(a.examAssessment.Archived)
+			if impBtn.Clicked() {
 				a.openDataImport(importer.KindCutoffs, a.exam.ID, a.examCohort.CohortID)
 			}
 		})
@@ -628,13 +637,22 @@ func (a *app) examTargetsTab(c *ui.Context, p uiPalette) {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 			ui.Text(c, locales.ExamTargetsHint()).FontSize(captionSize(t)).TextColor(p.muted).
 				Grow(1).Shrink(1).MinWidth(0).Pretty()
-			if labelledButton(c, locales.WorkbenchCopyPrevTargets(), iconCopy, false).Clicked() {
+			if a.examTargetsDirty() {
+				badge(c, p, locales.UnsavedGuardTitle(), toneWarning)
+			}
+			copyBtn := labelledButton(c, locales.WorkbenchCopyPrevTargets(), iconCopy, false)
+			copyBtn.Disabled(a.examAssessment.Archived)
+			if copyBtn.Clicked() {
 				a.copyPreviousExamTargets()
 			}
-			if labelledButton(c, locales.ExamImportTargets(), iconImports, false).Clicked() {
+			impBtn := labelledButton(c, locales.ExamImportTargets(), iconImports, false)
+			impBtn.Disabled(a.examAssessment.Archived)
+			if impBtn.Clicked() {
 				a.openDataImport(importer.KindTargets, a.exam.ID, a.examCohort.CohortID)
 			}
-			if labelledButton(c, locales.ExamSaveTargets(), iconCheck, !a.examAssessment.Archived).Clicked() {
+			saveBtn := labelledButton(c, locales.ExamSaveTargets(), iconCheck, !a.examAssessment.Archived)
+			saveBtn.Disabled(a.examAssessment.Archived)
+			if saveBtn.Clicked() {
 				a.saveExamTargets()
 			}
 		})
@@ -670,7 +688,9 @@ func (a *app) examStatGroupsTab(c *ui.Context, p uiPalette) {
 	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).Children(func() {
 			ui.Spacer(c)
-			if labelledButton(c, locales.ExamNewStatGroup(), iconPlus, !a.examAssessment.Archived).Clicked() {
+			newBtn := labelledButton(c, locales.ExamNewStatGroup(), iconPlus, !a.examAssessment.Archived)
+			newBtn.Disabled(a.examAssessment.Archived)
+			if newBtn.Clicked() {
 				a.openStatGroupEditor(nil)
 			}
 		})
@@ -706,11 +726,15 @@ func (a *app) examStatGroupsTab(c *ui.Context, p uiPalette) {
 						}
 						ui.Text(c, strings.Join(members, locales.ListSeparator())).
 							FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
-						ui.Row(c).Gap(t.Space(2)).Children(func() {
-							if plainButton(c, locales.Edit()).Clicked() {
+						ui.Row(c.Key("stat-group-actions-" + strconv.FormatInt(group.ID, 10))).Gap(t.Space(2)).Children(func() {
+							editBtn := plainButton(c, locales.Edit())
+							editBtn.Disabled(a.examAssessment.Archived)
+							if editBtn.Clicked() {
 								a.openStatGroupEditor(&group)
 							}
-							if plainButton(c, locales.Delete()).Clicked() {
+							delBtn := plainButton(c, locales.Delete())
+							delBtn.Disabled(a.examAssessment.Archived)
+							if delBtn.Clicked() {
 								a.statGroupDeleteOpen = true
 								a.statGroupDeleteID = group.ID
 								a.statGroupDeleteName = group.Name
@@ -819,12 +843,12 @@ func (a *app) examQualityText(issue store.ExamQualityIssue) string {
 func (a *app) examPrepPage(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+		ui.Row(c).AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
 			if backButton(c, p).Clicked() {
 				a.examPrepOpen = false
 			}
 			ui.Column(c).Grow(1).Gap(0).Children(func() {
-				ui.Text(c, locales.ExamPrepTitle()).FontSize(titleSize(t)).FontWeight(600).
+				ui.Text(c, locales.ExamPrepTitle()).FontSize(titleSize(t)).FontWeight(500).
 					Role(ui.RoleHeading).Level(1)
 				ui.Text(c, locales.ExamPrepSubtitle()).FontSize(bodySize(t)).TextColor(p.muted)
 			})
@@ -964,35 +988,42 @@ func (a *app) newExamModal(c *ui.Context, p uiPalette) {
 					if a.newExamCohorts == nil {
 						a.newExamCohorts = map[int64]bool{}
 					}
-					checked := a.newExamCohorts[cohort.ID]
-					checkboxField(c, &checked, fmt.Sprintf(locales.LabelQualifier(),
-						a.cohortName(cohort.EnrollmentYear), a.classOfName(cohort.GraduationYear)))
-					a.newExamCohorts[cohort.ID] = checked
-					if !checked {
-						continue
-					}
-					marks := a.newExamMarks[cohort.ID]
-					if marks == nil {
-						marks = map[string]float64{}
-						a.newExamMarks[cohort.ID] = marks
-					}
-					ui.Row(c).Wrap().Gap(t.Space(2)).Padding(t.Space(1), 0).Children(func() {
-						for _, subject := range a.subjects {
-							if !subject.Enabled {
-								continue
-							}
-							value := marks[subject.Key]
-							if value == 0 {
-								value = subject.FullMark
-							}
-							ui.Column(c).Width(t.Space(32)).Gap(0).Children(func() {
-								numberField(c, &value, 0.1, 10000, 1,
-									a.subjectName(subject.Key, subject.Name))
-								ui.Text(c, a.subjectName(subject.Key, subject.Name)).
-									FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
-							})
-							marks[subject.Key] = value
+					ui.Column(c.Key("new-exam-cohort-" + strconv.FormatInt(cohort.ID, 10))).FillWidth().Gap(t.Space(1)).Children(func() {
+						checked := a.newExamCohorts[cohort.ID]
+						checkboxField(c, &checked, fmt.Sprintf(locales.LabelQualifier(),
+							a.cohortName(cohort.EnrollmentYear), a.classOfName(cohort.GraduationYear)))
+						a.newExamCohorts[cohort.ID] = checked
+						if !checked {
+							return
 						}
+						marks := a.newExamMarks[cohort.ID]
+						if marks == nil {
+							marks = map[string]float64{}
+							a.newExamMarks[cohort.ID] = marks
+						}
+						ui.Row(c).Wrap().Gap(t.Space(2)).Padding(t.Space(1), 0).Children(func() {
+							for _, subject := range a.subjects {
+								if !subject.Enabled {
+									continue
+								}
+								subject := subject
+								initVal := marks[subject.Key]
+								if initVal == 0 {
+									initVal = subject.FullMark
+								}
+								col := ui.Column(c.Key(fmt.Sprintf("new-exam-mark-%d-%s", cohort.ID, subject.Key))).Width(t.Space(32)).Gap(0)
+								valPtr := ui.Local(col, "mark", func() float64 {
+									return initVal
+								})
+								col.Children(func() {
+									numberField(c, valPtr, 0.1, 10000, 1,
+										a.subjectName(subject.Key, subject.Name))
+									ui.Text(c, a.subjectName(subject.Key, subject.Name)).
+										FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+								})
+								marks[subject.Key] = *valPtr
+							}
+						})
 					})
 				}
 			})

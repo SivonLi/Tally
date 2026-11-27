@@ -596,6 +596,7 @@ func (a *app) toggleTeacherProfileStatus() {
 	a.reloadTeacherDirectory(context.Background())
 	a.reloadSchoolOverview(context.Background())
 	a.openTeacherProfileWithReturn(prof.Teacher.ID, a.teacherProfileReturnCohort)
+	a.notifyMain(fmt.Sprintf(locales.TeacherProfileUpdatedToast(), prof.Teacher.Name))
 }
 
 func (a *app) studentForeignLangName(code string) string {

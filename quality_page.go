@@ -440,9 +440,6 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 }
 
 func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
-	if !a.qualityFixOpen {
-		return
-	}
 	subtitle := fmt.Sprintf("%s · %s (%s)", a.qualityFixExamName, a.qualityFixStudentName, a.qualityFixStudentNo)
 	sideDrawer(c, &a.qualityFixOpen, sideDrawerProps{
 		Key:      "quality-fix",
