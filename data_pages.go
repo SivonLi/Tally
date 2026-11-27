@@ -18,13 +18,12 @@ func (a *app) dataStageReady() bool {
 }
 
 func (a *app) noStageState(c *ui.Context, p uiPalette, icon *ui.SVG) {
-	title := locales.WorkspaceEmpty()
-	body := locales.WorkspaceEmptyHint()
-	actionLabel := locales.WorkspaceCreate()
+	title := locales.CohortEmptyActive()
+	body := locales.CohortEmptyActiveHint()
+	actionLabel := locales.NewCohort()
 	if a.selectedCohort() != nil {
 		title = locales.DataNoStage()
 		body = locales.DataNoStageHint()
-		actionLabel = locales.NewCohort()
 	}
 	emptyState(c, p, icon, title, body, func() {
 		if labelledButton(c, actionLabel, iconPlus, true).Clicked() {
@@ -63,7 +62,9 @@ func (a *app) studentsPage(c *ui.Context, p uiPalette) {
 		if a.dataMessage != "" {
 			notice(c, p, noticeSuccess, a.dataMessage)
 		}
-		ui.Row(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Gap(t.Space(3)).Children(func() {
+		mainRow := ui.Row(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Gap(t.Space(3))
+		narrowDrawer := mainRow.Bounds().W > 0 && mainRow.Bounds().W < 900
+		mainRow.Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).FillHeight().Gap(t.Space(2)).Children(func() {
 				a.studentTable.RowHeight = tableRowHeight(t)
 				selected := -1
@@ -100,7 +101,7 @@ func (a *app) studentsPage(c *ui.Context, p uiPalette) {
 				}
 				a.studentTable.Selected = &selected
 				a.studentTable.Key = func(row int) any { return a.students[row].ID }
-				table := ui.Table(c, &a.studentTable, studentColumns(t), len(a.students), func(row, col int) {
+				table := ui.Table(c, &a.studentTable, studentColumns(c, t), len(a.students), func(row, col int) {
 					student := a.students[row]
 					switch col {
 					case 0:
@@ -117,7 +118,7 @@ func (a *app) studentsPage(c *ui.Context, p uiPalette) {
 						if student.TotalScore == nil {
 							ui.Text(c, "-").TextColor(p.muted)
 						} else {
-							ui.Text(c, formatDecimal(*student.TotalScore, 1)).FontFeatures("tnum")
+							ui.Text(c, formatScore(*student.TotalScore)).FontFeatures("tnum")
 						}
 					}
 				}).Label(locales.NavStudents()).Grow(1).Shrink(1).MinHeight(0).Fill()
@@ -129,23 +130,43 @@ func (a *app) studentsPage(c *ui.Context, p uiPalette) {
 					a.reloadStudents(context.Background())
 				})
 			})
-			if a.studentDetailOpen {
+			if a.studentDetailOpen && !narrowDrawer {
 				ui.Column(c.Key("student-detail-panel")).Width(t.Space(80)).Shrink(0).FillHeight().MinHeight(0).
 					Transition(drawerTransition).Children(func() {
 					a.studentPanel(c, p)
 				})
 			}
 		})
+		if narrowDrawer {
+			wasDrawerOpen := a.studentDetailOpen
+			sideDrawer(c, &a.studentDetailOpen, sideDrawerProps{
+				Key:      "student-detail-drawer",
+				Title:    locales.StudentDetailTitle(),
+				Subtitle: a.studentDetail.StudentNo,
+			}, func() {
+				a.studentDetailBody(c, p)
+			}, func() {
+				ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
+					if plainButton(c, locales.StudentCloseDetail()).Clicked() {
+						a.studentDetailOpen = false
+						a.selectedStudentID = 0
+					}
+				})
+			})
+			if wasDrawerOpen && !a.studentDetailOpen {
+				a.selectedStudentID = 0
+			}
+		}
 	})
 }
 
-func studentColumns(t ui.Theme) []ui.TableColumn {
+func studentColumns(c *ui.Context, t ui.Theme) []ui.TableColumn {
 	return []ui.TableColumn{
-		{Title: locales.ColumnStudentNo(), Width: t.Space(24)},
-		{Title: locales.ColumnName(), Width: t.Space(28)},
-		{Title: locales.ColumnClass(), Width: t.Space(24)},
-		{Title: locales.ColumnTrack(), Width: t.Space(24)},
-		{Title: locales.ColumnStatus(), Width: t.Space(28)},
+		{Title: locales.ColumnStudentNo(), Width: tableColWidth(c, t.Space(24), locales.ColumnStudentNo(), "20260001", 0)},
+		{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳同学", 0)},
+		{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(24), locales.ColumnClass(), "高三(12)班", 0)},
+		{Title: locales.ColumnTrack(), Width: tableColWidth(c, t.Space(24), locales.ColumnTrack(), locales.TrackPhysics(), 0)},
+		{Title: locales.ColumnStatus(), Width: tableColWidth(c, t.Space(28), locales.ColumnStatus(), locales.StudentStatusTransferred(), 0)},
 		{Title: locales.ColumnStudentTotal(), Width: 0, Align: ui.End},
 	}
 }
@@ -153,9 +174,9 @@ func studentColumns(t ui.Theme) []ui.TableColumn {
 func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).Width(t.Space(72)).Gap(0).Children(func() {
+		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Gap(0).Children(func() {
 			nextQuery := a.dataQuery
-			searchField(c, &nextQuery, locales.DataSearchStudents(), locales.DataSearchStudents())
+			searchField(c, &nextQuery, locales.DataSearchStudents(), "")
 			if nextQuery != a.dataQuery {
 				a.dataQuery = nextQuery
 				a.studentPage = 0
@@ -263,33 +284,7 @@ func (a *app) studentPanel(c *ui.Context, p uiPalette) {
 			rule(c)
 			ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
 				ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-					ui.Text(c, student.Name).FontSize(sectionSize(t)).FontWeight(600).
-						SingleLine().Tooltip(student.Name)
-					a.detailRow(c, p, locales.ColumnClass(), student.ClassName)
-					a.detailRow(c, p, locales.ColumnTrack(), a.trackName(student.Track, student.Track))
-					a.detailRow(c, p, locales.ColumnStatus(), a.statusName(student.Status))
-					if student.TotalScore != nil {
-						a.detailRow(c, p, locales.ColumnTotal(), formatDecimal(*student.TotalScore, 1))
-					}
-					rule(c)
-					ui.Text(c, locales.StudentTeachingGroups()).FontSize(captionSize(t)).
-						TextColor(p.muted)
-					if len(student.TeachingGroups) == 0 {
-						ui.Text(c, locales.StudentNoGroups()).FontSize(bodySize(t)).
-							TextColor(p.muted).Pretty()
-					}
-					for _, group := range student.TeachingGroups {
-						parts := strings.SplitN(group, ":", 2)
-						label := group
-						if len(parts) == 2 {
-							label = a.subjectName(parts[0], parts[0]) + " · " + parts[1]
-						}
-						ui.Text(c, label).FontSize(bodySize(t))
-					}
-					rule(c)
-					ui.Text(c, locales.StudentSource()).FontSize(captionSize(t)).TextColor(p.muted)
-					ui.Text(c, a.studentSource(student)).FontSize(bodySize(t)).
-						TextColor(p.inkSecondary).Selectable().Pretty()
+					a.studentDetailBody(c, p)
 				})
 			})
 			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
@@ -301,12 +296,44 @@ func (a *app) studentPanel(c *ui.Context, p uiPalette) {
 		})
 }
 
+func (a *app) studentDetailBody(c *ui.Context, p uiPalette) {
+	t := p.theme
+	student := a.studentDetail
+	ui.Text(c, student.Name).FontSize(sectionSize(t)).FontWeight(600).
+		SingleLine().Tooltip(student.Name)
+	a.detailRow(c, p, locales.ColumnClass(), student.ClassName)
+	a.detailRow(c, p, locales.ColumnTrack(), a.trackName(student.Track, student.Track))
+	a.detailRow(c, p, locales.ColumnStatus(), a.statusName(student.Status))
+	if student.TotalScore != nil {
+		a.detailRow(c, p, locales.ColumnTotal(), formatScore(*student.TotalScore))
+	}
+	rule(c)
+	ui.Text(c, locales.StudentTeachingGroups()).FontSize(captionSize(t)).
+		TextColor(p.muted)
+	if len(student.TeachingGroups) == 0 {
+		ui.Text(c, locales.StudentNoGroups()).FontSize(bodySize(t)).
+			TextColor(p.muted).Pretty()
+	}
+	for _, group := range student.TeachingGroups {
+		parts := strings.SplitN(group, ":", 2)
+		label := group
+		if len(parts) == 2 {
+			label = fmt.Sprintf(locales.LabelQualifier(), a.subjectName(parts[0], parts[0]), parts[1])
+		}
+		ui.Text(c, label).FontSize(bodySize(t))
+	}
+	rule(c)
+	ui.Text(c, locales.StudentSource()).FontSize(captionSize(t)).TextColor(p.muted)
+	ui.Text(c, a.studentSource(student)).FontSize(bodySize(t)).
+		TextColor(p.inkSecondary).Selectable().Pretty()
+}
+
 func (a *app) detailRow(c *ui.Context, p uiPalette, label, value string) {
 	t := p.theme
 	shown := dashOr(value)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).
-			Width(t.Space(24)).Shrink(0).SingleLine().Tooltip(label)
+			Width(t.Space(30)).Shrink(0).SingleLine().Tooltip(label)
 		text := ui.Text(c, shown).FontSize(bodySize(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 		if strings.TrimSpace(value) == "" {
 			text.TextColor(p.muted)
@@ -338,7 +365,7 @@ func (a *app) detailPathRow(c *ui.Context, p uiPalette, label, path string) {
 	shown := dashOr(path)
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).
-			Width(t.Space(24)).Shrink(0).SingleLine().Tooltip(label)
+			Width(t.Space(30)).Shrink(0).SingleLine().Tooltip(label)
 		text := ui.Text(c, shown).FontSize(bodySize(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine().TruncateMiddle()
 		if strings.TrimSpace(path) == "" {
 			text.TextColor(p.muted)
@@ -424,12 +451,12 @@ func (a *app) facultyPage(c *ui.Context, p uiPalette) {
 		a.teacherTable.RowHeight = tableRowHeight(t)
 		a.teacherTable.Key = func(row int) any { return a.teachers[row].ID }
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnName(), Width: t.Space(24)},
-			{Title: locales.TeacherNo(), Width: t.Space(18)},
-			{Title: locales.TeacherSubject(), Width: t.Space(18)},
+			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(24), locales.ColumnName(), "欧阳老师", 0)},
+			{Title: locales.TeacherNo(), Width: tableColWidth(c, t.Space(18), locales.TeacherNo(), "T2026001", 0)},
+			{Title: locales.TeacherSubject(), Width: tableColWidth(c, t.Space(18), locales.TeacherSubject(), "思想政治", 0)},
 			{Title: locales.TeacherGroups(), Width: 0, Align: ui.End},
 			{Title: locales.TeacherAssignments(), Width: 0, Align: ui.End},
-			{Title: locales.ColumnSource(), Width: t.Space(28)},
+			{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 		}
 		ui.Table(c, &a.teacherTable, columns, len(a.teachers), func(row, col int) {
 			teacher := a.teachers[row]
@@ -454,10 +481,10 @@ func (a *app) facultyPage(c *ui.Context, p uiPalette) {
 func (a *app) facultyFilters(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).Width(t.Space(72)).Children(func() {
+		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 			if a.facultyTab == 1 {
 				nextQuery := a.groupQuery
-				searchField(c, &nextQuery, locales.DataSearchGroups(), locales.DataSearchGroups())
+				searchField(c, &nextQuery, locales.DataSearchGroups(), "")
 				if nextQuery != a.groupQuery {
 					a.groupQuery = nextQuery
 					a.reloadDataPages(context.Background())
@@ -465,7 +492,7 @@ func (a *app) facultyFilters(c *ui.Context, p uiPalette) {
 				return
 			}
 			nextQuery := a.teacherQuery
-			searchField(c, &nextQuery, locales.DataSearchFaculty(), locales.DataSearchFaculty())
+			searchField(c, &nextQuery, locales.DataSearchFaculty(), "")
 			if nextQuery != a.teacherQuery {
 				a.teacherQuery = nextQuery
 				a.reloadDataPages(context.Background())
@@ -558,9 +585,9 @@ func (a *app) groupsPage(c *ui.Context, p uiPalette) {
 func (a *app) groupFilters(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).Width(t.Space(56)).Children(func() {
+		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 			nextQuery := a.groupQuery
-			searchField(c, &nextQuery, locales.DataSearchGroups(), locales.DataSearchGroups())
+			searchField(c, &nextQuery, locales.DataSearchGroups(), "")
 			if nextQuery != a.groupQuery {
 				a.groupQuery = nextQuery
 				a.reloadDataPages(context.Background())
@@ -607,12 +634,12 @@ func (a *app) groupTableWith(c *ui.Context, p uiPalette, label string, groups []
 	a.groupTable.RowHeight = tableRowHeight(t)
 	a.groupTable.Key = func(row int) any { return groups[row].ID }
 	columns := []ui.TableColumn{
-		{Title: locales.GroupSubject(), Width: t.Space(18)},
-		{Title: locales.GroupName(), Width: t.Space(20)},
+		{Title: locales.GroupSubject(), Width: tableColWidth(c, t.Space(18), locales.GroupSubject(), "思想政治", 0)},
+		{Title: locales.GroupName(), Width: tableColWidth(c, t.Space(20), locales.GroupName(), "高三(12)班", 0)},
 		{Title: locales.GroupClasses(), Width: 0},
 		{Title: locales.GroupTeachers(), Width: 0},
-		{Title: locales.GroupStudents(), Width: t.Space(18), Align: ui.End},
-		{Title: locales.ColumnSource(), Width: t.Space(28)},
+		{Title: locales.GroupStudents(), Width: tableColWidth(c, t.Space(18), locales.GroupStudents(), "1,000", 0), Align: ui.End},
+		{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 	}
 	ui.Table(c, &a.groupTable, columns, len(groups), func(row, col int) {
 		group := groups[row]
@@ -689,13 +716,13 @@ func (a *app) baselinePage(c *ui.Context, p uiPalette) {
 			return fmt.Sprintf("%s:%s:%s", item.ClassName, item.Subject, item.SetName)
 		}
 		columns := []ui.TableColumn{
-			{Title: locales.ColumnClass(), Width: t.Space(18)},
-			{Title: locales.BaselineSubject(), Width: t.Space(20)},
+			{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(18), locales.ColumnClass(), "高三(12)班", 0)},
+			{Title: locales.BaselineSubject(), Width: tableColWidth(c, t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
 			{Title: locales.BaselineAverage(), Width: 0, Align: ui.End},
-			{Title: locales.BaselineCount(), Width: t.Space(18), Align: ui.End},
-			{Title: locales.BaselineRatio(), Width: t.Space(18), Align: ui.End},
+			{Title: locales.BaselineCount(), Width: tableColWidth(c, t.Space(18), locales.BaselineCount(), "1,000", 0), Align: ui.End},
+			{Title: locales.BaselineRatio(), Width: tableColWidth(c, t.Space(18), locales.BaselineRatio(), "1.0000", 0), Align: ui.End},
 			{Title: locales.BaselineSet(), Width: 0},
-			{Title: locales.ColumnSource(), Width: t.Space(28)},
+			{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 		}
 		ui.Table(c, &a.baselineTable, columns, len(a.baselines), func(row, col int) {
 			item := a.baselines[row]
@@ -705,11 +732,11 @@ func (a *app) baselinePage(c *ui.Context, p uiPalette) {
 			case 1:
 				cellText(c, p, a.subjectName(item.Subject, item.Subject))
 			case 2:
-				ui.Text(c, formatDecimal(item.Average, 2)).FontFeatures("tnum")
+				ui.Text(c, formatScore(item.Average)).FontFeatures("tnum")
 			case 3:
 				ui.Text(c, formatInt(item.Count)).FontFeatures("tnum")
 			case 4:
-				ui.Text(c, formatRatio(item.Ratio)).FontFeatures("tnum")
+				ui.Text(c, formatBaselineRatio(item.Ratio)).FontFeatures("tnum")
 			case 5:
 				mutedCellText(c, p, item.SetName)
 			case 6:
@@ -722,9 +749,9 @@ func (a *app) baselinePage(c *ui.Context, p uiPalette) {
 func (a *app) baselineFilters(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).Width(t.Space(72)).Children(func() {
+		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 			nextQuery := a.baselineQuery
-			searchField(c, &nextQuery, locales.DataSearchBaseline(), locales.DataSearchBaseline())
+			searchField(c, &nextQuery, locales.DataSearchBaseline(), "")
 			if nextQuery != a.baselineQuery {
 				a.baselineQuery = nextQuery
 				a.reloadDataPages(context.Background())
