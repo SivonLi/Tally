@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -168,11 +170,13 @@ func TestStageHistorySwitching(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Grade 11 · 2027-2028"); err != nil {
+	stageG2Label := fmt.Sprintf(locales.StageOption(), a.stageName("g2"), school.AcademicYearLabel(2027))
+	if err := tt.Click(stageG2Label); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Grade 10 · 2026-2027"); err != nil {
+	stageG1Label := fmt.Sprintf(locales.StageOption(), a.stageName("g1"), school.AcademicYearLabel(2026))
+	if err := tt.Click(stageG1Label); err != nil {
 		t.Fatal(err)
 	}
 	stage := a.selectedStage()
@@ -187,24 +191,24 @@ func TestStageHistorySwitching(t *testing.T) {
 
 func TestSettingsWindowCategories(t *testing.T) {
 	a := newTestApp(t)
-	tt := ui.NewTester(a.settingsView, 760, 620)
+	tt := ui.NewTester(a.settingsView, 800, 620)
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"School and academic year",
-		"Subjects",
-		"Data",
-		"Language and appearance",
+		locales.SettingsNavSchoolShort(),
+		locales.SettingsSubjects(),
+		locales.SettingsData(),
+		locales.SettingsNavAppearanceShort(),
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Language and appearance"); err != nil {
+	if err := tt.Click(locales.SettingsNavAppearanceShort()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Appearance") || !tt.HasText("Language") {
+	if !tt.HasText(locales.AppearanceTitle()) || !tt.HasText(locales.LanguageLabel()) {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -256,6 +260,68 @@ func TestAppearanceSwitchPersists(t *testing.T) {
 	tt.Frame()
 	if err := tt.Click("System"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestClampWindowSizeAndResponsiveSidebar(t *testing.T) {
+	w, h := clampWindowSize(1280, 800, 880, 540, mygo.Rectangle{Width: 1024, Height: 600})
+	if w != 1024 || h != 600 {
+		t.Fatalf("clampWindowSize = (%d, %d), want (1024, 600)", w, h)
+	}
+
+	a := newTestApp(t)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 880, 540)
+	tt.SetLocale("en")
+	tt.Frame()
+	navBox, ok := tt.Find(locales.NavOverview())
+	if !ok || navBox.W > sidebarCompactWidth {
+		t.Fatalf("compact sidebar nav item box = %+v (ok=%v), want width <= %v", navBox, ok, sidebarCompactWidth)
+	}
+	if err := tt.Click(locales.NavGroupMain()); err != nil {
+		t.Fatalf("clicking sidebar toggle failed: %v", err)
+	}
+	tt.Frame()
+	expandedBox, ok := tt.Find(locales.NavOverview())
+	if !ok || expandedBox.W <= sidebarCompactWidth {
+		t.Fatalf("expanded sidebar nav item box = %+v (ok=%v), want width > %v", expandedBox, ok, sidebarCompactWidth)
+	}
+}
+
+func TestSettingsSubjectsErrorAndUnsavedGuard(t *testing.T) {
+	a := newTestApp(t)
+	a.settingsPageID = "subjects"
+	a.settingsError = "subject save error"
+	tt := ui.NewTester(a.settingsView, 800, 620)
+	tt.SetLocale("en")
+	tt.Frame()
+	if !tt.HasText("subject save error") {
+		t.Fatalf("expected settingsError on subjects page, texts=%q", tt.Texts())
+	}
+
+	// 修改学科草稿后切换分类应触发未保存确认弹窗
+	a.subjectDrafts[0].Name = "Edited Subject"
+	if err := tt.Click(locales.SettingsData()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.settingsGuardOpen || !tt.HasText(locales.SettingsUnsavedTitle()) {
+		t.Fatalf("expected unsaved guard dialog, guardOpen=%v texts=%q", a.settingsGuardOpen, tt.Texts())
+	}
+}
+
+func TestShellExamHubDefaultPageWhenNoPendingAssessment(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("en")
+	tt.Frame()
+	if err := tt.Click(locales.NavExamHub()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.page != pageExams {
+		t.Fatalf("expected clicking Exam Hub without pending assessments to open pageExams, got %q", a.page)
 	}
 }
 

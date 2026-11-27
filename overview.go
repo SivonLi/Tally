@@ -13,32 +13,77 @@ import (
 	"tally/locales"
 )
 
+func (a *app) mainContentWidth(c *ui.Context, t ui.Theme) float32 {
+	winW, _ := c.Size()
+	if winW <= 0 {
+		return 0
+	}
+	w := winW - a.effectiveSidebarWidth(c, t) - pagePadding*2 - 1
+	if w < 0 {
+		return 0
+	}
+	return w
+}
+
+func (a *app) firstIncompleteCohortPrep() (int64, int, bool) {
+	for _, card := range a.schoolOverview.ActiveCohorts {
+		switch {
+		case card.ClassCount == 0:
+			return card.Cohort.ID, 1, true
+		case card.ActiveStudents == 0:
+			return card.Cohort.ID, 2, true
+		case card.AssignmentCount == 0:
+			return card.Cohort.ID, 3, true
+		case card.BaselineCount == 0:
+			return card.Cohort.ID, 4, true
+		}
+	}
+	return 0, 0, false
+}
+
 func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 	t := p.theme
 	if a.prepOpen {
 		a.prepPage(c, p)
 		return
 	}
+	mainW := a.mainContentWidth(c, t)
 	ui.Scroll(c).Fill().Children(func() {
 		ui.Column(c).FillWidth().Gap(t.Space(5)).Children(func() {
 			hasActive := len(a.schoolOverview.ActiveCohorts) > 0
-			pageHeading(c, p, locales.OverviewTitle(), locales.OverviewSchoolSubtitle(), func() {
+			prepCohortID, prepTab, needsPrep := a.firstIncompleteCohortPrep()
+			pageHeading(c, p, locales.OverviewTitle(), "", func() {
 				if labelledButton(c, locales.NewCohort(), iconPlus, !hasActive).Clicked() {
 					a.openNewCohort()
 				}
 				if hasActive {
-					if labelledButton(c, locales.OverviewQuickNewExam(), iconExams, true).Clicked() {
-						a.navigateTo(pageExams)
-						a.openNewExam()
+					if needsPrep {
+						if labelledButton(c, locales.OverviewContinuePrepBtn(), iconArrowRight, true).Clicked() {
+							a.cohortDetailTab = prepTab
+							a.openCohortDetail(prepCohortID)
+							a.navigateTo(pageCohorts)
+						}
+					} else {
+						if labelledButton(c, locales.OverviewQuickNewExam(), iconExams, true).Clicked() {
+							a.navigateTo(pageExams)
+							a.openNewExam()
+						}
 					}
 				}
 			})
 
-			a.overviewActiveCohortsSection(c, p)
+			a.overviewActiveCohortsSection(c, p, mainW)
+			if !hasActive {
+				return
+			}
 			a.overviewTeacherOccupancySection(c, p)
-			ui.Grid(c).FillWidth().
-				ColumnTracks(ui.Fr(3), ui.Fr(2)).
-				Gap(t.Space(4)).Children(func() {
+			grid := ui.Grid(c).FillWidth().Gap(t.Space(4))
+			if mainW > 0 && mainW < 840 {
+				grid.Columns(1)
+			} else {
+				grid.ColumnTracks(ui.Fr(3), ui.Fr(2))
+			}
+			grid.Children(func() {
 				a.overviewRecentExamsCard(c, p)
 				a.overviewRemindersCard(c, p)
 			})
@@ -46,12 +91,28 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 	})
 }
 
-func (a *app) overviewActiveCohortsSection(c *ui.Context, p uiPalette) {
+func (a *app) overviewActiveCohortsSection(c *ui.Context, p uiPalette, mainW float32) {
 	t := p.theme
 	cards := a.schoolOverview.ActiveCohorts
 	if len(cards) == 0 {
-		panel(c, p).FillWidth().Padding(t.Space(5)).Children(func() {
-			emptyState(c, p, iconCohort, locales.OverviewActiveCohortsEmpty(), locales.OverviewActiveCohortsEmptyHint(), func() {
+		panel(c, p).FillWidth().Padding(t.Space(6)).Gap(t.Space(4)).Children(func() {
+			ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
+				ui.Text(c, locales.OverviewFirstGuideTitle()).FontSize(sectionSize(t)).FontWeight(500).TextColor(p.ink)
+				ui.Text(c, locales.OverviewActiveCohortsEmpty()).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
+			})
+			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
+				for _, step := range []string{
+					locales.OverviewFirstGuideStep1(),
+					locales.OverviewFirstGuideStep2(),
+					locales.OverviewFirstGuideStep3(),
+				} {
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+						ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.accent).Shrink(0)
+						ui.Text(c, step).FontSize(bodySize(t)).TextColor(p.inkSecondary).Grow(1).Shrink(1).MinWidth(0).Pretty()
+					})
+				}
+			})
+			ui.Row(c).FillWidth().Children(func() {
 				if labelledButton(c, locales.CohortCreate(), iconPlus, true).Clicked() {
 					a.openNewCohort()
 				}
@@ -65,7 +126,16 @@ func (a *app) overviewActiveCohortsSection(c *ui.Context, p uiPalette) {
 
 	section(c, p, func() {
 		sectionHeading(c, p, locales.OverviewActiveCohortsTitle(), len(cards))
-		cols := min(len(cards), 3)
+		maxCols := 3
+		if mainW > 0 {
+			switch {
+			case mainW < 560:
+				maxCols = 1
+			case mainW < 880:
+				maxCols = 2
+			}
+		}
+		cols := min(len(cards), maxCols)
 		ui.Grid(c).FillWidth().Columns(cols).Gap(t.Space(3)).Children(func() {
 			for _, card := range cards {
 				card := card
@@ -99,8 +169,8 @@ func (a *app) overviewCohortCard(c *ui.Context, p uiPalette, card store.CohortOv
 	title := a.cohortName(cohort.EnrollmentYear)
 	panel(c, p).FillWidth().Padding(t.Space(5)).Gap(t.Space(3)).Children(func() {
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
+				ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).
 					TextColor(p.ink).SingleLine().Tooltip(title)
 				ui.Text(c, fmt.Sprintf("%s · %s", a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
 					FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
@@ -111,12 +181,12 @@ func (a *app) overviewCohortCard(c *ui.Context, p uiPalette, card store.CohortOv
 		ui.Row(c).FillWidth().Wrap().Gap(t.Space(4)).Children(func() {
 			metricInline(c, p, uint64(card.ClassCount), locales.ReadinessClasses())
 			metricInline(c, p, uint64(card.ActiveStudents), locales.ReadinessStudents())
-			metricInline(c, p, uint64(card.ExamCount), locales.OverviewRecentExamsTitle())
+			metricInline(c, p, uint64(card.ExamCount), locales.CohortMetricExams())
 		})
 
 		rule(c)
 
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 			examText := locales.OverviewCohortNoExam()
 			if card.LatestExamName != "" {
 				examText = fmt.Sprintf(locales.OverviewCohortLatestExam(), card.LatestExamName)
@@ -186,7 +256,7 @@ func (a *app) overviewTeacherOccupancySection(c *ui.Context, p uiPalette) {
 			ratio := float64(singleCount+multiCount) / float64(activeTotal)
 			sunbeam.Progress(c, ratio).Label(locales.OverviewOccupancyTitle())
 		}
-		ui.Row(c).FillWidth().Wrap().Gap(t.Space(2.5)).Children(func() {
+		ui.Row(c).FillWidth().Wrap().Gap(t.Space(3)).Children(func() {
 			jump := func(filter string) {
 				a.teacherOccupancyFilter = filter
 				a.teacherProfileOpen = false
@@ -204,22 +274,14 @@ func (a *app) overviewTeacherOccupancySection(c *ui.Context, p uiPalette) {
 				Key:       "occ-single",
 				Title:     locales.OverviewOccupancySingle(),
 				Value:     formatInt(singleCount),
-				BadgeText: locales.OverviewOccupancySingle(),
-				BadgeTone: toneSuccess,
 				Clickable: true,
 			}) {
 				jump(store.TeacherStatusActiveSingle)
-			}
-			multiTone := toneNeutral
-			if multiCount > 0 {
-				multiTone = toneWarning
 			}
 			if kpiCard(c, p, kpiCardProps{
 				Key:       "occ-multi",
 				Title:     locales.OverviewOccupancyMulti(),
 				Value:     formatInt(multiCount),
-				BadgeText: locales.OverviewOccupancyMulti(),
-				BadgeTone: multiTone,
 				Clickable: true,
 			}) {
 				jump(store.TeacherStatusActiveMulti)
@@ -228,8 +290,6 @@ func (a *app) overviewTeacherOccupancySection(c *ui.Context, p uiPalette) {
 				Key:       "occ-idle",
 				Title:     locales.OverviewOccupancyIdle(),
 				Value:     formatInt(idleCount),
-				BadgeText: locales.OverviewOccupancyIdle(),
-				BadgeTone: toneAccent,
 				Clickable: true,
 			}) {
 				jump(store.TeacherStatusIdle)
@@ -273,15 +333,15 @@ func (a *app) overviewRecentExamsCard(c *ui.Context, p uiPalette) {
 				}
 				title := a.examBatchLabel(exam)
 				row := listRowButton(c.Key("ov-exam-"+strconv.FormatInt(exam.ID, 10)), title).
-					Height(0).MinHeight(56).Padding(t.Space(2.5), t.Space(3)).AlignItems(ui.Center)
+					Height(0).MinHeight(56).Padding(t.Space(2), t.Space(3)).AlignItems(ui.Center)
 				row.Children(func() {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
+						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 							ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).
 								TextColor(p.ink).SingleLine().Tooltip(title)
 							ui.Textf(c, locales.ExamListMeta(), a.academicYearLabel(exam.AcademicYearStart),
 								a.examTermName(exam.Term), exam.ExamDate).
-								FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+								FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
 						})
 						if len(exam.Cohorts) > 0 {
 							ui.Text(c, pluralCount(len(exam.Cohorts), locales.ExamCohortCountOne(), locales.ExamCohortCount())).
@@ -342,6 +402,18 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 				},
 			})
 		}
+		if card.ClassCount == 0 {
+			alerts = append(alerts, overviewAlertRow{
+				Key:  fmt.Sprintf("cls-%d", card.Cohort.ID),
+				Text: fmt.Sprintf(locales.OverviewReminderCohortSetup(), cname, locales.CohortTabClasses()),
+				Tone: toneWarning,
+				Action: func() {
+					a.cohortDetailTab = 1
+					a.openCohortDetail(card.Cohort.ID)
+					a.navigateTo(pageCohorts)
+				},
+			})
+		}
 		if card.ActiveStudents == 0 {
 			alerts = append(alerts, overviewAlertRow{
 				Key:  fmt.Sprintf("stu-%d", card.Cohort.ID),
@@ -396,7 +468,7 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 	panel(c, p).FillWidth().Padding(t.Space(5)).Gap(t.Space(3)).Children(func() {
 		sectionHeading(c, p, locales.OverviewRemindersTitle(), len(alerts))
 		if len(alerts) == 0 {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2.5)).Padding(t.Space(2), 0).Children(func() {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Padding(t.Space(2), 0).Children(func() {
 				ui.Icon(c, iconCircleCheck).Size(20, 20).TextColor(p.success).Shrink(0)
 				ui.Text(c, locales.OverviewRemindersClear()).FontSize(bodySize(t)).
 					TextColor(p.inkSecondary).Pretty().Grow(1).Shrink(1).MinWidth(0)
@@ -437,12 +509,12 @@ func (a *app) stageReviewBanner(c *ui.Context, p uiPalette) {
 	panel(c, p).FillWidth().Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).Gap(t.Space(2)).Children(func() {
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Start).Gap(t.Space(3)).Children(func() {
 			ui.Row(c).Grow(1).Shrink(1).MinWidth(t.Space(60)).AlignItems(ui.Start).Gap(t.Space(2)).Children(func() {
-				ui.Icon(c, iconAlert).FontSize(t.Space(4)).TextColor(p.warning).Shrink(0)
+				ui.Icon(c, iconAlert).Size(iconSizeSM, iconSizeSM).TextColor(p.warning).Shrink(0)
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
 					ui.Textf(c, locales.StageAdvanceTitle(),
 						a.academicYearLabel(stage.AcademicYearStart)).FontSize(bodySize(t)).FontWeight(600)
 					ui.Textf(c, locales.StageAdvanceBody(), a.stageName(stage.GradeLevel),
-						a.stageCounts.Classes, a.stageCounts.TeachingGroups, a.stageCounts.Assignments).
+						formatInt(a.stageCounts.Classes), formatInt(a.stageCounts.TeachingGroups), formatInt(a.stageCounts.Assignments)).
 						FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
 				})
 			})

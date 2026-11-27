@@ -118,84 +118,92 @@ type app struct {
 	analysisMessage                 string
 	analysisError                   string
 
-	now                  func() time.Time
-	page                 pageID
-	systemAcademicYear   int
-	academicYearStart    int
-	cohorts              []store.Cohort
-	cohortStages         []store.CohortStage
-	selectedCohortID     string
-	selectedStageID      int64
-	cohortsCollapsed     bool
-	stageCounts          store.StageCounts
-	stageClasses         []string
-	cohortSidebarWidth   float32
-	prevPhaseClasses     map[int64]string
-	newCohortOpen        bool
-	newCohortYear        float64
-	newCohortError       string
-	settingsError        string
-	dataQuery            string
-	dataClassFilter      int64
-	dataTrackFilter      string
-	dataStatusFilter     string
-	teacherQuery         string
-	groupQuery           string
-	groupSubjectFilter   string
-	baselineQuery        string
-	baselineClassFilter  int64
-	importQuery          string
-	dataBusy             bool
-	dataError            string
-	dataMessage          string
-	classes              []store.SchoolClass
-	students             []store.DataStudent
-	studentsTotal        int
-	studentPage          int
-	studentPageSize      int
-	studentTable         ui.ListState
-	classTable           ui.ListState
-	teacherTable         ui.ListState
-	groupTable           ui.ListState
-	baselineTable        ui.ListState
-	examRosterTable      ui.ListState
-	examScoresTable      ui.ListState
-	examTargetsTable     ui.ListState
-	importsListState     ui.ListState
-	qualityListState     ui.ListState
-	examQualityListState ui.ListState
-	wizardIssuesList     ui.ListState
-	selectedStudentID    int64
-	studentDetail        store.DataStudent
-	studentDetailOpen    bool
-	teachers             []store.DataTeacher
-	teachingGroups       []store.DataTeachingGroup
-	baselines            []store.BaselineRow
-	importRuns           []store.ImportRun
-	subjects             []store.Subject
-	tracks               []store.Track
-	subjectDrafts        []store.Subject
-	trackDrafts          []store.Track
-	facultyTab           int
-	backups              []store.BackupInfo
-	restoreBackupName    string
-	restoreOpen          bool
-	secrets              secretStore
-	syncSettings         store.SyncSettings
-	syncWebDAVPassword   string
-	syncPackagePassword  string
-	syncLoaded           bool
-	syncBusy             bool
-	syncMessage          string
-	syncError            string
-	syncRemoteStatus     *sync.RemoteStatus
-	syncConflictOpen     bool
-	importWizard         *importWizardState
-	importRunID          int64
-	importDetail         *store.ImportRunDetail
-	prepOpen             bool
-	stageReviewOpen      bool
-	stageNoticeDismissed map[int64]bool
+	now                      func() time.Time
+	page                     pageID
+	systemAcademicYear       int
+	academicYearStart        int
+	cohorts                  []store.Cohort
+	cohortStages             []store.CohortStage
+	selectedCohortID         string
+	selectedStageID          int64
+	cohortsCollapsed         bool
+	stageCounts              store.StageCounts
+	stageClasses             []string
+	cohortSidebarWidth       float32
+	prevPhaseClasses         map[int64]string
+	newCohortOpen            bool
+	newCohortYear            float64
+	newCohortError           string
+	settingsError            string
+	dataQuery                string
+	dataClassFilter          int64
+	dataTrackFilter          string
+	dataStatusFilter         string
+	teacherQuery             string
+	groupQuery               string
+	groupSubjectFilter       string
+	baselineQuery            string
+	baselineClassFilter      int64
+	importQuery              string
+	dataBusy                 bool
+	dataError                string
+	dataMessage              string
+	classes                  []store.SchoolClass
+	students                 []store.DataStudent
+	studentsTotal            int
+	studentPage              int
+	studentPageSize          int
+	studentTable             ui.ListState
+	classTable               ui.ListState
+	teacherTable             ui.ListState
+	groupTable               ui.ListState
+	baselineTable            ui.ListState
+	examRosterTable          ui.ListState
+	examScoresTable          ui.ListState
+	examTargetsTable         ui.ListState
+	importsListState         ui.ListState
+	qualityListState         ui.ListState
+	examQualityListState     ui.ListState
+	wizardIssuesList         ui.ListState
+	selectedStudentID        int64
+	studentDetail            store.DataStudent
+	studentDetailOpen        bool
+	teachers                 []store.DataTeacher
+	teachingGroups           []store.DataTeachingGroup
+	baselines                []store.BaselineRow
+	importRuns               []store.ImportRun
+	subjects                 []store.Subject
+	tracks                   []store.Track
+	subjectDrafts            []store.Subject
+	trackDrafts              []store.Track
+	facultyTab               int
+	backups                  []store.BackupInfo
+	restoreBackupName        string
+	restoreOpen              bool
+	secrets                  secretStore
+	syncSettings             store.SyncSettings
+	syncBaseline             store.SyncSettings
+	syncBaselineSet          bool
+	syncWebDAVPassword       string
+	syncWebDAVPassBase       string
+	syncPackagePassword      string
+	syncPkgPassBase          string
+	syncLoaded               bool
+	syncBusy                 bool
+	syncMessage              string
+	syncError                string
+	syncRemoteStatus         *sync.RemoteStatus
+	syncConflictOpen         bool
+	syncUploadConflictOpen   bool
+	syncUploadConflictDevice string
+	syncUploadConflictTime   string
+	syncUploadForceOverwrite bool
+	importWizard             *importWizardState
+	importRunID              int64
+	importDetail             *store.ImportRunDetail
+	prepOpen                 bool
+	stageReviewOpen          bool
+	stageNoticeDismissed     map[int64]bool
 
 	exams                []store.Exam
 	selectedExamID       int64
@@ -274,6 +282,11 @@ type app struct {
 	settingsOpen           bool
 	appearance             string
 	settingsPageID         string
+	settingsGuardOpen      bool
+	settingsPendingTab     string
+	settingsPendingClose   bool
+	sidebarManualCompact   *bool
+	sidebarAutoCompact     bool
 	mainToast              string
 	settingsToast          string
 	workspaceSummary       store.WorkspaceSummary
@@ -602,6 +615,24 @@ func formatTime(value time.Time) string {
 	return value.Local().Format("2006-01-02 15:04")
 }
 
+// clampWindowSize 将默认窗口尺寸钳制到可用屏幕工作区内。
+func clampWindowSize(defW, defH, minW, minH int, workArea mygo.Rectangle) (int, int) {
+	w, h := defW, defH
+	if workArea.Width > 0 && workArea.Width < w {
+		w = max(minW, workArea.Width)
+		if workArea.Width < minW {
+			w = workArea.Width
+		}
+	}
+	if workArea.Height > 0 && workArea.Height < h {
+		h = max(minH, workArea.Height)
+		if workArea.Height < minH {
+			h = workArea.Height
+		}
+	}
+	return w, h
+}
+
 func main() {
 	a := &app{
 		studentSelectedExamIdx: -1,
@@ -621,12 +652,13 @@ func main() {
 		case store.AppearanceDark:
 			mygo.Theme.SetSource(mygo.ThemeDark)
 		}
+		winW, winH := clampWindowSize(1280, 800, 880, 540, mygo.Screen.PrimaryDisplay().WorkArea)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:                locales.AppTitle(),
-			Width:                1280,
-			Height:               800,
-			MinWidth:             1024,
-			MinHeight:            640,
+			Width:                winW,
+			Height:               winH,
+			MinWidth:             880,
+			MinHeight:            540,
 			StateKey:             "tally",
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TitleBarHeight:       int(topStripHeight),

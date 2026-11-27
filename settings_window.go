@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo"
@@ -14,7 +15,7 @@ import (
 )
 
 // settingsSidebarWidth 是设置窗口左侧分类的宽度。
-const settingsSidebarWidth = 200
+const settingsSidebarWidth = 236
 
 // openSettings 打开设置窗口；已打开时把它带到前台。
 func (a *app) openSettings() {
@@ -38,9 +39,13 @@ func (a *app) openSettings() {
 		a.loadSyncSecrets()
 		a.syncLoaded = true
 	}
+	a.syncBaseline = a.syncSettings
+	a.syncBaselineSet = true
+	a.syncWebDAVPassBase = a.syncWebDAVPassword
+	a.syncPkgPassBase = a.syncPackagePassword
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:                locales.NavSettings(),
-		Width:                760,
+		Width:                800,
 		Height:               620,
 		MinWidth:             640,
 		MinHeight:            440,
@@ -49,10 +54,18 @@ func (a *app) openSettings() {
 		TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
 		StateKey:             "tally-settings",
 		BackgroundColor:      "light-dark(#faf8f5, #090706)",
-		DisableMaximize:      true,
 		DisableMinimize:      true,
 		AutoHideMenuBar:      true,
 		Content:              ui.View(a.settingsView),
+	})
+	a.settingsWin.OnClose(func(e *mygo.CloseEvent) {
+		if a.settingsDirty() {
+			e.PreventDefault()
+			a.settingsPendingClose = true
+			a.settingsPendingTab = ""
+			a.settingsGuardOpen = true
+			a.invalidateSettings()
+		}
 	})
 	a.settingsWin.OnClosed(func() {
 		a.settingsWin = nil
@@ -63,48 +76,236 @@ func (a *app) settingsWindow() *mygo.Window {
 	return a.settingsWin
 }
 
+func (a *app) settingsDirty() bool {
+	if len(a.subjectDrafts) == len(a.subjects) {
+		for i := range a.subjectDrafts {
+			if a.subjectDrafts[i] != a.subjects[i] {
+				return true
+			}
+		}
+	}
+	if len(a.trackDrafts) == len(a.tracks) {
+		for i := range a.trackDrafts {
+			if a.trackDrafts[i] != a.tracks[i] {
+				return true
+			}
+		}
+	}
+	if strings.TrimSpace(a.sofficeDraft) != strings.TrimSpace(a.sofficePath) {
+		return true
+	}
+	if a.syncLoaded && !a.syncBaselineSet {
+		a.syncBaseline = a.syncSettings
+		a.syncWebDAVPassBase = a.syncWebDAVPassword
+		a.syncPkgPassBase = a.syncPackagePassword
+		a.syncBaselineSet = true
+	}
+	if a.syncLoaded && a.syncBaselineSet {
+		if a.syncSettings.WebDAVURL != a.syncBaseline.WebDAVURL ||
+			a.syncSettings.Username != a.syncBaseline.Username ||
+			a.syncSettings.RemoteDir != a.syncBaseline.RemoteDir ||
+			a.syncSettings.DeviceName != a.syncBaseline.DeviceName ||
+			a.syncSettings.EncryptEnabled != a.syncBaseline.EncryptEnabled ||
+			a.syncWebDAVPassword != a.syncWebDAVPassBase ||
+			a.syncPackagePassword != a.syncPkgPassBase {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) switchSettingsTab(nextID string) {
+	if nextID == "" || nextID == a.settingsPageID {
+		return
+	}
+	if a.settingsDirty() {
+		a.settingsPendingTab = nextID
+		a.settingsPendingClose = false
+		a.settingsGuardOpen = true
+		return
+	}
+	a.settingsPageID = nextID
+}
+
+func (a *app) discardSettingsChanges() {
+	if len(a.subjects) > 0 {
+		a.subjectDrafts = append([]store.Subject(nil), a.subjects...)
+	}
+	if len(a.tracks) > 0 {
+		a.trackDrafts = append([]store.Track(nil), a.tracks...)
+	}
+	a.sofficeDraft = a.sofficePath
+	a.refreshSofficeStatus()
+	if a.syncLoaded && !a.syncBaselineSet {
+		a.syncBaseline = a.syncSettings
+		a.syncWebDAVPassBase = a.syncWebDAVPassword
+		a.syncPkgPassBase = a.syncPackagePassword
+		a.syncBaselineSet = true
+	}
+	if a.syncLoaded && a.syncBaselineSet {
+		a.syncSettings = a.syncBaseline
+		a.syncWebDAVPassword = a.syncWebDAVPassBase
+		a.syncPackagePassword = a.syncPkgPassBase
+	}
+	a.settingsError = ""
+	a.syncError = ""
+}
+
+func (a *app) saveCurrentSettingsTab() bool {
+	switch a.settingsPageID {
+	case "subjects":
+		a.saveSchoolSettings()
+		return a.settingsError == ""
+	case "data":
+		a.saveSofficePath()
+		return a.settingsError == ""
+	case "sync":
+		a.saveSyncSettings()
+		return a.syncError == ""
+	default:
+		a.saveSchoolSettings()
+		if a.settingsError != "" {
+			return false
+		}
+		if strings.TrimSpace(a.sofficeDraft) != strings.TrimSpace(a.sofficePath) {
+			a.saveSofficePath()
+			if a.settingsError != "" {
+				return false
+			}
+		}
+		if a.syncLoaded && (a.syncSettings != a.syncBaseline || a.syncWebDAVPassword != a.syncWebDAVPassBase || a.syncPackagePassword != a.syncPkgPassBase) {
+			a.saveSyncSettings()
+			if a.syncError != "" {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+func (a *app) settingsUnsavedGuard(c *ui.Context, p uiPalette) {
+	if !a.settingsGuardOpen {
+		return
+	}
+	act := unsavedGuardModal(c, p, "settings-unsaved", &a.settingsGuardOpen,
+		locales.SettingsUnsavedTitle(), locales.SettingsUnsavedBody())
+	switch act {
+	case unsavedGuardStay:
+		a.settingsPendingTab = ""
+		a.settingsPendingClose = false
+	case unsavedGuardDiscard:
+		a.discardSettingsChanges()
+		a.applyPendingSettingsAction()
+	case unsavedGuardSave:
+		if a.saveCurrentSettingsTab() {
+			a.applyPendingSettingsAction()
+		} else {
+			a.settingsPendingTab = ""
+			a.settingsPendingClose = false
+		}
+	default:
+		if !a.settingsGuardOpen {
+			a.settingsPendingTab = ""
+			a.settingsPendingClose = false
+		}
+	}
+}
+
+func (a *app) applyPendingSettingsAction() {
+	tab := a.settingsPendingTab
+	closeWin := a.settingsPendingClose
+	a.settingsPendingTab = ""
+	a.settingsPendingClose = false
+	if closeWin && a.settingsWin != nil {
+		a.settingsWin.Close()
+		return
+	}
+	if tab != "" {
+		a.settingsPageID = tab
+	}
+}
+
 func (a *app) settingsView(c *ui.Context) {
+	if a.syncLoaded && !a.syncBaselineSet {
+		a.syncBaseline = a.syncSettings
+		a.syncWebDAVPassBase = a.syncWebDAVPassword
+		a.syncPkgPassBase = a.syncPackagePassword
+		a.syncBaselineSet = true
+	}
 	p := uiPaletteFor(c)
 	t := p.theme
 	pages := a.settingsPages()
 	current := pages[0]
-	for _, item := range pages {
+	currentIdx := 0
+	for idx, item := range pages {
 		if item.id == a.settingsPageID {
 			current = item
+			currentIdx = idx
 		}
 	}
+	winW, _ := c.Size()
+	narrow := winW > 0 && winW < 700
 	top := t.Space(4)
 	if c.TitleBar().Left > 0 {
 		top = topStrip(c) + 4
 	}
-	root := ui.Row(c).Fill().AlignItems(ui.Stretch).Background(p.canvas)
-	root.Children(func() {
-		side := ui.Column(c).Width(settingsSidebarWidth).Shrink(0).FillHeight().
-			Background(p.panelMuted).
-			Padding(top, t.Space(3), t.Space(4), t.Space(3)).Gap(2).DragWindow()
-		side.Children(func() {
-			for _, item := range pages {
-				item := item
-				a.settingsNavItem(c, p, item, item.id == current.id)
-			}
-		})
-		ui.Box(c).Width(1).FillHeight().Background(p.border).Shrink(0)
-		ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(p.canvas).Children(func() {
+	if narrow {
+		ui.Column(c).Fill().Background(p.canvas).Children(func() {
 			ui.Row(c).FillWidth().Height(topStrip(c)).Shrink(0).Background(p.canvas).
-				Padding(0, t.Space(7)).AlignItems(ui.Center).DragWindow().Children(func() {
+				Padding(0, t.Space(5)).AlignItems(ui.Center).DragWindow().Children(func() {
 				ui.Text(c, current.title).FontSize(bodySize(t)).FontWeight(600).
 					SingleLine().MinWidth(0).Shrink(1).Tooltip(current.title)
 			})
+			labels := make([]string, len(pages))
+			for i, item := range pages {
+				labels[i] = item.navTitle
+			}
+			nextIdx := currentIdx
+			ui.Row(c).FillWidth().Padding(t.Space(1), t.Space(5), t.Space(2), t.Space(5)).Children(func() {
+				segmentedField(c, &nextIdx, labels, locales.NavSettings())
+			})
+			if nextIdx != currentIdx && nextIdx >= 0 && nextIdx < len(pages) {
+				a.switchSettingsTab(pages[nextIdx].id)
+			}
 			rule(c)
 			ui.Scroll(c).Clip().Grow(1).Shrink(1).MinHeight(0).FillWidth().
-				Padding(t.Space(5), t.Space(7), t.Space(8), t.Space(7)).
+				Padding(t.Space(4), t.Space(5), t.Space(6), t.Space(5)).
 				Children(func() {
 					current.build(c, p)
 				})
 		})
-	})
+	} else {
+		root := ui.Row(c).Fill().AlignItems(ui.Stretch).Background(p.canvas)
+		root.Children(func() {
+			side := ui.Column(c).Width(settingsSidebarWidth).Shrink(0).FillHeight().
+				Background(p.panelMuted).
+				Padding(top, t.Space(3), t.Space(4), t.Space(3)).Gap(2).DragWindow()
+			side.Children(func() {
+				for _, item := range pages {
+					item := item
+					a.settingsNavItem(c, p, item, item.id == current.id)
+				}
+			})
+			ui.Box(c).Width(1).FillHeight().Background(p.border).Shrink(0)
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Background(p.canvas).Children(func() {
+				ui.Row(c).FillWidth().Height(topStrip(c)).Shrink(0).Background(p.canvas).
+					Padding(0, t.Space(7)).AlignItems(ui.Center).DragWindow().Children(func() {
+					ui.Text(c, current.title).FontSize(bodySize(t)).FontWeight(600).
+						SingleLine().MinWidth(0).Shrink(1).Tooltip(current.title)
+				})
+				rule(c)
+				ui.Scroll(c).Clip().Grow(1).Shrink(1).MinHeight(0).FillWidth().
+					Padding(t.Space(5), t.Space(7), t.Space(8), t.Space(7)).
+					Children(func() {
+						current.build(c, p)
+					})
+			})
+		})
+	}
 	a.restoreDialog(c, p)
 	a.syncConflictDialog(c, p)
+	a.syncUploadConflictDialog(c, p)
+	a.settingsUnsavedGuard(c, p)
 	if a.settingsToast != "" {
 		c.Toast(a.settingsToast)
 		a.settingsToast = ""
@@ -113,25 +314,26 @@ func (a *app) settingsView(c *ui.Context) {
 }
 
 type settingsPage struct {
-	id    string
-	title string
-	icon  *ui.SVG
-	build func(c *ui.Context, p uiPalette)
+	id       string
+	navTitle string
+	title    string
+	icon     *ui.SVG
+	build    func(c *ui.Context, p uiPalette)
 }
 
 func (a *app) settingsPages() []settingsPage {
 	return []settingsPage{
-		{"school", locales.SettingsSchool(), iconSchool, a.settingsSchoolSection},
-		{"subjects", locales.SettingsSubjects(), iconSubjects, a.settingsSubjectsSection},
-		{"data", locales.SettingsData(), iconDatabase, a.settingsDataSection},
-		{"sync", locales.SettingsSync(), iconSync, a.settingsSyncSection},
-		{"appearance", locales.SettingsAppearance(), iconAppearance, a.settingsAppearanceSection},
+		{"school", locales.SettingsNavSchoolShort(), locales.SettingsSchool(), iconSchool, a.settingsSchoolSection},
+		{"subjects", locales.SettingsSubjects(), locales.SettingsSubjects(), iconSubjects, a.settingsSubjectsSection},
+		{"data", locales.SettingsData(), locales.SettingsData(), iconDatabase, a.settingsDataSection},
+		{"sync", locales.SettingsSync(), locales.SettingsSync(), iconSync, a.settingsSyncSection},
+		{"appearance", locales.SettingsNavAppearanceShort(), locales.SettingsAppearance(), iconAppearance, a.settingsAppearanceSection},
 	}
 }
 
 func (a *app) settingsNavItem(c *ui.Context, p uiPalette, item settingsPage, selected bool) {
 	t := p.theme
-	button := ui.ButtonBase(c.Key(item.id)).Label(item.title).Height(36).
+	button := ui.ButtonBase(c.Key(item.id)).Label(item.navTitle).Tooltip(item.navTitle).Height(36).
 		Padding(0, 10).Gap(10).Radius(sunbeam.RadiusLG).
 		AlignItems(ui.Center).Justify(ui.Start).
 		Cursor(ui.CursorPointer).FocusRing(false)
@@ -152,12 +354,12 @@ func (a *app) settingsNavItem(c *ui.Context, p uiPalette, item settingsPage, sel
 		weight = 500
 	}
 	button.Children(func() {
-		ui.Icon(c, item.icon).Size(16, 16).TextColor(iconColor)
-		ui.Text(c, item.title).FontSize(bodySize(t)).FontWeight(weight).
-			TextColor(textColor).SingleLine()
+		ui.Icon(c, item.icon).Size(16, 16).TextColor(iconColor).Shrink(0)
+		ui.Text(c, item.navTitle).FontSize(bodySize(t)).FontWeight(weight).
+			TextColor(textColor).SingleLine().MinWidth(0).Shrink(1).Tooltip(item.navTitle)
 	})
 	if button.Clicked() {
-		a.settingsPageID = item.id
+		a.switchSettingsTab(item.id)
 	}
 }
 
@@ -166,7 +368,11 @@ func (a *app) settingsSchoolSection(c *ui.Context, p uiPalette) {
 	ui.Column(c).FillWidth().MaxWidth(t.Space(170)).Gap(t.Space(5)).Children(func() {
 		formGroup(c, p, "", "", nil, func() {
 			formFieldItem(c, p, locales.SettingsAcademicYear(), locales.SettingsAcademicYearHint(), false, func() {
-				a.academicYearSelect(c, p)
+				ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
+					a.academicYearSelect(c, p)
+					ui.Text(c, locales.SettingsAcademicYearScopeHint()).FontSize(captionSize(t)).
+						TextColor(p.muted).Pretty()
+				})
 			})
 		})
 		if a.settingsError != "" {
@@ -187,7 +393,7 @@ func (a *app) settingsSubjectsSection(c *ui.Context, p uiPalette) {
 						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
 							textField(c, &subject.Name, locales.SubjectName(), "")
 						})
-						numberField(c, &subject.FullMark, 0, 300, 1, locales.SubjectFullMark()).
+						numberField(c, &subject.FullMark, 1, 300, 1, locales.SubjectFullMark()).
 							Width(t.Space(28)).Shrink(0)
 						switchField(c, &subject.Enabled, locales.SubjectEnabled()).Shrink(0)
 					})
@@ -213,15 +419,29 @@ func (a *app) settingsSubjectsSection(c *ui.Context, p uiPalette) {
 				a.saveSchoolSettings()
 			}
 		})
+		if a.settingsError != "" {
+			notice(c, p, noticeDanger, a.settingsError)
+		}
 	})
 }
 
 func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 	t := p.theme
-	ui.Column(c).FillWidth().MaxWidth(t.Space(170)).Gap(t.Space(5)).Children(func() {
+	ui.Column(c).FillWidth().MaxWidth(t.Space(170)).Gap(t.Space(4)).Children(func() {
 		formGroup(c, p, "", "", nil, func() {
 			formFieldItem(c, p, locales.SettingsDataDir(), "", false, func() {
-				a.settingsDataDirText(c, p)
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+					ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+						a.settingsDataDirText(c, p)
+					})
+					if a.dataDir != "" {
+						if textButton(c, locales.SettingsOpenFolderBtn()).Clicked() {
+							if err := mygo.Shell.OpenPath(a.dataDir); err != nil {
+								a.settingsError = err.Error()
+							}
+						}
+					}
+				})
 			})
 		})
 		items := make([]actionListItem, 0, len(a.backups))
@@ -230,7 +450,7 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 			items = append(items, actionListItem{
 				Key:         backup.Name,
 				Label:       formatTime(backup.CreatedAt),
-				Description: fmt.Sprintf(locales.SettingsBackupSize(), float64(backup.Size)/(1024*1024)),
+				Description: formatBytes(backup.Size),
 				Actions: func() {
 					if plainButton(c, locales.SettingsRestore()).Clicked() {
 						a.restoreBackupName = backup.Name
@@ -258,7 +478,7 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 		formGroup(c, p, locales.SettingsSofficeTitle(), locales.SettingsSofficeDesc(), nil, func() {
 			status := a.sofficeStatus
 			statusTone := toneWarning
-			badgeLabel := locales.ImportCenterChecklistMissing()
+			badgeLabel := locales.SettingsSofficeNotFound()
 			if status.Found {
 				statusTone = toneSuccess
 				badgeLabel = locales.ImportCenterChecklistReady()
@@ -271,7 +491,7 @@ func (a *app) settingsDataSection(c *ui.Context, p uiPalette) {
 			})
 			formFieldItem(c, p, locales.SettingsSofficePathLabel(), "", false, func() {
 				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(40)).AlignItems(ui.Stretch).Children(func() {
+					ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(32)).AlignItems(ui.Stretch).Children(func() {
 						textField(c, &a.sofficeDraft, locales.SettingsSofficePathLabel(), locales.SettingsSofficePathPlaceholder())
 					})
 					ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
@@ -377,8 +597,15 @@ func (a *app) invalidateSettings() {
 }
 
 func (a *app) restoreDialog(c *ui.Context, p uiPalette) {
+	label := a.restoreBackupName
+	for _, b := range a.backups {
+		if b.Name == a.restoreBackupName {
+			label = fmt.Sprintf("%s (%s)", formatTime(b.CreatedAt), formatBytes(b.Size))
+			break
+		}
+	}
 	if confirmDangerModal(c, p, "settings-restore", &a.restoreOpen, locales.SettingsRestoreTitle(),
-		fmt.Sprintf(locales.SettingsRestoreConfirm(), a.restoreBackupName),
+		fmt.Sprintf(locales.BackupRestoreReadableBody(), label),
 		locales.PlanCancel(), locales.SettingsRestore()) {
 		name := a.restoreBackupName
 		a.restoreBackup(name)

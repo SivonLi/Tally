@@ -25,7 +25,7 @@ func TestSettingsSofficePathSaveAndDetect(t *testing.T) {
 	}
 	missingSoffice := filepath.Join(fakeDir, "missing-soffice")
 
-	tt := ui.NewTester(a.settingsView, 760, 620)
+	tt := ui.NewTester(a.settingsView, 800, 620)
 	tt.SetLocale("en")
 	settleTester(tt)
 

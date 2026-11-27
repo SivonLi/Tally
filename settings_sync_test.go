@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,9 +11,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"tally/internal/store"
 	syncpkg "tally/internal/sync"
+	"tally/locales"
 )
 
 func TestSettingsSyncPageUI(t *testing.T) {
@@ -21,9 +24,9 @@ func TestSettingsSyncPageUI(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 
-	// 切换到 Cloud Sync 页面
-	if err := tt.Click("Cloud Sync"); err != nil {
-		t.Fatalf("clicking Cloud Sync failed: %v", err)
+	// 切换到 Cloud sync 页面
+	if err := tt.Click(locales.SettingsSync()); err != nil {
+		t.Fatalf("clicking %q failed: %v", locales.SettingsSync(), err)
 	}
 	tt.Frame()
 
@@ -32,17 +35,17 @@ func TestSettingsSyncPageUI(t *testing.T) {
 	}
 
 	for _, text := range []string{
-		"WebDAV Server URL",
-		"Username",
-		"Password",
-		"Remote Directory",
-		"Device Name",
-		"Package Encryption",
-		"Sync Password",
-		"Test Connection",
-		"Sync Status",
-		"Upload to Cloud",
-		"Pull from Cloud",
+		locales.SettingsWebDAVURL(),
+		locales.SettingsWebDAVUsername(),
+		locales.SettingsWebDAVPassword(),
+		locales.SettingsRemoteDir(),
+		locales.SettingsDeviceName(),
+		locales.SettingsEncryptSync(),
+		locales.SettingsSyncPassword(),
+		locales.SettingsTestConnection(),
+		locales.SettingsSyncStatusTitle(),
+		locales.SettingsSyncNow(),
+		locales.SettingsPullNow(),
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("expected text %q on sync settings page", text)
@@ -128,7 +131,7 @@ func TestAppSyncOperationsWithMockWebDAV(t *testing.T) {
 	}
 
 	// 3. 测试上传
-	a.startSyncUpload()
+	a.startSyncUpload(false)
 	if a.syncError != "" {
 		t.Fatalf("startSyncUpload failed: %v", a.syncError)
 	}
@@ -173,7 +176,7 @@ func TestAppSyncOperationsWithMockWebDAV(t *testing.T) {
 		t.Fatal(err)
 	}
 	// a 上传新版本
-	a.startSyncUpload()
+	a.startSyncUpload(false)
 	if a.syncError != "" {
 		t.Fatalf("a second upload failed: %v", a.syncError)
 	}
@@ -193,7 +196,16 @@ func TestAppSyncOperationsWithMockWebDAV(t *testing.T) {
 		t.Error("expected syncConflictOpen to be true on conflict")
 	}
 
-	// 验证覆盖覆盖拉取 (force pull with auto backup)
+	// a2 尝试上传时应弹出上传冲突确认框而不是直接关闭数据库覆盖远端
+	a2.startSyncUpload(false)
+	if !a2.syncUploadConflictOpen {
+		t.Fatal("expected syncUploadConflictOpen when remote has conflict")
+	}
+	if a2.store == nil {
+		t.Fatal("store should remain open when upload pauses for conflict confirmation")
+	}
+
+	// 验证覆盖拉取 (force pull with auto backup)
 	a2.startSyncPull(true)
 	if a2.syncError != "" {
 		t.Fatalf("a2 force pull failed: %v", a2.syncError)
@@ -202,5 +214,44 @@ func TestAppSyncOperationsWithMockWebDAV(t *testing.T) {
 	backups, err := store.ListBackups(filepath.Dir(filepath.Join(a2.dataDir, "tally.db")))
 	if err != nil || len(backups) == 0 {
 		t.Errorf("expected auto backup before overwrite, got %v", backups)
+	}
+}
+
+func TestSyncPrecheckAndSecretDeletion(t *testing.T) {
+	a := newTestApp(t)
+	a.syncSettings.WebDAVURL = "https://dav.example.com/dav/"
+	a.syncSettings.RemoteDir = "../bad"
+	a.syncWebDAVPassword = "secret"
+	a.syncPackagePassword = "pkg"
+
+	a.saveSyncSettings()
+	if a.syncError == "" {
+		t.Fatal("expected error for invalid RemoteDir")
+	}
+
+	a.syncSettings.RemoteDir = "Tally"
+	a.saveSyncSettings()
+	if a.syncError != "" {
+		t.Fatalf("saveSyncSettings failed: %v", a.syncError)
+	}
+	if got, err := a.secretsStore().Get("sync-password"); err != nil || string(got) != "pkg" {
+		t.Fatalf("sync-password = %q, err = %v", got, err)
+	}
+
+	// 清空密码并保存应从钥匙串删除旧密码
+	a.syncWebDAVPassword = ""
+	a.syncPackagePassword = ""
+	a.saveSyncSettings()
+	if a.syncError != "" {
+		t.Fatalf("saveSyncSettings with empty password failed: %v", a.syncError)
+	}
+	if _, err := a.secretsStore().Get("sync-password"); !errors.Is(err, mygo.ErrSecretNotFound) {
+		t.Fatalf("expected ErrSecretNotFound after clearing password, got %v", err)
+	}
+
+	// 加密开启但未填写密码时上传应前置拦截且保持数据库连接打开
+	a.startSyncUpload(false)
+	if a.syncError == "" || a.store == nil {
+		t.Fatalf("expected precheck error with store open, err=%q store=%v", a.syncError, a.store)
 	}
 }
