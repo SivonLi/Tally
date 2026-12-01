@@ -197,7 +197,7 @@ func TestImportCenterAutoSelectsCohortAndExamCohortSelector(t *testing.T) {
 	}
 
 	// 切换到考试范围并选择目标年级，验证向导接收对应 ExamCohortID。
-	a.importCenterScope = 1
+	a.importCenterScope = importScopeExam
 	a.importCenterExamID = exam.ID
 	settleTester(tt)
 	if !tt.HasText(locales.ImportTargetExamCohortLabel()) {

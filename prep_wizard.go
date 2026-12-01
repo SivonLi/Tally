@@ -93,7 +93,7 @@ func (a *app) prepRow(c *ui.Context, p uiPalette, step prepStep, index, next int
 			view.Label(locales.PrepView() + " " + step.Title)
 			if view.Clicked() {
 				a.prepOpen = false
-				a.openBaseDataTabForPage(step.Page)
+				a.openBaseDataTabForKind(step.Kind)
 			}
 		case !editable:
 			ui.Text(c, locales.ReadinessMissing()).FontSize(captionSize(t)).TextColor(p.muted)

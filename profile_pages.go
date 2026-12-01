@@ -1145,6 +1145,14 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 					}
 					ui.Text(c, strings.Join(metaParts, locales.ListSeparator())).
 						FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+					if len(prof.Aliases) > 0 {
+						ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
+							ui.Text(c, locales.TeacherProfileAliasesLabel()).FontSize(captionSize(t)).TextColor(p.muted)
+							for _, alias := range prof.Aliases {
+								badge(c, p, alias, toneNeutral)
+							}
+						})
+					}
 				})
 
 				isActiveTeacher := prof.Teacher.Status != store.TeacherStatusInactive && len(prof.Occupancy.ActiveAssignments) > 0

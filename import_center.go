@@ -13,6 +13,12 @@ import (
 	"tally/locales"
 )
 
+const (
+	importScopeSchool = 0
+	importScopeStage  = 1
+	importScopeExam   = 2
+)
+
 // importsPage 是独立的「数据导入」中心页，统一承载：
 // 1. 新建导入（文件拖拽/选择 + 多 Sheet 自动分类 + 快捷数据类型入口）
 // 2. 准备清单（从总览迁移出的基础数据就绪清单）
@@ -29,21 +35,15 @@ func (a *app) importsPage(c *ui.Context, p uiPalette) {
 			}
 		}
 		pageHeading(c, p, locales.ImportCenterTitle(), "", nil)
-		if !a.dataStageReady() {
-			if len(a.cohorts) > 0 {
-				target := a.cohorts[0]
-				for _, cohort := range a.cohorts {
-					if cohort.CurrentPhase != store.PhaseGraduated {
-						target = cohort
-						break
-					}
+		if !a.dataStageReady() && len(a.cohorts) > 0 {
+			target := a.cohorts[0]
+			for _, cohort := range a.cohorts {
+				if cohort.CurrentPhase != store.PhaseGraduated {
+					target = cohort
+					break
 				}
-				a.switchWorkspaceCohort(target.ID)
 			}
-			if !a.dataStageReady() {
-				a.noStageState(c, p, iconImports)
-				return
-			}
+			a.switchWorkspaceCohort(target.ID)
 		}
 		if a.dataError != "" {
 			notice(c, p, noticeDanger, a.dataError)
@@ -59,10 +59,14 @@ func (a *app) importsPage(c *ui.Context, p uiPalette) {
 		if a.importCenterTab < 0 || a.importCenterTab >= len(tabs) {
 			a.importCenterTab = 0
 		}
+		showCohortPicker := len(a.cohorts) > 0 &&
+			((a.importCenterTab == 0 && a.importCenterScope == importScopeStage) ||
+				a.importCenterTab == 1 ||
+				a.importCenterTab == 2)
 		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 			segmentedField(c, &a.importCenterTab, tabs, locales.ImportCenterTitle())
 			ui.Spacer(c)
-			if len(a.cohorts) > 0 {
+			if showCohortPicker {
 				cohortLabels := make([]string, 0, len(a.cohorts))
 				chosenCohort := ""
 				curCohort := a.selectedCohort()
@@ -118,11 +122,14 @@ func (a *app) importsPage(c *ui.Context, p uiPalette) {
 
 func (a *app) importCenterNewTab(c *ui.Context, p uiPalette) {
 	t := p.theme
-	if a.importCenterScope < 0 || a.importCenterScope > 1 {
-		a.importCenterScope = 0
+	if a.importCenterScope < importScopeSchool || a.importCenterScope > importScopeExam {
+		a.importCenterScope = importScopeSchool
 	}
-	scope := "stage"
-	if a.importCenterScope == 1 {
+	scope := "school"
+	switch a.importCenterScope {
+	case importScopeStage:
+		scope = "stage"
+	case importScopeExam:
 		scope = "exam"
 	}
 	targetExamCohortID := int64(0)
@@ -137,13 +144,14 @@ func (a *app) importCenterNewTab(c *ui.Context, p uiPalette) {
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 				prevScope := a.importCenterScope
 				segmentedField(c, &a.importCenterScope, []string{
+					locales.ImportCenterScopeSchool(),
 					locales.ImportCenterScopeStage(),
 					locales.ImportCenterScopeExam(),
 				}, locales.ImportCenterTitle())
 				if a.importCenterScope != prevScope && a.importCenterWorkbook != nil {
 					a.reclassifyCenterWorkbook()
 				}
-				if a.importCenterScope == 1 {
+				if a.importCenterScope == importScopeExam {
 					if len(a.exams) == 0 {
 						if labelledButton(c, locales.OverviewQuickNewExam(), iconPlus, false).Clicked() {
 							a.navigateTo(pageExams)
@@ -227,8 +235,12 @@ func (a *app) importCenterNewTab(c *ui.Context, p uiPalette) {
 				}
 			})
 
-			if a.importCenterScope == 0 && !a.stageEditable() {
-				notice(c, p, noticeInfo, locales.StageReadOnly())
+			if a.importCenterScope == importScopeStage {
+				if !a.dataStageReady() {
+					notice(c, p, noticeInfo, locales.ImportCenterNoCohortStageHint())
+				} else if !a.stageEditable() {
+					notice(c, p, noticeInfo, locales.StageReadOnly())
+				}
 			}
 			if a.importCenterError != "" {
 				notice(c, p, noticeDanger, a.importCenterError)
@@ -240,8 +252,9 @@ func (a *app) importCenterNewTab(c *ui.Context, p uiPalette) {
 				})
 			}
 
-			canDrop := (a.importCenterScope == 0 && a.stageEditable()) ||
-				(a.importCenterScope == 1 && a.importCenterExamID != 0 && targetExamCohortID != 0)
+			canDrop := a.importCenterScope == importScopeSchool ||
+				(a.importCenterScope == importScopeStage && (a.stageEditable() || !a.dataStageReady())) ||
+				(a.importCenterScope == importScopeExam && a.importCenterExamID != 0 && targetExamCohortID != 0)
 			if canDrop {
 				clicked, dropped := fileDropZone(c, p, fileDropZoneProps{
 					Key:         "import-center-drop",
@@ -355,7 +368,7 @@ func (a *app) reclassifyCenterWorkbook() {
 	}
 	scope := "stage"
 	tiers := importer.DefaultTiers()
-	if a.importCenterScope == 1 {
+	if a.importCenterScope == importScopeExam {
 		scope = "exam"
 		if len(a.examTierKeys) > 0 {
 			tiers = a.examTierKeys
@@ -443,7 +456,20 @@ func (a *app) startWizardFromDetectedSheet(sheet importer.SheetClassification, t
 		return
 	}
 	var wizard *importWizardState
-	if a.importCenterScope == 1 {
+	switch {
+	case sheet.Kind == importer.KindSchoolRoster:
+		wizard = &importWizardState{
+			Kind:                 importer.KindSchoolRoster,
+			Step:                 wizardStepMapping,
+			Workbook:             a.importCenterWorkbook,
+			FilePath:             a.importCenterFilePath,
+			FileName:             a.importCenterFileName,
+			Sheet:                sheet.Sheet,
+			Mapping:              cloneStringMap(sheet.Mapping),
+			CreateMissingCohorts: true,
+			TypoMergeDecisions:   map[string]string{},
+		}
+	case a.importCenterScope == importScopeExam:
 		if targetExamCohortID == 0 || a.importCenterExamID == 0 {
 			return
 		}
@@ -458,7 +484,11 @@ func (a *app) startWizardFromDetectedSheet(sheet importer.SheetClassification, t
 			Sheet:        sheet.Sheet,
 			Mapping:      cloneStringMap(sheet.Mapping),
 		}
-	} else {
+	default:
+		if !a.dataStageReady() {
+			a.dataError = locales.ImportNoStage()
+			return
+		}
 		if !a.stageEditable() {
 			a.dataError = locales.StageReadOnly()
 			return
@@ -486,14 +516,15 @@ func cloneStringMap(src map[string]string) map[string]string {
 
 func (a *app) importCenterKindGrid(c *ui.Context, p uiPalette, scope string, targetExamCohortID int64) {
 	t := p.theme
-	kinds := []string{
-		importer.KindClasses,
-		importer.KindStudents,
-		importer.KindTeachers,
-		importer.KindAssignments,
-		importer.KindBaselines,
-	}
-	if scope == "exam" {
+	var kinds []string
+	var editable bool
+	switch scope {
+	case "school":
+		kinds = []string{
+			importer.KindSchoolRoster,
+		}
+		editable = true
+	case "exam":
 		kinds = []string{
 			importer.KindRoster,
 			importer.KindScores,
@@ -501,9 +532,17 @@ func (a *app) importCenterKindGrid(c *ui.Context, p uiPalette, scope string, tar
 			importer.KindTargets,
 			importer.KindArchivedResults,
 		}
+		editable = a.importCenterExamID != 0 && targetExamCohortID != 0
+	default:
+		kinds = []string{
+			importer.KindClasses,
+			importer.KindStudents,
+			importer.KindTeachers,
+			importer.KindAssignments,
+			importer.KindBaselines,
+		}
+		editable = a.dataStageReady() && a.stageEditable()
 	}
-	editable := (scope == "stage" && a.stageEditable()) ||
-		(scope == "exam" && a.importCenterExamID != 0 && targetExamCohortID != 0)
 
 	panel(c, p).FillWidth().Padding(t.Space(4)).Gap(t.Space(2)).Children(func() {
 		sectionHeading(c, p, locales.ImportStepItem(), len(kinds))
@@ -542,6 +581,23 @@ func (a *app) importCenterKindGrid(c *ui.Context, p uiPalette, scope string, tar
 
 func (a *app) importCenterGuideTab(c *ui.Context, p uiPalette) {
 	t := p.theme
+	if !a.dataStageReady() {
+		panel(c, p).FillWidth().Padding(t.Space(5)).Children(func() {
+			emptyState(c, p, iconImports, locales.ImportCenterGuideEmptyTitle(), locales.ImportCenterGuideEmptyHint(), func() {
+				ui.Row(c).Wrap().AlignItems(ui.Center).Justify(ui.Center).Gap(t.Space(2)).Children(func() {
+					if labelledButton(c, locales.ImportKindSchoolRoster(), iconImport, true).Clicked() {
+						a.importCenterTab = 0
+						a.importCenterScope = importScopeSchool
+						a.openImportWizard(importer.KindSchoolRoster)
+					}
+					if labelledButton(c, locales.NewCohort(), iconPlus, false).Clicked() {
+						a.openNewCohort()
+					}
+				})
+			})
+		})
+		return
+	}
 	cohort := a.selectedCohort()
 	steps := a.prepSteps()
 	done := 0
@@ -602,7 +658,7 @@ func (a *app) importCenterGuideTab(c *ui.Context, p uiPalette) {
 							viewBtn := plainButton(c, locales.PrepView())
 							viewBtn.Label(locales.PrepView() + " " + step.Title)
 							if viewBtn.Clicked() {
-								a.openBaseDataTabForPage(step.Page)
+								a.openBaseDataTabForKind(step.Kind)
 							}
 						}
 						if editable {
@@ -620,6 +676,25 @@ func (a *app) importCenterGuideTab(c *ui.Context, p uiPalette) {
 	})
 }
 
+func (a *app) openBaseDataTabForKind(kind string) {
+	switch kind {
+	case importer.KindTeachers, importer.KindSchoolRoster:
+		a.teacherProfileOpen = false
+		a.teacherProfileReturnCohort = 0
+		a.navigateTo(pageFaculty)
+		return
+	case importer.KindAssignments:
+		a.cohortDetailTab = 3
+		if a.selectedCohort() != nil {
+			a.cohortDetailOpen = true
+		}
+		a.navigateTo(pageCohorts)
+		return
+	default:
+		a.openBaseDataTabForPage(importKindPage(kind))
+	}
+}
+
 func (a *app) openBaseDataTabForPage(page pageID) {
 	switch page {
 	case pageCohorts:
@@ -627,7 +702,10 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 	case pageStudents:
 		a.cohortDetailTab = 2
 	case pageFaculty:
-		a.cohortDetailTab = 3
+		a.teacherProfileOpen = false
+		a.teacherProfileReturnCohort = 0
+		a.navigateTo(pageFaculty)
+		return
 	case pageGroups:
 		a.cohortDetailTab = 1
 	case pageBaseline:

@@ -10,6 +10,7 @@ import (
 	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/importer"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -167,13 +168,15 @@ func (a *app) navigateTo(page pageID) {
 			a.reloadExams(ctx)
 		case pageAssessments:
 			a.reloadAssessments(ctx)
+		case pageImports:
+			a.reloadDataPages(ctx)
 		}
 	})
 }
 
 // openDataImport 记录当前来源上下文并跳转到独立「数据导入」页，按需预选导入类型与考试。
 func (a *app) openDataImport(kind string, examID, cohortID int64) {
-	if examID == 0 && kind != "" && a.selectedCohort() != nil && !a.stageEditable() {
+	if examID == 0 && kind != "" && kind != importer.KindSchoolRoster && a.selectedCohort() != nil && !a.stageEditable() {
 		a.dataError = locales.StageReadOnly()
 		return
 	}
@@ -191,13 +194,17 @@ func (a *app) openDataImport(kind string, examID, cohortID int64) {
 		a.page = pageImports
 		a.importCenterTab = 0
 		if examID != 0 {
-			a.importCenterScope = 1
+			a.importCenterScope = importScopeExam
 			a.importCenterExamID = examID
 			a.importWizard = nil
 			a.openExamImportWizard(kind, examID, cohortID)
 			return
 		}
-		a.importCenterScope = 0
+		if kind == importer.KindSchoolRoster || kind == "" {
+			a.importCenterScope = importScopeSchool
+		} else {
+			a.importCenterScope = importScopeStage
+		}
 		if cohortID != 0 {
 			a.selectedCohortID = strconv.FormatInt(cohortID, 10)
 			a.reloadSelectedCohort(context.Background())
@@ -466,6 +473,9 @@ func (a *app) openSidebarCohort(cohortID int64) {
 	a.guardNavigation(func() {
 		a.importWizard = nil
 		a.importReturn = nil
+		a.studentProfileOpen = false
+		a.studentProfileStack = nil
+		a.selectedStudentID = 0
 		if a.cohortDetailTab < 0 || a.cohortDetailTab > 5 {
 			a.cohortDetailTab = 0
 		}

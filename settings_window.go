@@ -388,7 +388,13 @@ func (a *app) settingsSubjectsSection(c *ui.Context, p uiPalette) {
 			for index := range a.subjectDrafts {
 				index := index
 				subject := &a.subjectDrafts[index]
-				formFieldItem(c, p, a.subjectName(subject.Key, subject.Name), "", false, func() {
+				ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+						ui.Text(c, a.subjectName(subject.Key, subject.Name)).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
+						if !subject.Assessed {
+							badge(c, p, locales.SubjectNonAssessedBadge(), toneNeutral)
+						}
+					})
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
 							textField(c, &subject.Name, locales.SubjectName(), "")

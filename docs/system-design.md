@@ -10,7 +10,8 @@
 
 当前已经实现：
 
-- **Schema v1 单一真理源初始化**：`store.Open` 检查 `schema_migrations`；遇到任何旧版核心表或非 `v1` 版本直接返回 `ErrIncompatibleDatabase`，提示新建或重置干净数据库；新库一次写入全套 `schemaV1Statements()`、预置 10 个学科（含日语）、2 个选科类别（物理类、历史类）与内置默认考核方案。
+- **Schema v1 单一真理源初始化与幂等列补齐**：`store.Open` 检查 `schema_migrations`；遇到任何旧版核心表或非 `v1` 版本直接返回 `ErrIncompatibleDatabase`，提示新建或重置干净数据库；新库一次写入全套 `schemaV1Statements()`、预置 15 个学科（10 个考核学科 + 音乐/体育/美术/信息/通用 5 个 `assessed=0` 非考核学科，非考核学科仅用于教师建档与任课，不进入考试与量化排名）、2 个选科类别（物理类、历史类）与内置默认考核方案；对已有 Schema v1 库自动幂等补齐 `subjects.assessed`、`teachers.aliases_json`、`classes.class_type` / `elective_hint` / `walking_hint` 列。
+- **全校任课教师一览表多年级导入与 CSV 读取**（`internal/excel/csv.go`、`internal/importer/school_roster.go`、`internal/store/school_roster.go`、`import_center.go`、`import_wizard.go`）：`internal/excel` 统一提供 `ReadCSVTable`（UTF-8 / UTF-8 BOM / GBK 自动识别）与 `ReadTablesFromPath`；`KindSchoolRoster` 解析全校高一至高三宽表矩阵，支持年级/班型/选科向下填充、学科拼音首字母后缀别名提取、同班班主任消歧与 1 字疑似错字交互确认；`ValidateSchoolRosterImport` 与 `ApplySchoolRosterImport` 返回分年级结构化预检并单事务写入 `scope_type='school'` 记录（支持自动创建缺失在读年级），完整支持 `UndoImportRun` 逆序回滚。
 - **年级三年生命周期与升学/结届引擎**（`internal/store/cohort.go`、`cohort_pages.go`）：`cohorts` 持久化 `enrollment_year`、`graduation_year`、`current_phase`（`g1 | g2 | g3 | graduated`）与 `current_academic_year_start`；`PromoteCohort` 原子支持 `PromoteDirect`（原班直升，自动延续班级并写入 `continued_from_class_id` 继承链、班主任、常规教学班与任课关系）和 `PromoteReclassify`（选科重分班，归档旧阶段班级与任课、清空学生当前班级等待重分班）；`PreviewGraduateCohort` 与 `GraduateCohort` 支持毕业封存并自动结束该届活跃任课与班主任、释放仅在该届任教的教师占用；界面已提供升学向导与毕业封存预览弹窗。
 - **全校师资实时占用与跨级兼任提示**（`internal/store/faculty.go`、`profile_pages.go`）：`ListTeachersWithOccupancy` 实时聚合未毕业年级的活跃任课（`teaching_assignments.status='active'`）与活跃班主任（`class_head_teachers.status='active'`），计算 `inactive` / `idle` / `active_single` / `active_multi`；`DetectCrossGradeWarnings`、`AssignTeacherToGroup` 与 `SetClassHeadTeacher` 在跨在读年级兼任时返回非阻断 `CrossGradeWarning`；`EndTeachingAssignment` 支持结束任课释放占用。
 - **学生建档、多级匹配、复读前溯与重复合并**（`internal/store/students.go`）：`students` 在级内按 `(cohort_id, student_no)` 建档并支持 `previous_student_id` 关联往届复读/留级前档（`SetStudentPreviousLink`）；`MatchStudent` 按 `student_no > candidate_code > name+class_name` 匹配并拦截同班重名歧义（`ErrAmbiguousStudentMatch`）；`MergeStudents` 在同届内原子合并重复档案并记录 `student_events`；`ListBaselines` 结合 `student_entry_scores` 与 `cohort_baseline_overrides` 输出班级与年级入口基数。
@@ -500,20 +501,20 @@ erDiagram
 |---|---|---|
 | `schema_migrations` | `version`、`applied_at` | 主键 `version`；当前写入版本 `1` |
 | `app_settings` | `"key"`、`value`、`updated_at` | 保存学年起点、`soffice_path`、外观与阶段兼容核对元数据 |
-| `subjects` | `"key"`、`name`、`full_mark`、`sort_order`、`enabled` | 预置语文、数学、英语、日语、物理、化学、生物、历史、政治、地理 10 个学科 |
+| `subjects` | `"key"`、`name`、`full_mark`、`sort_order`、`enabled`、`assessed` | 预置 10 个考核学科（`assessed=1`）与音乐/体育/美术/信息/通用 5 个非考核学科（`assessed=0`，不进入考试与量化排名） |
 | `tracks` | `"key"`、`name`、`sort_order`、`enabled` | 预置 `physics`、`history` |
 | `plans` | `id`、`name`、`scope`、`is_system`、`created_at` | 唯一索引 `(name)` |
 | `plan_versions` | `id`、`plan_id`、`version`、`status`、`config_json`、`note`、`created_by`、`parent_version_id`、`change_summary`、`config_hash`、`published_at`、`created_at` | 唯一索引 `(plan_id, version)`；`status IN ('draft','published','retired')` |
 | `sync_state` | `"key"`、`value`、`updated_at` | WebDAV 同步配置与设备标识 |
 | `saved_views` | `id`、`page`、`name`、`config_json`、`created_at` | 唯一索引 `(page, name)` |
-| `teachers` | `id`、`teacher_no`、`name`、`primary_subject`、`status`、`note`、`import_run_id`、`source_sheet`、`source_row`、`created_at`、`updated_at` | 部分唯一索引 `(teacher_no) WHERE teacher_no <> ''`；索引 `(name)`；`status IN ('active','inactive')` |
+| `teachers` | `id`、`teacher_no`、`name`、`primary_subject`、`aliases_json`、`status`、`note`、`import_run_id`、`source_sheet`、`source_row`、`created_at`、`updated_at` | 部分唯一索引 `(teacher_no) WHERE teacher_no <> ''`；索引 `(name)`；`aliases_json` 存导入别名数组；`status IN ('active','inactive')` |
 
 年级三年生命周期层：
 
 | 表 | 关键字段 | 约束与索引 |
 |---|---|---|
 | `cohorts` | `id`、`enrollment_year`、`graduation_year`、`current_phase`、`current_academic_year_start`、`graduated_at`、`created_at` | 唯一索引 `(enrollment_year)`；`current_phase IN ('g1','g2','g3','graduated')` |
-| `classes` | `id`、`cohort_id`、`phase`、`name`、`continued_from_class_id`、`track_hint`、`room`、`status`、`import_run_id`、`source_sheet`、`source_row`、`created_at` | 唯一约束 `(cohort_id, phase, name)`；索引 `(continued_from_class_id)`；`status IN ('active','archived','graduated')` |
+| `classes` | `id`、`cohort_id`、`phase`、`name`、`continued_from_class_id`、`class_type`、`track_hint`、`elective_hint`、`walking_hint`、`room`、`status`、`import_run_id`、`source_sheet`、`source_row`、`created_at` | 唯一约束 `(cohort_id, phase, name)`；索引 `(continued_from_class_id)`；含班型、选科提示与走班标记；`status IN ('active','archived','graduated')` |
 | `class_head_teachers` | `id`、`class_id`、`teacher_id`、`cohort_id`、`phase`、`status`、`started_at`、`ended_at`、`end_reason` | 部分唯一索引 `(class_id) WHERE status = 'active'`；索引 `(teacher_id, status)` |
 | `teaching_groups` | `id`、`cohort_id`、`phase`、`subject`、`name`、`kind`、`admin_class_id`、`status`、`import_run_id`、`source_sheet`、`source_row`、`created_at` | 唯一约束 `(cohort_id, phase, subject, name)`；`kind IN ('admin','walking')` |
 | `students` | `id`、`cohort_id`、`student_no`、`candidate_code`、`name`、`gender`、`current_class_id`、`current_track`、`elective_combo`、`foreign_lang`、`status`、`entry_total_score`、`previous_student_id`、`import_run_id`、`source_sheet`、`source_row`、`created_at`、`updated_at` | 部分唯一索引 `(cohort_id, student_no) WHERE student_no <> ''`；索引 `(cohort_id, candidate_code)`、`(cohort_id, current_class_id)`、`(previous_student_id)` |
@@ -587,11 +588,13 @@ erDiagram
 
 视觉方向遵循 AstraFoundry Sunbeam 设计系统（规范见仓库根目录 `DESIGN.md` 与 `.agents/skills/sunbeam/SKILL.md`）：浅色以暖纸 `#FAF8F5`、深色以暖墨黑 `#090706` 为画布，中性色全部取自暖墨色阶，单屏唯一明黄 `#FFCC00` 仅用于核心主操作与键盘焦点环；窗口壳体、侧栏与文档流卡片采用 Flat 材质（无毛玻璃与阴影），模态弹窗、下拉菜单与 Toast 浮层采用 Raised 材质（`sunbeam.PanelSurface` + `sunbeam.Layer(sunbeam.Raised)` + 同心圆角）。颜色与材质集中在 `ui_theme.go` 与 `ui_components.go`，组件内不写物理色值或深浅分支；字体通过 `internal/fonts` 内嵌 Allo（西文/数字）与霞鹜文楷屏幕阅读版 GB（简体中文），以逗号回退链 `"Allo, LXGW WenKai Screen"` 注册到 MyGo；不再依赖 `lobe-mygo`。
 
-主窗口由 `app.view` 构建，采用全校统一导航（移除单级工作区锁定）。左侧栏主栏包含 5 项：总览、年级档案、教师档案、考试与考核、考核方案；底部固定 3 项：导入记录、设置与同步、帮助。
+主窗口由 `app.view` 构建，采用 Plan 1 暖纸 Flat 源列表分区侧栏（移除单级工作区锁定）：顶栏显示应用标识、可点学年徽标与折叠钮；顶部高频入口为「工作台 / 数据导入」；「在读年级」分区直接列出高一/高二/高三在读年级及班级数（支持 Tab Memory 跨级切页、内联新建与历史届归档）；「全校事务」分区为「教师档案 / 考试与考核 / 考核方案」；底部固定「设置与同步 / 帮助」。
 
-- 总览：全校高一/高二/高三在读态势卡、教师占用统计、近期考试、当前阶段准备情况与继续准备入口。
-- 年级档案与详情 6 页签：在读年级与已毕业历史届列表；进入年级详情后提供概览与周期（含升学流转向导与毕业封存预览弹窗）、班级与教学班（含班主任指定、班级传承链走势弹窗、新建走班教学班与走班学生编排弹窗）、学生档案、任课安排、入口成绩与历次考试六页签。
-- 学生三年完整档案与教师执教档案：学生档案展示名片（含复读/留级前溯 `previous_student_id` 一键跳转）、三年趋势图、历次考试明细、学籍异动时间线与 Excel 导出；教师档案展示实时占用徽章（空闲 / 单届在任 / 跨届兼任 / 已停用）、跨届个人得分趋势图、按届带班历史与 Excel 导出。
+- 工作台：无年级时展示 4 步初始化卡片与一键初始化标准在读年级；有年级时展示全校高一/高二/高三在读态势卡、下一步准备提示条、教师占用统计、近期考试与待办提醒。
+- 数据导入中心与向导：无年级时也可打开并直接拖拽 `.xlsx` / `.xls` / `.csv`；顶部提供「全校基础表 / 单年级数据 / 考试数据」三档范围切换；`KindSchoolRoster` 多年级任课一览表提供结构化预检（汇总徽标、分年级明细、自动建届勾选、别名识别列表、1 字错字确认选择器、忽略列提示）与完整原子撤销。
+- 年级档案与详情 6 页签：在读年级与已毕业历史届列表；进入年级详情后提供概览与周期（含升学流转向导与毕业封存预览弹窗）、班级与教学班（展示班型、选科类别、选科组合、走班标记，含班主任指定、班级传承链走势弹窗、新建走班教学班与走班学生编排弹窗）、学生档案、任课安排、入口成绩与历次考试六页签。
+- 学生三年完整档案与教师执教档案：学生档案展示名片（含复读/留级前溯 `previous_student_id` 一键跳转）、三年趋势图、历次考试明细、学籍异动时间线与 Excel 导出；教师档案支持按导入别名搜索并在档案头部展示导入别名 chips，展示实时占用徽章（空闲 / 单届在任 / 跨届兼任 / 已停用）、跨届个人得分趋势图、按届带班历史与 Excel 导出。
+- 学校设置：当前学年、15 个学科配置（非考核科目带 `非考核科目` 徽标提示）、选科类别、立即备份、备份列表、恢复确认、WebDAV 加密同步、外观和语言。
 - 引导式导入与结果归档导入：数据项、文件、工作表、列名映射、校验和结果六个步骤；映射页显示示例值，校验页显示问题清单和提醒确认；结果归档模式支持只读预检、导入历史结果工作簿并支持完整撤销。
 - 导入记录：按文件、路径或工作表搜索，显示文件、时间、工作表、行数、提醒和来源；详情侧栏显示问题清单并支持二次确认撤销。
 - 考试与考核中心：按学年、学期、类型、名称和日期列出考试，最近的在最前；考试详情顶部显示当前级与考试当时的阶段，多个级参加的考试可以切换级。

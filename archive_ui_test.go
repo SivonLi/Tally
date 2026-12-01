@@ -182,7 +182,7 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 
 	// 7. 验证导入中心「本次考试数据」同样包含结果归档入口（含英文界面）。
 	a.page = pageImports
-	a.importCenterScope = 1
+	a.importCenterScope = importScopeExam
 	a.importCenterExamID = exam.ID
 	setFixedLocale(t, tt, "en")
 	tt.Frame()

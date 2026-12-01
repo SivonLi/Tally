@@ -346,7 +346,7 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 		t.Fatal(err)
 	}
 	a.reloadTeacherDirectory(ctx)
-	a.page = pageFaculty
+	a.navigateTo(pageFaculty)
 	settleTester(tt)
 
 	hasExactText := func(target string) bool {

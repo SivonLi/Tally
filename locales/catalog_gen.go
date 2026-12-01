@@ -1894,6 +1894,66 @@ func (msgs Messages) SubjectJapanese() string {
 	return Catalog.Format(msgs.locale, "subjectJapanese", nil)
 }
 
+// SubjectMusic says "Music"
+// in the language the app shows.
+func SubjectMusic() string { return In(i18n.Locale()).SubjectMusic() }
+
+// SubjectMusic says "Music"
+// in the language of msgs.
+func (msgs Messages) SubjectMusic() string {
+	return Catalog.Format(msgs.locale, "subjectMusic", nil)
+}
+
+// SubjectPE says "PE"
+// in the language the app shows.
+func SubjectPE() string { return In(i18n.Locale()).SubjectPE() }
+
+// SubjectPE says "PE"
+// in the language of msgs.
+func (msgs Messages) SubjectPE() string {
+	return Catalog.Format(msgs.locale, "subjectPE", nil)
+}
+
+// SubjectArt says "Art"
+// in the language the app shows.
+func SubjectArt() string { return In(i18n.Locale()).SubjectArt() }
+
+// SubjectArt says "Art"
+// in the language of msgs.
+func (msgs Messages) SubjectArt() string {
+	return Catalog.Format(msgs.locale, "subjectArt", nil)
+}
+
+// SubjectIT says "IT"
+// in the language the app shows.
+func SubjectIT() string { return In(i18n.Locale()).SubjectIT() }
+
+// SubjectIT says "IT"
+// in the language of msgs.
+func (msgs Messages) SubjectIT() string {
+	return Catalog.Format(msgs.locale, "subjectIT", nil)
+}
+
+// SubjectTech says "General Tech"
+// in the language the app shows.
+func SubjectTech() string { return In(i18n.Locale()).SubjectTech() }
+
+// SubjectTech says "General Tech"
+// in the language of msgs.
+func (msgs Messages) SubjectTech() string {
+	return Catalog.Format(msgs.locale, "subjectTech", nil)
+}
+
+// SubjectNonAssessedBadge says "Non-assessed"
+// in the language the app shows.
+func SubjectNonAssessedBadge() string { return In(i18n.Locale()).SubjectNonAssessedBadge() }
+
+// SubjectNonAssessedBadge says "Non-assessed"
+// in the language of msgs.
+func (msgs Messages) SubjectNonAssessedBadge() string {
+	return Catalog.Format(msgs.locale, "subjectNonAssessedBadge", nil)
+}
+
 // TierQingbei says "Qingbei"
 // in the language the app shows.
 func TierQingbei() string { return In(i18n.Locale()).TierQingbei() }
@@ -5730,11 +5790,11 @@ func (msgs Messages) PrepClasses() string {
 	return Catalog.Format(msgs.locale, "prepClasses", nil)
 }
 
-// PrepClassesBody says "Classes hold students, class targets and completion scores."
+// PrepClassesBody says "Classes hold students, class targets and completion scores. A single full-school teaching roster can fill classes, he…"
 // in the language the app shows.
 func PrepClassesBody() string { return In(i18n.Locale()).PrepClassesBody() }
 
-// PrepClassesBody says "Classes hold students, class targets and completion scores."
+// PrepClassesBody says "Classes hold students, class targets and completion scores. A single full-school teaching roster can fill classes, he…"
 // in the language of msgs.
 func (msgs Messages) PrepClassesBody() string {
 	return Catalog.Format(msgs.locale, "prepClassesBody", nil)
@@ -5770,11 +5830,11 @@ func (msgs Messages) PrepAssignments() string {
 	return Catalog.Format(msgs.locale, "prepAssignments", nil)
 }
 
-// PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject."
+// PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject. One full-school teaching roster fills classes, head …"
 // in the language the app shows.
 func PrepAssignmentsBody() string { return In(i18n.Locale()).PrepAssignmentsBody() }
 
-// PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject."
+// PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject. One full-school teaching roster fills classes, head …"
 // in the language of msgs.
 func (msgs Messages) PrepAssignmentsBody() string {
 	return Catalog.Format(msgs.locale, "prepAssignmentsBody", nil)
@@ -9402,11 +9462,21 @@ func (msgs Messages) ImportCenterBrowseFile() string {
 	return Catalog.Format(msgs.locale, "importCenterBrowseFile", nil)
 }
 
-// ImportCenterScopeStage says "Base data (current cohort)"
+// ImportCenterScopeSchool says "School-wide base"
+// in the language the app shows.
+func ImportCenterScopeSchool() string { return In(i18n.Locale()).ImportCenterScopeSchool() }
+
+// ImportCenterScopeSchool says "School-wide base"
+// in the language of msgs.
+func (msgs Messages) ImportCenterScopeSchool() string {
+	return Catalog.Format(msgs.locale, "importCenterScopeSchool", nil)
+}
+
+// ImportCenterScopeStage says "Single grade"
 // in the language the app shows.
 func ImportCenterScopeStage() string { return In(i18n.Locale()).ImportCenterScopeStage() }
 
-// ImportCenterScopeStage says "Base data (current cohort)"
+// ImportCenterScopeStage says "Single grade"
 // in the language of msgs.
 func (msgs Messages) ImportCenterScopeStage() string {
 	return Catalog.Format(msgs.locale, "importCenterScopeStage", nil)
@@ -14014,11 +14084,11 @@ func (msgs Messages) OverviewNextStepTitle() string {
 	return Catalog.Format(msgs.locale, "overviewNextStepTitle", nil)
 }
 
-// OverviewNextStepRosterHint says "Active grades are ready. Import the school teaching roster or student lists to populate classes and assignments."
+// OverviewNextStepRosterHint says "Active grades are ready. Import a single full-school teaching roster to fill classes, head teachers, teachers and ass…"
 // in the language the app shows.
 func OverviewNextStepRosterHint() string { return In(i18n.Locale()).OverviewNextStepRosterHint() }
 
-// OverviewNextStepRosterHint says "Active grades are ready. Import the school teaching roster or student lists to populate classes and assignments."
+// OverviewNextStepRosterHint says "Active grades are ready. Import a single full-school teaching roster to fill classes, head teachers, teachers and ass…"
 // in the language of msgs.
 func (msgs Messages) OverviewNextStepRosterHint() string {
 	return Catalog.Format(msgs.locale, "overviewNextStepRosterHint", nil)
@@ -14072,4 +14142,390 @@ func TeacherDuplicateNameFormat() string { return In(i18n.Locale()).TeacherDupli
 // in the language of msgs.
 func (msgs Messages) TeacherDuplicateNameFormat() string {
 	return Catalog.Format(msgs.locale, "teacherDuplicateNameFormat", nil)
+}
+
+// ImportCenterNoCohortStageHint says "No active grade yet. Switch to School-wide base to import a multi-grade teaching roster, or create a grade first."
+// in the language the app shows.
+func ImportCenterNoCohortStageHint() string { return In(i18n.Locale()).ImportCenterNoCohortStageHint() }
+
+// ImportCenterNoCohortStageHint says "No active grade yet. Switch to School-wide base to import a multi-grade teaching roster, or create a grade first."
+// in the language of msgs.
+func (msgs Messages) ImportCenterNoCohortStageHint() string {
+	return Catalog.Format(msgs.locale, "importCenterNoCohortStageHint", nil)
+}
+
+// ImportCenterGuideEmptyTitle says "No active grade to check"
+// in the language the app shows.
+func ImportCenterGuideEmptyTitle() string { return In(i18n.Locale()).ImportCenterGuideEmptyTitle() }
+
+// ImportCenterGuideEmptyTitle says "No active grade to check"
+// in the language of msgs.
+func (msgs Messages) ImportCenterGuideEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "importCenterGuideEmptyTitle", nil)
+}
+
+// ImportCenterGuideEmptyHint says "Import a full-school teaching roster to create grades, classes, head teachers and assignments automatically, or creat…"
+// in the language the app shows.
+func ImportCenterGuideEmptyHint() string { return In(i18n.Locale()).ImportCenterGuideEmptyHint() }
+
+// ImportCenterGuideEmptyHint says "Import a full-school teaching roster to create grades, classes, head teachers and assignments automatically, or creat…"
+// in the language of msgs.
+func (msgs Messages) ImportCenterGuideEmptyHint() string {
+	return Catalog.Format(msgs.locale, "importCenterGuideEmptyHint", nil)
+}
+
+// ImportKindSchoolRoster says "Full-school teaching roster"
+// in the language the app shows.
+func ImportKindSchoolRoster() string { return In(i18n.Locale()).ImportKindSchoolRoster() }
+
+// ImportKindSchoolRoster says "Full-school teaching roster"
+// in the language of msgs.
+func (msgs Messages) ImportKindSchoolRoster() string {
+	return Catalog.Format(msgs.locale, "importKindSchoolRoster", nil)
+}
+
+// ImportKindSchoolRosterPurpose says "Import classes, class types, electives, head teachers, teachers and subject assignments across G1–G3 from one table…"
+// in the language the app shows.
+func ImportKindSchoolRosterPurpose() string { return In(i18n.Locale()).ImportKindSchoolRosterPurpose() }
+
+// ImportKindSchoolRosterPurpose says "Import classes, class types, electives, head teachers, teachers and subject assignments across G1–G3 from one table…"
+// in the language of msgs.
+func (msgs Messages) ImportKindSchoolRosterPurpose() string {
+	return Catalog.Format(msgs.locale, "importKindSchoolRosterPurpose", nil)
+}
+
+// ImportFieldGrade says "Grade"
+// in the language the app shows.
+func ImportFieldGrade() string { return In(i18n.Locale()).ImportFieldGrade() }
+
+// ImportFieldGrade says "Grade"
+// in the language of msgs.
+func (msgs Messages) ImportFieldGrade() string {
+	return Catalog.Format(msgs.locale, "importFieldGrade", nil)
+}
+
+// ImportFieldClassType says "Class type"
+// in the language the app shows.
+func ImportFieldClassType() string { return In(i18n.Locale()).ImportFieldClassType() }
+
+// ImportFieldClassType says "Class type"
+// in the language of msgs.
+func (msgs Messages) ImportFieldClassType() string {
+	return Catalog.Format(msgs.locale, "importFieldClassType", nil)
+}
+
+// ImportFieldHeadTeacher says "Head teacher"
+// in the language the app shows.
+func ImportFieldHeadTeacher() string { return In(i18n.Locale()).ImportFieldHeadTeacher() }
+
+// ImportFieldHeadTeacher says "Head teacher"
+// in the language of msgs.
+func (msgs Messages) ImportFieldHeadTeacher() string {
+	return Catalog.Format(msgs.locale, "importFieldHeadTeacher", nil)
+}
+
+// SchoolRosterPreviewTitle says "Full-school teaching roster preview"
+// in the language the app shows.
+func SchoolRosterPreviewTitle() string { return In(i18n.Locale()).SchoolRosterPreviewTitle() }
+
+// SchoolRosterPreviewTitle says "Full-school teaching roster preview"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterPreviewTitle() string {
+	return Catalog.Format(msgs.locale, "schoolRosterPreviewTitle", nil)
+}
+
+// SchoolRosterStatGrades says "%s grades"
+// in the language the app shows.
+func SchoolRosterStatGrades() string { return In(i18n.Locale()).SchoolRosterStatGrades() }
+
+// SchoolRosterStatGrades says "%s grades"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatGrades() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatGrades", nil)
+}
+
+// SchoolRosterStatClasses says "%s classes"
+// in the language the app shows.
+func SchoolRosterStatClasses() string { return In(i18n.Locale()).SchoolRosterStatClasses() }
+
+// SchoolRosterStatClasses says "%s classes"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatClasses() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatClasses", nil)
+}
+
+// SchoolRosterStatHeadTeachers says "%s head teachers"
+// in the language the app shows.
+func SchoolRosterStatHeadTeachers() string { return In(i18n.Locale()).SchoolRosterStatHeadTeachers() }
+
+// SchoolRosterStatHeadTeachers says "%s head teachers"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatHeadTeachers() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatHeadTeachers", nil)
+}
+
+// SchoolRosterStatTeachers says "%s teachers"
+// in the language the app shows.
+func SchoolRosterStatTeachers() string { return In(i18n.Locale()).SchoolRosterStatTeachers() }
+
+// SchoolRosterStatTeachers says "%s teachers"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatTeachers() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatTeachers", nil)
+}
+
+// SchoolRosterStatAssignments says "%s assignments"
+// in the language the app shows.
+func SchoolRosterStatAssignments() string { return In(i18n.Locale()).SchoolRosterStatAssignments() }
+
+// SchoolRosterStatAssignments says "%s assignments"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatAssignments() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatAssignments", nil)
+}
+
+// SchoolRosterStatCrossGrade says "%s cross-grade"
+// in the language the app shows.
+func SchoolRosterStatCrossGrade() string { return In(i18n.Locale()).SchoolRosterStatCrossGrade() }
+
+// SchoolRosterStatCrossGrade says "%s cross-grade"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterStatCrossGrade() string {
+	return Catalog.Format(msgs.locale, "schoolRosterStatCrossGrade", nil)
+}
+
+// SchoolRosterGradeExisting says "%s → %s"
+// in the language the app shows.
+func SchoolRosterGradeExisting() string { return In(i18n.Locale()).SchoolRosterGradeExisting() }
+
+// SchoolRosterGradeExisting says "%s → %s"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterGradeExisting() string {
+	return Catalog.Format(msgs.locale, "schoolRosterGradeExisting", nil)
+}
+
+// SchoolRosterGradeWillCreate says "%s → will create %s"
+// in the language the app shows.
+func SchoolRosterGradeWillCreate() string { return In(i18n.Locale()).SchoolRosterGradeWillCreate() }
+
+// SchoolRosterGradeWillCreate says "%s → will create %s"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterGradeWillCreate() string {
+	return Catalog.Format(msgs.locale, "schoolRosterGradeWillCreate", nil)
+}
+
+// SchoolRosterGradeBreakdown says "%s classes (%s new / %s update) · %s head teachers · %s assignments"
+// in the language the app shows.
+func SchoolRosterGradeBreakdown() string { return In(i18n.Locale()).SchoolRosterGradeBreakdown() }
+
+// SchoolRosterGradeBreakdown says "%s classes (%s new / %s update) · %s head teachers · %s assignments"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterGradeBreakdown() string {
+	return Catalog.Format(msgs.locale, "schoolRosterGradeBreakdown", nil)
+}
+
+// SchoolRosterCreateMissingCohorts says "Automatically create missing active grades"
+// in the language the app shows.
+func SchoolRosterCreateMissingCohorts() string {
+	return In(i18n.Locale()).SchoolRosterCreateMissingCohorts()
+}
+
+// SchoolRosterCreateMissingCohorts says "Automatically create missing active grades"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterCreateMissingCohorts() string {
+	return Catalog.Format(msgs.locale, "schoolRosterCreateMissingCohorts", nil)
+}
+
+// SchoolRosterAliasesTitle says "Recognized teacher aliases"
+// in the language the app shows.
+func SchoolRosterAliasesTitle() string { return In(i18n.Locale()).SchoolRosterAliasesTitle() }
+
+// SchoolRosterAliasesTitle says "Recognized teacher aliases"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterAliasesTitle() string {
+	return Catalog.Format(msgs.locale, "schoolRosterAliasesTitle", nil)
+}
+
+// SchoolRosterAliasItem says "%s → %s (%s) [%s]"
+// in the language the app shows.
+func SchoolRosterAliasItem() string { return In(i18n.Locale()).SchoolRosterAliasItem() }
+
+// SchoolRosterAliasItem says "%s → %s (%s) [%s]"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterAliasItem() string {
+	return Catalog.Format(msgs.locale, "schoolRosterAliasItem", nil)
+}
+
+// SchoolRosterTypoTitle says "Possible 1-character typo confirmation"
+// in the language the app shows.
+func SchoolRosterTypoTitle() string { return In(i18n.Locale()).SchoolRosterTypoTitle() }
+
+// SchoolRosterTypoTitle says "Possible 1-character typo confirmation"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoTitle() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoTitle", nil)
+}
+
+// SchoolRosterTypoHint says "Head teacher and subject teacher in the same class differ by 1 character. Choose how to handle each pair before impor…"
+// in the language the app shows.
+func SchoolRosterTypoHint() string { return In(i18n.Locale()).SchoolRosterTypoHint() }
+
+// SchoolRosterTypoHint says "Head teacher and subject teacher in the same class differ by 1 character. Choose how to handle each pair before impor…"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoHint() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoHint", nil)
+}
+
+// SchoolRosterTypoItem says "%s %s (Row %s): Head teacher %s vs %s %s"
+// in the language the app shows.
+func SchoolRosterTypoItem() string { return In(i18n.Locale()).SchoolRosterTypoItem() }
+
+// SchoolRosterTypoItem says "%s %s (Row %s): Head teacher %s vs %s %s"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoItem() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoItem", nil)
+}
+
+// SchoolRosterTypoKeepSeparate says "Keep separate"
+// in the language the app shows.
+func SchoolRosterTypoKeepSeparate() string { return In(i18n.Locale()).SchoolRosterTypoKeepSeparate() }
+
+// SchoolRosterTypoKeepSeparate says "Keep separate"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoKeepSeparate() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoKeepSeparate", nil)
+}
+
+// SchoolRosterTypoUseSubject says "Merge as subject teacher"
+// in the language the app shows.
+func SchoolRosterTypoUseSubject() string { return In(i18n.Locale()).SchoolRosterTypoUseSubject() }
+
+// SchoolRosterTypoUseSubject says "Merge as subject teacher"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoUseSubject() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoUseSubject", nil)
+}
+
+// SchoolRosterTypoUseHead says "Merge as head teacher"
+// in the language the app shows.
+func SchoolRosterTypoUseHead() string { return In(i18n.Locale()).SchoolRosterTypoUseHead() }
+
+// SchoolRosterTypoUseHead says "Merge as head teacher"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterTypoUseHead() string {
+	return Catalog.Format(msgs.locale, "schoolRosterTypoUseHead", nil)
+}
+
+// SchoolRosterIgnoredColumns says "Ignored unrecognized columns: %s"
+// in the language the app shows.
+func SchoolRosterIgnoredColumns() string { return In(i18n.Locale()).SchoolRosterIgnoredColumns() }
+
+// SchoolRosterIgnoredColumns says "Ignored unrecognized columns: %s"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterIgnoredColumns() string {
+	return Catalog.Format(msgs.locale, "schoolRosterIgnoredColumns", nil)
+}
+
+// ImportResultSchoolRoster says "Full-school teaching roster imported: %s grades created, %s classes created / %s updated, %s head teachers set, %s te…"
+// in the language the app shows.
+func ImportResultSchoolRoster() string { return In(i18n.Locale()).ImportResultSchoolRoster() }
+
+// ImportResultSchoolRoster says "Full-school teaching roster imported: %s grades created, %s classes created / %s updated, %s head teachers set, %s te…"
+// in the language of msgs.
+func (msgs Messages) ImportResultSchoolRoster() string {
+	return Catalog.Format(msgs.locale, "importResultSchoolRoster", nil)
+}
+
+// SchoolRosterViewTeachers says "View teacher directory"
+// in the language the app shows.
+func SchoolRosterViewTeachers() string { return In(i18n.Locale()).SchoolRosterViewTeachers() }
+
+// SchoolRosterViewTeachers says "View teacher directory"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterViewTeachers() string {
+	return Catalog.Format(msgs.locale, "schoolRosterViewTeachers", nil)
+}
+
+// SchoolRosterViewCohorts says "View grades"
+// in the language the app shows.
+func SchoolRosterViewCohorts() string { return In(i18n.Locale()).SchoolRosterViewCohorts() }
+
+// SchoolRosterViewCohorts says "View grades"
+// in the language of msgs.
+func (msgs Messages) SchoolRosterViewCohorts() string {
+	return Catalog.Format(msgs.locale, "schoolRosterViewCohorts", nil)
+}
+
+// ImportIssueHeadTeacherTypo says "Class %s head teacher %s differs by 1 character from %s teacher %s. Confirm whether to merge above."
+// in the language the app shows.
+func ImportIssueHeadTeacherTypo() string { return In(i18n.Locale()).ImportIssueHeadTeacherTypo() }
+
+// ImportIssueHeadTeacherTypo says "Class %s head teacher %s differs by 1 character from %s teacher %s. Confirm whether to merge above."
+// in the language of msgs.
+func (msgs Messages) ImportIssueHeadTeacherTypo() string {
+	return Catalog.Format(msgs.locale, "importIssueHeadTeacherTypo", nil)
+}
+
+// ImportIssueCohortEnrollmentConflict says "Grade %s maps to %s cohort, which already exists in phase %s."
+// in the language the app shows.
+func ImportIssueCohortEnrollmentConflict() string {
+	return In(i18n.Locale()).ImportIssueCohortEnrollmentConflict()
+}
+
+// ImportIssueCohortEnrollmentConflict says "Grade %s maps to %s cohort, which already exists in phase %s."
+// in the language of msgs.
+func (msgs Messages) ImportIssueCohortEnrollmentConflict() string {
+	return Catalog.Format(msgs.locale, "importIssueCohortEnrollmentConflict", nil)
+}
+
+// ImportIssueMissingCohort says "Missing %s (%s cohort). Enable auto-create missing grades or create it first."
+// in the language the app shows.
+func ImportIssueMissingCohort() string { return In(i18n.Locale()).ImportIssueMissingCohort() }
+
+// ImportIssueMissingCohort says "Missing %s (%s cohort). Enable auto-create missing grades or create it first."
+// in the language of msgs.
+func (msgs Messages) ImportIssueMissingCohort() string {
+	return Catalog.Format(msgs.locale, "importIssueMissingCohort", nil)
+}
+
+// ImportIssueCohortWillBeCreated says "Grade %s (%s cohort) will be created automatically on import."
+// in the language the app shows.
+func ImportIssueCohortWillBeCreated() string {
+	return In(i18n.Locale()).ImportIssueCohortWillBeCreated()
+}
+
+// ImportIssueCohortWillBeCreated says "Grade %s (%s cohort) will be created automatically on import."
+// in the language of msgs.
+func (msgs Messages) ImportIssueCohortWillBeCreated() string {
+	return Catalog.Format(msgs.locale, "importIssueCohortWillBeCreated", nil)
+}
+
+// ImportIssueMissingGrade says "Row for class %s is missing a recognizable grade (G1/G2/G3)."
+// in the language the app shows.
+func ImportIssueMissingGrade() string { return In(i18n.Locale()).ImportIssueMissingGrade() }
+
+// ImportIssueMissingGrade says "Row for class %s is missing a recognizable grade (G1/G2/G3)."
+// in the language of msgs.
+func (msgs Messages) ImportIssueMissingGrade() string {
+	return Catalog.Format(msgs.locale, "importIssueMissingGrade", nil)
+}
+
+// ClassWalkingBadge says "Walking"
+// in the language the app shows.
+func ClassWalkingBadge() string { return In(i18n.Locale()).ClassWalkingBadge() }
+
+// ClassWalkingBadge says "Walking"
+// in the language of msgs.
+func (msgs Messages) ClassWalkingBadge() string {
+	return Catalog.Format(msgs.locale, "classWalkingBadge", nil)
+}
+
+// TeacherProfileAliasesLabel says "Import aliases"
+// in the language the app shows.
+func TeacherProfileAliasesLabel() string { return In(i18n.Locale()).TeacherProfileAliasesLabel() }
+
+// TeacherProfileAliasesLabel says "Import aliases"
+// in the language of msgs.
+func (msgs Messages) TeacherProfileAliasesLabel() string {
+	return Catalog.Format(msgs.locale, "teacherProfileAliasesLabel", nil)
 }

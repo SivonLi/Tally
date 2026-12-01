@@ -171,7 +171,7 @@ func (a *app) chooseWorkbookImport(title string, action func(string)) {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Title:   title,
-			Filters: []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx", "xls"}}},
+			Filters: []mygo.FileFilter{{Name: "Excel / CSV", Extensions: []string{"xlsx", "xls", "csv"}}},
 		})
 		if err != nil || len(paths) == 0 {
 			return

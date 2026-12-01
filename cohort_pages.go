@@ -538,10 +538,19 @@ func (a *app) cohortClassesGroupsTab(c *ui.Context, p uiPalette, cohort *store.C
 						panel(c, p).FillWidth().Padding(t.Space(3), t.Space(4)).Children(func() {
 							ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 								ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
-									ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+									ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 										ui.Text(c, cls.Name).FontSize(bodySize(t)).FontWeight(600).SingleLine()
+										if strings.TrimSpace(cls.ClassType) != "" {
+											badge(c, p, cls.ClassType, toneNeutral)
+										}
 										if cls.TrackHint != "" {
 											badge(c, p, a.trackName(cls.TrackHint, cls.TrackHint), toneNeutral)
+										}
+										if strings.TrimSpace(cls.ElectiveHint) != "" {
+											badge(c, p, cls.ElectiveHint, toneNeutral)
+										}
+										if cls.WalkingHint {
+											badge(c, p, locales.ClassWalkingBadge(), toneAccent)
 										}
 										if cls.ContinuedFromClassID != nil {
 											badge(c, p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
@@ -2334,8 +2343,8 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 	t := p.theme
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
 		pageHeading(c, p, locales.TeachersDirectoryTitle(), "", func() {
-			if plainButton(c, locales.ImportTeachers()).Clicked() {
-				a.openDataImport(importer.KindTeachers, 0, 0)
+			if plainButton(c, locales.TeachersEmptyImportBtn()).Clicked() {
+				a.openDataImport(importer.KindSchoolRoster, 0, 0)
 			}
 			if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
 				a.newTeacherNo = ""
@@ -2425,7 +2434,7 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 			emptyState(c, p, iconFaculty, locales.FacultyEmpty(), locales.FacultyEmptyHint(), func() {
 				ui.Row(c).Wrap().AlignItems(ui.Center).Justify(ui.Center).Gap(t.Space(2)).Children(func() {
 					if labelledButton(c.Key("teachers-empty-import"), locales.TeachersEmptyImportBtn(), iconImports, true).Clicked() {
-						a.openDataImport("", 0, 0)
+						a.openDataImport(importer.KindSchoolRoster, 0, 0)
 					}
 					if labelledButton(c.Key("teachers-empty-new"), locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
 						a.newTeacherNo = ""
@@ -2527,6 +2536,14 @@ func (a *app) filteredTeacherOccupancy() []store.TeacherOccupancy {
 				strings.Contains(strings.ToLower(occ.PrimarySubject), q) ||
 				strings.Contains(subjLabel, q) ||
 				(qSubj != "" && strings.Contains(strings.ToLower(occ.PrimarySubject), strings.ToLower(qSubj)))
+			if !matched {
+				for _, alias := range occ.Aliases {
+					if strings.Contains(strings.ToLower(alias), q) {
+						matched = true
+						break
+					}
+				}
+			}
 			if !matched {
 				continue
 			}

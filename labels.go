@@ -30,6 +30,16 @@ func subjectLabel(code string) string {
 		return locales.SubjectPolitics()
 	case "japanese":
 		return locales.SubjectJapanese()
+	case "music":
+		return locales.SubjectMusic()
+	case "pe":
+		return locales.SubjectPE()
+	case "art":
+		return locales.SubjectArt()
+	case "it":
+		return locales.SubjectIT()
+	case "tech":
+		return locales.SubjectTech()
 	}
 	return code
 }
