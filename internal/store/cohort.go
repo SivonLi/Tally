@@ -249,7 +249,8 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 			if v, ok := nullableInt64(r[2]); ok {
 				cf = &v
 			}
-			toByName[normalizeClassName(stringValue(r[1]))] = existingTargetClass{
+			key := ClassNameMatchKey(stringValue(r[1]))
+			toByName[key] = existingTargetClass{
 				id:            intValue(r[0]),
 				continuedFrom: cf,
 			}
@@ -259,7 +260,7 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 		for _, r := range fromRows.Values {
 			oldID := intValue(r[0])
 			name := normalizeClassName(stringValue(r[1]))
-			if tc, exists := toByName[name]; exists {
+			if tc, exists := toByName[ClassNameMatchKey(name)]; exists {
 				if tc.continuedFrom != nil && *tc.continuedFrom != oldID {
 					return PromoteResult{}, fmt.Errorf("目标阶段班级 %s 已关联其他来源班级 (%d != %d)", name, *tc.continuedFrom, oldID)
 				}
@@ -272,8 +273,8 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 				continue
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO classes(cohort_id, phase, name, continued_from_class_id, track_hint, room, status, import_run_id, source_sheet, source_row, created_at)
-					SELECT cohort_id, ?, name, id, track_hint, room, 'active', import_run_id, source_sheet, source_row, ?
+				SQL: `INSERT INTO classes(cohort_id, phase, name, continued_from_class_id, track_hint, class_type, elective_hint, walking_hint, room, status, import_run_id, source_sheet, source_row, created_at)
+					SELECT cohort_id, ?, name, id, track_hint, class_type, elective_hint, walking_hint, room, 'active', import_run_id, source_sheet, source_row, ?
 					FROM classes WHERE id = ?`,
 				Args: []any{toPhase, now, oldID},
 			})

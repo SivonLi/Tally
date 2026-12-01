@@ -176,16 +176,25 @@ func (s *Store) ensurePhaseClassWithChange(
 	if name == "" {
 		return 0, nil
 	}
+	matchKey := ClassNameMatchKey(name)
 	if id, ok := pendingClasses[name]; ok {
 		return id, nil
 	}
-	cRows, err := s.db.Query(ctx, `SELECT id FROM classes WHERE cohort_id = ? AND phase = ? AND name = ?`, cohortID, phase, name)
+	if matchKey != "" {
+		if id, ok := pendingClasses[matchKey]; ok {
+			pendingClasses[name] = id
+			return id, nil
+		}
+	}
+	existing, err := s.phaseClassIDMap(ctx, cohortID, phase)
 	if err != nil {
 		return 0, err
 	}
-	if len(cRows.Values) > 0 {
-		id := intValue(cRows.Values[0][0])
+	if id := lookupClassID(existing, name); id > 0 {
 		pendingClasses[name] = id
+		if matchKey != "" {
+			pendingClasses[matchKey] = id
+		}
 		return id, nil
 	}
 	id, err := alloc.Next(ctx, "classes")
@@ -206,6 +215,9 @@ func (s *Store) ensurePhaseClassWithChange(
 		Before:    map[string]any{"cohort_id": cohortID, "phase": phase, "name": name},
 	})
 	pendingClasses[name] = id
+	if matchKey != "" {
+		pendingClasses[matchKey] = id
+	}
 	return id, nil
 }
 
@@ -217,10 +229,11 @@ func (s *Store) applyClassImport(ctx context.Context, cohortID int64, phase stri
 	seen := map[string]bool{}
 	for idx, raw := range req.Data.Classes {
 		name := normalizeClassName(raw)
-		if name == "" || seen[name] {
+		matchKey := ClassNameMatchKey(name)
+		if name == "" || seen[matchKey] {
 			continue
 		}
-		seen[name] = true
+		seen[matchKey] = true
 		if _, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, name, runID, "", idx+2, pendingClasses, alloc, &statements, &changes); err != nil {
 			return nil, nil, err
 		}
@@ -406,7 +419,7 @@ func (s *Store) applyTeacherImport(ctx context.Context, req StageImportRequest, 
 	pendingTeachers := map[string]int64{}
 	alloc := newTableIDAllocator(s)
 	for _, t := range req.Data.TeacherList {
-		if _, err := s.ensureTeacherWithChange(ctx, t.TeacherNo, t.Name, t.Subject, t.Note, runID, t.SourceSheet, t.SourceRow, pendingTeachers, alloc, &statements, &changes); err != nil {
+		if _, err := s.ensureTeacherWithAliases(ctx, t.TeacherNo, t.Name, t.Subject, t.Aliases, t.Note, runID, t.SourceSheet, t.SourceRow, pendingTeachers, alloc, &statements, &changes); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -424,9 +437,26 @@ func (s *Store) ensureTeacherWithChange(
 	statements *[]sqlite.Statement,
 	changes *[]importChange,
 ) (int64, error) {
+	return s.ensureTeacherWithAliases(ctx, teacherNo, name, subject, nil, note, runID, sheet, row, pendingTeachers, alloc, statements, changes)
+}
+
+func (s *Store) ensureTeacherWithAliases(
+	ctx context.Context,
+	teacherNo, name, subject string,
+	aliases []string,
+	note string,
+	runID int64,
+	sheet string,
+	row int,
+	pendingTeachers map[string]int64,
+	alloc *tableIDAllocator,
+	statements *[]sqlite.Statement,
+	changes *[]importChange,
+) (int64, error) {
 	teacherNo = strings.TrimSpace(teacherNo)
-	name = strings.TrimSpace(name)
+	name = NormalizeTeacherName(name)
 	subject = strings.TrimSpace(subject)
+	aliases = cleanAliases(aliases)
 	if name == "" {
 		return 0, fmt.Errorf("教师姓名不能为空")
 	}
@@ -440,13 +470,32 @@ func (s *Store) ensureTeacherWithChange(
 	now := s.now().Format(time.RFC3339Nano)
 	tid := s.lookupTeacherID(ctx, teacherNo, name, subject)
 	if tid > 0 {
-		if subject != "" {
-			*statements = append(*statements, sqlite.Statement{
-				SQL: `UPDATE teachers SET
-					primary_subject = CASE WHEN primary_subject = '' THEN ? ELSE primary_subject END,
-					updated_at = ? WHERE id = ?`,
-				Args: []any{subject, now, tid},
-			})
+		prevRows, err := s.db.Query(ctx, `SELECT primary_subject, aliases_json FROM teachers WHERE id = ?`, tid)
+		if err != nil {
+			return 0, err
+		}
+		if len(prevRows.Values) > 0 {
+			oldSubj := stringValue(prevRows.Values[0][0])
+			oldAliasesJSON := stringValue(prevRows.Values[0][1])
+			newSubj := oldSubj
+			if newSubj == "" && subject != "" {
+				newSubj = subject
+			}
+			merged := mergeAliases(parseAliasesJSON(oldAliasesJSON), aliases)
+			newAliasesJSON := encodeAliasesJSON(merged)
+			if newSubj != oldSubj || newAliasesJSON != oldAliasesJSON {
+				*changes = append(*changes, importChange{
+					TableName: "teachers", RowID: tid, Action: "update",
+					Before: map[string]any{"primary_subject": oldSubj, "aliases_json": oldAliasesJSON},
+				})
+				*statements = append(*statements, sqlite.Statement{
+					SQL: `UPDATE teachers SET
+						primary_subject = ?,
+						aliases_json = ?,
+						updated_at = ? WHERE id = ?`,
+					Args: []any{newSubj, newAliasesJSON, now, tid},
+				})
+			}
 		}
 		pendingTeachers[teacherKey] = tid
 		return tid, nil
@@ -457,13 +506,13 @@ func (s *Store) ensureTeacherWithChange(
 	}
 	*statements = append(*statements, sqlite.Statement{
 		SQL: `INSERT INTO teachers(
-			id, teacher_no, name, primary_subject, status, note, import_run_id, source_sheet, source_row, created_at, updated_at)
-			VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
-		Args: []any{tid, teacherNo, name, subject, strings.TrimSpace(note), runID, sheet, row, now, now},
+			id, teacher_no, name, primary_subject, aliases_json, status, note, import_run_id, source_sheet, source_row, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
+		Args: []any{tid, teacherNo, name, subject, encodeAliasesJSON(aliases), strings.TrimSpace(note), runID, sheet, row, now, now},
 	})
 	*changes = append(*changes, importChange{
 		TableName: "teachers", RowID: tid, Action: "insert",
-		Before: map[string]any{"name": name, "teacher_no": teacherNo},
+		Before: map[string]any{"name": name, "teacher_no": teacherNo, "primary_subject": subject},
 	})
 	pendingTeachers[teacherKey] = tid
 	return tid, nil
@@ -481,11 +530,11 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 	seen := map[string]bool{}
 	for _, a := range req.Data.Assignments {
 		cname := normalizeClassName(a.ClassName)
-		tname := strings.TrimSpace(a.TeacherName)
+		tname := NormalizeTeacherName(a.TeacherName)
 		if cname == "" || a.Subject == "" || tname == "" {
 			continue
 		}
-		key := a.Subject + "\x00" + cname + "\x00" + tname
+		key := a.Subject + "\x00" + ClassNameMatchKey(cname) + "\x00" + tname
 		if seen[key] {
 			continue
 		}
@@ -501,11 +550,12 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 		}
 
 		// 查找或创建对应的学科教学班。
-		tgKey := a.Subject + "\x00" + cname
+		tgKey := fmt.Sprintf("%s\x00%d", a.Subject, classID)
 		tgID, ok := pendingGroups[tgKey]
 		if !ok {
 			tgRows, err := s.db.Query(ctx, `SELECT id FROM teaching_groups
-				WHERE cohort_id = ? AND phase = ? AND subject = ? AND name = ?`, cohortID, phase, a.Subject, cname)
+				WHERE cohort_id = ? AND phase = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
+				cohortID, phase, a.Subject, classID, cname)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -577,7 +627,7 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 	seen := map[string]bool{}
 	for _, b := range req.Data.ClassBaselines {
 		cname := normalizeClassName(b.ClassName)
-		cid := classes[cname]
+		cid := lookupClassID(classes, cname)
 		if cid == 0 {
 			continue
 		}

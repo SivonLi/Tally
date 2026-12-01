@@ -285,13 +285,16 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		})
 	}
 
-	// 3. 教学班字典（常规班按 admin_class_id，走班按多数归属行政班推断默认参考班级）。
+	// 3. 教学班字典（仅纳入参与量化考核的学科；常规班按 admin_class_id，走班按多数归属行政班推断默认参考班级）。
 	tgRows, err := s.db.Query(ctx, `SELECT g.id, g.subject, g.name, g.kind, COALESCE(g.admin_class_id, 0),
 		COALESCE((SELECT st.current_class_id FROM teaching_group_students tgs
 			JOIN students st ON st.id = tgs.student_id
 			WHERE tgs.teaching_group_id = g.id AND st.current_class_id IS NOT NULL
 			GROUP BY st.current_class_id ORDER BY COUNT(*) DESC, st.current_class_id LIMIT 1), 0)
-		FROM teaching_groups g WHERE g.cohort_id = ? AND g.phase = ? ORDER BY g.subject, g.name`, cohortID, phase)
+		FROM teaching_groups g
+		LEFT JOIN subjects subj ON subj."key" = g.subject
+		WHERE g.cohort_id = ? AND g.phase = ? AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY g.subject, g.name`, cohortID, phase)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -321,9 +324,10 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 			}
 		}
 	}
-	walkRows, err := s.db.Query(ctx, `SELECT student_id, subject, teaching_group_id
-		FROM teaching_group_students
-		WHERE cohort_id = ? AND phase = ? AND ended_at IS NULL`, cohortID, phase)
+	walkRows, err := s.db.Query(ctx, `SELECT tgs.student_id, tgs.subject, tgs.teaching_group_id
+		FROM teaching_group_students tgs
+		LEFT JOIN subjects subj ON subj."key" = tgs.subject
+		WHERE tgs.cohort_id = ? AND tgs.phase = ? AND tgs.ended_at IS NULL AND COALESCE(subj.assessed, 1) = 1`, cohortID, phase)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -338,7 +342,8 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	scoreRows, err := s.db.Query(ctx, `SELECT ep.student_id, es.subject, es.score, es.flag, COALESCE(es.teaching_group_id_snapshot, 0)
 		FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
-		WHERE ep.exam_cohort_id = ? ORDER BY ep.student_id, es.subject`, ac.ExamCohort.ID)
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE ep.exam_cohort_id = ? AND COALESCE(subj.assessed, 1) = 1 ORDER BY ep.student_id, es.subject`, ac.ExamCohort.ID)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -387,8 +392,11 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	assignRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, t.name, ta.teaching_group_id
 		FROM teaching_assignments ta
 		JOIN teachers t ON t.id = ta.teacher_id
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		LEFT JOIN subjects subj ON subj."key" = tg.subject
 		WHERE ta.cohort_id = ? AND ta.phase = ?
 		AND (ta.status = 'active' OR ta.end_reason = 'promoted' OR ta.end_reason = 'graduated')
+		AND COALESCE(subj.assessed, 1) = 1
 		ORDER BY ta.id`, cohortID, phase)
 	if err != nil {
 		return BatchData{}, err
@@ -472,8 +480,10 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	}
 
 	// 8. 学科线与总分档位线。
-	cRows, err := s.db.Query(ctx, `SELECT kind, "key", track, cutoff FROM exam_cutoffs
-		WHERE exam_cohort_id = ? ORDER BY kind, "key", track`, ac.ExamCohort.ID)
+	cRows, err := s.db.Query(ctx, `SELECT ec.kind, ec."key", ec.track, ec.cutoff FROM exam_cutoffs ec
+		LEFT JOIN subjects subj ON ec.kind = 'subject' AND subj."key" = ec."key"
+		WHERE ec.exam_cohort_id = ? AND (ec.kind <> 'subject' OR COALESCE(subj.assessed, 1) = 1)
+		ORDER BY ec.kind, ec."key", ec.track`, ac.ExamCohort.ID)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -500,11 +510,12 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 }
 
 func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase string, data *BatchData) error {
-	// 先按学生入学基数算出年级与各班基准。
+	// 先按学生入学基数算出年级与各班基准（仅纳入参与量化考核的学科）。
 	gRows, err := s.db.Query(ctx, `SELECT es.subject, AVG(es.score)
 		FROM student_entry_scores es
 		JOIN students st ON st.id = es.student_id
-		WHERE st.cohort_id = ?
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE st.cohort_id = ? AND COALESCE(subj.assessed, 1) = 1
 		GROUP BY es.subject`, cohortID)
 	if err != nil {
 		return err
@@ -517,7 +528,8 @@ func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase s
 		FROM student_entry_scores es
 		JOIN students st ON st.id = es.student_id
 		JOIN classes c ON c.id = st.current_class_id
-		WHERE st.cohort_id = ? AND c.phase = ?
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE st.cohort_id = ? AND c.phase = ? AND COALESCE(subj.assessed, 1) = 1
 		GROUP BY c.id, es.subject`, cohortID, phase)
 	if err != nil {
 		return err
@@ -545,11 +557,13 @@ func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase s
 	}
 
 	// 应用覆盖表（grade 优先于计算年级均值，class 覆盖班级均分与基数比；当前阶段显式覆盖优先于继承历史覆盖）。
-	ovRows, err := s.db.Query(ctx, `SELECT scope_type, scope_id, subject, average, ratio, phase
-		FROM cohort_baseline_overrides WHERE cohort_id = ?
-		ORDER BY scope_type DESC,
-			CASE phase WHEN '' THEN 0 WHEN 'g1' THEN 1 WHEN 'g2' THEN 2 WHEN 'g3' THEN 3 ELSE 4 END ASC,
-			id ASC`, cohortID)
+	ovRows, err := s.db.Query(ctx, `SELECT ov.scope_type, ov.scope_id, ov.subject, ov.average, ov.ratio, ov.phase
+		FROM cohort_baseline_overrides ov
+		LEFT JOIN subjects subj ON subj."key" = ov.subject
+		WHERE ov.cohort_id = ? AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY ov.scope_type DESC,
+			CASE ov.phase WHEN '' THEN 0 WHEN 'g1' THEN 1 WHEN 'g2' THEN 2 WHEN 'g3' THEN 3 ELSE 4 END ASC,
+			ov.id ASC`, cohortID)
 	if err != nil {
 		return err
 	}
@@ -1161,7 +1175,10 @@ func (s *Store) EnsureAssessmentStatGroups(ctx context.Context, assessmentID int
 	}
 
 	tgRows, err := s.db.Query(ctx, `SELECT g.id, g.subject, g.name, COALESCE(g.admin_class_id, 0)
-		FROM teaching_groups g WHERE g.cohort_id = ? AND g.phase = ? ORDER BY g.subject, g.name`, cohortID, phase)
+		FROM teaching_groups g
+		LEFT JOIN subjects subj ON subj."key" = g.subject
+		WHERE g.cohort_id = ? AND g.phase = ? AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY g.subject, g.name`, cohortID, phase)
 	if err != nil {
 		return err
 	}
@@ -1255,13 +1272,14 @@ func (s *Store) EnsureAssessmentStatGroups(ctx context.Context, assessmentID int
 	return nil
 }
 
-// ListExamStatGroups 列出考核下的所有统计组及其成员教学班。
+// ListExamStatGroups 列出考核下的所有统计组及其成员教学班（仅限参与考核的学科）。
 func (s *Store) ListExamStatGroups(ctx context.Context, assessmentID int64) ([]ExamStatGroupRow, error) {
 	rows, err := s.db.Query(ctx, `SELECT g.id, g.assessment_id, g.subject, g.name, COALESCE(g.lead_class_id, 0),
 		COALESCE(c.name, ''), g.target_count, g.baseline_average, g.baseline_ratio, g.baseline_source, g.explicit
 		FROM assessment_stat_groups g
 		LEFT JOIN classes c ON c.id = g.lead_class_id
-		WHERE g.assessment_id = ? ORDER BY g.subject, g.name`, assessmentID)
+		LEFT JOIN subjects subj ON subj."key" = g.subject
+		WHERE g.assessment_id = ? AND COALESCE(subj.assessed, 1) = 1 ORDER BY g.subject, g.name`, assessmentID)
 	if err != nil {
 		return nil, err
 	}

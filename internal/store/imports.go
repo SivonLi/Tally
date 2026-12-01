@@ -111,15 +111,16 @@ func (s *Store) validateClassImport(ctx context.Context, cohort Cohort, phase st
 			})
 			continue
 		}
-		if seen[name] {
+		matchKey := ClassNameMatchKey(name)
+		if seen[matchKey] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "warning", Row: index + 2, Column: "class_name", Code: "duplicate_class", Args: []string{name},
 			})
 			preview.Skip++
 			continue
 		}
-		seen[name] = true
-		if existing[name] > 0 {
+		seen[matchKey] = true
+		if lookupClassID(existing, name) > 0 {
 			preview.Update++
 		} else {
 			preview.New++
@@ -159,13 +160,13 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 			})
 			continue
 		}
-		if classes[cname] == 0 {
-			newClasses[cname] = true
+		if lookupClassID(classes, cname) == 0 {
+			newClasses[ClassNameMatchKey(cname)] = true
 		}
 		sno := strings.TrimSpace(student.StudentNo)
 		key := sno
 		if key == "" {
-			key = strings.TrimSpace(student.CandidateCode) + "\x00" + strings.TrimSpace(student.Name) + "\x00" + cname
+			key = strings.TrimSpace(student.CandidateCode) + "\x00" + strings.TrimSpace(student.Name) + "\x00" + ClassNameMatchKey(cname)
 		}
 		if seen[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
@@ -190,13 +191,13 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 }
 
 func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req StageImportRequest, preview *ImportPreview) error {
-	existingByNo, existingByNameSubj, existingByName, err := s.schoolTeacherMaps(ctx)
+	existingByNo, _, _, err := s.schoolTeacherMaps(ctx)
 	if err != nil {
 		return err
 	}
 	seenNo := map[string]string{}
 	for _, teacher := range req.Data.TeacherList {
-		name := strings.TrimSpace(teacher.Name)
+		name := NormalizeTeacherName(teacher.Name)
 		no := strings.TrimSpace(teacher.TeacherNo)
 		subj := strings.TrimSpace(teacher.Subject)
 		if name == "" {
@@ -214,7 +215,7 @@ func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req St
 				continue
 			}
 			seenNo[no] = name
-			if existingName, ok := existingByNo[no]; ok && existingName != name {
+			if existingName, ok := existingByNo[no]; ok && NormalizeTeacherName(existingName) != name {
 				preview.Issues = append(preview.Issues, ImportIssue{
 					Severity: "blocking", Row: teacher.SourceRow, Column: "teacher_no",
 					Code: "teacher_no_conflict", Args: []string{no, existingName},
@@ -222,11 +223,7 @@ func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req St
 				continue
 			}
 		}
-		if _, ok := existingByNo[no]; ok && no != "" {
-			preview.Update++
-		} else if subj != "" && len(existingByNameSubj[name+"\x00"+subj]) > 0 {
-			preview.Update++
-		} else if subj == "" && len(existingByName[name]) > 0 {
+		if s.lookupTeacherID(ctx, no, name, subj) > 0 {
 			preview.Update++
 		} else {
 			preview.New++
@@ -234,7 +231,7 @@ func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req St
 	}
 	// 同步检查是否与其余在读年级形成跨年级在任提示。
 	for _, teacher := range req.Data.TeacherList {
-		tid := s.lookupTeacherID(ctx, strings.TrimSpace(teacher.TeacherNo), strings.TrimSpace(teacher.Name), strings.TrimSpace(teacher.Subject))
+		tid := s.lookupTeacherID(ctx, strings.TrimSpace(teacher.TeacherNo), NormalizeTeacherName(teacher.Name), strings.TrimSpace(teacher.Subject))
 		if tid <= 0 {
 			continue
 		}
@@ -268,7 +265,7 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 	}
 	existingSet := map[string]bool{}
 	for _, r := range existingAssignRows.Values {
-		existingSet[stringValue(r[0])+"\x00"+stringValue(r[1])+"\x00"+stringValue(r[2])] = true
+		existingSet[stringValue(r[0])+"\x00"+ClassNameMatchKey(stringValue(r[1]))+"\x00"+NormalizeTeacherName(stringValue(r[2]))] = true
 	}
 
 	seen := map[string]bool{}
@@ -276,7 +273,7 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 	warnedCrossGrade := map[int64]bool{}
 	for _, a := range req.Data.Assignments {
 		cname := normalizeClassName(a.ClassName)
-		tname := strings.TrimSpace(a.TeacherName)
+		tname := NormalizeTeacherName(a.TeacherName)
 		tno := strings.TrimSpace(a.TeacherNo)
 		if cname == "" || a.Subject == "" || tname == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
@@ -290,10 +287,10 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 			})
 			continue
 		}
-		if classes[cname] == 0 {
-			newClasses[cname] = true
+		if lookupClassID(classes, cname) == 0 {
+			newClasses[ClassNameMatchKey(cname)] = true
 		}
-		key := a.Subject + "\x00" + cname + "\x00" + tname
+		key := a.Subject + "\x00" + ClassNameMatchKey(cname) + "\x00" + tname
 		if seen[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "warning", Row: a.SourceRow, Column: "teacher_name",
@@ -332,7 +329,7 @@ func (s *Store) validateBaselineImport(ctx context.Context, cohort Cohort, phase
 	if err != nil {
 		return err
 	}
-	subjects, err := s.subjectFullMarksMap(ctx)
+	subjects, err := s.assessedSubjectFullMarksMap(ctx)
 	if err != nil {
 		return err
 	}
@@ -349,7 +346,7 @@ func (s *Store) validateBaselineImport(ctx context.Context, cohort Cohort, phase
 	seen := map[string]bool{}
 	for _, b := range req.Data.ClassBaselines {
 		cname := normalizeClassName(b.ClassName)
-		cid := classes[cname]
+		cid := lookupClassID(classes, cname)
 		if cid == 0 {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: b.SourceRow, Column: "class_name", Code: "unknown_class", Args: []string{b.ClassName},
@@ -572,6 +569,16 @@ func (s *Store) UndoImportRun(ctx context.Context, runID int64) error {
 
 func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[string]any, runID int64, now string) []sqlite.Statement {
 	switch tableName {
+	case "cohorts":
+		if rowID > 0 {
+			return []sqlite.Statement{{SQL: `DELETE FROM cohorts WHERE id = ?`, Args: []any{rowID}}}
+		}
+		return nil
+	case "class_head_teachers":
+		if rowID > 0 {
+			return []sqlite.Statement{{SQL: `DELETE FROM class_head_teachers WHERE id = ?`, Args: []any{rowID}}}
+		}
+		return nil
 	case "classes":
 		if rowID > 0 {
 			return []sqlite.Statement{{SQL: `DELETE FROM classes WHERE id = ?`, Args: []any{rowID}}}
@@ -725,6 +732,21 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 
 func (s *Store) undoUpdateStatement(tableName string, rowID int64, before map[string]any) (sqlite.Statement, bool) {
 	switch tableName {
+	case "classes":
+		return sqlite.Statement{
+			SQL:  `UPDATE classes SET class_type = ?, track_hint = ?, elective_hint = ?, walking_hint = ? WHERE id = ?`,
+			Args: []any{stringValue(before["class_type"]), stringValue(before["track_hint"]), stringValue(before["elective_hint"]), intValue(before["walking_hint"]), rowID},
+		}, rowID > 0
+	case "teachers":
+		return sqlite.Statement{
+			SQL:  `UPDATE teachers SET primary_subject = ?, aliases_json = ? WHERE id = ?`,
+			Args: []any{stringValue(before["primary_subject"]), stringValue(before["aliases_json"]), rowID},
+		}, rowID > 0
+	case "class_head_teachers":
+		return sqlite.Statement{
+			SQL:  `UPDATE class_head_teachers SET status = ?, ended_at = ?, end_reason = ? WHERE id = ?`,
+			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
+		}, rowID > 0
 	case "students":
 		return sqlite.Statement{
 			SQL:  `UPDATE students SET current_class_id = ?, current_track = ?, elective_combo = ?, status = ? WHERE id = ?`,
@@ -947,28 +969,107 @@ func (s *Store) schoolTeacherMaps(ctx context.Context) (map[string]string, map[s
 }
 
 func (s *Store) lookupTeacherID(ctx context.Context, teacherNo, name, primarySubject string) int64 {
+	teacherNo = strings.TrimSpace(teacherNo)
+	rawTrimmed := strings.TrimSpace(name)
+	normName := NormalizeTeacherName(name)
+	primarySubject = strings.TrimSpace(primarySubject)
+
+	// (1) teacher_no 优先精确匹配。
 	if teacherNo != "" {
 		rows, err := s.db.Query(ctx, `SELECT id FROM teachers WHERE teacher_no = ? LIMIT 1`, teacherNo)
 		if err == nil && len(rows.Values) > 0 {
 			return intValue(rows.Values[0][0])
 		}
 	}
-	if name != "" {
+	if normName == "" {
+		return 0
+	}
+
+	rows, err := s.db.Query(ctx, `SELECT id, name, primary_subject, aliases_json FROM teachers`)
+	if err != nil {
+		return 0
+	}
+	type candidate struct {
+		id      int64
+		name    string
+		subject string
+		aliases []string
+	}
+	var all []candidate
+	for _, r := range rows.Values {
+		all = append(all, candidate{
+			id:      intValue(r[0]),
+			name:    NormalizeTeacherName(stringValue(r[1])),
+			subject: strings.TrimSpace(stringValue(r[2])),
+			aliases: parseAliasesJSON(stringValue(r[3])),
+		})
+	}
+
+	// (2) (normalized name, primary_subject) 匹配。
+	if primarySubject != "" {
+		var exact []int64
+		for _, c := range all {
+			if c.name == normName && c.subject == primarySubject {
+				exact = append(exact, c.id)
+			}
+		}
+		if len(exact) == 1 {
+			return exact[0]
+		}
+	}
+
+	// (3) aliases_json 匹配（优先匹配同 primary_subject，其次唯一命中）。
+	var aliasAll []candidate
+	for _, c := range all {
+		matched := false
+		for _, a := range c.aliases {
+			if a == normName || a == rawTrimmed {
+				matched = true
+				break
+			}
+		}
+		if matched {
+			aliasAll = append(aliasAll, c)
+		}
+	}
+	if len(aliasAll) > 0 {
 		if primarySubject != "" {
-			rows, err := s.db.Query(ctx, `SELECT id FROM teachers WHERE name = ? AND primary_subject = ? LIMIT 2`, name, primarySubject)
-			if err == nil && len(rows.Values) == 1 {
-				return intValue(rows.Values[0][0])
+			var aliasSubj []int64
+			for _, c := range aliasAll {
+				if c.subject == primarySubject || c.subject == "" {
+					aliasSubj = append(aliasSubj, c.id)
+				}
 			}
-			rows, err = s.db.Query(ctx, `SELECT id FROM teachers WHERE name = ? AND primary_subject = '' LIMIT 2`, name)
-			if err == nil && len(rows.Values) == 1 {
-				return intValue(rows.Values[0][0])
+			if len(aliasSubj) == 1 {
+				return aliasSubj[0]
 			}
-			return 0
 		}
-		rows, err := s.db.Query(ctx, `SELECT id FROM teachers WHERE name = ? LIMIT 2`, name)
-		if err == nil && len(rows.Values) == 1 {
-			return intValue(rows.Values[0][0])
+		if len(aliasAll) == 1 {
+			return aliasAll[0].id
 		}
+	}
+
+	// (4) normalized name 唯一匹配。
+	if primarySubject != "" {
+		var blankSubj []int64
+		for _, c := range all {
+			if c.name == normName && c.subject == "" {
+				blankSubj = append(blankSubj, c.id)
+			}
+		}
+		if len(blankSubj) == 1 {
+			return blankSubj[0]
+		}
+		return 0
+	}
+	var nameOnly []int64
+	for _, c := range all {
+		if c.name == normName {
+			nameOnly = append(nameOnly, c.id)
+		}
+	}
+	if len(nameOnly) == 1 {
+		return nameOnly[0]
 	}
 	return 0
 }

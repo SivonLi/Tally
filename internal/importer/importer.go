@@ -121,12 +121,7 @@ func ImportWorkspace(path string, options Options) (store.ImportData, store.Impo
 		report.Format = "xls"
 		report.Conversion = "libreoffice"
 	}
-	workbook, err := excel.Open(readPath)
-	if err != nil {
-		return store.ImportData{}, report, err
-	}
-	defer workbook.Close()
-	tables, err := readTables(workbook)
+	tables, err := excel.ReadTablesFromPath(readPath)
 	if err != nil {
 		return store.ImportData{}, report, err
 	}

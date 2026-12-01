@@ -19,7 +19,8 @@ func schemaV1Statements() []sqlite.Statement {
 			name TEXT NOT NULL,
 			full_mark REAL NOT NULL,
 			sort_order INTEGER NOT NULL,
-			enabled INTEGER NOT NULL DEFAULT 1
+			enabled INTEGER NOT NULL DEFAULT 1,
+			assessed INTEGER NOT NULL DEFAULT 1
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS tracks (
 			"key" TEXT PRIMARY KEY,
@@ -67,6 +68,7 @@ func schemaV1Statements() []sqlite.Statement {
 			teacher_no TEXT NOT NULL DEFAULT '',
 			name TEXT NOT NULL,
 			primary_subject TEXT NOT NULL DEFAULT '',
+			aliases_json TEXT NOT NULL DEFAULT '[]',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
 			note TEXT NOT NULL DEFAULT '',
 			import_run_id INTEGER,
@@ -99,6 +101,9 @@ func schemaV1Statements() []sqlite.Statement {
 			name TEXT NOT NULL,
 			continued_from_class_id INTEGER REFERENCES classes(id),
 			track_hint TEXT NOT NULL DEFAULT '',
+			class_type TEXT NOT NULL DEFAULT '',
+			elective_hint TEXT NOT NULL DEFAULT '',
+			walking_hint INTEGER NOT NULL DEFAULT 0,
 			room TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','graduated')),
 			import_run_id INTEGER,

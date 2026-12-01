@@ -71,13 +71,13 @@ func ClassifyWorkbookSheets(workbook *Workbook, scope string, subjects []store.S
 func classificationKinds(scope string) []string {
 	switch scope {
 	case "stage":
-		return []string{KindAssignments, KindBaselines, KindStudents, KindTeachers, KindClasses}
+		return []string{KindSchoolRoster, KindAssignments, KindBaselines, KindStudents, KindTeachers, KindClasses}
 	case "exam":
 		// 成绩表通常也含学号/姓名/班级，优先于报名名单参与比对，分数相同时先匹配更具体的成绩表。
 		return []string{KindScores, KindCutoffs, KindTargets, KindRoster}
 	default:
 		return []string{
-			KindScores, KindCutoffs, KindTargets, KindAssignments,
+			KindScores, KindCutoffs, KindTargets, KindSchoolRoster, KindAssignments,
 			KindBaselines, KindRoster, KindStudents, KindTeachers, KindClasses,
 		}
 	}

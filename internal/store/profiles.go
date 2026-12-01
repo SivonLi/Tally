@@ -128,7 +128,7 @@ func (s *Store) GetStudentProfile(ctx context.Context, studentID int64) (Student
 // GetTeacherProfile 返回阶段 2 使用的教师完整档案（实时全校占用、跨届个人定量得分轨迹与按届分组的带班历史）。
 func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (TeacherProfile, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status, note,
-		COALESCE(import_run_id, 0), source_sheet, source_row
+		COALESCE(import_run_id, 0), source_sheet, source_row, aliases_json
 		FROM teachers WHERE id = ?`, teacherID)
 	if err != nil {
 		return TeacherProfile{}, err
@@ -142,11 +142,13 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 		return TeacherProfile{}, err
 	}
 	occ := occMap[teacherID]
+	aliases := parseAliasesJSON(stringValue(r[9]))
 	dt := DataTeacher{
 		ID:            teacherID,
 		TeacherNo:     stringValue(r[1]),
 		Name:          stringValue(r[2]),
 		Subject:       stringValue(r[3]),
+		Aliases:       aliases,
 		Status:        stringValue(r[4]),
 		Note:          stringValue(r[5]),
 		Occupancy:     occ.Status,
@@ -337,6 +339,7 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 
 	return TeacherProfile{
 		Teacher:           dt,
+		Aliases:           aliases,
 		Occupancy:         occ,
 		CrossCohortScores: crossScores,
 		CohortHistories:   histories,

@@ -76,6 +76,7 @@ type Subject struct {
 	FullMark float64
 	Sort     int
 	Enabled  bool
+	Assessed bool
 }
 
 // Track 是一个选科类别。
@@ -216,6 +217,7 @@ type TeacherOccupancy struct {
 	TeacherNo         string
 	Name              string
 	PrimarySubject    string
+	Aliases           []string
 	Status            string // inactive | idle | active_single | active_multi
 	ActiveCohorts     []int64
 	ActiveAssignments []TeacherActiveAssignment
@@ -239,6 +241,9 @@ type SchoolClass struct {
 	Stage                string // g1 | g2 | g3
 	ContinuedFromClassID *int64
 	TrackHint            string
+	ClassType            string
+	ElectiveHint         string
+	WalkingHint          bool
 	Room                 string
 	Status               string // active | archived | graduated
 	AcademicYear         int
@@ -265,6 +270,7 @@ type DataTeacher struct {
 	TeacherNo         string
 	Name              string
 	Subject           string
+	Aliases           []string
 	Status            string // active | inactive
 	Note              string
 	Occupancy         string // inactive | idle | active_single | active_multi
@@ -413,6 +419,7 @@ type TeacherCohortHistory struct {
 // TeacherProfile 是阶段 2 教师档案与跨届表现视图。
 type TeacherProfile struct {
 	Teacher           DataTeacher
+	Aliases           []string
 	Occupancy         TeacherOccupancy
 	CrossCohortScores []TeacherTrendPoint
 	CohortHistories   []TeacherCohortHistory
@@ -498,6 +505,7 @@ type ImportTeacher struct {
 	TeacherNo   string
 	Name        string
 	Subject     string
+	Aliases     []string
 	Note        string
 	SourceSheet string
 	SourceRow   int

@@ -78,7 +78,7 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 		var list []ExamSubject
 		marks := input.SubjectMarks[cid]
 		for _, subj := range subjects {
-			if !subj.Enabled && marks == nil {
+			if (!subj.Enabled || !subj.Assessed) && marks == nil {
 				continue
 			}
 			fullMark := subj.FullMark
@@ -470,7 +470,7 @@ func (s *Store) AddExamRosterStudents(ctx context.Context, examCohort ExamCohort
 
 		// 查找学生档案或新建档案。
 		studentID, _, matchErr := s.MatchStudent(ctx, examCohort.CohortID, phase, studentNo, entry.CandidateCode, name, className)
-		classID := classes[className]
+		classID := lookupClassID(classes, className)
 		track := normalizeTrackValue(entry.Track)
 		if track == "" {
 			track = trackFromElective(entry.Elective)
@@ -489,6 +489,9 @@ func (s *Store) AddExamRosterStudents(ctx context.Context, examCohort ExamCohort
 				}
 				classID = createdClass.ID
 				classes[className] = classID
+				if mk := ClassNameMatchKey(className); mk != "" {
+					classes[mk] = classID
+				}
 			}
 			res, err := s.db.Execute(ctx, `INSERT INTO students(
 				cohort_id, student_no, candidate_code, name, gender, current_class_id, current_track,
@@ -968,7 +971,7 @@ func (s *Store) UpdateExamScore(ctx context.Context, examID, cohortID, studentID
 			}
 		}
 		if !foundSubj {
-			if marks, mErr := s.subjectFullMarksMap(ctx); mErr == nil {
+			if marks, mErr := s.assessedSubjectFullMarksMap(ctx); mErr == nil {
 				if fm, ok := marks[subject]; ok {
 					fullMark = fm
 				}
@@ -1257,7 +1260,7 @@ func (s *Store) ListExamRosterDrift(ctx context.Context, examID, cohortID int64)
 		curElective := strings.TrimSpace(stringValue(r[10]))
 
 		classChanged := false
-		if examClass != "" && normalizeClassName(examClass) != normalizeClassName(curClass) {
+		if examClass != "" && ClassNameMatchKey(examClass) != ClassNameMatchKey(curClass) {
 			classChanged = true
 		} else if examCID > 0 && curCID > 0 && examCID != curCID {
 			classChanged = true
@@ -1315,7 +1318,7 @@ func (s *Store) SyncExamRosterToStudents(ctx context.Context, examID, cohortID i
 		if item.ClassChanged {
 			if item.ExamClassID > 0 {
 				nextClassID = item.ExamClassID
-			} else if cid := classMap[normalizeClassName(item.ExamClassName)]; cid > 0 {
+			} else if cid := lookupClassID(classMap, item.ExamClassName); cid > 0 {
 				nextClassID = cid
 			}
 		}
@@ -1642,7 +1645,7 @@ func (r rosterIndex) findMulti(studentNo, candidateCode, name, className string)
 		}
 	}
 	if n := strings.TrimSpace(name); n != "" {
-		if cn := normalizeClassName(className); cn != "" {
+		if cn := ClassNameMatchKey(className); cn != "" {
 			key := n + "\x00" + cn
 			if !r.ambigName[key] {
 				if e, ok := r.byNameClass[key]; ok {
@@ -1687,7 +1690,7 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 			idx.byCandCode[entry.CandidateNo] = entry
 		}
 		if entry.Name != "" && entry.ClassName != "" {
-			key := entry.Name + "\x00" + normalizeClassName(entry.ClassName)
+			key := entry.Name + "\x00" + ClassNameMatchKey(entry.ClassName)
 			if _, dup := idx.byNameClass[key]; dup {
 				idx.ambigName[key] = true
 			} else {
@@ -1727,9 +1730,22 @@ func (s *Store) phaseClassIDMap(ctx context.Context, cohortID int64, phase strin
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]int64, len(rows.Values))
+	out := make(map[string]int64, len(rows.Values)*2)
 	for _, r := range rows.Values {
-		out[normalizeClassName(stringValue(r[1]))] = intValue(r[0])
+		id := intValue(r[0])
+		norm := normalizeClassName(stringValue(r[1]))
+		if norm != "" {
+			out[norm] = id
+		}
+	}
+	for _, r := range rows.Values {
+		id := intValue(r[0])
+		mk := ClassNameMatchKey(stringValue(r[1]))
+		if mk != "" {
+			if _, exists := out[mk]; !exists {
+				out[mk] = id
+			}
+		}
 	}
 	return out, nil
 }

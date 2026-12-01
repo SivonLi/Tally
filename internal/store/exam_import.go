@@ -209,7 +209,9 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 	if len(fullMarks) == 0 {
 		allSubs, _ := s.ListSubjects(ctx)
 		for _, sub := range allSubs {
-			fullMarks[sub.Key] = sub.FullMark
+			if sub.Enabled && sub.Assessed {
+				fullMarks[sub.Key] = sub.FullMark
+			}
 		}
 	}
 
@@ -319,7 +321,7 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 }
 
 func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req ExamImportRequest, preview *ImportPreview) error {
-	subjects, err := s.subjectFullMarksMap(ctx)
+	subjects, err := s.assessedSubjectFullMarksMap(ctx)
 	if err != nil {
 		return err
 	}
@@ -487,8 +489,8 @@ func (s *Store) validateExamTargets(ctx context.Context, ec ExamCohort, req Exam
 	}
 	seen := map[string]bool{}
 	for _, t := range req.Data.ClassTargets {
-		cid, ok := classMap[normalizeClassName(t.ClassName)]
-		if !ok {
+		cid := lookupClassID(classMap, t.ClassName)
+		if cid == 0 {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "class_name", Code: "unknown_class", Args: []string{t.ClassName},
 			})
@@ -546,7 +548,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		pendingStudents := map[string]int64{}
 		for _, entry := range req.Data.Roster {
 			cname := normalizeClassName(entry.ClassName)
-			classID := classes[cname]
+			classID := lookupClassID(classes, cname)
 			if classID == 0 && cname != "" {
 				var cErr error
 				classID, cErr = alloc.Next(ctx, "classes")
@@ -554,6 +556,9 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 					return summary, nil, nil, cErr
 				}
 				classes[cname] = classID
+				if mk := ClassNameMatchKey(cname); mk != "" {
+					classes[mk] = classID
+				}
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO classes(
 						id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
@@ -840,7 +845,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 			return summary, nil, nil, err
 		}
 		for _, t := range req.Data.ClassTargets {
-			cid := classes[normalizeClassName(t.ClassName)]
+			cid := lookupClassID(classes, t.ClassName)
 			if cid == 0 {
 				continue
 			}
@@ -941,6 +946,18 @@ func (s *Store) subjectFullMarksMap(ctx context.Context) (map[string]float64, er
 	return out, nil
 }
 
+func (s *Store) assessedSubjectFullMarksMap(ctx context.Context) (map[string]float64, error) {
+	rows, err := s.db.Query(ctx, `SELECT "key", full_mark FROM subjects WHERE enabled = 1 AND assessed = 1`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]float64, len(rows.Values))
+	for _, r := range rows.Values {
+		out[stringValue(r[0])] = floatValue(r[1])
+	}
+	return out, nil
+}
+
 func (s *Store) trackKeySet(ctx context.Context) (map[string]bool, error) {
 	rows, err := s.db.Query(ctx, `SELECT "key" FROM tracks WHERE enabled = 1`)
 	if err != nil {
@@ -977,7 +994,7 @@ func (s *Store) appendMissingRosterStudentStatements(
 	}
 
 	studentID, _, matchErr := s.MatchStudent(ctx, ec.CohortID, phase, studentNo, entry.CandidateCode, name, className)
-	classID := classes[className]
+	classID := lookupClassID(classes, className)
 	track := normalizeTrackValue(entry.Track)
 	if track == "" {
 		track = trackFromElective(entry.Elective)
@@ -998,6 +1015,9 @@ func (s *Store) appendMissingRosterStudentStatements(
 				return ExamRosterEntry{}, err
 			}
 			classes[className] = classID
+			if mk := ClassNameMatchKey(className); mk != "" {
+				classes[mk] = classID
+			}
 			*statements = append(*statements, sqlite.Statement{
 				SQL: `INSERT INTO classes(
 					id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)

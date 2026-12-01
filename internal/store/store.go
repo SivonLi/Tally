@@ -158,6 +158,9 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 		if _, err := s.db.Transaction(ctx, schemaV1Statements()); err != nil {
 			return fmt.Errorf("补齐 Schema v1 结构: %w", err)
 		}
+		if err := s.ensureSchemaV1Columns(ctx); err != nil {
+			return err
+		}
 		return s.seedDefaults(ctx)
 	}
 
@@ -174,22 +177,69 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return fmt.Errorf("初始化 Schema v1: %w", err)
 	}
+	if err := s.ensureSchemaV1Columns(ctx); err != nil {
+		return err
+	}
 	return s.seedDefaults(ctx)
+}
+
+func (s *Store) ensureSchemaV1Columns(ctx context.Context) error {
+	specs := []struct {
+		table   string
+		column  string
+		defStmt string
+	}{
+		{table: "subjects", column: "assessed", defStmt: `ALTER TABLE subjects ADD COLUMN assessed INTEGER NOT NULL DEFAULT 1`},
+		{table: "teachers", column: "aliases_json", defStmt: `ALTER TABLE teachers ADD COLUMN aliases_json TEXT NOT NULL DEFAULT '[]'`},
+		{table: "classes", column: "class_type", defStmt: `ALTER TABLE classes ADD COLUMN class_type TEXT NOT NULL DEFAULT ''`},
+		{table: "classes", column: "elective_hint", defStmt: `ALTER TABLE classes ADD COLUMN elective_hint TEXT NOT NULL DEFAULT ''`},
+		{table: "classes", column: "walking_hint", defStmt: `ALTER TABLE classes ADD COLUMN walking_hint INTEGER NOT NULL DEFAULT 0`},
+	}
+	colsByTable := map[string]map[string]bool{}
+	for _, spec := range specs {
+		cols, ok := colsByTable[spec.table]
+		if !ok {
+			rows, err := s.db.Query(ctx, fmt.Sprintf(`PRAGMA table_info(%s)`, spec.table))
+			if err != nil {
+				return fmt.Errorf("检查表 %s 字段失败: %w", spec.table, err)
+			}
+			cols = make(map[string]bool, len(rows.Values))
+			for _, r := range rows.Values {
+				if len(r) > 1 {
+					cols[stringValue(r[1])] = true
+				}
+			}
+			colsByTable[spec.table] = cols
+		}
+		if cols[spec.column] {
+			continue
+		}
+		if _, err := s.db.Execute(ctx, spec.defStmt); err != nil {
+			return fmt.Errorf("补齐 %s.%s 字段失败: %w", spec.table, spec.column, err)
+		}
+		cols[spec.column] = true
+	}
+	return nil
 }
 
 func (s *Store) seedDefaults(ctx context.Context) error {
 	now := s.now().Format(time.RFC3339Nano)
 	defaultSubjects := []Subject{
-		{Key: "chinese", Name: "语文", FullMark: 150, Sort: 1, Enabled: true},
-		{Key: "math", Name: "数学", FullMark: 150, Sort: 2, Enabled: true},
-		{Key: "english", Name: "英语", FullMark: 150, Sort: 3, Enabled: true},
-		{Key: "japanese", Name: "日语", FullMark: 150, Sort: 4, Enabled: true},
-		{Key: "physics", Name: "物理", FullMark: 100, Sort: 5, Enabled: true},
-		{Key: "chemistry", Name: "化学", FullMark: 100, Sort: 6, Enabled: true},
-		{Key: "biology", Name: "生物", FullMark: 100, Sort: 7, Enabled: true},
-		{Key: "history", Name: "历史", FullMark: 100, Sort: 8, Enabled: true},
-		{Key: "politics", Name: "政治", FullMark: 100, Sort: 9, Enabled: true},
-		{Key: "geography", Name: "地理", FullMark: 100, Sort: 10, Enabled: true},
+		{Key: "chinese", Name: "语文", FullMark: 150, Sort: 1, Enabled: true, Assessed: true},
+		{Key: "math", Name: "数学", FullMark: 150, Sort: 2, Enabled: true, Assessed: true},
+		{Key: "english", Name: "英语", FullMark: 150, Sort: 3, Enabled: true, Assessed: true},
+		{Key: "japanese", Name: "日语", FullMark: 150, Sort: 4, Enabled: true, Assessed: true},
+		{Key: "physics", Name: "物理", FullMark: 100, Sort: 5, Enabled: true, Assessed: true},
+		{Key: "chemistry", Name: "化学", FullMark: 100, Sort: 6, Enabled: true, Assessed: true},
+		{Key: "biology", Name: "生物", FullMark: 100, Sort: 7, Enabled: true, Assessed: true},
+		{Key: "history", Name: "历史", FullMark: 100, Sort: 8, Enabled: true, Assessed: true},
+		{Key: "politics", Name: "政治", FullMark: 100, Sort: 9, Enabled: true, Assessed: true},
+		{Key: "geography", Name: "地理", FullMark: 100, Sort: 10, Enabled: true, Assessed: true},
+		{Key: "music", Name: "音乐", FullMark: 100, Sort: 11, Enabled: true, Assessed: false},
+		{Key: "pe", Name: "体育", FullMark: 100, Sort: 12, Enabled: true, Assessed: false},
+		{Key: "art", Name: "美术", FullMark: 100, Sort: 13, Enabled: true, Assessed: false},
+		{Key: "it", Name: "信息", FullMark: 100, Sort: 14, Enabled: true, Assessed: false},
+		{Key: "tech", Name: "通用", FullMark: 100, Sort: 15, Enabled: true, Assessed: false},
 	}
 	defaultTracks := []Track{
 		{Key: "physics", Name: "物理类", Sort: 1, Enabled: true},
@@ -198,9 +248,9 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	var statements []sqlite.Statement
 	for _, subject := range defaultSubjects {
 		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO subjects("key", name, full_mark, sort_order, enabled)
-				VALUES (?, ?, ?, ?, ?) ON CONFLICT("key") DO NOTHING`,
-			Args: []any{subject.Key, subject.Name, subject.FullMark, subject.Sort, boolInt(subject.Enabled)},
+			SQL: `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, assessed)
+				VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT("key") DO NOTHING`,
+			Args: []any{subject.Key, subject.Name, subject.FullMark, subject.Sort, boolInt(subject.Enabled), boolInt(subject.Assessed)},
 		})
 	}
 	for _, track := range defaultTracks {
@@ -215,7 +265,7 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	return err
 }
 
-// UpdateSubject 更新单个学科的名称、满分、排序与启用状态。
+// UpdateSubject 更新单个学科的名称、满分、排序、启用状态与考核标记。
 func (s *Store) UpdateSubject(ctx context.Context, subject Subject) error {
 	key := strings.TrimSpace(subject.Key)
 	name := strings.TrimSpace(subject.Name)
@@ -225,14 +275,15 @@ func (s *Store) UpdateSubject(ctx context.Context, subject Subject) error {
 	if subject.FullMark <= 0 {
 		return fmt.Errorf("学科满分必须大于零")
 	}
-	_, err := s.db.Execute(ctx, `INSERT INTO subjects("key", name, full_mark, sort_order, enabled)
-		VALUES (?, ?, ?, ?, ?)
+	_, err := s.db.Execute(ctx, `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, assessed)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT("key") DO UPDATE SET
 			name = excluded.name,
 			full_mark = excluded.full_mark,
 			sort_order = excluded.sort_order,
-			enabled = excluded.enabled`,
-		key, name, subject.FullMark, subject.Sort, boolInt(subject.Enabled))
+			enabled = excluded.enabled,
+			assessed = excluded.assessed`,
+		key, name, subject.FullMark, subject.Sort, boolInt(subject.Enabled), boolInt(subject.Assessed))
 	return err
 }
 
@@ -312,7 +363,7 @@ func (s *Store) SetSofficePath(ctx context.Context, path string) error {
 
 // ListSubjects 返回学科配置列表。
 func (s *Store) ListSubjects(ctx context.Context) ([]Subject, error) {
-	rows, err := s.db.Query(ctx, `SELECT "key", name, full_mark, sort_order, enabled FROM subjects ORDER BY sort_order, "key"`)
+	rows, err := s.db.Query(ctx, `SELECT "key", name, full_mark, sort_order, enabled, assessed FROM subjects ORDER BY sort_order, "key"`)
 	if err != nil {
 		return nil, err
 	}
@@ -324,6 +375,7 @@ func (s *Store) ListSubjects(ctx context.Context) ([]Subject, error) {
 			FullMark: floatValue(row[2]),
 			Sort:     int(intValue(row[3])),
 			Enabled:  intValue(row[4]) != 0,
+			Assessed: intValue(row[5]) != 0,
 		})
 	}
 	return result, nil
@@ -347,8 +399,8 @@ func (s *Store) SaveSubjects(ctx context.Context, subjects []Subject) error {
 			sortOrder = index + 1
 		}
 		statements = append(statements, sqlite.Statement{
-			SQL:  `INSERT INTO subjects("key", name, full_mark, sort_order, enabled) VALUES (?, ?, ?, ?, ?)`,
-			Args: []any{key, name, fullMark, sortOrder, boolInt(subject.Enabled)},
+			SQL:  `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, assessed) VALUES (?, ?, ?, ?, ?, ?)`,
+			Args: []any{key, name, fullMark, sortOrder, boolInt(subject.Enabled), boolInt(subject.Assessed)},
 		})
 	}
 	_, err := s.db.Transaction(ctx, statements)

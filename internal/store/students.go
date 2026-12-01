@@ -276,21 +276,35 @@ func (s *Store) MatchStudent(ctx context.Context, cohortID int64, phase, student
 		}
 	}
 	if name != "" && normClass != "" {
-		rows, err := s.db.Query(ctx, `SELECT st.id, st.student_no, st.candidate_code FROM students st
+		matchKey := ClassNameMatchKey(normClass)
+		rows, err := s.db.Query(ctx, `SELECT st.id, st.student_no, st.candidate_code, COALESCE(c.name, ''),
+			COALESCE((SELECT GROUP_CONCAT(ep.class_name_snapshot, char(31))
+				FROM exam_participants ep
+				JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
+				WHERE ep.student_id = st.id AND ec.cohort_id = st.cohort_id
+				AND (? = '' OR ec.phase_at_exam = ?)), '')
+			FROM students st
 			LEFT JOIN classes c ON c.id = st.current_class_id
-			WHERE st.cohort_id = ? AND st.name = ? AND (
-				c.name = ? OR EXISTS (
-					SELECT 1 FROM exam_participants ep
-					JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
-					WHERE ep.student_id = st.id AND ec.cohort_id = st.cohort_id
-					AND (? = '' OR ec.phase_at_exam = ?) AND ep.class_name_snapshot = ?
-				)
-			)`, cohortID, name, normClass, phase, phase, normClass)
+			WHERE st.cohort_id = ? AND st.name = ?`, phase, phase, cohortID, name)
 		if err != nil {
 			return 0, "", err
 		}
 		var compatible []int64
 		for _, row := range rows.Values {
+			curClass := stringValue(row[3])
+			snapClasses := stringValue(row[4])
+			classMatched := curClass != "" && ClassNameMatchKey(curClass) == matchKey
+			if !classMatched && snapClasses != "" {
+				for _, sc := range strings.Split(snapClasses, "\x1f") {
+					if sc != "" && ClassNameMatchKey(sc) == matchKey {
+						classMatched = true
+						break
+					}
+				}
+			}
+			if !classMatched {
+				continue
+			}
 			existingNo := strings.TrimSpace(stringValue(row[1]))
 			existingCand := strings.TrimSpace(stringValue(row[2]))
 			if studentNo != "" && existingNo != "" && existingNo != studentNo {

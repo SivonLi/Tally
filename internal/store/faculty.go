@@ -15,9 +15,9 @@ func (s *Store) ListTeachersWithOccupancy(ctx context.Context, query, statusFilt
 	var where []string
 	var args []any
 	if text := strings.TrimSpace(query); text != "" {
-		where = append(where, "(t.name LIKE ? OR t.teacher_no LIKE ? OR t.primary_subject LIKE ?)")
+		where = append(where, "(t.name LIKE ? OR t.teacher_no LIKE ? OR t.primary_subject LIKE ? OR t.aliases_json LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like)
+		args = append(args, like, like, like, like)
 	}
 	if strings.TrimSpace(subjectFilter) != "" {
 		where = append(where, "t.primary_subject = ?")
@@ -94,7 +94,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 		args[i] = id
 	}
 
-	tRows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status
+	tRows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status, aliases_json
 		FROM teachers WHERE id IN (`+inClause+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -113,6 +113,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 			TeacherNo:      stringValue(row[1]),
 			Name:           stringValue(row[2]),
 			PrimarySubject: stringValue(row[3]),
+			Aliases:        parseAliasesJSON(stringValue(row[5])),
 			Status:         occStatus,
 		}
 	}
@@ -257,24 +258,29 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 
 // CreateTeacher 在全校师资库中新建一名教师。
 func (s *Store) CreateTeacher(ctx context.Context, input ImportTeacher) (DataTeacher, error) {
-	name := strings.TrimSpace(input.Name)
+	name := NormalizeTeacherName(input.Name)
 	if name == "" {
 		return DataTeacher{}, fmt.Errorf("教师姓名不能为空")
 	}
+	teacherNo := strings.TrimSpace(input.TeacherNo)
+	subject := strings.TrimSpace(input.Subject)
+	aliases := cleanAliases(input.Aliases)
+	aliasesJSON := encodeAliasesJSON(aliases)
 	now := s.now().Format(time.RFC3339Nano)
 	res, err := s.db.Execute(ctx, `INSERT INTO teachers(
-		teacher_no, name, primary_subject, status, note, source_sheet, source_row, created_at, updated_at)
-		VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(input.TeacherNo), name, strings.TrimSpace(input.Subject),
+		teacher_no, name, primary_subject, aliases_json, status, note, source_sheet, source_row, created_at, updated_at)
+		VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+		teacherNo, name, subject, aliasesJSON,
 		strings.TrimSpace(input.Note), input.SourceSheet, input.SourceRow, now, now)
 	if err != nil {
 		return DataTeacher{}, err
 	}
 	return DataTeacher{
 		ID:        res.LastInsertID,
-		TeacherNo: strings.TrimSpace(input.TeacherNo),
+		TeacherNo: teacherNo,
 		Name:      name,
-		Subject:   strings.TrimSpace(input.Subject),
+		Subject:   subject,
+		Aliases:   aliases,
 		Status:    "active",
 		Occupancy: TeacherStatusIdle,
 	}, nil
@@ -292,7 +298,7 @@ func (s *Store) SetTeacherStatus(ctx context.Context, teacherID int64, status st
 
 // UpdateTeacher 更新教师工号、姓名、主教学科与备注等基本信息。
 func (s *Store) UpdateTeacher(ctx context.Context, teacherID int64, input ImportTeacher) (DataTeacher, error) {
-	name := strings.TrimSpace(input.Name)
+	name := NormalizeTeacherName(input.Name)
 	if name == "" {
 		return DataTeacher{}, fmt.Errorf("教师姓名不能为空")
 	}
@@ -300,12 +306,23 @@ func (s *Store) UpdateTeacher(ctx context.Context, teacherID int64, input Import
 	subject := strings.TrimSpace(input.Subject)
 	note := strings.TrimSpace(input.Note)
 	now := s.now().Format(time.RFC3339Nano)
-	res, err := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, note = ?, updated_at = ?
-		WHERE id = ?`, teacherNo, name, subject, note, now, teacherID)
+	var (
+		changes int64
+		err     error
+	)
+	if input.Aliases != nil {
+		res, execErr := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, aliases_json = ?, note = ?, updated_at = ?
+			WHERE id = ?`, teacherNo, name, subject, encodeAliasesJSON(input.Aliases), note, now, teacherID)
+		changes, err = res.Changes, execErr
+	} else {
+		res, execErr := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, note = ?, updated_at = ?
+			WHERE id = ?`, teacherNo, name, subject, note, now, teacherID)
+		changes, err = res.Changes, execErr
+	}
 	if err != nil {
 		return DataTeacher{}, err
 	}
-	if res.Changes == 0 {
+	if changes == 0 {
 		return DataTeacher{}, ErrNotFound
 	}
 	prof, err := s.GetTeacherProfile(ctx, teacherID)
@@ -399,7 +416,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 	}
 	yearStart := cohort.EnrollmentYear + PhaseIndex(phase) - 1
 	rows, err := s.db.Query(ctx, `SELECT c.id, c.cohort_id, c.name, c.continued_from_class_id,
-		c.track_hint, c.room, c.status,
+		c.track_hint, c.class_type, c.elective_hint, c.walking_hint, c.room, c.status,
 		(SELECT COUNT(*) FROM students st WHERE st.current_class_id = c.id),
 		COALESCE((SELECT t.name FROM class_head_teachers ht
 			JOIN teachers t ON t.id = ht.teacher_id
@@ -419,7 +436,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 		if cid, ok := nullableInt64(row[3]); ok {
 			continuedFrom = &cid
 		}
-		studentCount := int(intValue(row[7]))
+		studentCount := int(intValue(row[10]))
 		if studentCount == 0 {
 			// 历史阶段班级归档后 students.current_class_id 已升至新阶段，按考试快照补充人数展示。
 			if snapCnt, qErr := s.countQuery(ctx, `SELECT COUNT(DISTINCT ep.student_id)
@@ -435,12 +452,15 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 			Stage:                phase,
 			ContinuedFromClassID: continuedFrom,
 			TrackHint:            stringValue(row[4]),
-			Room:                 stringValue(row[5]),
-			Status:               stringValue(row[6]),
+			ClassType:            stringValue(row[5]),
+			ElectiveHint:         stringValue(row[6]),
+			WalkingHint:          intValue(row[7]) != 0,
+			Room:                 stringValue(row[8]),
+			Status:               stringValue(row[9]),
 			AcademicYear:         yearStart,
 			Students:             studentCount,
-			HeadTeacher:          stringValue(row[8]),
-			HeadTeacherID:        intValue(row[9]),
+			HeadTeacher:          stringValue(row[11]),
+			HeadTeacherID:        intValue(row[12]),
 		})
 	}
 	return classes, nil
@@ -557,9 +577,9 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 		args = append(args, cohortID, phase)
 	}
 	if text := strings.TrimSpace(query); text != "" {
-		where = append(where, "(t.teacher_no LIKE ? OR t.name LIKE ? OR t.primary_subject LIKE ?)")
+		where = append(where, "(t.teacher_no LIKE ? OR t.name LIKE ? OR t.primary_subject LIKE ? OR t.aliases_json LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like)
+		args = append(args, like, like, like, like)
 	}
 	whereSQL := strings.Join(where, " AND ")
 
@@ -579,7 +599,7 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 	}
 	allArgs := append(subArgs, args...)
 	rows, err := s.db.Query(ctx, `SELECT t.id, t.teacher_no, t.name, t.primary_subject, t.status, `+
-		groupSubquery+`, `+assignSubquery+`, COALESCE(t.import_run_id, 0), t.source_sheet, t.source_row
+		groupSubquery+`, `+assignSubquery+`, COALESCE(t.import_run_id, 0), t.source_sheet, t.source_row, t.aliases_json
 		FROM teachers t WHERE `+whereSQL+` ORDER BY t.name, t.teacher_no`, allArgs...)
 	if err != nil {
 		return nil, err
@@ -594,6 +614,7 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 			TeacherNo:   stringValue(row[1]),
 			Name:        stringValue(row[2]),
 			Subject:     stringValue(row[3]),
+			Aliases:     parseAliasesJSON(stringValue(row[10])),
 			Status:      stringValue(row[4]),
 			Groups:      int(intValue(row[5])),
 			Assignments: int(intValue(row[6])),
