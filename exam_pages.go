@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
@@ -170,30 +171,7 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 			})
 		})
 		if len(a.exam.Cohorts) > 1 {
-			labels := make([]string, 0, len(a.exam.Cohorts))
-			for _, cohort := range a.exam.Cohorts {
-				labels = append(labels, a.examCohortLabel(cohort))
-			}
-			chosen := ""
-			for index, cohort := range a.exam.Cohorts {
-				if cohort.CohortID == a.examCohortID {
-					chosen = labels[index]
-				}
-			}
-			next := chosen
-			selectField(c, "exam-cohort", &next, labels, locales.ExamCohortSelect()).Width(t.Space(72))
-			if next != chosen {
-				for index, label := range labels {
-					if label == next {
-						nextCohortID := a.exam.Cohorts[index].CohortID
-						guardExamNav(func() {
-							a.examCohortID = nextCohortID
-							a.reloadExamData(context.Background())
-						})
-						break
-					}
-				}
-			}
+			a.examCohortPillSwitcher(c, p, guardExamNav)
 		}
 		if a.examAssessment.Archived {
 			notice(c, p, noticeInfo, locales.ExamArchivedNotice())
@@ -254,6 +232,101 @@ func (a *app) examDetailPage(c *ui.Context, p uiPalette) {
 				guard.Pending = nil
 			}
 		}
+	}
+}
+
+func (a *app) examCohortPillLabel(cohort store.ExamCohort) string {
+	return fmt.Sprintf(locales.SidebarCohortLabel(), a.stageName(cohort.GradeLevelAtExam), cohort.EnrollmentYear)
+}
+
+// examCohortPillSwitcher 在多届联考详情顶部提供等宽可切换的年级胶囊条（含就绪状态圆点），
+// 遵循 Sunbeam 分段等宽与 Flat 凹槽/滑块规范，切换前经过 guardExamNav 未保存保护。
+func (a *app) examCohortPillSwitcher(c *ui.Context, p uiPalette, guardExamNav func(func())) {
+	t := p.theme
+	sb := sunbeam.Colors(c)
+	cohorts := a.exam.Cohorts
+	if len(cohorts) <= 1 {
+		return
+	}
+	labels := make([]string, len(cohorts))
+	chosen := 0
+	for i, cohort := range cohorts {
+		labels[i] = a.examCohortPillLabel(cohort)
+		if cohort.CohortID == a.examCohortID {
+			chosen = i
+		}
+	}
+	next := chosen
+
+	const wellInset float32 = 4
+	const segPad float32 = 14
+	const dotSize float32 = 6
+	const dotGap float32 = 6
+	trackH := controlHeight(t)
+	segH := trackH - 2*wellInset
+
+	segW := float32(0)
+	for _, option := range labels {
+		w, _ := c.MeasureText(0, ui.Span{Text: option, Font: t.Font, Size: bodySize(t), Weight: 500})
+		segW = max(segW, w+dotSize+dotGap+2*segPad+2)
+	}
+	totalNeed := float32(len(labels))*segW + float32(len(labels)-1)*wellInset + 2*wellInset
+
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+		parts := ui.SegmentedBase(c.Key("exam-cohort-pills"), &next, len(labels))
+		track := parts.Track.Width(totalNeed).MaxWidthPercent(100).Height(trackH).Shrink(1).MinWidth(0).
+			Padding(wellInset).Gap(wellInset).Radius(trackH / 2).Label(locales.ExamCohortSelect())
+		sunbeam.Well(c, track)
+
+		thumbW := segW
+		if bounds := track.Bounds(); bounds.W > 0 {
+			avail := (bounds.W - 2*wellInset - float32(len(labels)-1)*wellInset) / float32(len(labels))
+			if avail > 0 {
+				thumbW = min(segW, avail)
+			}
+		}
+
+		track.Children(func() {
+			x := track.AnimateTo("thumb", float32(chosen)*(thumbW+wellInset), ui.Animation{Spring: segmentSpring})
+			thumb := ui.Box(c).Width(thumbW).Height(segH).Radius(segH / 2).
+				Absolute().Left(wellInset + x).Top(wellInset).PassThrough()
+			sunbeam.Thumb(c, thumb)
+
+			for index, cohort := range cohorts {
+				option := labels[index]
+				dotColor := p.borderStrong
+				switch {
+				case cohort.RosterCount > 0 && cohort.ScoreCount > 0:
+					dotColor = p.success
+				case cohort.RosterCount > 0 || cohort.ScoreCount > 0:
+					dotColor = p.warning
+				}
+				segment := parts.Segment(index).Grow(1).Shrink(1).MinWidth(0).Height(segH).Radius(segH/2).
+					PaddingX(segPad).Center().Cursor(ui.CursorPointer).
+					Border(1, ui.Transparent).ZIndex(1).
+					Label(option).Tooltip(a.examCohortLabel(cohort))
+				color := sb.MutedForeground
+				if index == chosen || segment.Hovered() {
+					color = sb.Foreground
+				}
+				segment.TextColor(color)
+				segment.Children(func() {
+					ui.Row(c).AlignItems(ui.Center).Justify(ui.Center).Gap(dotGap).MinWidth(0).Shrink(1).Children(func() {
+						ui.Box(c).Size(dotSize, dotSize).Radius(sunbeam.RadiusFull).Background(dotColor).Shrink(0)
+						ui.Text(c, option).FontSize(bodySize(t)).FontWeight(500).
+							SingleLine().MinWidth(0).Shrink(1)
+					})
+				})
+			}
+		})
+	})
+
+	if next != chosen && next >= 0 && next < len(cohorts) {
+		nextCohortID := cohorts[next].CohortID
+		guardExamNav(func() {
+			a.examCohortID = nextCohortID
+			a.reloadExamData(context.Background())
+		})
 	}
 }
 

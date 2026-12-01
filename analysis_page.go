@@ -17,7 +17,7 @@ func (a *app) analysisPage(c *ui.Context, p uiPalette) {
 	ctx := context.Background()
 
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		a.examHubSubnav(c, p, 3)
+		a.examHubSubnav(c, p, 2)
 		cohort := a.selectedCohort()
 		var actions func()
 		if cohort != nil {

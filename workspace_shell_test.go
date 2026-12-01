@@ -17,11 +17,11 @@ func TestWorkspaceSwitcherEmptyAndSwitchIsolation(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 无年级时总览展示创建年级空状态按钮，点击打开新建弹窗。
-	if !tt.HasText(locales.CohortCreate()) {
-		t.Fatalf("empty state missing %q in %q", locales.CohortCreate(), tt.Texts())
+	// 无年级时总览展示一键初始化与自定义新建年级按钮，点击自定义新建打开弹窗。
+	if !tt.HasText(locales.OverviewCustomCohortBtn()) {
+		t.Fatalf("empty state missing %q in %q", locales.OverviewCustomCohortBtn(), tt.Texts())
 	}
-	if err := tt.Click(locales.CohortCreate()); err != nil {
+	if err := tt.Click(locales.OverviewCustomCohortBtn()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -87,18 +87,15 @@ func TestBaseDataTabsAndImportReturnContext(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 点击侧栏「年级档案」并进入 2026 级详情，切换「学生档案」页签。
-	if err := tt.Click(locales.NavCohorts()); err != nil {
+	// 点击侧栏「在读年级」直达项进入 2026 级详情，切换「学生档案」页签。
+	gradeLabel := a.sidebarCohortLabel(a.cohorts[0])
+	if err := tt.Click(gradeLabel); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageCohorts {
-		t.Fatalf("page = %q, want %q", a.page, pageCohorts)
+	if a.page != pageCohorts || !a.cohortDetailOpen {
+		t.Fatalf("page = %q detailOpen=%v, want %q open", a.page, a.cohortDetailOpen, pageCohorts)
 	}
-	if err := tt.Click(a.cohortName(2026)); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
 	if err := tt.Click(locales.CohortTabStudents()); err != nil {
 		t.Fatal(err)
 	}
