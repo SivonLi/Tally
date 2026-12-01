@@ -133,6 +133,7 @@ type app struct {
 	prevPhaseClasses         map[int64]string
 	newCohortOpen            bool
 	newCohortYear            float64
+	newCohortKeepG3          bool
 	newCohortError           string
 	settingsError            string
 	dataQuery                string

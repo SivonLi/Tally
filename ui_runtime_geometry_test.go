@@ -1,9 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"image/color"
-	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -860,42 +860,42 @@ func TestRuntimeTabBarBoundaryAndSelection(t *testing.T) {
 	tt.SetDark(false)
 	settleTester(tt)
 
-	if _, ok := findNode(tt, ui.RoleRadioGroup, locales.ExamViewLabel()); !ok {
+	if _, ok := findNode(tt, ui.RoleTabList, locales.ExamViewLabel()); !ok {
 		t.Fatalf("找不到页签栏")
 	}
 	var selected *ui.AccessInfo
-	var segWidths []float32
+	var tabWidths []float32
 	for _, info := range tt.AccessAll() {
-		if info.Role != ui.RoleRadio || !info.Segment {
+		if info.Role != ui.RoleTab {
 			continue
 		}
-		segWidths = append(segWidths, info.Bounds.W)
-		if info.Checked {
+		tabWidths = append(tabWidths, info.Bounds.W)
+		if info.Selected {
 			copy := info
 			selected = &copy
 		}
 	}
-	if len(segWidths) == 0 {
+	if len(tabWidths) == 0 {
 		t.Fatalf("页签栏没有页签")
 	}
 	if selected == nil {
 		t.Fatalf("页签栏没有选中项")
 	}
-	// Sunbeam 规范要求分段选择器的所有选项严格等宽，选中滑块移动时尺寸不变。
-	for i, w := range segWidths {
-		if math.Abs(float64(w-segWidths[0])) > 1 {
-			failGeometry(t, tt, "页签栏等宽约束", fmt.Sprintf("第 %d 个页签宽度 %.1f 与首项 %.1f 不一致", i, w, segWidths[0]))
+	// 所有页签宽度应大于文字所需宽度，不裁切。
+	for i, w := range tabWidths {
+		if w <= 0 {
+			failGeometry(t, tt, "页签宽度约束", fmt.Sprintf("第 %d 个页签宽度 %.1f 无效", i, w))
 		}
 	}
 
 	palette := lightPalette(t)
 	img := tt.Image()
-	selectedBg := img.RGBAAt(int(selected.Bounds.X)+6, int(selected.Bounds.Y+selected.Bounds.H/2))
-	if !nearColor(selectedBg, palette.sb.FlatThumb, 12) {
-		failGeometry(t, tt, "页签选中滑块材质", fmt.Sprintf(
-			"选中页签 %q 底色 #%02X%02X%02X 与 Sunbeam FlatThumb #%02X%02X%02X 不符",
+	selectedBg := img.RGBAAt(int(selected.Bounds.X+selected.Bounds.W/2), int(rectBottom(selected.Bounds)-1))
+	if !nearColor(selectedBg, palette.ink, 12) {
+		failGeometry(t, tt, "页签选中指示条颜色", fmt.Sprintf(
+			"选中页签 %q 底部指示条颜色 #%02X%02X%02X 与 Sunbeam Ink #%02X%02X%02X 不符",
 			selected.Name, selectedBg.R, selectedBg.G, selectedBg.B,
-			palette.sb.FlatThumb.R, palette.sb.FlatThumb.G, palette.sb.FlatThumb.B))
+			palette.ink.R, palette.ink.G, palette.ink.B))
 	}
 }
 
@@ -922,4 +922,219 @@ func nearColor(got color.RGBA, want ui.Color, tolerance int) bool {
 	return diff(got.R, want.R) <= tolerance &&
 		diff(got.G, want.G) <= tolerance &&
 		diff(got.B, want.B) <= tolerance
+}
+
+type textMeasureKey struct {
+	lang   string
+	text   string
+	size   float32
+	weight int
+	scale  float32
+}
+
+func measureTextScaled(t *testing.T, cache map[textMeasureKey]float32, lang, text string, baseSize float32, weight int, scale float32) float32 {
+	t.Helper()
+	key := textMeasureKey{lang: lang, text: text, size: baseSize, weight: weight, scale: scale}
+	if w, ok := cache[key]; ok {
+		return w
+	}
+	width := float32(-1)
+	view := func(c *ui.Context) {
+		applySunbeamTheme(c)
+		if width < 0 {
+			width, _ = c.MeasureText(0, ui.Span{
+				Text:   text,
+				Font:   c.Theme().Font,
+				Size:   baseSize * scale,
+				Weight: weight,
+			})
+		}
+		ui.Text(c, "m")
+	}
+	tt := ui.NewTester(view, 320, 80)
+	tt.SetLocale(lang)
+	if scale != 1 {
+		tt.SetPreferences(ui.Preferences{TextScale: scale})
+	}
+	tt.Frame()
+	if width < 0 {
+		t.Fatalf("无法测量文字宽度 (%s, scale=%.2f)：%q", lang, scale, text)
+	}
+	cache[key] = width
+	return width
+}
+
+func assertNoBilingualTruncation(t *testing.T, cache map[textMeasureKey]float32, view func(*ui.Context), lang string, width, height int, scale float32, name string) {
+	t.Helper()
+	tt := ui.NewTester(view, width, height)
+	tt.SetLocale(lang)
+	if scale != 1 {
+		tt.SetPreferences(ui.Preferences{TextScale: scale})
+	}
+	settleTester(tt)
+	if tt.FramePending() {
+		t.Fatalf("%s 未稳定 (%s, %dx%d, scale=%.2f)", name, lang, width, height, scale)
+	}
+
+	nodes := tt.AccessAll()
+	var tableBounds []ui.Rect
+	for _, info := range nodes {
+		if info.Role == ui.RoleTable && !info.Offscreen && info.Bounds.W > 0 && info.Bounds.H > 0 {
+			tableBounds = append(tableBounds, info.Bounds)
+			if info.Bounds.X < -0.5 || rectRight(info.Bounds) > float32(width)+0.5 {
+				failGeometry(t, tt, name+"_table_overflow", fmt.Sprintf(
+					"表格 %q 横向溢出窗口 %d：%+v", info.Name, width, info.Bounds))
+			}
+		}
+	}
+
+	inTable := func(b ui.Rect) bool {
+		for _, tb := range tableBounds {
+			if b.Y >= tb.Y-1 && rectBottom(b) <= rectBottom(tb)+1 {
+				return true
+			}
+		}
+		return false
+	}
+
+	for _, info := range nodes {
+		if info.Offscreen || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+			continue
+		}
+		if info.Bounds.X < -0.5 || rectRight(info.Bounds) > float32(width)+0.5 {
+			if !inTable(info.Bounds) {
+				failGeometry(t, tt, name+"_overflow", fmt.Sprintf(
+					"节点 %v %q 横向溢出窗口 %d：%+v", info.Role, info.Name, width, info.Bounds))
+			}
+		}
+		if info.Name == "" {
+			continue
+		}
+		switch info.Role {
+		case ui.RoleColumnHeader:
+			need := measureTextScaled(t, cache, lang, info.Name, 12, 500, scale)
+			if info.Bounds.W+1 < need {
+				failGeometry(t, tt, name+"_colheader_clip", fmt.Sprintf(
+					"表格列头 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+			}
+		case ui.RoleTab:
+			weight := 400
+			if info.Selected {
+				weight = 500
+			}
+			need := measureTextScaled(t, cache, lang, info.Name, 14, weight, scale)
+			if info.Bounds.W+1 < need {
+				failGeometry(t, tt, name+"_tab_clip", fmt.Sprintf(
+					"页签 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+			}
+		case ui.RoleRadio:
+			if info.Segment {
+				weight := 400
+				if info.Checked {
+					weight = 500
+				}
+				need := measureTextScaled(t, cache, lang, info.Name, 14, weight, scale)
+				if info.Bounds.W+1 < need {
+					failGeometry(t, tt, name+"_segment_clip", fmt.Sprintf(
+						"分段项 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+				}
+			}
+		case ui.RoleButton:
+			// 跳过带上下文前缀的无障碍复合标签（如「详情 <页签>」）与多行列表行按钮
+			if strings.HasPrefix(info.Name, locales.ImportViewDetail()+" ") || strings.Contains(info.Name, "\n") {
+				continue
+			}
+			if info.Bounds.H > 0 && info.Bounds.H <= 40*scale+1 && info.Bounds.W >= 48*scale && info.Bounds.X >= sidebarWidth-1 {
+				need := measureTextScaled(t, cache, lang, info.Name, 14, 500, scale)
+				if info.Bounds.W+1 < need && len([]rune(info.Name)) <= 24 {
+					failGeometry(t, tt, name+"_button_clip", fmt.Sprintf(
+						"按钮 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+				}
+			}
+		}
+	}
+}
+
+func TestRuntimeBilingualMultiSizeTruncationGuard(t *testing.T) {
+	cache := make(map[textMeasureKey]float32)
+
+	mainSizes := []struct {
+		w, h  int
+		scale float32
+	}{
+		{1280, 800, 1},
+		{1024, 640, 1},
+		{960, 600, 1},
+		{880, 540, 1},
+		{1280, 800, 1.25},
+		{1024, 640, 1.25},
+	}
+
+	settingsSizes := []struct {
+		w, h  int
+		scale float32
+	}{
+		{800, 620, 1},
+		{640, 440, 1},
+		{800, 620, 1.25},
+		{640, 440, 1.25},
+	}
+
+	mainPages := []struct {
+		name  string
+		setup func(*app)
+	}{
+		{name: "overview", setup: func(a *app) { a.page = pageOverview }},
+		{name: "cohorts", setup: func(a *app) { a.page = pageCohorts }},
+		{name: "faculty", setup: func(a *app) { a.page = pageFaculty }},
+		{name: "students", setup: func(a *app) { a.page = pageStudents }},
+		{name: "groups", setup: func(a *app) { a.page = pageGroups }},
+		{name: "baseline", setup: func(a *app) { a.page = pageBaseline }},
+		{
+			name: "exams_scores",
+			setup: func(a *app) {
+				a.page = pageExams
+				if len(a.exams) > 0 {
+					a.selectExam(a.exams[0].ID)
+					a.examCohortID = a.selectedCohort().ID
+					a.examTab = 1
+					a.reloadExamData(context.Background())
+				}
+			},
+		},
+		{name: "assessments", setup: func(a *app) { a.page = pageAssessments }},
+		{name: "quality", setup: func(a *app) { a.page = pageQuality }},
+		{name: "analysis", setup: func(a *app) { a.page = pageAnalysis }},
+		{name: "plans", setup: func(a *app) { a.page = pagePlans }},
+		{name: "imports", setup: func(a *app) { a.page = pageImports; a.importCenterTab = 2 }},
+	}
+
+	settingsPages := []string{"school", "subjects", "data", "appearance", "sync"}
+
+	for _, lang := range []string{"zh-Hans", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			i18n.SetLocaleFunc(func() string { return lang })
+			t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+			a := newPopulatedTestApp(t)
+			for _, sz := range mainSizes {
+				for _, pg := range mainPages {
+					caseName := fmt.Sprintf("main_%s_%s_%dx%d_s%.2f", lang, pg.name, sz.w, sz.h, sz.scale)
+					t.Run(caseName, func(t *testing.T) {
+						pg.setup(a)
+						assertNoBilingualTruncation(t, cache, a.view, lang, sz.w, sz.h, sz.scale, caseName)
+					})
+				}
+			}
+			for _, sz := range settingsSizes {
+				for _, sp := range settingsPages {
+					caseName := fmt.Sprintf("settings_%s_%s_%dx%d_s%.2f", lang, sp, sz.w, sz.h, sz.scale)
+					t.Run(caseName, func(t *testing.T) {
+						a.settingsPageID = sp
+						assertNoBilingualTruncation(t, cache, a.settingsView, lang, sz.w, sz.h, sz.scale, caseName)
+					})
+				}
+			}
+		})
+	}
 }

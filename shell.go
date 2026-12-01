@@ -310,9 +310,6 @@ func (a *app) view(c *ui.Context) {
 }
 
 func (a *app) renderUnsavedGuard(c *ui.Context, p uiPalette) {
-	if !a.unsavedGuardOpen && a.pendingNavAction == nil {
-		return
-	}
 	act := unsavedGuardModal(c, p, "unsaved-nav", &a.unsavedGuardOpen, "", "")
 	switch act {
 	case unsavedGuardStay:

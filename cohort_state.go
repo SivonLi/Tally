@@ -336,7 +336,8 @@ func (a *app) openNewCohort() {
 
 func (a *app) createCohort() {
 	year := int(a.newCohortYear)
-	cohort, err := a.store.CreateCohort(context.Background(), year, a.academicYearStart)
+	cohort, err := a.store.CreateCohortWithOptions(context.Background(), year, a.academicYearStart,
+		store.CreateCohortOptions{KeepG3: a.newCohortKeepG3})
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrCohortExists):
@@ -350,6 +351,7 @@ func (a *app) createCohort() {
 	}
 	a.newCohortOpen = false
 	a.newCohortError = ""
+	a.newCohortKeepG3 = false
 	a.selectedCohortID = strconv.FormatInt(cohort.ID, 10)
 	a.selectedStageID = 0
 	a.reloadCohorts(context.Background())

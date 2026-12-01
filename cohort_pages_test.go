@@ -239,9 +239,11 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if err := tt.Click(locales.ExamHubTabWorkbench()); err != nil {
-		t.Fatal(err)
+	wbTab, ok := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabWorkbench())
+	if !ok {
+		t.Fatalf("missing subnav tab %q", locales.ExamHubTabWorkbench())
 	}
+	tt.ClickAt(wbTab.Bounds.X+wbTab.Bounds.W/2, wbTab.Bounds.Y+wbTab.Bounds.H/2)
 	settleTester(tt)
 	if a.page != pageAssessments {
 		t.Fatalf("expected pageAssessments, got %q", a.page)

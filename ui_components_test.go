@@ -355,7 +355,7 @@ func TestActionToastsOnSettingsAndMainActions(t *testing.T) {
 	tt.Frame()
 	a.deleteSavedView(context.Background(), a.analysisSelectedViewID)
 	tt.Frame()
-	if !tt.HasText(locales.AnalysisViewDeleted()) {
+	if !tt.HasText(locales.ViewDeletedToast()) {
 		t.Fatalf("missing delete view toast: %q", tt.Texts())
 	}
 }

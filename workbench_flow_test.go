@@ -156,9 +156,14 @@ func TestLabelHelpers(t *testing.T) {
 			t.Errorf("levelLabel(%d) = %q", index, got)
 		}
 	}
-	if got := decodeNames(`["张老师","李老师"]`); got != "张老师、李老师" {
-		t.Errorf("decodeNames = %q", got)
+	if got := decodeNames(`["张老师","李老师"]`); got != "张老师, 李老师" {
+		t.Errorf("decodeNames (en) = %q", got)
 	}
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	if got := decodeNames(`["张老师","李老师"]`); got != "张老师、李老师" {
+		t.Errorf("decodeNames (zh-Hans) = %q", got)
+	}
+	i18n.SetLocaleFunc(func() string { return "en" })
 	if got := decodeNames("raw"); got != "raw" {
 		t.Errorf("decodeNames invalid = %q", got)
 	}

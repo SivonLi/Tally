@@ -641,7 +641,7 @@ func TestModalMatrix_PlanSave(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
-	if !tt.HasText(locales.PlanSaveTitle()) {
+	if !tt.HasText(locales.PlanSaveAsNewBtn()) {
 		t.Errorf("missing plan save modal title: %q", tt.Texts())
 	}
 	captureDualSnapshot(t, tt, "modal_plan_save_empty")
@@ -987,10 +987,12 @@ func TestThirdBatchMinimumSizeViews(t *testing.T) {
 			a := newChinesePopulatedTestApp(t)
 			tc.setup(a)
 			view := a.view
+			width, height := 1024, 640
 			if tc.name == "view_settings_1024" {
 				view = a.settingsView
+				width, height = 640, 440
 			}
-			tt := ui.NewTester(view, 1024, 640)
+			tt := ui.NewTester(view, width, height)
 			useChineseUI(t)
 			tt.SetLocale("zh-Hans")
 			settleTester(tt)

@@ -638,6 +638,9 @@ func (a *app) newCohortModal(c *ui.Context, p uiPalette) {
 			index := school.StageIndex(year, a.academicYearStart)
 			ui.Text(c, fmt.Sprintf(locales.CohortPreview(), year, a.stageIndexName(index),
 				school.GraduationYear(year))).FontSize(bodySize(t)).TextColor(p.inkSecondary)
+			if index > school.StageThird {
+				checkboxField(c, &a.newCohortKeepG3, locales.CohortCreateKeepG3Option())
+			}
 			if a.newCohortError != "" {
 				notice(c, p, noticeDanger, a.newCohortError)
 			}
@@ -647,6 +650,7 @@ func (a *app) newCohortModal(c *ui.Context, p uiPalette) {
 		a.createCohort()
 	} else if wasOpen && !a.newCohortOpen {
 		a.newCohortError = ""
+		a.newCohortKeepG3 = false
 	}
 }
 

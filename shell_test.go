@@ -133,7 +133,7 @@ func TestCohortSwitcher(t *testing.T) {
 		t.Fatalf("selected cohort = %+v detailOpen=%v", cohort, a.cohortDetailOpen)
 	}
 	tt.Frame()
-	if !tt.HasText("Class of 2028 · 2026-2027 academic year") {
+	if !tt.HasText("Class of 2028 (2026-2027 academic year)") {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }

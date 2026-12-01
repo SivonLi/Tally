@@ -92,12 +92,12 @@ func TestViewShowsDefaultPlan(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Assessment plans", "Built-in", "Indicators", "Save"} {
+	for _, text := range []string{"Assessment plans", "Built-in", "Indicators", locales.PlanSaveUpdateBtn(), locales.PlanSaveAsNewBtn()} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	for _, text := range []string{"Versions", "Rules (JSON)", "Update this plan", "Save as new plan"} {
+	for _, text := range []string{"Versions", "Rules (JSON)"} {
 		if tt.HasText(text) {
 			t.Errorf("unexpected %q in %q", text, tt.Texts())
 		}
@@ -109,11 +109,14 @@ func TestSaveDialogAsksUpdateOrNewPlan(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
+	if err := tt.Click(locales.PlanSaveAsNewBtn()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, text := range []string{"Save changes", "Update this plan", "Save as new plan", "Cancel"} {
+	if a.planSaveChoice != planSaveAsking {
+		t.Fatalf("planSaveChoice = %v", a.planSaveChoice)
+	}
+	for _, text := range []string{locales.PlanSaveAsNewBtn(), locales.PlanNameLabel(), locales.PlanCancel()} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
 		}
@@ -125,7 +128,7 @@ func TestSaveDialogAsksUpdateOrNewPlan(t *testing.T) {
 	if a.planSaveChoice != planSaveNone {
 		t.Fatalf("planSaveChoice = %v", a.planSaveChoice)
 	}
-	if tt.HasText("Update this plan") {
+	if tt.HasText("Cancel") {
 		t.Errorf("dialog still open: %q", tt.Texts())
 	}
 }
@@ -135,13 +138,21 @@ func TestSaveAsNewPlanRejectsTakenName(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
+	if err := tt.Click(locales.PlanSaveAsNewBtn()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Save as new plan"); err != nil {
-		t.Fatal(err)
+	var confirmBtn *ui.AccessInfo
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == locales.PlanSaveAsNewBtn() && !info.Offscreen {
+			copied := info
+			confirmBtn = &copied
+		}
 	}
+	if confirmBtn == nil {
+		t.Fatalf("missing confirm button %q", locales.PlanSaveAsNewBtn())
+	}
+	tt.ClickAt(confirmBtn.Bounds.X+confirmBtn.Bounds.W/2, confirmBtn.Bounds.Y+confirmBtn.Bounds.H/2)
 	tt.Frame()
 	if a.planError != locales.PlanNameTaken() {
 		t.Fatalf("planError = %q", a.planError)
@@ -212,11 +223,7 @@ func TestDerivedPlanVersionIsPublishedOnSave(t *testing.T) {
 	tt.Frame()
 	a.planConfig.Ranking.TieMode = "ordinal"
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Update this plan"); err != nil {
+	if err := tt.Click(locales.PlanSaveUpdateBtn()); err != nil {
 		t.Fatal(err)
 	}
 	latest, err := a.store.LatestPublished(ctx, plan.ID)
@@ -262,7 +269,7 @@ func TestNavigationSwitchesPages(t *testing.T) {
 	if err := tt.Click(locales.NavExamHub()); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageAssessments {
+	if a.page != pageExams {
 		t.Fatalf("page = %q", a.page)
 	}
 	if !tt.HasText("No exams yet") {
@@ -311,7 +318,7 @@ func TestPlanPageAtMinimumSize(t *testing.T) {
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Built-in", "Plan name", "Save"} {
+	for _, text := range []string{"Built-in", "Plan name", locales.PlanSaveUpdateBtn()} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing box for %q", text)
@@ -334,16 +341,10 @@ func TestUpdateSystemPlanFromConfigPage(t *testing.T) {
 	tt.Frame()
 	a.planConfig.Ranking.TieMode = "dense"
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
+	if err := tt.Click(locales.PlanSaveUpdateBtn()); err != nil {
 		t.Fatal(err)
-	}
-	if a.planSaveChoice != planSaveAsking {
-		t.Fatal("save dialog not open")
 	}
 	tt.Frame()
-	if err := tt.Click("Update this plan"); err != nil {
-		t.Fatal(err)
-	}
 	if a.loadError != "" || a.planError != "" {
 		t.Fatalf("loadError=%q planError=%q", a.loadError, a.planError)
 	}
@@ -370,13 +371,21 @@ func TestSaveAsNewPlanFromConfigPage(t *testing.T) {
 	a.planConfig.Name = "Derived plan"
 	a.planConfig.Ranking.TieMode = "dense"
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
+	if err := tt.Click(locales.PlanSaveAsNewBtn()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Save as new plan"); err != nil {
-		t.Fatal(err)
+	var confirmBtn *ui.AccessInfo
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == locales.PlanSaveAsNewBtn() && !info.Offscreen {
+			copied := info
+			confirmBtn = &copied
+		}
 	}
+	if confirmBtn == nil {
+		t.Fatalf("missing confirm button %q", locales.PlanSaveAsNewBtn())
+	}
+	tt.ClickAt(confirmBtn.Bounds.X+confirmBtn.Bounds.W/2, confirmBtn.Bounds.Y+confirmBtn.Bounds.H/2)
 	tt.Frame()
 	if a.loadError != "" || a.planError != "" {
 		t.Fatalf("loadError=%q planError=%q", a.loadError, a.planError)

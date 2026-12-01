@@ -22,7 +22,11 @@ func applySunbeamTheme(c *ui.Context) {
 		p = sunbeam.Dark()
 	}
 	t.Font = fonts.UIFontFamily
-	t.FontSize = sunbeam.TypeBodySM.Size
+	fontScale := c.Preferences().TextScale
+	if fontScale <= 0 {
+		fontScale = 1
+	}
+	t.FontSize = sunbeam.TypeBodySM.Size * fontScale
 	t.Spacing = sunbeam.SpaceUnit
 	t.Radius = sunbeam.RadiusLG
 	t.Warning = p.AccentForeground

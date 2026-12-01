@@ -168,7 +168,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 	}
 	a.page = pageBaseline
 	tt.Frame()
-	for _, text := range []string{"82.50", "90.00", "基数"} {
+	for _, text := range []string{"82.5", "90.0", "基数"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}

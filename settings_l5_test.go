@@ -183,14 +183,14 @@ func TestAnalysisPageEmptyWorkspaceState(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if !tt.HasText(locales.WorkspaceEmpty()) || !tt.HasText(locales.WorkspaceCreate()) {
+	if !tt.HasText(locales.CohortEmptyActive()) || !tt.HasText(locales.CohortCreate()) {
 		t.Fatalf("missing empty workspace state in analysis page: %q", tt.Texts())
 	}
 	if tt.HasText(locales.AnalysisTabTeacherTrend()) {
 		t.Fatalf("unexpected analysis tabs without workspace: %q", tt.Texts())
 	}
 
-	if err := tt.Click(locales.WorkspaceCreate()); err != nil {
+	if err := tt.Click(locales.CohortCreate()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)

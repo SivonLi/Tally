@@ -57,8 +57,19 @@ func DecodeStageID(stageID int64) (int64, string, bool) {
 	return cohortID, school.StageKey(idx), true
 }
 
+// CreateCohortOptions 是新建级时的可选项。
+type CreateCohortOptions struct {
+	// KeepG3 为 true 时，已毕业的往届级暂保留为高三在读，以便补录历史数据。
+	KeepG3 bool
+}
+
 // CreateCohort 新建一个按入学年份命名的级，并确定当前所在阶段。
 func (s *Store) CreateCohort(ctx context.Context, enrollmentYear, currentAcademicYearStart int) (Cohort, error) {
+	return s.CreateCohortWithOptions(ctx, enrollmentYear, currentAcademicYearStart, CreateCohortOptions{})
+}
+
+// CreateCohortWithOptions 新建级；往届级可通过 KeepG3 保留为高三在读。
+func (s *Store) CreateCohortWithOptions(ctx context.Context, enrollmentYear, currentAcademicYearStart int, opts CreateCohortOptions) (Cohort, error) {
 	if err := school.ValidateEnrollmentYear(enrollmentYear, currentAcademicYearStart); err != nil {
 		return Cohort{}, err
 	}
@@ -83,6 +94,9 @@ func (s *Store) CreateCohort(ctx context.Context, enrollmentYear, currentAcademi
 		phase = PhaseG2
 		academicStart = enrollmentYear + 1
 	case index == school.StageThird:
+		phase = PhaseG3
+		academicStart = enrollmentYear + 2
+	case opts.KeepG3:
 		phase = PhaseG3
 		academicStart = enrollmentYear + 2
 	default:

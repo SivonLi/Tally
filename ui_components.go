@@ -915,20 +915,20 @@ func segmentedField(c *ui.Context, selected *int, labels []string, label string)
 		w, _ := c.MeasureText(0, ui.Span{Text: option, Font: t.Font, Size: bodySize(t), Weight: 500})
 		segW = max(segW, w+2*segPad+2)
 	}
+	totalNeed := float32(len(labels))*segW + float32(len(labels)-1)*wellInset + 2*wellInset
 
 	parts := ui.SegmentedBase(c, selected, len(labels))
-	track := parts.Track.Height(trackH).MaxWidthPercent(100).
+	track := parts.Track.Width(totalNeed).MaxWidthPercent(100).Height(trackH).Shrink(1).MinWidth(0).
 		Padding(wellInset).Gap(wellInset).Radius(trackH / 2).Label(label)
 	sunbeam.Well(c, track)
 
-	// 若多页签场景下等宽总宽度超出父容器，按已提交宽度等比收缩，保持每段依然严格等宽。
+	// 滑块宽度跟随轨道实际布局宽度，避免在字号缩放或语言切换后被旧帧窄宽度锁死，
+	// 同时在父容器窄于 totalNeed 时保持滑块与等宽分段严格对齐。
+	thumbW := segW
 	if bounds := track.Bounds(); bounds.W > 0 {
-		totalNeed := float32(len(labels))*segW + float32(len(labels)-1)*wellInset + 2*wellInset
-		if totalNeed > bounds.W {
-			avail := (bounds.W - 2*wellInset - float32(len(labels)-1)*wellInset) / float32(len(labels))
-			if avail > 32 {
-				segW = avail
-			}
+		avail := (bounds.W - 2*wellInset - float32(len(labels)-1)*wellInset) / float32(len(labels))
+		if avail > 0 {
+			thumbW = min(segW, avail)
 		}
 	}
 
@@ -940,13 +940,13 @@ func segmentedField(c *ui.Context, selected *int, labels []string, label string)
 	}
 
 	track.Children(func() {
-		x := track.AnimateTo("thumb", float32(chosen)*(segW+wellInset), ui.Animation{Spring: segmentSpring})
-		thumb := ui.Box(c).Width(segW).Height(segH).Radius(segH / 2).
+		x := track.AnimateTo("thumb", float32(chosen)*(thumbW+wellInset), ui.Animation{Spring: segmentSpring})
+		thumb := ui.Box(c).Width(thumbW).Height(segH).Radius(segH / 2).
 			Absolute().Left(wellInset + x).Top(wellInset).PassThrough()
 		sunbeam.Thumb(c, thumb)
 
 		for index, option := range labels {
-			segment := parts.Segment(index).Width(segW).Height(segH).Radius(segH/2).
+			segment := parts.Segment(index).Grow(1).Shrink(1).MinWidth(0).Height(segH).Radius(segH/2).
 				PaddingX(segPad).Center().Cursor(ui.CursorPointer).
 				Border(1, ui.Transparent).ZIndex(1)
 			color := sb.MutedForeground
@@ -1252,7 +1252,7 @@ func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
 
 	ok := false
 	done := false
-	ui.DialogBase(c, &state.shown, func(backdrop, panel ui.Element) {
+	ui.DialogBase(c.Key("modal-dialog-"+key), &state.shown, func(backdrop, panel ui.Element) {
 		if !state.entered {
 			state.entered = true
 			panel.Jump("shown", 0)
@@ -1717,7 +1717,7 @@ func sideDrawer(c *ui.Context, open *bool, props sideDrawerProps, body func(), f
 	}
 
 	done := false
-	ui.DialogBase(c, &state.shown, func(backdrop, drawerPanel ui.Element) {
+	ui.DialogBase(c.Key("drawer-dialog-"+key), &state.shown, func(backdrop, drawerPanel ui.Element) {
 		if !state.entered {
 			state.entered = true
 			drawerPanel.Jump("shown", 0)
