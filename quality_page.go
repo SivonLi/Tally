@@ -169,7 +169,13 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 		}
 	}
 	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		a.examHubSubnav(c, p, 2)
+		crumbChosen := 1
+		if ui.Breadcrumbs(c, []string{locales.NavExamHub(), locales.NavQuality()}, &crumbChosen).
+			Label(locales.NavExamHub()).Changed() && crumbChosen == 0 {
+			a.selectedExamID = 0
+			a.navigateTo(pageExams)
+			return
+		}
 		pageHeading(c, p, locales.NavQuality(), locales.QualityPageSubtitle(), func() {
 			if plainButton(c, locales.ExamRevalidate()).Clicked() {
 				a.reloadQuality(context.Background())

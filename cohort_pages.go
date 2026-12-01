@@ -1338,6 +1338,34 @@ func (a *app) deleteCohortClass(cls store.SchoolClass) {
 	a.notifyMain(fmt.Sprintf(locales.CohortClassDeletedToast(), cls.Name))
 }
 
+// duplicateTeacherNames 统计全校教师名册中存在重名的姓名集合，用于目录与选择器消歧展示。
+func (a *app) duplicateTeacherNames() map[string]bool {
+	counts := make(map[string]int, len(a.teacherOccupancy))
+	for _, occ := range a.teacherOccupancy {
+		name := strings.TrimSpace(occ.Name)
+		if name != "" {
+			counts[name]++
+		}
+	}
+	dups := make(map[string]bool)
+	for name, cnt := range counts {
+		if cnt > 1 {
+			dups[name] = true
+		}
+	}
+	return dups
+}
+
+// teacherDisplayName 在全校存在同名教师时为姓名附加主学科后缀（如「周明 · 英语」），无重名或无学科时直接返回姓名。
+func teacherDisplayName(name, subject string, dupNames map[string]bool) string {
+	trimmed := strings.TrimSpace(name)
+	subj := strings.TrimSpace(subject)
+	if dupNames[trimmed] && subj != "" {
+		return fmt.Sprintf(locales.TeacherDuplicateNameFormat(), trimmed, subj)
+	}
+	return trimmed
+}
+
 func (a *app) formatTeacherPickerLabel(occ store.TeacherOccupancy) string {
 	var tag string
 	switch occ.Status {
@@ -1354,7 +1382,12 @@ func (a *app) formatTeacherPickerLabel(occ store.TeacherOccupancy) string {
 			tag = locales.TeacherTagIdle()
 		}
 	}
-	return fmt.Sprintf("%s %s", occ.Name, tag)
+	subj := ""
+	if occ.PrimarySubject != "" {
+		subj = a.subjectName(occ.PrimarySubject, occ.PrimarySubject)
+	}
+	displayName := teacherDisplayName(occ.Name, subj, a.duplicateTeacherNames())
+	return fmt.Sprintf("%s %s", displayName, tag)
 }
 
 func (a *app) teacherByPickerLabel(label string) *store.TeacherOccupancy {
@@ -2220,9 +2253,6 @@ func (a *app) newTeacherModal(c *ui.Context, p uiPalette) {
 				a.newTeacherSubject = subjMap[chosen]
 			}
 			a.dialogForm(c, func() {
-				a.dialogField(c, "tc-no", locales.TeacherNo(), "", func() {
-					textField(c, &a.newTeacherNo, locales.TeacherNo(), "")
-				})
 				a.dialogField(c, "tc-name", locales.ColumnName(), "", func() {
 					textField(c, &a.newTeacherName, locales.ColumnName(), "")
 				})
@@ -2232,6 +2262,9 @@ func (a *app) newTeacherModal(c *ui.Context, p uiPalette) {
 					if key := subjMap[next]; key != "" {
 						a.newTeacherSubject = key
 					}
+				})
+				a.dialogField(c, "tc-no", locales.TeacherNoOptional(), locales.TeacherNoOptionalDesc(), func() {
+					textField(c, &a.newTeacherNo, locales.TeacherNoOptional(), "")
 				})
 			})
 			if a.newTeacherError != "" {
@@ -2304,7 +2337,7 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 			if plainButton(c, locales.ImportTeachers()).Clicked() {
 				a.openDataImport(importer.KindTeachers, 0, 0)
 			}
-			if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, len(a.teacherOccupancy) == 0).Clicked() {
+			if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
 				a.newTeacherNo = ""
 				a.newTeacherName = ""
 				a.newTeacherSubject = ""
@@ -2390,13 +2423,18 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 				return
 			}
 			emptyState(c, p, iconFaculty, locales.FacultyEmpty(), locales.FacultyEmptyHint(), func() {
-				if labelledButton(c, locales.TeachersNewTeacher(), iconPlus, true).Clicked() {
-					a.newTeacherNo = ""
-					a.newTeacherName = ""
-					a.newTeacherSubject = ""
-					a.newTeacherError = ""
-					a.newTeacherOpen = true
-				}
+				ui.Row(c).Wrap().AlignItems(ui.Center).Justify(ui.Center).Gap(t.Space(2)).Children(func() {
+					if labelledButton(c.Key("teachers-empty-import"), locales.TeachersEmptyImportBtn(), iconImports, true).Clicked() {
+						a.openDataImport("", 0, 0)
+					}
+					if labelledButton(c.Key("teachers-empty-new"), locales.TeachersNewTeacher(), iconPlus, false).Clicked() {
+						a.newTeacherNo = ""
+						a.newTeacherName = ""
+						a.newTeacherSubject = ""
+						a.newTeacherError = ""
+						a.newTeacherOpen = true
+					}
+				})
 			})
 			return
 		}
@@ -2415,22 +2453,49 @@ func (a *app) teachersDirectoryPage(c *ui.Context, p uiPalette) {
 		if len(locales.TeachersFilterActiveMulti()) > len(occSample) {
 			occSample = locales.TeachersFilterActiveMulti()
 		}
-		columns := []ui.TableColumn{
-			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳老师", 0)},
-			{Title: locales.TeacherNo(), Width: tableColWidth(c, t.Space(22), locales.TeacherNo(), "T2026001", 0)},
-			{Title: locales.TeacherSubject(), Width: tableColWidth(c, t.Space(20), locales.TeacherSubject(), "思想政治", 0)},
-			{Title: locales.TeachersOccupancyCol(), Width: tableColWidth(c, t.Space(34), locales.TeachersOccupancyCol(), occSample, t.Space(6))},
-			{Title: locales.TeachersAssignmentsCol(), Width: 0},
+		dupNames := a.duplicateTeacherNames()
+		hasTeacherNo := false
+		for _, occ := range a.teacherOccupancy {
+			if strings.TrimSpace(occ.TeacherNo) != "" {
+				hasTeacherNo = true
+				break
+			}
 		}
+		nameSample := "欧阳老师"
+		if len(dupNames) > 0 {
+			nameSample = "欧阳老师 · 思想政治"
+		}
+		columns := []ui.TableColumn{
+			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), nameSample, 0)},
+		}
+		if hasTeacherNo {
+			columns = append(columns, ui.TableColumn{
+				Title: locales.TeacherNo(),
+				Width: tableColWidth(c, t.Space(22), locales.TeacherNo(), "T2026001", 0),
+			})
+		}
+		columns = append(columns,
+			ui.TableColumn{Title: locales.TeacherSubject(), Width: tableColWidth(c, t.Space(20), locales.TeacherSubject(), "思想政治", 0)},
+			ui.TableColumn{Title: locales.TeachersOccupancyCol(), Width: tableColWidth(c, t.Space(34), locales.TeachersOccupancyCol(), occSample, t.Space(6))},
+			ui.TableColumn{Title: locales.TeachersAssignmentsCol(), Width: 0},
+		)
 		table := ui.Table(c, &a.teacherDirectoryTable, columns, len(filtered), func(row, col int) {
 			occ := filtered[row]
-			switch col {
+			subjLabel := ""
+			if occ.PrimarySubject != "" {
+				subjLabel = a.subjectName(occ.PrimarySubject, occ.PrimarySubject)
+			}
+			logicalCol := col
+			if !hasTeacherNo && col >= 1 {
+				logicalCol = col + 1
+			}
+			switch logicalCol {
 			case 0:
-				cellText(c, p, occ.Name)
+				cellText(c, p, teacherDisplayName(occ.Name, subjLabel, dupNames))
 			case 1:
 				mutedCellText(c, p, dashOr(occ.TeacherNo)).FontFeatures("tnum")
 			case 2:
-				cellText(c, p, a.subjectName(occ.PrimarySubject, occ.PrimarySubject))
+				cellText(c, p, dashOr(subjLabel))
 			case 3:
 				lbl, tone := a.teacherOccupancyBadge(occ.Status)
 				badge(c, p, lbl, tone)

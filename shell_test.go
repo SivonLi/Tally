@@ -39,7 +39,7 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	if !tt.HasText(locales.OverviewActiveCohortsEmpty()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if err := tt.Click(locales.CohortCreate()); err != nil {
+	if err := tt.Click(locales.OverviewCustomCohortBtn()); err != nil {
 		t.Fatal(err)
 	}
 	if !a.newCohortOpen {
@@ -278,7 +278,7 @@ func TestClampWindowSizeAndResponsiveSidebar(t *testing.T) {
 	if !ok || navBox.W > sidebarCompactWidth {
 		t.Fatalf("compact sidebar nav item box = %+v (ok=%v), want width <= %v", navBox, ok, sidebarCompactWidth)
 	}
-	if err := tt.Click(locales.NavGroupMain()); err != nil {
+	if err := tt.Click(locales.SidebarToggle()); err != nil {
 		t.Fatalf("clicking sidebar toggle failed: %v", err)
 	}
 	tt.Frame()
@@ -331,16 +331,13 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click(locales.NavCohorts()); err != nil {
+	if err := tt.Click(locales.NavDataImport()); err != nil {
 		t.Fatal(err)
 	}
-	if a.page != pageCohorts {
-		t.Fatalf("page = %q", a.page)
+	if a.page != pageImports {
+		t.Fatalf("page = %q, want %q", a.page, pageImports)
 	}
 	tt.Frame()
-	if !tt.HasText(locales.CohortEmptyActive()) {
-		t.Errorf("texts = %q", tt.Texts())
-	}
 	if err := tt.Click(locales.NavTeachers()); err != nil {
 		t.Fatal(err)
 	}

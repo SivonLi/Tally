@@ -12414,11 +12414,11 @@ func (msgs Messages) ExamHubTabExams() string {
 	return Catalog.Format(msgs.locale, "examHubTabExams", nil)
 }
 
-// ExamHubTabWorkbench says "Assessments"
+// ExamHubTabWorkbench says "Workbench"
 // in the language the app shows.
 func ExamHubTabWorkbench() string { return In(i18n.Locale()).ExamHubTabWorkbench() }
 
-// ExamHubTabWorkbench says "Assessments"
+// ExamHubTabWorkbench says "Workbench"
 // in the language of msgs.
 func (msgs Messages) ExamHubTabWorkbench() string {
 	return Catalog.Format(msgs.locale, "examHubTabWorkbench", nil)
@@ -13310,34 +13310,44 @@ func (msgs Messages) OverviewFirstGuideTitle() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideTitle", nil)
 }
 
-// OverviewFirstGuideStep1 says "1. Create a cohort for each active grade."
+// OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
 // in the language the app shows.
 func OverviewFirstGuideStep1() string { return In(i18n.Locale()).OverviewFirstGuideStep1() }
 
-// OverviewFirstGuideStep1 says "1. Create a cohort for each active grade."
+// OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep1() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep1", nil)
 }
 
-// OverviewFirstGuideStep2 says "2. Import classes, students, and teaching assignments."
+// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster."
 // in the language the app shows.
 func OverviewFirstGuideStep2() string { return In(i18n.Locale()).OverviewFirstGuideStep2() }
 
-// OverviewFirstGuideStep2 says "2. Import classes, students, and teaching assignments."
+// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster."
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep2() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep2", nil)
 }
 
-// OverviewFirstGuideStep3 says "3. Create an exam, import scores, and run assessment."
+// OverviewFirstGuideStep3 says "3. Import student lists and entry scores."
 // in the language the app shows.
 func OverviewFirstGuideStep3() string { return In(i18n.Locale()).OverviewFirstGuideStep3() }
 
-// OverviewFirstGuideStep3 says "3. Create an exam, import scores, and run assessment."
+// OverviewFirstGuideStep3 says "3. Import student lists and entry scores."
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep3() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep3", nil)
+}
+
+// OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
+// in the language the app shows.
+func OverviewFirstGuideStep4() string { return In(i18n.Locale()).OverviewFirstGuideStep4() }
+
+// OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
+// in the language of msgs.
+func (msgs Messages) OverviewFirstGuideStep4() string {
+	return Catalog.Format(msgs.locale, "overviewFirstGuideStep4", nil)
 }
 
 // OverviewContinuePrepBtn says "Continue setup"
@@ -13802,4 +13812,264 @@ func SettingsUnsavedBody() string { return In(i18n.Locale()).SettingsUnsavedBody
 // in the language of msgs.
 func (msgs Messages) SettingsUnsavedBody() string {
 	return Catalog.Format(msgs.locale, "settingsUnsavedBody", nil)
+}
+
+// SidebarToggle says "Toggle sidebar"
+// in the language the app shows.
+func SidebarToggle() string { return In(i18n.Locale()).SidebarToggle() }
+
+// SidebarToggle says "Toggle sidebar"
+// in the language of msgs.
+func (msgs Messages) SidebarToggle() string {
+	return Catalog.Format(msgs.locale, "sidebarToggle", nil)
+}
+
+// SidebarAcademicYearTooltip says "Open school and academic year settings"
+// in the language the app shows.
+func SidebarAcademicYearTooltip() string { return In(i18n.Locale()).SidebarAcademicYearTooltip() }
+
+// SidebarAcademicYearTooltip says "Open school and academic year settings"
+// in the language of msgs.
+func (msgs Messages) SidebarAcademicYearTooltip() string {
+	return Catalog.Format(msgs.locale, "sidebarAcademicYearTooltip", nil)
+}
+
+// NavGroupActiveGrades says "Active grades"
+// in the language the app shows.
+func NavGroupActiveGrades() string { return In(i18n.Locale()).NavGroupActiveGrades() }
+
+// NavGroupActiveGrades says "Active grades"
+// in the language of msgs.
+func (msgs Messages) NavGroupActiveGrades() string {
+	return Catalog.Format(msgs.locale, "navGroupActiveGrades", nil)
+}
+
+// NavGroupSchool says "School"
+// in the language the app shows.
+func NavGroupSchool() string { return In(i18n.Locale()).NavGroupSchool() }
+
+// NavGroupSchool says "School"
+// in the language of msgs.
+func (msgs Messages) NavGroupSchool() string {
+	return Catalog.Format(msgs.locale, "navGroupSchool", nil)
+}
+
+// SidebarInitGrades says "Init active grades"
+// in the language the app shows.
+func SidebarInitGrades() string { return In(i18n.Locale()).SidebarInitGrades() }
+
+// SidebarInitGrades says "Init active grades"
+// in the language of msgs.
+func (msgs Messages) SidebarInitGrades() string {
+	return Catalog.Format(msgs.locale, "sidebarInitGrades", nil)
+}
+
+// SidebarCohortLabel says "%s · %d"
+// in the language the app shows.
+func SidebarCohortLabel() string { return In(i18n.Locale()).SidebarCohortLabel() }
+
+// SidebarCohortLabel says "%s · %d"
+// in the language of msgs.
+func (msgs Messages) SidebarCohortLabel() string {
+	return Catalog.Format(msgs.locale, "sidebarCohortLabel", nil)
+}
+
+// SidebarCohortClassCount says "%d cls"
+// in the language the app shows.
+func SidebarCohortClassCount() string { return In(i18n.Locale()).SidebarCohortClassCount() }
+
+// SidebarCohortClassCount says "%d cls"
+// in the language of msgs.
+func (msgs Messages) SidebarCohortClassCount() string {
+	return Catalog.Format(msgs.locale, "sidebarCohortClassCount", nil)
+}
+
+// SidebarCohortPending says "Setup"
+// in the language the app shows.
+func SidebarCohortPending() string { return In(i18n.Locale()).SidebarCohortPending() }
+
+// SidebarCohortPending says "Setup"
+// in the language of msgs.
+func (msgs Messages) SidebarCohortPending() string {
+	return Catalog.Format(msgs.locale, "sidebarCohortPending", nil)
+}
+
+// SidebarAllGrades says "All grades (%s)"
+// in the language the app shows.
+func SidebarAllGrades() string { return In(i18n.Locale()).SidebarAllGrades() }
+
+// SidebarAllGrades says "All grades (%s)"
+// in the language of msgs.
+func (msgs Messages) SidebarAllGrades() string {
+	return Catalog.Format(msgs.locale, "sidebarAllGrades", nil)
+}
+
+// SidebarGraduatedArchive says "Graduated archive"
+// in the language the app shows.
+func SidebarGraduatedArchive() string { return In(i18n.Locale()).SidebarGraduatedArchive() }
+
+// SidebarGraduatedArchive says "Graduated archive"
+// in the language of msgs.
+func (msgs Messages) SidebarGraduatedArchive() string {
+	return Catalog.Format(msgs.locale, "sidebarGraduatedArchive", nil)
+}
+
+// SidebarGradeGlyphG1 says "G1"
+// in the language the app shows.
+func SidebarGradeGlyphG1() string { return In(i18n.Locale()).SidebarGradeGlyphG1() }
+
+// SidebarGradeGlyphG1 says "G1"
+// in the language of msgs.
+func (msgs Messages) SidebarGradeGlyphG1() string {
+	return Catalog.Format(msgs.locale, "sidebarGradeGlyphG1", nil)
+}
+
+// SidebarGradeGlyphG2 says "G2"
+// in the language the app shows.
+func SidebarGradeGlyphG2() string { return In(i18n.Locale()).SidebarGradeGlyphG2() }
+
+// SidebarGradeGlyphG2 says "G2"
+// in the language of msgs.
+func (msgs Messages) SidebarGradeGlyphG2() string {
+	return Catalog.Format(msgs.locale, "sidebarGradeGlyphG2", nil)
+}
+
+// SidebarGradeGlyphG3 says "G3"
+// in the language the app shows.
+func SidebarGradeGlyphG3() string { return In(i18n.Locale()).SidebarGradeGlyphG3() }
+
+// SidebarGradeGlyphG3 says "G3"
+// in the language of msgs.
+func (msgs Messages) SidebarGradeGlyphG3() string {
+	return Catalog.Format(msgs.locale, "sidebarGradeGlyphG3", nil)
+}
+
+// SidebarGradeGlyphOther says "G"
+// in the language the app shows.
+func SidebarGradeGlyphOther() string { return In(i18n.Locale()).SidebarGradeGlyphOther() }
+
+// SidebarGradeGlyphOther says "G"
+// in the language of msgs.
+func (msgs Messages) SidebarGradeGlyphOther() string {
+	return Catalog.Format(msgs.locale, "sidebarGradeGlyphOther", nil)
+}
+
+// OverviewQuickInitGradeOption says "%s (%s)"
+// in the language the app shows.
+func OverviewQuickInitGradeOption() string { return In(i18n.Locale()).OverviewQuickInitGradeOption() }
+
+// OverviewQuickInitGradeOption says "%s (%s)"
+// in the language of msgs.
+func (msgs Messages) OverviewQuickInitGradeOption() string {
+	return Catalog.Format(msgs.locale, "overviewQuickInitGradeOption", nil)
+}
+
+// OverviewQuickInitBtn says "Initialize active grades"
+// in the language the app shows.
+func OverviewQuickInitBtn() string { return In(i18n.Locale()).OverviewQuickInitBtn() }
+
+// OverviewQuickInitBtn says "Initialize active grades"
+// in the language of msgs.
+func (msgs Messages) OverviewQuickInitBtn() string {
+	return Catalog.Format(msgs.locale, "overviewQuickInitBtn", nil)
+}
+
+// OverviewCustomCohortBtn says "Custom new cohort"
+// in the language the app shows.
+func OverviewCustomCohortBtn() string { return In(i18n.Locale()).OverviewCustomCohortBtn() }
+
+// OverviewCustomCohortBtn says "Custom new cohort"
+// in the language of msgs.
+func (msgs Messages) OverviewCustomCohortBtn() string {
+	return Catalog.Format(msgs.locale, "overviewCustomCohortBtn", nil)
+}
+
+// OverviewQuickInitDoneToast says "Initialized %s active grades."
+// in the language the app shows.
+func OverviewQuickInitDoneToast() string { return In(i18n.Locale()).OverviewQuickInitDoneToast() }
+
+// OverviewQuickInitDoneToast says "Initialized %s active grades."
+// in the language of msgs.
+func (msgs Messages) OverviewQuickInitDoneToast() string {
+	return Catalog.Format(msgs.locale, "overviewQuickInitDoneToast", nil)
+}
+
+// OverviewGoImportBtn says "Go to data import"
+// in the language the app shows.
+func OverviewGoImportBtn() string { return In(i18n.Locale()).OverviewGoImportBtn() }
+
+// OverviewGoImportBtn says "Go to data import"
+// in the language of msgs.
+func (msgs Messages) OverviewGoImportBtn() string {
+	return Catalog.Format(msgs.locale, "overviewGoImportBtn", nil)
+}
+
+// OverviewNextStepTitle says "Next step: import school base data"
+// in the language the app shows.
+func OverviewNextStepTitle() string { return In(i18n.Locale()).OverviewNextStepTitle() }
+
+// OverviewNextStepTitle says "Next step: import school base data"
+// in the language of msgs.
+func (msgs Messages) OverviewNextStepTitle() string {
+	return Catalog.Format(msgs.locale, "overviewNextStepTitle", nil)
+}
+
+// OverviewNextStepRosterHint says "Active grades are ready. Import the school teaching roster or student lists to populate classes and assignments."
+// in the language the app shows.
+func OverviewNextStepRosterHint() string { return In(i18n.Locale()).OverviewNextStepRosterHint() }
+
+// OverviewNextStepRosterHint says "Active grades are ready. Import the school teaching roster or student lists to populate classes and assignments."
+// in the language of msgs.
+func (msgs Messages) OverviewNextStepRosterHint() string {
+	return Catalog.Format(msgs.locale, "overviewNextStepRosterHint", nil)
+}
+
+// OverviewNextStepStudentHint says "Classes are set up. Import student rosters and entry scores to finish preparing for exams."
+// in the language the app shows.
+func OverviewNextStepStudentHint() string { return In(i18n.Locale()).OverviewNextStepStudentHint() }
+
+// OverviewNextStepStudentHint says "Classes are set up. Import student rosters and entry scores to finish preparing for exams."
+// in the language of msgs.
+func (msgs Messages) OverviewNextStepStudentHint() string {
+	return Catalog.Format(msgs.locale, "overviewNextStepStudentHint", nil)
+}
+
+// TeachersEmptyImportBtn says "Import teaching roster"
+// in the language the app shows.
+func TeachersEmptyImportBtn() string { return In(i18n.Locale()).TeachersEmptyImportBtn() }
+
+// TeachersEmptyImportBtn says "Import teaching roster"
+// in the language of msgs.
+func (msgs Messages) TeachersEmptyImportBtn() string {
+	return Catalog.Format(msgs.locale, "teachersEmptyImportBtn", nil)
+}
+
+// TeacherNoOptional says "Staff ID (optional)"
+// in the language the app shows.
+func TeacherNoOptional() string { return In(i18n.Locale()).TeacherNoOptional() }
+
+// TeacherNoOptional says "Staff ID (optional)"
+// in the language of msgs.
+func (msgs Messages) TeacherNoOptional() string {
+	return Catalog.Format(msgs.locale, "teacherNoOptional", nil)
+}
+
+// TeacherNoOptionalDesc says "Leave blank unless your school tracks teachers by staff ID."
+// in the language the app shows.
+func TeacherNoOptionalDesc() string { return In(i18n.Locale()).TeacherNoOptionalDesc() }
+
+// TeacherNoOptionalDesc says "Leave blank unless your school tracks teachers by staff ID."
+// in the language of msgs.
+func (msgs Messages) TeacherNoOptionalDesc() string {
+	return Catalog.Format(msgs.locale, "teacherNoOptionalDesc", nil)
+}
+
+// TeacherDuplicateNameFormat says "%s · %s"
+// in the language the app shows.
+func TeacherDuplicateNameFormat() string { return In(i18n.Locale()).TeacherDuplicateNameFormat() }
+
+// TeacherDuplicateNameFormat says "%s · %s"
+// in the language of msgs.
+func (msgs Messages) TeacherDuplicateNameFormat() string {
+	return Catalog.Format(msgs.locale, "teacherDuplicateNameFormat", nil)
 }

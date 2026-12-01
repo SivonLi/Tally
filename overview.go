@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -53,12 +54,12 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 			hasActive := len(a.schoolOverview.ActiveCohorts) > 0
 			prepCohortID, prepTab, needsPrep := a.firstIncompleteCohortPrep()
 			pageHeading(c, p, locales.OverviewTitle(), "", func() {
-				if labelledButton(c, locales.NewCohort(), iconPlus, !hasActive).Clicked() {
+				if labelledButton(c, locales.NewCohort(), iconPlus, false).Clicked() {
 					a.openNewCohort()
 				}
 				if hasActive {
 					if needsPrep {
-						if labelledButton(c, locales.OverviewContinuePrepBtn(), iconArrowRight, true).Clicked() {
+						if labelledButton(c, locales.OverviewContinuePrepBtn(), iconArrowRight, false).Clicked() {
 							a.cohortDetailTab = prepTab
 							a.openCohortDetail(prepCohortID)
 							a.navigateTo(pageCohorts)
@@ -71,6 +72,10 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 					}
 				}
 			})
+
+			if hasActive && needsPrep {
+				a.overviewNextStepBanner(c, p)
+			}
 
 			a.overviewActiveCohortsSection(c, p, mainW)
 			if !hasActive {
@@ -91,30 +96,152 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 	})
 }
 
+type quickInitGradesState struct {
+	g1  bool
+	g2  bool
+	g3  bool
+	err string
+}
+
+func (a *app) quickInitActiveCohorts(years []int) error {
+	if a.store == nil || len(years) == 0 {
+		return nil
+	}
+	ctx := context.Background()
+	created := 0
+	var firstID int64
+	for _, year := range years {
+		cohort, err := a.store.CreateCohort(ctx, year, a.academicYearStart)
+		if err != nil {
+			if errors.Is(err, store.ErrCohortExists) {
+				continue
+			}
+			return err
+		}
+		created++
+		if firstID == 0 {
+			firstID = cohort.ID
+		}
+	}
+	if firstID != 0 {
+		a.selectedCohortID = strconv.FormatInt(firstID, 10)
+		a.selectedStageID = 0
+	}
+	a.reloadCohorts(ctx)
+	if created > 0 {
+		a.notifyMain(fmt.Sprintf(locales.OverviewQuickInitDoneToast(), formatInt(created)))
+	}
+	return nil
+}
+
+func (a *app) overviewNextStepBanner(c *ui.Context, p uiPalette) {
+	t := p.theme
+	needsRoster := false
+	for _, card := range a.schoolOverview.ActiveCohorts {
+		if card.ClassCount == 0 || card.AssignmentCount == 0 {
+			needsRoster = true
+			break
+		}
+	}
+	hintText := locales.OverviewNextStepStudentHint()
+	if needsRoster {
+		hintText = locales.OverviewNextStepRosterHint()
+	}
+	panel(c, p).FillWidth().Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).Children(func() {
+		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
+			ui.Icon(c, iconImports).Size(iconSizeSM, iconSizeSM).TextColor(p.ink).Shrink(0)
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(50)).Gap(0).Children(func() {
+				ui.Text(c, locales.OverviewNextStepTitle()).FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink)
+				ui.Text(c, hintText).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			})
+			if labelledButton(c.Key("ov-next-import"), locales.OverviewGoImportBtn(), iconImports, true).Clicked() {
+				a.navigateTo(pageImports)
+			}
+		})
+	})
+}
+
 func (a *app) overviewActiveCohortsSection(c *ui.Context, p uiPalette, mainW float32) {
 	t := p.theme
 	cards := a.schoolOverview.ActiveCohorts
 	if len(cards) == 0 {
-		panel(c, p).FillWidth().Padding(t.Space(6)).Gap(t.Space(4)).Children(func() {
+		yearG1 := a.academicYearStart
+		yearG2 := a.academicYearStart - 1
+		yearG3 := a.academicYearStart - 2
+		card := panel(c.Key("overview-onboarding"), p).FillWidth().Padding(t.Space(6)).Gap(t.Space(4))
+		initState := ui.Local(card, "quick-init-grades", func() quickInitGradesState {
+			return quickInitGradesState{g1: true, g2: true, g3: true}
+		})
+		card.Children(func() {
 			ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
 				ui.Text(c, locales.OverviewFirstGuideTitle()).FontSize(sectionSize(t)).FontWeight(500).TextColor(p.ink)
 				ui.Text(c, locales.OverviewActiveCohortsEmpty()).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
 			})
-			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
+
+			// 步骤 1：内联一键初始化标准在读年级（高一 / 高二 / 高三）
+			ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+					ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.ink).Shrink(0)
+					ui.Text(c, locales.OverviewFirstGuideStep1()).FontSize(bodySize(t)).FontWeight(600).
+						TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).Pretty()
+				})
+				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(4)).Padding(0, 0, 0, t.Space(3)).Children(func() {
+					g1Label := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG1), a.cohortName(yearG1))
+					g2Label := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG2), a.cohortName(yearG2))
+					g3Label := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG3), a.cohortName(yearG3))
+					scaledCheckbox(c.Key("ov-init-g1"), p, &initState.g1, g1Label)
+					scaledCheckbox(c.Key("ov-init-g2"), p, &initState.g2, g2Label)
+					scaledCheckbox(c.Key("ov-init-g3"), p, &initState.g3, g3Label)
+				})
+				if initState.err != "" {
+					inlineNotice(c, p, noticeDanger, initState.err)
+				}
+				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Padding(0, 0, 0, t.Space(3)).Children(func() {
+					initBtn := labelledButton(c.Key("ov-quick-init"), locales.OverviewQuickInitBtn(), iconPlus, true)
+					initBtn.Disabled(!initState.g1 && !initState.g2 && !initState.g3)
+					if initBtn.Clicked() {
+						var years []int
+						if initState.g1 {
+							years = append(years, yearG1)
+						}
+						if initState.g2 {
+							years = append(years, yearG2)
+						}
+						if initState.g3 {
+							years = append(years, yearG3)
+						}
+						if err := a.quickInitActiveCohorts(years); err != nil {
+							initState.err = err.Error()
+						} else {
+							initState.err = ""
+						}
+					}
+					if plainButton(c.Key("ov-custom-cohort"), locales.OverviewCustomCohortBtn()).Clicked() {
+						a.openNewCohort()
+					}
+				})
+			})
+
+			rule(c)
+
+			// 步骤 2–4 后续流程预览
+			ui.Column(c).FillWidth().Gap(t.Space(2.5)).Children(func() {
+				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+					ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.borderStrong).Shrink(0)
+					ui.Text(c, locales.OverviewFirstGuideStep2()).FontSize(bodySize(t)).
+						TextColor(p.inkSecondary).Grow(1).Shrink(1).MinWidth(0).Pretty()
+					if plainButton(c.Key("ov-step2-import"), locales.OverviewGoImportBtn()).Clicked() {
+						a.navigateTo(pageImports)
+					}
+				})
 				for _, step := range []string{
-					locales.OverviewFirstGuideStep1(),
-					locales.OverviewFirstGuideStep2(),
 					locales.OverviewFirstGuideStep3(),
+					locales.OverviewFirstGuideStep4(),
 				} {
 					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.accent).Shrink(0)
-						ui.Text(c, step).FontSize(bodySize(t)).TextColor(p.inkSecondary).Grow(1).Shrink(1).MinWidth(0).Pretty()
+						ui.Box(c).Size(6, 6).Radius(sunbeam.RadiusFull).Background(p.borderStrong).Shrink(0)
+						ui.Text(c, step).FontSize(bodySize(t)).TextColor(p.muted).Grow(1).Shrink(1).MinWidth(0).Pretty()
 					})
-				}
-			})
-			ui.Row(c).FillWidth().Children(func() {
-				if labelledButton(c, locales.CohortCreate(), iconPlus, true).Clicked() {
-					a.openNewCohort()
 				}
 			})
 		})

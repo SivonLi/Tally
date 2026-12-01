@@ -328,15 +328,16 @@ func TestExamCohortSwitchAndQualityImportFilter(t *testing.T) {
 	if len(exam.Cohorts) != 2 {
 		t.Fatalf("cohorts = %+v", exam.Cohorts)
 	}
-	current := f.App.examCohortLabel(exam.Cohorts[0])
-	target := f.App.examCohortLabel(exam.Cohorts[1])
-	if err := tt.Click(current); err != nil {
-		t.Fatal(err)
+	firstPill := f.App.examCohortPillLabel(exam.Cohorts[0])
+	targetPill := f.App.examCohortPillLabel(exam.Cohorts[1])
+	if !tt.HasText(firstPill) || !tt.HasText(targetPill) {
+		t.Fatalf("expected both cohort pills %q and %q in %q", firstPill, targetPill, tt.Texts())
 	}
-	tt.Frame()
-	if err := tt.Click(target); err != nil {
-		t.Fatal(err)
+	targetNode, ok := tt.AccessByRole(ui.RoleRadio, targetPill)
+	if !ok {
+		t.Fatalf("missing radio pill %q in %q", targetPill, tt.Texts())
 	}
+	tt.ClickAt(targetNode.Bounds.X+targetNode.Bounds.W/2, targetNode.Bounds.Y+targetNode.Bounds.H/2)
 	tt.Frame()
 	if f.App.examCohort.CohortID != exam.Cohorts[1].CohortID {
 		t.Fatalf("cohort = %+v", f.App.examCohort)

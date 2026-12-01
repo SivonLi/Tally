@@ -239,6 +239,11 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
+	// 精简后的 3 段顶栏不再重复展示「数据质量」。
+	if _, hasQuality := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabQuality()); hasQuality {
+		t.Fatalf("unexpected duplicated %q tab in examHubSubnav", locales.ExamHubTabQuality())
+	}
+
 	wbTab, ok := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabWorkbench())
 	if !ok {
 		t.Fatalf("missing subnav tab %q", locales.ExamHubTabWorkbench())
@@ -247,13 +252,6 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	settleTester(tt)
 	if a.page != pageAssessments {
 		t.Fatalf("expected pageAssessments, got %q", a.page)
-	}
-	if err := tt.Click(locales.ExamHubTabQuality()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.page != pageQuality {
-		t.Fatalf("expected pageQuality, got %q", a.page)
 	}
 	if err := tt.Click(locales.ExamHubTabAnalysis()); err != nil {
 		t.Fatal(err)

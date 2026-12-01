@@ -1661,9 +1661,6 @@ func (a *app) editTeacherModal(c *ui.Context, p uiPalette) {
 		CancelText: locales.PlanCancel(),
 	}, func() {
 		a.dialogForm(c, func() {
-			a.dialogField(c, "edit-t-no", locales.TeacherNo(), "", func() {
-				textField(c, &a.editTeacherNo, locales.TeacherNo(), "")
-			})
 			a.dialogField(c, "edit-t-name", locales.ColumnName(), "", func() {
 				textField(c, &a.editTeacherName, locales.ColumnName(), "")
 			})
@@ -1699,6 +1696,9 @@ func (a *app) editTeacherModal(c *ui.Context, p uiPalette) {
 			}
 			a.dialogField(c, "edit-t-note", locales.TeacherProfileNoteLabel(), "", func() {
 				textAreaField(c, &a.editTeacherNote, locales.TeacherProfileNoteLabel(), "", 2, 4)
+			})
+			a.dialogField(c, "edit-t-no", locales.TeacherNoOptional(), locales.TeacherNoOptionalDesc(), func() {
+				textField(c, &a.editTeacherNo, locales.TeacherNoOptional(), "")
 			})
 			if a.editTeacherError != "" {
 				notice(c, p, noticeDanger, a.editTeacherError)

@@ -719,15 +719,18 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		}
 
 		bottomActions := map[string]bool{
-			locales.NavImports():      true,
 			locales.NavSettingsSync(): true,
 			locales.NavHelp():         true,
 		}
-		for _, label := range []string{
-			locales.NavOverview(), locales.NavCohorts(), locales.NavTeachers(),
-			locales.NavExamHub(), locales.NavPlans(),
-			locales.NavImports(), locales.NavSettingsSync(), locales.NavHelp(),
-		} {
+		navLabels := []string{
+			locales.NavOverview(), locales.NavDataImport(),
+			locales.NavTeachers(), locales.NavExamHub(), locales.NavPlans(),
+			locales.NavSettingsSync(), locales.NavHelp(),
+		}
+		if len(a.cohorts) > 0 {
+			navLabels = append(navLabels, a.sidebarCohortLabel(a.cohorts[0]))
+		}
+		for _, label := range navLabels {
 			item, ok := findNode(tt, ui.RoleButton, label)
 			if !ok {
 				failGeometry(t, tt, "侧边栏完整性", fmt.Sprintf("找不到导航项 %q", label))
