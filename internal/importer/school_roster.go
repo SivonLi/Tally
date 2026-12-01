@@ -72,8 +72,8 @@ func isAssessedSubjectForImport(subjects []store.Subject, subject store.Subject)
 
 // NormalizeRosterTeacherCell 规范化任课表单元格中的教师姓名：
 // 先移除汉字间多余空格，再按方案 A 判断是否为「汉字姓名 + 匹配当前学科拼音首字母的单 ASCII 字母」
-// （例如英语列的「李霞y」、物理列的「李霞w」），命中时拆分出基准姓名与别名；
-// 非学科首字母后缀（如「王伟1」「王伟2」「王伟A」「王伟B」）保持原样不拆分。
+// （例如英语列的「林青y」、物理列的「林青w」），命中时拆分出基准姓名与别名；
+// 非学科首字母后缀（如「许哲1」「许哲2」「许哲A」「许哲B」）保持原样不拆分。
 func NormalizeRosterTeacherCell(raw, subjectKey string) (baseName, alias string, stripped bool) {
 	norm := store.NormalizeTeacherName(raw)
 	if isBlankRosterCell(norm) {

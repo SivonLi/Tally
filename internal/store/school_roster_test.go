@@ -563,3 +563,64 @@ func TestValidateTeacherImportAllowsNameOnlyAndMatchesByAlias(t *testing.T) {
 		t.Fatalf("preview = %+v, want Blocking=0 New=1 Update=1", preview)
 	}
 }
+
+func TestSchoolRosterDuplicateClassSkipsTeachers(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	if _, err := s.CreateCohort(ctx, 2026, 2026); err != nil {
+		t.Fatalf("CreateCohort: %v", err)
+	}
+	req := store.SchoolRosterImportRequest{
+		Data: store.SchoolRosterData{
+			Classes: []store.SchoolRosterClass{
+				{
+					Grade: "g1", ClassName: "601班", HeadTeacherName: "林青",
+					Assignments: []store.SchoolRosterAssignment{
+						{Subject: "chinese", TeacherName: "周明", SourceRow: 2},
+					},
+					SourceSheet: "全校任课表", SourceRow: 2,
+				},
+				{
+					// Duplicate class ("601" matches "601班") whose unique teachers must NOT leak into preview or DB.
+					Grade: "g1", ClassName: "601", HeadTeacherName: "重复班主任",
+					Assignments: []store.SchoolRosterAssignment{
+						{Subject: "math", TeacherName: "重复任课老师", SourceRow: 3},
+					},
+					SourceSheet: "全校任课表", SourceRow: 3,
+				},
+			},
+		},
+		Report: store.ImportReport{FileHash: "dup-class-roster", Path: "dup.csv", Format: "csv", RowCount: 2},
+	}
+
+	preview, err := s.ValidateSchoolRosterImport(ctx, 2026, req)
+	if err != nil {
+		t.Fatalf("ValidateSchoolRosterImport: %v", err)
+	}
+	if preview.Preview.Blocking != 0 || preview.Preview.Skip != 1 {
+		t.Fatalf("preview = %+v, want Blocking=0 Skip=1", preview.Preview)
+	}
+	if preview.DistinctTeachers != 2 {
+		t.Fatalf("DistinctTeachers = %d, want 2 (duplicate class teachers must not be counted)", preview.DistinctTeachers)
+	}
+
+	summary, err := s.ApplySchoolRosterImport(ctx, 2026, req)
+	if err != nil {
+		t.Fatalf("ApplySchoolRosterImport: %v", err)
+	}
+	if summary.TeachersCreated != 2 {
+		t.Fatalf("TeachersCreated = %d, want 2", summary.TeachersCreated)
+	}
+	teachers, err := s.ListTeachersWithOccupancy(ctx, "", "", "")
+	if err != nil {
+		t.Fatalf("ListTeachersWithOccupancy: %v", err)
+	}
+	if len(teachers) != 2 {
+		t.Fatalf("teachers = %+v, want only 林青 and 周明", teachers)
+	}
+	for _, tr := range teachers {
+		if tr.Name == "重复班主任" || tr.Name == "重复任课老师" {
+			t.Fatalf("leaked teacher from skipped duplicate class row: %+v", tr)
+		}
+	}
+}

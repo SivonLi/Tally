@@ -248,9 +248,10 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 		return gp, nil
 	}
 
-	// Pass 1: 校验班级与任课行，收集学科教师集合。
+	// Pass 1: 校验班级与任课行，收集去重后的有效班级与学科教师集合。
 	rosterTeachers := map[string]*resolvedRosterTeacher{}
 	subjectsByName := map[string]map[string]bool{}
+	acceptedClasses := make([]SchoolRosterClass, 0, len(classes))
 
 	for _, cls := range classes {
 		grade := strings.TrimSpace(cls.Grade)
@@ -281,6 +282,7 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 			continue
 		}
 		seenClassByGrade[grade][cKey] = true
+		acceptedClasses = append(acceptedClasses, cls)
 		gp.ClassesTotal++
 		out.TotalClasses++
 		if lookupClassID(existingClassesByGrade[grade], cname) > 0 {
@@ -353,12 +355,9 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 		}
 	}
 
-	// Pass 2: 解析班主任对应的教师实体（优先同班消歧，其次全表唯一学科，再次库内唯一匹配，否则新建纯班主任）。
-	for _, cls := range classes {
+	// Pass 2: 仅对去重后的有效班级解析班主任教师实体（优先同班消歧，其次全表唯一学科，再次库内唯一匹配，否则新建纯班主任）。
+	for _, cls := range acceptedClasses {
 		grade := strings.TrimSpace(cls.Grade)
-		if !ValidSchoolPhase(grade) || normalizeClassName(cls.ClassName) == "" {
-			continue
-		}
 		headName := NormalizeTeacherName(cls.HeadTeacherName)
 		if headName == "" {
 			continue
@@ -527,7 +526,7 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 		summary.CohortsCreated++
 	}
 
-	classes := applySchoolRosterTypoDecisions(req.Data, req.TypoMergeDecisions)
+	classes := dedupeValidSchoolRosterClasses(applySchoolRosterTypoDecisions(req.Data, req.TypoMergeDecisions))
 
 	// 2. 收集全部教师实体（Pass 1 学科教师，Pass 2 班主任），统一建档或补充别名。
 	rosterTeachers := map[string]*resolvedRosterTeacher{}
@@ -971,6 +970,25 @@ func (s *Store) resolveRosterHeadTeacher(
 	}
 	rosterTeachers[tKey] = rt
 	return rt
+}
+
+func dedupeValidSchoolRosterClasses(classes []SchoolRosterClass) []SchoolRosterClass {
+	seen := map[string]bool{}
+	out := make([]SchoolRosterClass, 0, len(classes))
+	for _, cls := range classes {
+		grade := strings.TrimSpace(cls.Grade)
+		cname := normalizeClassName(cls.ClassName)
+		if !ValidSchoolPhase(grade) || cname == "" {
+			continue
+		}
+		key := grade + "\x00" + ClassNameMatchKey(cname)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, cls)
+	}
+	return out
 }
 
 func applySchoolRosterTypoDecisions(data SchoolRosterData, decisions map[string]string) []SchoolRosterClass {
