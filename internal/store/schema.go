@@ -157,6 +157,7 @@ func schemaV1Statements() []sqlite.Statement {
 			foreign_lang TEXT NOT NULL DEFAULT 'english',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','suspended','transferred','transferred_out','borrowed','left_school','graduated')),
 			entry_total_score REAL,
+			note TEXT NOT NULL DEFAULT '',
 			previous_student_id INTEGER REFERENCES students(id),
 			import_run_id INTEGER,
 			source_sheet TEXT NOT NULL DEFAULT '',
@@ -230,6 +231,19 @@ func schemaV1Statements() []sqlite.Statement {
 			source_row INTEGER NOT NULL DEFAULT 0,
 			UNIQUE(cohort_id, phase, scope_type, scope_id, subject)
 		)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS cohort_walking_merges (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			subject TEXT NOT NULL,
+			lead_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+			member_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+			note TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			UNIQUE(cohort_id, phase, subject, lead_class_id, member_class_id)
+		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_cohort_walking_merges_cohort_phase
+			ON cohort_walking_merges(cohort_id, phase)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS student_events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,

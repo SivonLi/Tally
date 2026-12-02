@@ -454,22 +454,29 @@ func (s *Store) AddExamRosterStudents(ctx context.Context, examCohort ExamCohort
 
 	for _, entry := range entries {
 		studentNo := strings.TrimSpace(entry.StudentNo)
-		name := strings.TrimSpace(entry.Name)
-		if studentNo == "" || name == "" {
+		examNo := strings.TrimSpace(entry.ExamNo)
+		if studentNo == "" && examNo != "" {
+			studentNo = examNo
+		}
+		name := NormalizePersonName(entry.Name)
+		if (studentNo == "" && examNo == "") || name == "" {
 			skipped++
 			continue
 		}
-		if _, ok := roster.byStudentNo[studentNo]; ok {
+		className := normalizeClassName(entry.ClassName)
+		if _, ok := roster.findMulti(studentNo, entry.CandidateCode, name, className); ok {
 			continue
 		}
-		className := normalizeClassName(entry.ClassName)
 		if className == "" {
 			skipped++
 			continue
 		}
 
 		// 查找学生档案或新建档案。
-		studentID, _, matchErr := s.MatchStudent(ctx, examCohort.CohortID, phase, studentNo, entry.CandidateCode, name, className)
+		studentID, matchVia, matchErr := s.MatchStudent(ctx, examCohort.CohortID, phase, studentNo, entry.CandidateCode, name, className)
+		if examNo == "" && matchVia == "name_class" && studentNo != "" {
+			examNo = studentNo
+		}
 		classID := lookupClassID(classes, className)
 		track := normalizeTrackValue(entry.Track)
 		if track == "" {
@@ -529,12 +536,12 @@ func (s *Store) AddExamRosterStudents(ctx context.Context, examCohort ExamCohort
 
 		_, err = s.db.Execute(ctx, `INSERT INTO exam_participants(
 			exam_cohort_id, student_id, class_id, class_name_snapshot,
-			track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, candidate_no,
+			track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, exam_no, candidate_no,
 			total_score, is_valid_for_calc, source_sheet, source_row)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(exam_cohort_id, student_id) DO NOTHING`,
 			examCohort.ID, studentID, nullableID(classID), className, track, strings.TrimSpace(entry.Elective),
-			fl, status, strings.TrimSpace(entry.CandidateCode), optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
+			fl, status, examNo, strings.TrimSpace(entry.CandidateCode), optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
 			entry.SourceSheet, entry.SourceRow)
 		if err != nil {
 			return added, skipped, err
@@ -1644,7 +1651,7 @@ func (r rosterIndex) findMulti(studentNo, candidateCode, name, className string)
 			return e, true
 		}
 	}
-	if n := strings.TrimSpace(name); n != "" {
+	if n := NormalizePersonName(name); n != "" {
 		if cn := ClassNameMatchKey(className); cn != "" {
 			key := n + "\x00" + cn
 			if !r.ambigName[key] {
@@ -1665,7 +1672,7 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 		ambigName:   map[string]bool{},
 	}
 	rows, err := s.db.Query(ctx, `SELECT ep.id, ep.student_id, st.student_no, COALESCE(NULLIF(ep.candidate_no, ''), st.candidate_code), st.name,
-		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.track_snapshot
+		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.track_snapshot, ep.exam_no
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		WHERE ep.exam_cohort_id = ?`, ec.ID)
@@ -1678,10 +1685,11 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 			StudentID:   intValue(r[1]),
 			StudentNo:   stringValue(r[2]),
 			CandidateNo: stringValue(r[3]),
-			Name:        stringValue(r[4]),
+			Name:        NormalizePersonName(stringValue(r[4])),
 			ClassID:     intValue(r[5]),
 			ClassName:   stringValue(r[6]),
 			Track:       stringValue(r[7]),
+			ExamNo:      stringValue(r[8]),
 		}
 		if entry.StudentNo != "" {
 			idx.byStudentNo[entry.StudentNo] = entry

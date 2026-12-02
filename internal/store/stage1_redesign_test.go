@@ -664,7 +664,7 @@ func TestCohortBaselineOverridesAcrossPromotion(t *testing.T) {
 	}
 
 	// 验证 ListBaselines 在高二阶段也能按继承链命中新班 ID。
-	bRows, err := s.ListBaselines(ctx, g2StageID, g2ByName["1班"], "")
+	bRows, err := s.ListBaselines(ctx, g2StageID, g2ByName["1班"], "chinese")
 	if err != nil || len(bRows) != 1 || bRows[0].ClassID != g2ByName["1班"] || bRows[0].Average != 95 {
 		t.Fatalf("ListBaselines g2 = %+v err=%v", bRows, err)
 	}

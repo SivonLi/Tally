@@ -321,6 +321,8 @@ type DataStudent struct {
 	Walking           bool
 	Japanese          bool
 	TotalScore        *float64
+	Note              string
+	EntryScores       map[string]float64
 	PreviousStudentID *int64
 	TeachingGroups    []string
 	ImportRunID       int64
@@ -427,17 +429,144 @@ type TeacherProfile struct {
 
 // BaselineRow 是入口基数汇总展示行。
 type BaselineRow struct {
-	BaselineSetID int64
-	SetName       string
-	ClassID       int64
-	ClassName     string
-	Subject       string
-	Average       float64
-	Count         int
-	Ratio         float64
-	ImportRunID   int64
-	SourceSheet   string
-	SourceRow     int
+	BaselineSetID   int64
+	SetName         string
+	ClassID         int64
+	ClassName       string
+	Subject         string
+	Average         float64
+	Count           int
+	Ratio           float64
+	IsOverridden    bool
+	ComputedAverage float64
+	ComputedRatio   float64
+	OverrideSource  string
+	MergedFrom      []string
+	ImportRunID     int64
+	SourceSheet     string
+	SourceRow       int
+}
+
+// CohortWalkingMerge 描述年级阶段内按学科合并走班计算入口基数的规则。
+type CohortWalkingMerge struct {
+	ID              int64
+	CohortID        int64
+	Phase           string
+	Subject         string
+	LeadClassID     int64
+	LeadClassName   string
+	MemberClassID   int64
+	MemberClassName string
+	Note            string
+	CreatedAt       time.Time
+}
+
+// BaselineSubjectMetric 描述单个班级在某学科上的自动计算基数与最终生效基数。
+type BaselineSubjectMetric struct {
+	Subject           string
+	ValidCount        int
+	ComputedAvg       float64
+	ComputedRatio     float64
+	EffectiveAvg      float64
+	EffectiveRatio    float64
+	IsOverridden      bool
+	MergedFromClasses []string
+	OverrideSource    string
+}
+
+// BaselineClassSummary 描述单个行政班的入口基数汇总、缺考人数与走班人数。
+type BaselineClassSummary struct {
+	ClassID           int64
+	ClassName         string
+	ClassType         string
+	ElectiveHint      string
+	StudentCount      int
+	ValidTotalCount   int
+	MissingEntryCount int
+	WalkingCount      int
+	Metrics           map[string]BaselineSubjectMetric
+}
+
+// BaselineMissingStudent 描述缺少中考/入口成绩的学生，不计入基数分母。
+type BaselineMissingStudent struct {
+	StudentID int64
+	Name      string
+	ClassName string
+	Elective  string
+	Note      string
+}
+
+// DetectedWalkingBucket 描述行政班内选科与班级主选科不同的走班学生分组。
+type DetectedWalkingBucket struct {
+	ClassID              int64
+	ClassName            string
+	MainElective         string
+	StudentElective      string
+	TotalCount           int
+	ValidBaselineCount   int
+	MissingBaselineCount int
+	ExtraSubjects        []string
+}
+
+// ElectiveMismatchWarning 描述班级预设选科与实际学生主流选科不一致的提示。
+type ElectiveMismatchWarning struct {
+	ClassID                 int64
+	ClassName               string
+	ClassElectiveHint       string
+	DominantStudentElective string
+	MismatchCount           int
+	TotalCount              int
+}
+
+// CohortBaselineSummary 是按年级阶段自动计算并叠加合并规则与手工覆盖后的完整入口基数摘要。
+type CohortBaselineSummary struct {
+	CohortID          int64
+	Phase             string
+	TotalStudents     int
+	ValidStudents     int
+	MissingEntryCount int
+	GradeAverages     map[string]float64
+	GradeCounts       map[string]int
+	Classes           []BaselineClassSummary
+	MissingStudents   []BaselineMissingStudent
+	WalkingBuckets    []DetectedWalkingBucket
+	ElectiveWarnings  []ElectiveMismatchWarning
+	ActiveMerges      []CohortWalkingMerge
+}
+
+// BaselineComparisonDiff 描述自动计算基数与学校预汇总基数表之间的差异项。
+type BaselineComparisonDiff struct {
+	ClassName   string
+	Subject     string
+	ComputedAvg float64
+	ImportedAvg float64
+	DeltaAvg    float64
+	ComputedCnt int
+}
+
+// BaselineMergeSuggestion 表示从工作簿备注或脚注识别出的走班基数合并计算建议。
+type BaselineMergeSuggestion struct {
+	Subject         string
+	LeadClassName   string
+	MemberClassName string
+	SourceSheet     string
+	RawText         string
+}
+
+// WorkbookRemarkNote 表示从工作簿备注栏或表尾脚注扫描到的走班或基数说明。
+type WorkbookRemarkNote struct {
+	ClassName   string
+	Detail      string
+	SourceSheet string
+	SourceRow   int
+	RawText     string
+}
+
+// WorkbookRemarks 汇总工作簿中扫描到的走班合并建议、走班备注与基数缺考说明。
+type WorkbookRemarks struct {
+	MergeSuggestions []BaselineMergeSuggestion
+	WalkingNotes     []WorkbookRemarkNote
+	BaselineNotes    []WorkbookRemarkNote
 }
 
 // ImportRun 是一条导入记录。
@@ -472,6 +601,7 @@ type ImportSheetInfo struct {
 // ImportStudent 是导入时的一名学生。
 type ImportStudent struct {
 	StudentNo         string
+	ExamNo            string
 	CandidateCode     string
 	Name              string
 	Gender            string
@@ -482,6 +612,7 @@ type ImportStudent struct {
 	Japanese          bool
 	Walking           bool
 	TotalScore        *float64
+	Note              string
 	PreviousStudentID *int64
 	Scores            map[string]float64
 	Flags             map[string]string

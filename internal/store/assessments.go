@@ -510,107 +510,28 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 }
 
 func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase string, data *BatchData) error {
-	// 先按学生入学基数算出年级与各班基准（仅纳入参与量化考核的学科）。
-	gRows, err := s.db.Query(ctx, `SELECT es.subject, AVG(es.score)
-		FROM student_entry_scores es
-		JOIN students st ON st.id = es.student_id
-		LEFT JOIN subjects subj ON subj."key" = es.subject
-		WHERE st.cohort_id = ? AND COALESCE(subj.assessed, 1) = 1
-		GROUP BY es.subject`, cohortID)
+	summary, err := s.ComputeCohortBaselines(ctx, cohortID, phase)
 	if err != nil {
 		return err
 	}
-	for _, r := range gRows.Values {
-		data.GradeBaselines[stringValue(r[0])] = floatValue(r[1])
+	for subj, avg := range summary.GradeAverages {
+		data.GradeBaselines[subj] = avg
 	}
-
-	cRows, err := s.db.Query(ctx, `SELECT c.id, es.subject, AVG(es.score)
-		FROM student_entry_scores es
-		JOIN students st ON st.id = es.student_id
-		JOIN classes c ON c.id = st.current_class_id
-		LEFT JOIN subjects subj ON subj."key" = es.subject
-		WHERE st.cohort_id = ? AND c.phase = ? AND COALESCE(subj.assessed, 1) = 1
-		GROUP BY c.id, es.subject`, cohortID, phase)
-	if err != nil {
-		return err
-	}
-	for _, r := range cRows.Values {
-		cid := strconv.FormatInt(intValue(r[0]), 10)
-		subj := stringValue(r[1])
-		avg := floatValue(r[2])
-		if data.ClassBaselines[subj] == nil {
-			data.ClassBaselines[subj] = map[string]float64{}
-		}
-		data.ClassBaselines[subj][cid] = avg
-		if ga := data.GradeBaselines[subj]; ga > 0 {
-			if data.ClassBaselineRatios[subj] == nil {
-				data.ClassBaselineRatios[subj] = map[string]float64{}
-			}
-			data.ClassBaselineRatios[subj][cid] = avg / ga
-		}
-	}
-
-	// 解析同届任意历史阶段 class_id 沿 continued_from_class_id 传承链到当前阶段的 class_id 映射。
-	classResolve, err := s.resolveCohortClassToPhaseMap(ctx, cohortID, phase)
-	if err != nil {
-		return err
-	}
-
-	// 应用覆盖表（grade 优先于计算年级均值，class 覆盖班级均分与基数比；当前阶段显式覆盖优先于继承历史覆盖）。
-	ovRows, err := s.db.Query(ctx, `SELECT ov.scope_type, ov.scope_id, ov.subject, ov.average, ov.ratio, ov.phase
-		FROM cohort_baseline_overrides ov
-		LEFT JOIN subjects subj ON subj."key" = ov.subject
-		WHERE ov.cohort_id = ? AND COALESCE(subj.assessed, 1) = 1
-		ORDER BY ov.scope_type DESC,
-			CASE ov.phase WHEN '' THEN 0 WHEN 'g1' THEN 1 WHEN 'g2' THEN 2 WHEN 'g3' THEN 3 ELSE 4 END ASC,
-			ov.id ASC`, cohortID)
-	if err != nil {
-		return err
-	}
-	targetPhaseIdx := PhaseIndex(phase)
-	directApplied := map[string]bool{}
-	for _, r := range ovRows.Values {
-		st := stringValue(r[0])
-		sid := intValue(r[1])
-		subj := stringValue(r[2])
-		avg := floatValue(r[3])
-		ratioPtr, hasRatio := nullableFloat(r[4])
-		ovPhase := stringValue(r[5])
-		if ovPhase != "" && targetPhaseIdx > 0 && PhaseIndex(ovPhase) > targetPhaseIdx {
-			continue
-		}
-		switch st {
-		case "grade":
-			data.GradeBaselines[subj] = avg
-		case "class":
-			resolvedID, ok := classResolve[sid]
-			if !ok || resolvedID <= 0 {
+	for _, cls := range summary.Classes {
+		cid := strconv.FormatInt(cls.ClassID, 10)
+		for subj, metric := range cls.Metrics {
+			if metric.ValidCount == 0 && !metric.IsOverridden {
 				continue
 			}
-			isDirect := resolvedID == sid
-			key := fmt.Sprintf("%d\x00%s", resolvedID, subj)
-			if !isDirect && directApplied[key] {
-				continue
-			}
-			if isDirect {
-				directApplied[key] = true
-			}
-			cid := strconv.FormatInt(resolvedID, 10)
 			if data.ClassBaselines[subj] == nil {
 				data.ClassBaselines[subj] = map[string]float64{}
 			}
-			data.ClassBaselines[subj][cid] = avg
-			var ratio float64
-			if hasRatio && ratioPtr != nil && *ratioPtr > 0 {
-				ratio = *ratioPtr
-			} else if ga := data.GradeBaselines[subj]; ga > 0 {
-				ratio = avg / ga
-			}
-			if ratio > 0 {
+			data.ClassBaselines[subj][cid] = metric.EffectiveAvg
+			if metric.EffectiveRatio > 0 {
 				if data.ClassBaselineRatios[subj] == nil {
 					data.ClassBaselineRatios[subj] = map[string]float64{}
 				}
-				data.ClassBaselineRatios[subj][cid] = ratio
+				data.ClassBaselineRatios[subj][cid] = metric.EffectiveRatio
 			}
 		}
 	}

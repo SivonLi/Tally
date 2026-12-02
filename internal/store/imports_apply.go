@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -247,18 +248,52 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 	pendingClasses := map[string]int64{}
 	alloc := newTableIDAllocator(s)
 	now := s.now().Format(time.RFC3339Nano)
+
+	type entryScoreSnap struct {
+		score       float64
+		importRunID int64
+		sourceSheet string
+		sourceRow   int
+	}
+	existingEntryScores := map[int64]map[string]entryScoreSnap{}
+	esRows, err := s.db.Query(ctx, `SELECT es.student_id, es.subject, es.score, COALESCE(es.import_run_id, 0), es.source_sheet, es.source_row
+		FROM student_entry_scores es
+		JOIN students st ON st.id = es.student_id
+		WHERE st.cohort_id = ?`, cohortID)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range esRows.Values {
+		sid := intValue(r[0])
+		if existingEntryScores[sid] == nil {
+			existingEntryScores[sid] = map[string]entryScoreSnap{}
+		}
+		existingEntryScores[sid][stringValue(r[1])] = entryScoreSnap{
+			score:       floatValue(r[2]),
+			importRunID: intValue(r[3]),
+			sourceSheet: stringValue(r[4]),
+			sourceRow:   int(intValue(r[5])),
+		}
+	}
+
 	seen := map[string]bool{}
-	for _, st := range req.Data.Students {
+	matchedExistingIDs := map[int64]bool{}
+	for idx, st := range req.Data.Students {
 		sno := strings.TrimSpace(st.StudentNo)
 		cand := strings.TrimSpace(st.CandidateCode)
-		name := strings.TrimSpace(st.Name)
+		name := NormalizePersonName(st.Name)
 		cname := normalizeClassName(st.ClassName)
 		if name == "" || cname == "" {
 			continue
 		}
-		key := sno
-		if key == "" {
-			key = cand + "\x00" + name + "\x00" + cname
+		var key string
+		switch {
+		case sno != "":
+			key = "no:" + sno
+		case cand != "":
+			key = "cand:" + cand
+		default:
+			key = fmt.Sprintf("row:%d", idx)
 		}
 		if seen[key] {
 			continue
@@ -273,35 +308,45 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 		if track == "" {
 			track = trackFromElective(st.Elective)
 		}
+		note := strings.TrimSpace(st.Note)
 		fl := "english"
-		if st.Japanese {
+		if st.Japanese || strings.Contains(note, "日语") {
 			fl = "japanese"
 		}
 		status := normalizeStudentStatus(st.Status)
 
 		existingID, _, matchErr := s.MatchStudent(ctx, cohortID, phase, sno, cand, name, cname)
+		if sno == "" && cand == "" {
+			if (matchErr == nil && existingID > 0 && matchedExistingIDs[existingID]) || errors.Is(matchErr, ErrAmbiguousStudentMatch) {
+				existingID = 0
+				matchErr = ErrNotFound
+			}
+		}
+
 		var studentID int64
 		if matchErr == nil && existingID > 0 {
+			matchedExistingIDs[existingID] = true
 			studentID = existingID
-			prevRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, status
+			prevRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, status, note
 				FROM students WHERE id = ?`, existingID)
 			if err != nil {
 				return nil, nil, err
 			}
 			var oldClassID int64
-			var oldTrack, oldElective, oldStatus string
+			var oldTrack, oldElective, oldStatus, oldNote string
 			if len(prevRows.Values) > 0 {
 				oldClassID = intValue(prevRows.Values[0][0])
 				oldTrack = stringValue(prevRows.Values[0][1])
 				oldElective = stringValue(prevRows.Values[0][2])
 				oldStatus = stringValue(prevRows.Values[0][3])
+				oldNote = stringValue(prevRows.Values[0][4])
 			}
 			changes = append(changes, importChange{
 				TableName: "students",
 				RowID:     existingID,
 				Action:    "update",
 				Before: map[string]any{
-					"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus,
+					"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus, "note": oldNote,
 				},
 			})
 			statements = append(statements, sqlite.Statement{
@@ -315,6 +360,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 					foreign_lang = ?,
 					status = ?,
 					entry_total_score = COALESCE(?, entry_total_score),
+					note = CASE WHEN ? <> '' THEN ? ELSE note END,
 					previous_student_id = COALESCE(?, previous_student_id),
 					import_run_id = ?,
 					source_sheet = ?,
@@ -324,7 +370,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 				Args: []any{
 					cand, cand, name, st.Gender, st.Gender, classID, track, track,
 					strings.TrimSpace(st.Elective), strings.TrimSpace(st.Elective), fl, status,
-					optionalFloat(st.TotalScore), nullableID(idPtrVal(st.PreviousStudentID)),
+					optionalFloat(st.TotalScore), note, note, nullableID(idPtrVal(st.PreviousStudentID)),
 					runID, st.SourceSheet, st.SourceRow, now, existingID,
 				},
 			})
@@ -350,12 +396,30 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 				})
 			}
 			if oldStatus != "" && oldStatus != status {
+				evNote := "学籍状态变更"
+				if note != "" {
+					evNote = note
+				}
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-						VALUES (?, ?, ?, 'status_changed', ?, ?, '学籍状态变更', ?)`,
+						VALUES (?, ?, ?, 'status_changed', ?, ?, ?, ?)`,
 					Args: []any{
 						studentID, cohortID, phase, mustJSONString(map[string]any{"status": oldStatus}),
-						mustJSONString(map[string]any{"status": status}), now,
+						mustJSONString(map[string]any{"status": status}), evNote, now,
+					},
+				})
+			} else if isTransferOrStatusNote(note) && note != oldNote {
+				evType := "status_changed"
+				if strings.Contains(note, "转入") {
+					evType = "enrolled"
+				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`,
+					Args: []any{
+						studentID, cohortID, phase, evType,
+						mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "status": status}),
+						note, now,
 					},
 				})
 			}
@@ -367,13 +431,13 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO students(
 					id, cohort_id, student_no, candidate_code, name, gender, current_class_id,
-					current_track, elective_combo, foreign_lang, status, entry_total_score, previous_student_id,
+					current_track, elective_combo, foreign_lang, status, entry_total_score, note, previous_student_id,
 					import_run_id, source_sheet, source_row, created_at, updated_at)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				Args: []any{
 					studentID, cohortID, sno, cand, name, strings.TrimSpace(st.Gender), classID,
 					track, strings.TrimSpace(st.Elective), fl, status, optionalFloat(st.TotalScore),
-					nullableID(idPtrVal(st.PreviousStudentID)), runID, st.SourceSheet, st.SourceRow, now, now,
+					note, nullableID(idPtrVal(st.PreviousStudentID)), runID, st.SourceSheet, st.SourceRow, now, now,
 				},
 			})
 			changes = append(changes, importChange{
@@ -382,32 +446,69 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 				Action:    "insert",
 				Before:    map[string]any{"student_no": sno, "name": name},
 			})
+			enrollNote := "名册建档入籍"
+			if isTransferOrStatusNote(note) && strings.Contains(note, "转入") {
+				enrollNote = note
+			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, 'enrolled', '{}', ?, '名册建档入籍', ?)`,
+					VALUES (?, ?, ?, 'enrolled', '{}', ?, ?, ?)`,
 				Args: []any{
-					studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "track": track}), now,
+					studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "track": track}), enrollNote, now,
 				},
 			})
+			if isTransferOrStatusNote(note) && !strings.Contains(note, "转入") {
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, 'status_changed', '{}', ?, ?, ?)`,
+					Args: []any{
+						studentID, cohortID, phase, mustJSONString(map[string]any{"status": status}), note, now,
+					},
+				})
+			}
 		} else if matchErr != nil {
 			return nil, nil, matchErr
 		}
 
 		// 若名单中随附了单科入学/中考基数成绩，同步落入 student_entry_scores。
 		if studentID > 0 && len(st.Scores) > 0 {
+			prevScores := existingEntryScores[studentID]
 			for subj, sc := range st.Scores {
+				if math.IsNaN(sc) || math.IsInf(sc, 0) || sc < 0 {
+					continue
+				}
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO student_entry_scores(
 						student_id, subject, score, import_run_id, source_sheet, source_row)
 						VALUES (?, ?, ?, ?, ?, ?)
 						ON CONFLICT(student_id, subject) DO UPDATE SET
-							score = excluded.score, import_run_id = excluded.import_run_id`,
+							score = excluded.score, import_run_id = excluded.import_run_id,
+							source_sheet = excluded.source_sheet, source_row = excluded.source_row`,
 					Args: []any{studentID, subj, sc, runID, st.SourceSheet, st.SourceRow},
 				})
+				if prev, existed := prevScores[subj]; existed {
+					changes = append(changes, importChange{
+						TableName: "student_entry_scores",
+						RowID:     studentID,
+						Action:    "update",
+						Before: map[string]any{
+							"student_id":    studentID,
+							"subject":       subj,
+							"score":         prev.score,
+							"import_run_id": prev.importRunID,
+							"source_sheet":  prev.sourceSheet,
+							"source_row":    prev.sourceRow,
+						},
+					})
+				} else {
+					changes = append(changes, importChange{
+						TableName: "student_entry_scores",
+						RowID:     studentID,
+						Action:    "insert",
+						Before:    map[string]any{"student_id": studentID, "subject": subj},
+					})
+				}
 			}
-			changes = append(changes, importChange{
-				TableName: "student_entry_scores", Action: "insert", Before: map[string]any{"student_id": studentID},
-			})
 		}
 	}
 	return statements, changes, nil

@@ -147,8 +147,8 @@ func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamI
 	seen := map[string]bool{}
 	for _, entry := range req.Data.Roster {
 		sno := strings.TrimSpace(entry.StudentNo)
-		name := strings.TrimSpace(entry.Name)
-		if sno == "" && strings.TrimSpace(entry.CandidateNo) == "" && name == "" {
+		name := NormalizePersonName(entry.Name)
+		if sno == "" && strings.TrimSpace(entry.ExamNo) == "" && strings.TrimSpace(entry.CandidateNo) == "" && name == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: entry.SourceRow, Column: "student_no", Code: "missing_student_id",
 			})
@@ -223,7 +223,10 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 	seen := map[string]bool{}
 	for _, student := range req.Data.Students {
 		sno := strings.TrimSpace(student.StudentNo)
-		name := strings.TrimSpace(student.Name)
+		if sno == "" {
+			sno = strings.TrimSpace(student.ExamNo)
+		}
+		name := NormalizePersonName(student.Name)
 		if sno == "" && strings.TrimSpace(student.CandidateCode) == "" && name == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: student.SourceRow, Column: "student_no", Code: "missing_student_id",
@@ -232,8 +235,13 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 		}
 		entry, ok := roster.findMulti(sno, student.CandidateCode, name, student.ClassName)
 		if !ok {
-			if sno != "" && name != "" && normalizeClassName(student.ClassName) != "" {
-				if seen[sno] {
+			if (sno != "" || strings.TrimSpace(student.CandidateCode) != "") && name != "" && normalizeClassName(student.ClassName) != "" ||
+				(name != "" && normalizeClassName(student.ClassName) != "") {
+				dedupeKey := sno
+				if dedupeKey == "" {
+					dedupeKey = strings.TrimSpace(student.CandidateCode) + "\x00" + name + "\x00" + ClassNameMatchKey(student.ClassName)
+				}
+				if seen[dedupeKey] {
 					preview.Issues = append(preview.Issues, ImportIssue{
 						Severity: "warning", Row: student.SourceRow, Column: "student_no",
 						Code: "duplicate_score_student", Args: []string{sno},
@@ -241,7 +249,7 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 					preview.Skip++
 					continue
 				}
-				seen[sno] = true
+				seen[dedupeKey] = true
 				// 成绩表中包含足够建档信息，ApplyExamImport 会自动补建参考学生。
 				for subj := range student.Scores {
 					if maxScore, known := fullMarks[subj]; !known {
@@ -574,15 +582,20 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 			}
 			sno := strings.TrimSpace(entry.StudentNo)
 			cand := strings.TrimSpace(entry.CandidateNo)
-			name := strings.TrimSpace(entry.Name)
+			name := NormalizePersonName(entry.Name)
+			examNo := strings.TrimSpace(entry.ExamNo)
+			if sno == "" && examNo != "" {
+				sno = examNo
+			}
 			studentKey := sno
 			if studentKey == "" {
 				studentKey = cand + "\x00" + name + "\x00" + cname
 			}
 			studentID := pendingStudents[studentKey]
+			var matchVia string
 			if studentID == 0 {
 				var matchErr error
-				studentID, _, matchErr = s.MatchStudent(ctx, ec.CohortID, phase, entry.StudentNo, entry.CandidateNo, entry.Name, cname)
+				studentID, matchVia, matchErr = s.MatchStudent(ctx, ec.CohortID, phase, sno, entry.CandidateNo, name, cname)
 				if matchErr != nil {
 					if !errors.Is(matchErr, ErrNotFound) {
 						continue
@@ -605,7 +618,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 							elective_combo, foreign_lang, status, import_run_id, source_sheet, source_row, created_at, updated_at)
 							VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'english', ?, ?, ?, ?, ?, ?)`,
 						Args: []any{
-							studentID, ec.CohortID, sno, cand, name, nullableID(classID), track,
+							studentID, ec.CohortID, strings.TrimSpace(entry.StudentNo), cand, name, nullableID(classID), track,
 							strings.TrimSpace(entry.Elective), status, runID, entry.SourceSheet, entry.SourceRow, now, now,
 						},
 					})
@@ -613,9 +626,12 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 						TableName: "students",
 						RowID:     studentID,
 						Action:    "insert",
-						Before:    map[string]any{"student_no": sno, "name": name},
+						Before:    map[string]any{"student_no": strings.TrimSpace(entry.StudentNo), "name": name},
 					})
 				}
+			}
+			if examNo == "" && matchVia == "name_class" && sno != "" {
+				examNo = sno
 			}
 
 			track := normalizeTrackValue(entry.Track)
@@ -690,7 +706,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 						source_sheet = excluded.source_sheet,
 						source_row = excluded.source_row`,
 				Args: []any{ec.ID, studentID, nullableID(classID), cname, track,
-					elective, fl, status, strings.TrimSpace(entry.ExamNo), candNo,
+					elective, fl, status, examNo, candNo,
 					optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
 					runID, entry.SourceSheet, entry.SourceRow},
 			})
@@ -714,12 +730,19 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		}
 		seenChange := map[string]bool{}
 		for _, st := range req.Data.Students {
-			entry, ok := roster.findMulti(st.StudentNo, st.CandidateCode, st.Name, st.ClassName)
+			sno := strings.TrimSpace(st.StudentNo)
+			examNo := strings.TrimSpace(st.ExamNo)
+			if sno == "" && examNo != "" {
+				sno = examNo
+			}
+			name := NormalizePersonName(st.Name)
+			cname := normalizeClassName(st.ClassName)
+			entry, ok := roster.findMulti(sno, st.CandidateCode, name, cname)
 			if !ok {
-				sno := strings.TrimSpace(st.StudentNo)
-				name := strings.TrimSpace(st.Name)
-				cname := normalizeClassName(st.ClassName)
-				if sno == "" || name == "" || cname == "" {
+				if (sno == "" && strings.TrimSpace(st.CandidateCode) == "") && (name == "" || cname == "") {
+					continue
+				}
+				if name == "" || cname == "" {
 					continue
 				}
 				var ensErr error
@@ -729,6 +752,17 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 				}
 				if entry.ID == 0 {
 					continue
+				}
+			} else {
+				if examNo == "" && entry.StudentNo == "" && sno != "" {
+					examNo = sno
+				}
+				if examNo != "" && entry.ExamNo == "" {
+					statements = append(statements, sqlite.Statement{
+						SQL:  `UPDATE exam_participants SET exam_no = ? WHERE id = ? AND exam_no = ''`,
+						Args: []any{examNo, entry.ID},
+					})
+					entry.ExamNo = examNo
 				}
 			}
 			if st.TotalScore != nil {
@@ -984,16 +1018,20 @@ func (s *Store) appendMissingRosterStudentStatements(
 	changes *[]importChange,
 ) (ExamRosterEntry, error) {
 	studentNo := strings.TrimSpace(entry.StudentNo)
-	name := strings.TrimSpace(entry.Name)
+	examNo := strings.TrimSpace(entry.ExamNo)
+	if studentNo == "" && examNo != "" {
+		studentNo = examNo
+	}
+	name := NormalizePersonName(entry.Name)
 	className := normalizeClassName(entry.ClassName)
-	if studentNo == "" || name == "" || className == "" {
+	if name == "" || className == "" {
 		return ExamRosterEntry{}, nil
 	}
-	if existing, ok := roster.byStudentNo[studentNo]; ok {
+	if existing, ok := roster.findMulti(studentNo, entry.CandidateCode, name, className); ok {
 		return existing, nil
 	}
 
-	studentID, _, matchErr := s.MatchStudent(ctx, ec.CohortID, phase, studentNo, entry.CandidateCode, name, className)
+	studentID, matchVia, matchErr := s.MatchStudent(ctx, ec.CohortID, phase, studentNo, entry.CandidateCode, name, className)
 	classID := lookupClassID(classes, className)
 	track := normalizeTrackValue(entry.Track)
 	if track == "" {
@@ -1036,13 +1074,14 @@ func (s *Store) appendMissingRosterStudentStatements(
 		if err != nil {
 			return ExamRosterEntry{}, err
 		}
+		storedStudentNo := strings.TrimSpace(entry.StudentNo)
 		*statements = append(*statements, sqlite.Statement{
 			SQL: `INSERT INTO students(
 				id, cohort_id, student_no, candidate_code, name, gender, current_class_id, current_track,
 				elective_combo, foreign_lang, status, import_run_id, source_sheet, source_row, created_at, updated_at)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			Args: []any{
-				studentID, ec.CohortID, studentNo, cand, name, strings.TrimSpace(entry.Gender),
+				studentID, ec.CohortID, storedStudentNo, cand, name, strings.TrimSpace(entry.Gender),
 				classID, track, elective, fl, status, runID, entry.SourceSheet, entry.SourceRow, now, now,
 			},
 		})
@@ -1050,17 +1089,19 @@ func (s *Store) appendMissingRosterStudentStatements(
 			TableName: "students",
 			RowID:     studentID,
 			Action:    "insert",
-			Before:    map[string]any{"student_no": studentNo, "name": name},
+			Before:    map[string]any{"student_no": storedStudentNo, "name": name},
 		})
 	} else if matchErr != nil {
 		return ExamRosterEntry{}, nil
-	} else if classID == 0 {
-		stuRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, foreign_lang, status FROM students WHERE id = ?`, studentID)
+	} else {
+		stuRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, foreign_lang, status, student_no FROM students WHERE id = ?`, studentID)
 		if err != nil {
 			return ExamRosterEntry{}, err
 		}
 		if len(stuRows.Values) > 0 {
-			classID = intValue(stuRows.Values[0][0])
+			if classID == 0 {
+				classID = intValue(stuRows.Values[0][0])
+			}
 			if track == "" {
 				track = stringValue(stuRows.Values[0][1])
 			}
@@ -1073,6 +1114,11 @@ func (s *Store) appendMissingRosterStudentStatements(
 			if strings.TrimSpace(entry.Status) == "" {
 				status = stringValue(stuRows.Values[0][4])
 			}
+			existingStuNo := strings.TrimSpace(stringValue(stuRows.Values[0][5]))
+			if examNo == "" && (matchVia == "name_class" || existingStuNo == "") && studentNo != "" {
+				examNo = studentNo
+			}
+			studentNo = existingStuNo
 		}
 	}
 
@@ -1083,13 +1129,13 @@ func (s *Store) appendMissingRosterStudentStatements(
 	*statements = append(*statements, sqlite.Statement{
 		SQL: `INSERT INTO exam_participants(
 			id, exam_cohort_id, student_id, class_id, class_name_snapshot,
-			track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, candidate_no,
+			track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, exam_no, candidate_no,
 			total_score, is_valid_for_calc, import_run_id, source_sheet, source_row)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(exam_cohort_id, student_id) DO NOTHING`,
 		Args: []any{
 			epID, ec.ID, studentID, nullableID(classID), className, track, elective,
-			fl, status, cand, optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
+			fl, status, examNo, cand, optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
 			runID, entry.SourceSheet, entry.SourceRow,
 		},
 	})
@@ -1104,12 +1150,18 @@ func (s *Store) appendMissingRosterStudentStatements(
 		ID:        epID,
 		StudentID: studentID,
 		StudentNo: studentNo,
+		ExamNo:    examNo,
 		Name:      name,
 		ClassID:   classID,
 		ClassName: className,
 		Track:     track,
 	}
-	roster.byStudentNo[studentNo] = created
+	if studentNo != "" {
+		roster.byStudentNo[studentNo] = created
+	}
+	if name != "" && className != "" {
+		roster.byNameClass[name+"\x00"+ClassNameMatchKey(className)] = created
+	}
 	return created, nil
 }
 

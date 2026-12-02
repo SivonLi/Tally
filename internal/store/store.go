@@ -194,6 +194,7 @@ func (s *Store) ensureSchemaV1Columns(ctx context.Context) error {
 		{table: "classes", column: "class_type", defStmt: `ALTER TABLE classes ADD COLUMN class_type TEXT NOT NULL DEFAULT ''`},
 		{table: "classes", column: "elective_hint", defStmt: `ALTER TABLE classes ADD COLUMN elective_hint TEXT NOT NULL DEFAULT ''`},
 		{table: "classes", column: "walking_hint", defStmt: `ALTER TABLE classes ADD COLUMN walking_hint INTEGER NOT NULL DEFAULT 0`},
+		{table: "students", column: "note", defStmt: `ALTER TABLE students ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
 	}
 	colsByTable := map[string]map[string]bool{}
 	for _, spec := range specs {

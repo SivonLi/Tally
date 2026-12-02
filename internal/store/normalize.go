@@ -7,8 +7,8 @@ import (
 	"unicode"
 )
 
-// NormalizeTeacherName 去除教师姓名首尾空白，并移除汉字之间的内部空格（例如「周  明」->「周明」）。
-func NormalizeTeacherName(raw string) string {
+// NormalizePersonName 去除姓名首尾空白，并移除汉字之间的内部空格（例如「周  明」->「周明」）。
+func NormalizePersonName(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
@@ -38,6 +38,11 @@ func NormalizeTeacherName(raw string) string {
 		i = j
 	}
 	return b.String()
+}
+
+// NormalizeTeacherName 去除教师姓名首尾空白，并移除汉字之间的内部空格（例如「周  明」->「周明」）。
+func NormalizeTeacherName(raw string) string {
+	return NormalizePersonName(raw)
 }
 
 var classKeyReplacer = strings.NewReplacer(

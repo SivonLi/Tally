@@ -134,26 +134,56 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 	if err != nil {
 		return err
 	}
-	existingNos, err := s.cohortStudentNoSet(ctx, cohort.ID)
+	stuRows, err := s.db.Query(ctx, `SELECT st.id, st.student_no, st.candidate_code, st.name, COALESCE(c.name, '')
+		FROM students st
+		LEFT JOIN classes c ON c.id = st.current_class_id
+		WHERE st.cohort_id = ?`, cohort.ID)
 	if err != nil {
 		return err
 	}
-	seen := map[string]bool{}
+	existingByNo := map[string]int64{}
+	existingByCand := map[string][]int64{}
+	existingByNameClass := map[string][]int64{}
+	for _, r := range stuRows.Values {
+		id := intValue(r[0])
+		sno := strings.TrimSpace(stringValue(r[1]))
+		cand := strings.TrimSpace(stringValue(r[2]))
+		name := NormalizePersonName(stringValue(r[3]))
+		cname := normalizeClassName(stringValue(r[4]))
+		if sno != "" {
+			existingByNo[sno] = id
+		}
+		if cand != "" {
+			existingByCand[cand] = append(existingByCand[cand], id)
+		}
+		if name != "" && cname != "" {
+			nk := name + "\x00" + ClassNameMatchKey(cname)
+			existingByNameClass[nk] = append(existingByNameClass[nk], id)
+		}
+	}
+
+	seenNo := map[string]bool{}
+	seenCand := map[string]bool{}
+	seenNameClass := map[string]bool{}
+	claimedExisting := map[int64]bool{}
 	newClasses := map[string]bool{}
 	for _, student := range req.Data.Students {
-		if strings.TrimSpace(student.StudentNo) == "" && strings.TrimSpace(student.CandidateCode) == "" && strings.TrimSpace(student.Name) == "" {
+		sno := strings.TrimSpace(student.StudentNo)
+		cand := strings.TrimSpace(student.CandidateCode)
+		name := NormalizePersonName(student.Name)
+		cname := normalizeClassName(student.ClassName)
+		if sno == "" && cand == "" && name == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: student.SourceRow, Column: "student_no", Code: "missing_field",
 			})
 			continue
 		}
-		if strings.TrimSpace(student.Name) == "" {
+		if name == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: student.SourceRow, Column: "student_name", Code: "missing_field",
 			})
 			continue
 		}
-		cname := normalizeClassName(student.ClassName)
 		if cname == "" {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: student.SourceRow, Column: "class_name", Code: "missing_field",
@@ -163,20 +193,53 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 		if lookupClassID(classes, cname) == 0 {
 			newClasses[ClassNameMatchKey(cname)] = true
 		}
-		sno := strings.TrimSpace(student.StudentNo)
-		key := sno
-		if key == "" {
-			key = strings.TrimSpace(student.CandidateCode) + "\x00" + strings.TrimSpace(student.Name) + "\x00" + ClassNameMatchKey(cname)
-		}
-		if seen[key] {
-			preview.Issues = append(preview.Issues, ImportIssue{
-				Severity: "blocking", Row: student.SourceRow, Column: "student_no", Code: "duplicate_student", Args: []string{sno},
-			})
-			preview.Skip++
+		if sno != "" {
+			if seenNo[sno] {
+				preview.Issues = append(preview.Issues, ImportIssue{
+					Severity: "blocking", Row: student.SourceRow, Column: "student_no", Code: "duplicate_student", Args: []string{sno},
+				})
+				preview.Skip++
+				continue
+			}
+			seenNo[sno] = true
+			if id := existingByNo[sno]; id > 0 {
+				claimedExisting[id] = true
+				preview.Update++
+			} else if cand != "" && len(existingByCand[cand]) == 1 && !claimedExisting[existingByCand[cand][0]] {
+				claimedExisting[existingByCand[cand][0]] = true
+				preview.Update++
+			} else {
+				preview.New++
+			}
 			continue
 		}
-		seen[key] = true
-		if existingNos[sno] {
+		if cand != "" {
+			if seenCand[cand] {
+				preview.Issues = append(preview.Issues, ImportIssue{
+					Severity: "blocking", Row: student.SourceRow, Column: "candidate_code", Code: "duplicate_student", Args: []string{cand},
+				})
+				preview.Skip++
+				continue
+			}
+			seenCand[cand] = true
+			if ids := existingByCand[cand]; len(ids) == 1 && !claimedExisting[ids[0]] {
+				claimedExisting[ids[0]] = true
+				preview.Update++
+			} else {
+				preview.New++
+			}
+			continue
+		}
+		nk := name + "\x00" + ClassNameMatchKey(cname)
+		if seenNameClass[nk] {
+			preview.Issues = append(preview.Issues, ImportIssue{
+				Severity: "warning", Row: student.SourceRow, Column: "student_name",
+				Code: "duplicate_student_name_in_class", Args: []string{cname, name},
+			})
+		}
+		seenNameClass[nk] = true
+		if ids := existingByNameClass[nk]; len(ids) == 1 && !claimedExisting[ids[0]] {
+			claimedExisting[ids[0]] = true
 			preview.Update++
 		} else {
 			preview.New++
@@ -581,7 +644,15 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 		return nil
 	case "classes":
 		if rowID > 0 {
-			return []sqlite.Statement{{SQL: `DELETE FROM classes WHERE id = ?`, Args: []any{rowID}}}
+			return []sqlite.Statement{{
+				SQL: `DELETE FROM classes WHERE id = ?
+					AND NOT EXISTS (SELECT 1 FROM students s WHERE s.current_class_id = classes.id)
+					AND NOT EXISTS (SELECT 1 FROM exam_participants ep WHERE ep.class_id = classes.id)
+					AND NOT EXISTS (SELECT 1 FROM teaching_groups tg WHERE tg.admin_class_id = classes.id)
+					AND NOT EXISTS (SELECT 1 FROM assessment_stat_groups sg WHERE sg.lead_class_id = classes.id)
+					AND NOT EXISTS (SELECT 1 FROM result_rows rr WHERE rr.lead_class_id = classes.id)`,
+				Args: []any{rowID},
+			}}
 		}
 		cohortID := intValue(before["cohort_id"])
 		phase, _ := before["phase"].(string)
@@ -636,6 +707,14 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 		}
 		return []sqlite.Statement{{SQL: `DELETE FROM cohort_baseline_overrides WHERE import_run_id = ?`, Args: []any{runID}}}
 	case "student_entry_scores":
+		sid := intValue(before["student_id"])
+		subj, _ := before["subject"].(string)
+		if sid > 0 && subj != "" {
+			return []sqlite.Statement{{
+				SQL:  `DELETE FROM student_entry_scores WHERE student_id = ? AND subject = ? AND import_run_id = ?`,
+				Args: []any{sid, subj, runID},
+			}}
+		}
 		return []sqlite.Statement{{SQL: `DELETE FROM student_entry_scores WHERE import_run_id = ?`, Args: []any{runID}}}
 	case "exam_participants":
 		ecID := intValue(before["exam_cohort_id"])
@@ -748,10 +827,24 @@ func (s *Store) undoUpdateStatement(tableName string, rowID int64, before map[st
 			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
 		}, rowID > 0
 	case "students":
+		if _, hasNote := before["note"]; hasNote {
+			return sqlite.Statement{
+				SQL:  `UPDATE students SET current_class_id = ?, current_track = ?, elective_combo = ?, status = ?, note = ? WHERE id = ?`,
+				Args: []any{nullableID(intValue(before["class_id"])), before["track"], before["elective"], before["status"], stringValue(before["note"]), rowID},
+			}, rowID > 0
+		}
 		return sqlite.Statement{
 			SQL:  `UPDATE students SET current_class_id = ?, current_track = ?, elective_combo = ?, status = ? WHERE id = ?`,
 			Args: []any{nullableID(intValue(before["class_id"])), before["track"], before["elective"], before["status"], rowID},
 		}, rowID > 0
+	case "student_entry_scores":
+		sid := intValue(before["student_id"])
+		subj, _ := before["subject"].(string)
+		return sqlite.Statement{
+			SQL: `UPDATE student_entry_scores SET score = ?, import_run_id = ?, source_sheet = ?, source_row = ?
+				WHERE student_id = ? AND subject = ?`,
+			Args: []any{before["score"], nullableID(intValue(before["import_run_id"])), stringValue(before["source_sheet"]), intValue(before["source_row"]), sid, subj},
+		}, sid > 0 && subj != ""
 	case "exam_cutoffs":
 		ecID := intValue(before["exam_cohort_id"])
 		kind, _ := before["kind"].(string)

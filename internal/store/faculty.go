@@ -843,7 +843,7 @@ func (s *Store) ListTeachingGroupStudents(ctx context.Context, teachingGroupID i
 		st.cohort_id, COALESCE(st.current_class_id, 0), COALESCE(c.name, ''),
 		st.current_track, st.elective_combo, st.foreign_lang, st.status,
 		st.entry_total_score, st.previous_student_id,
-		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row
+		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row, st.note
 		FROM teaching_group_students tgs
 		JOIN students st ON st.id = tgs.student_id
 		LEFT JOIN classes c ON c.id = st.current_class_id
@@ -855,6 +855,9 @@ func (s *Store) ListTeachingGroupStudents(ctx context.Context, teachingGroupID i
 	out := make([]DataStudent, 0, len(rows.Values))
 	for _, r := range rows.Values {
 		out = append(out, dataStudentFromRow(r, 0))
+	}
+	if err := s.attachStudentEntryScores(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
