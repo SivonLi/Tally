@@ -142,17 +142,23 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 							badge(c, p, locales.ImportFieldWalking(), toneNeutral)
 						}
 					})
-					metaParts := []string{
-						dashOr(prof.Student.StudentNo),
+					metaParts := make([]string, 0, 7)
+					if sno := strings.TrimSpace(prof.Student.StudentNo); sno != "" {
+						metaParts = append(metaParts, sno)
+					}
+					metaParts = append(metaParts,
 						dashOr(prof.Student.ClassName),
 						a.trackName(prof.Student.Track, prof.Student.Track),
 						a.studentForeignLangName(prof.Student.ForeignLang),
-					}
+					)
 					if strings.TrimSpace(prof.Student.Elective) != "" {
 						metaParts = append(metaParts, prof.Student.Elective)
 					}
 					if strings.TrimSpace(prof.Student.CandidateCode) != "" {
 						metaParts = append(metaParts, fmt.Sprintf(locales.LabelQualifier(), locales.StudentProfileCandidateCode(), prof.Student.CandidateCode))
+					}
+					if note := strings.TrimSpace(prof.Student.Note); note != "" {
+						metaParts = append(metaParts, note)
 					}
 					ui.Text(c, strings.Join(metaParts, locales.ListSeparator())).
 						FontSize(captionSize(t)).TextColor(p.muted).Pretty()

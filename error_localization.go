@@ -53,6 +53,10 @@ var internalErrorMap = map[string]string{
 	"该考核以结果归档方式导入，只读保存，不能试算或重新计算":     "This assessment was imported as archived results (read-only) and cannot be trial-run or recalculated",
 	"部分学科的参评统计组数已发生变化，已微调的分档边界需要复核确认": "Participating group counts changed for some subjects; adjusted boundaries require review",
 	"分档边界微调的学科不能为空":                   "Subject for boundary override cannot be empty",
+	"牵头班和成员班不能为同一个班级":                 "Lead class and member class cannot be the same",
+	"牵头班或成员班不属于当前年级阶段":                "Lead or member class does not belong to this cohort stage",
+	"学科不能为空":      "Subject is required",
+	"牵头班和成员班不能为空": "Lead class and member class are required",
 }
 
 var internalErrorPrefixMap = []struct {

@@ -420,7 +420,7 @@ func TestImportRecordDetailAndUndo(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Details Entry scores"); err != nil {
+	if err := tt.Click(locales.ImportViewDetail() + " " + locales.ImportKindBaselines()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -475,7 +475,7 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 	if !tt.HasText("This is a historical stage. Its data is read-only.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if err := tt.Click("Import students"); err != nil {
+	if err := tt.Click(locales.ImportStudents()); err != nil {
 		t.Fatal(err)
 	}
 	if a.importWizard != nil {
@@ -489,7 +489,7 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 	}
 	a.reloadSelectedCohort(context.Background())
 	tt.Frame()
-	if err := tt.Click("Import students"); err != nil {
+	if err := tt.Click(locales.ImportStudents()); err != nil {
 		t.Fatal(err)
 	}
 	if a.importWizard == nil || a.importWizard.Kind != importer.KindStudents {

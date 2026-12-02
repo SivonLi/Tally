@@ -3926,21 +3926,21 @@ func (msgs Messages) DataNoStageHint() string {
 	return Catalog.Format(msgs.locale, "dataNoStageHint", nil)
 }
 
-// ImportStudents says "Import students"
+// ImportStudents says "Import students & entry scores"
 // in the language the app shows.
 func ImportStudents() string { return In(i18n.Locale()).ImportStudents() }
 
-// ImportStudents says "Import students"
+// ImportStudents says "Import students & entry scores"
 // in the language of msgs.
 func (msgs Messages) ImportStudents() string {
 	return Catalog.Format(msgs.locale, "importStudents", nil)
 }
 
-// ImportStudentsTitle says "Import a student list"
+// ImportStudentsTitle says "Import students & entry scores"
 // in the language the app shows.
 func ImportStudentsTitle() string { return In(i18n.Locale()).ImportStudentsTitle() }
 
-// ImportStudentsTitle says "Import a student list"
+// ImportStudentsTitle says "Import students & entry scores"
 // in the language of msgs.
 func (msgs Messages) ImportStudentsTitle() string {
 	return Catalog.Format(msgs.locale, "importStudentsTitle", nil)
@@ -3986,21 +3986,21 @@ func (msgs Messages) ImportAssignmentsDone() string {
 	return Catalog.Format(msgs.locale, "importAssignmentsDone", nil)
 }
 
-// ImportBaselines says "Import entry scores"
+// ImportBaselines says "Import baseline table (override)"
 // in the language the app shows.
 func ImportBaselines() string { return In(i18n.Locale()).ImportBaselines() }
 
-// ImportBaselines says "Import entry scores"
+// ImportBaselines says "Import baseline table (override)"
 // in the language of msgs.
 func (msgs Messages) ImportBaselines() string {
 	return Catalog.Format(msgs.locale, "importBaselines", nil)
 }
 
-// ImportBaselinesTitle says "Import entry scores"
+// ImportBaselinesTitle says "Import baseline table (override)"
 // in the language the app shows.
 func ImportBaselinesTitle() string { return In(i18n.Locale()).ImportBaselinesTitle() }
 
-// ImportBaselinesTitle says "Import entry scores"
+// ImportBaselinesTitle says "Import baseline table (override)"
 // in the language of msgs.
 func (msgs Messages) ImportBaselinesTitle() string {
 	return Catalog.Format(msgs.locale, "importBaselinesTitle", nil)
@@ -5066,11 +5066,11 @@ func (msgs Messages) ImportKindClasses() string {
 	return Catalog.Format(msgs.locale, "importKindClasses", nil)
 }
 
-// ImportKindStudents says "Students"
+// ImportKindStudents says "Students & Entry Scores"
 // in the language the app shows.
 func ImportKindStudents() string { return In(i18n.Locale()).ImportKindStudents() }
 
-// ImportKindStudents says "Students"
+// ImportKindStudents says "Students & Entry Scores"
 // in the language of msgs.
 func (msgs Messages) ImportKindStudents() string {
 	return Catalog.Format(msgs.locale, "importKindStudents", nil)
@@ -5096,11 +5096,11 @@ func (msgs Messages) ImportKindAssignments() string {
 	return Catalog.Format(msgs.locale, "importKindAssignments", nil)
 }
 
-// ImportKindBaselines says "Entry scores"
+// ImportKindBaselines says "Baseline Table (Override)"
 // in the language the app shows.
 func ImportKindBaselines() string { return In(i18n.Locale()).ImportKindBaselines() }
 
-// ImportKindBaselines says "Entry scores"
+// ImportKindBaselines says "Baseline Table (Override)"
 // in the language of msgs.
 func (msgs Messages) ImportKindBaselines() string {
 	return Catalog.Format(msgs.locale, "importKindBaselines", nil)
@@ -5116,11 +5116,11 @@ func (msgs Messages) ImportKindClassesPurpose() string {
 	return Catalog.Format(msgs.locale, "importKindClassesPurpose", nil)
 }
 
-// ImportKindStudentsPurpose says "Students are matched to scores and entry scores. Classes are created from the list."
+// ImportKindStudentsPurpose says "Import student rosters, electives, and Zhongkao scores (no student ID required), and auto-compute class baselines."
 // in the language the app shows.
 func ImportKindStudentsPurpose() string { return In(i18n.Locale()).ImportKindStudentsPurpose() }
 
-// ImportKindStudentsPurpose says "Students are matched to scores and entry scores. Classes are created from the list."
+// ImportKindStudentsPurpose says "Import student rosters, electives, and Zhongkao scores (no student ID required), and auto-compute class baselines."
 // in the language of msgs.
 func (msgs Messages) ImportKindStudentsPurpose() string {
 	return Catalog.Format(msgs.locale, "importKindStudentsPurpose", nil)
@@ -5146,11 +5146,11 @@ func (msgs Messages) ImportKindAssignmentsPurpose() string {
 	return Catalog.Format(msgs.locale, "importKindAssignmentsPurpose", nil)
 }
 
-// ImportKindBaselinesPurpose says "Entry scores are the baseline for average improvement."
+// ImportKindBaselinesPurpose says "Only needed when overriding auto-computed baselines or when student Zhongkao score details are unavailable."
 // in the language the app shows.
 func ImportKindBaselinesPurpose() string { return In(i18n.Locale()).ImportKindBaselinesPurpose() }
 
-// ImportKindBaselinesPurpose says "Entry scores are the baseline for average improvement."
+// ImportKindBaselinesPurpose says "Only needed when overriding auto-computed baselines or when student Zhongkao score details are unavailable."
 // in the language of msgs.
 func (msgs Messages) ImportKindBaselinesPurpose() string {
 	return Catalog.Format(msgs.locale, "importKindBaselinesPurpose", nil)
@@ -5800,21 +5800,21 @@ func (msgs Messages) PrepClassesBody() string {
 	return Catalog.Format(msgs.locale, "prepClassesBody", nil)
 }
 
-// PrepStudents says "Student list"
+// PrepStudents says "Students & entry scores"
 // in the language the app shows.
 func PrepStudents() string { return In(i18n.Locale()).PrepStudents() }
 
-// PrepStudents says "Student list"
+// PrepStudents says "Students & entry scores"
 // in the language of msgs.
 func (msgs Messages) PrepStudents() string {
 	return Catalog.Format(msgs.locale, "prepStudents", nil)
 }
 
-// PrepStudentsBody says "Students are matched to scores and entry scores. Classes are created from the list."
+// PrepStudentsBody says "Import student rosters, electives, and Zhongkao scores in one file (no student ID required); class baselines are auto…"
 // in the language the app shows.
 func PrepStudentsBody() string { return In(i18n.Locale()).PrepStudentsBody() }
 
-// PrepStudentsBody says "Students are matched to scores and entry scores. Classes are created from the list."
+// PrepStudentsBody says "Import student rosters, electives, and Zhongkao scores in one file (no student ID required); class baselines are auto…"
 // in the language of msgs.
 func (msgs Messages) PrepStudentsBody() string {
 	return Catalog.Format(msgs.locale, "prepStudentsBody", nil)
@@ -5840,21 +5840,21 @@ func (msgs Messages) PrepAssignmentsBody() string {
 	return Catalog.Format(msgs.locale, "prepAssignmentsBody", nil)
 }
 
-// PrepBaselines says "Entry scores"
+// PrepBaselines says "Baseline table (optional override)"
 // in the language the app shows.
 func PrepBaselines() string { return In(i18n.Locale()).PrepBaselines() }
 
-// PrepBaselines says "Entry scores"
+// PrepBaselines says "Baseline table (optional override)"
 // in the language of msgs.
 func (msgs Messages) PrepBaselines() string {
 	return Catalog.Format(msgs.locale, "prepBaselines", nil)
 }
 
-// PrepBaselinesBody says "Entry scores are the baseline for average improvement."
+// PrepBaselinesBody says "Auto-computed from student Zhongkao scores. Import only to override values or when score details are missing."
 // in the language the app shows.
 func PrepBaselinesBody() string { return In(i18n.Locale()).PrepBaselinesBody() }
 
-// PrepBaselinesBody says "Entry scores are the baseline for average improvement."
+// PrepBaselinesBody says "Auto-computed from student Zhongkao scores. Import only to override values or when score details are missing."
 // in the language of msgs.
 func (msgs Messages) PrepBaselinesBody() string {
 	return Catalog.Format(msgs.locale, "prepBaselinesBody", nil)
@@ -10400,11 +10400,11 @@ func (msgs Messages) CohortTabClasses() string {
 	return Catalog.Format(msgs.locale, "cohortTabClasses", nil)
 }
 
-// CohortTabStudents says "Students"
+// CohortTabStudents says "Students & baselines"
 // in the language the app shows.
 func CohortTabStudents() string { return In(i18n.Locale()).CohortTabStudents() }
 
-// CohortTabStudents says "Students"
+// CohortTabStudents says "Students & baselines"
 // in the language of msgs.
 func (msgs Messages) CohortTabStudents() string {
 	return Catalog.Format(msgs.locale, "cohortTabStudents", nil)
@@ -10420,11 +10420,11 @@ func (msgs Messages) CohortTabAssignments() string {
 	return Catalog.Format(msgs.locale, "cohortTabAssignments", nil)
 }
 
-// CohortTabBaselines says "Entry scores"
+// CohortTabBaselines says "Class baselines"
 // in the language the app shows.
 func CohortTabBaselines() string { return In(i18n.Locale()).CohortTabBaselines() }
 
-// CohortTabBaselines says "Entry scores"
+// CohortTabBaselines says "Class baselines"
 // in the language of msgs.
 func (msgs Messages) CohortTabBaselines() string {
 	return Catalog.Format(msgs.locale, "cohortTabBaselines", nil)
@@ -13390,21 +13390,21 @@ func (msgs Messages) OverviewFirstGuideStep1() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep1", nil)
 }
 
-// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster."
+// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
 // in the language the app shows.
 func OverviewFirstGuideStep2() string { return In(i18n.Locale()).OverviewFirstGuideStep2() }
 
-// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster."
+// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep2() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep2", nil)
 }
 
-// OverviewFirstGuideStep3 says "3. Import student lists and entry scores."
+// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
 // in the language the app shows.
 func OverviewFirstGuideStep3() string { return In(i18n.Locale()).OverviewFirstGuideStep3() }
 
-// OverviewFirstGuideStep3 says "3. Import student lists and entry scores."
+// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep3() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep3", nil)
@@ -14094,11 +14094,11 @@ func (msgs Messages) OverviewNextStepRosterHint() string {
 	return Catalog.Format(msgs.locale, "overviewNextStepRosterHint", nil)
 }
 
-// OverviewNextStepStudentHint says "Classes are set up. Import student rosters and entry scores to finish preparing for exams."
+// OverviewNextStepStudentHint says "Classes are set up. Import student rosters & Zhongkao scores to finish students and auto-compute baselines."
 // in the language the app shows.
 func OverviewNextStepStudentHint() string { return In(i18n.Locale()).OverviewNextStepStudentHint() }
 
-// OverviewNextStepStudentHint says "Classes are set up. Import student rosters and entry scores to finish preparing for exams."
+// OverviewNextStepStudentHint says "Classes are set up. Import student rosters & Zhongkao scores to finish students and auto-compute baselines."
 // in the language of msgs.
 func (msgs Messages) OverviewNextStepStudentHint() string {
 	return Catalog.Format(msgs.locale, "overviewNextStepStudentHint", nil)
@@ -14528,4 +14528,504 @@ func TeacherProfileAliasesLabel() string { return In(i18n.Locale()).TeacherProfi
 // in the language of msgs.
 func (msgs Messages) TeacherProfileAliasesLabel() string {
 	return Catalog.Format(msgs.locale, "teacherProfileAliasesLabel", nil)
+}
+
+// CohortSubTabStudentRoster says "Student roster"
+// in the language the app shows.
+func CohortSubTabStudentRoster() string { return In(i18n.Locale()).CohortSubTabStudentRoster() }
+
+// CohortSubTabStudentRoster says "Student roster"
+// in the language of msgs.
+func (msgs Messages) CohortSubTabStudentRoster() string {
+	return Catalog.Format(msgs.locale, "cohortSubTabStudentRoster", nil)
+}
+
+// CohortSubTabClassBaselines says "Class baselines"
+// in the language the app shows.
+func CohortSubTabClassBaselines() string { return In(i18n.Locale()).CohortSubTabClassBaselines() }
+
+// CohortSubTabClassBaselines says "Class baselines"
+// in the language of msgs.
+func (msgs Messages) CohortSubTabClassBaselines() string {
+	return Catalog.Format(msgs.locale, "cohortSubTabClassBaselines", nil)
+}
+
+// StudentColLangStatus says "Language / Status"
+// in the language the app shows.
+func StudentColLangStatus() string { return In(i18n.Locale()).StudentColLangStatus() }
+
+// StudentColLangStatus says "Language / Status"
+// in the language of msgs.
+func (msgs Messages) StudentColLangStatus() string {
+	return Catalog.Format(msgs.locale, "studentColLangStatus", nil)
+}
+
+// StudentColNote says "Note"
+// in the language the app shows.
+func StudentColNote() string { return In(i18n.Locale()).StudentColNote() }
+
+// StudentColNote says "Note"
+// in the language of msgs.
+func (msgs Messages) StudentColNote() string {
+	return Catalog.Format(msgs.locale, "studentColNote", nil)
+}
+
+// StudentNoEntryScoreBadge says "No entry score"
+// in the language the app shows.
+func StudentNoEntryScoreBadge() string { return In(i18n.Locale()).StudentNoEntryScoreBadge() }
+
+// StudentNoEntryScoreBadge says "No entry score"
+// in the language of msgs.
+func (msgs Messages) StudentNoEntryScoreBadge() string {
+	return Catalog.Format(msgs.locale, "studentNoEntryScoreBadge", nil)
+}
+
+// StudentNoOptional says "Student number (optional)"
+// in the language the app shows.
+func StudentNoOptional() string { return In(i18n.Locale()).StudentNoOptional() }
+
+// StudentNoOptional says "Student number (optional)"
+// in the language of msgs.
+func (msgs Messages) StudentNoOptional() string {
+	return Catalog.Format(msgs.locale, "studentNoOptional", nil)
+}
+
+// StudentNoOptionalDesc says "Leave blank if your school roster does not use student numbers."
+// in the language the app shows.
+func StudentNoOptionalDesc() string { return In(i18n.Locale()).StudentNoOptionalDesc() }
+
+// StudentNoOptionalDesc says "Leave blank if your school roster does not use student numbers."
+// in the language of msgs.
+func (msgs Messages) StudentNoOptionalDesc() string {
+	return Catalog.Format(msgs.locale, "studentNoOptionalDesc", nil)
+}
+
+// CohortBaselineAutoSourceCaption says "Auto-computed from Zhongkao scores of %s active students"
+// in the language the app shows.
+func CohortBaselineAutoSourceCaption() string {
+	return In(i18n.Locale()).CohortBaselineAutoSourceCaption()
+}
+
+// CohortBaselineAutoSourceCaption says "Auto-computed from Zhongkao scores of %s active students"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAutoSourceCaption() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAutoSourceCaption", nil)
+}
+
+// CohortBaselineMissingNotice says "%s students lack Zhongkao scores and are excluded from baseline denominators: %s"
+// in the language the app shows.
+func CohortBaselineMissingNotice() string { return In(i18n.Locale()).CohortBaselineMissingNotice() }
+
+// CohortBaselineMissingNotice says "%s students lack Zhongkao scores and are excluded from baseline denominators: %s"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineMissingNotice() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineMissingNotice", nil)
+}
+
+// CohortBaselineMissingExpand says "Show all (%s)"
+// in the language the app shows.
+func CohortBaselineMissingExpand() string { return In(i18n.Locale()).CohortBaselineMissingExpand() }
+
+// CohortBaselineMissingExpand says "Show all (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineMissingExpand() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineMissingExpand", nil)
+}
+
+// CohortBaselineMissingCollapse says "Collapse"
+// in the language the app shows.
+func CohortBaselineMissingCollapse() string { return In(i18n.Locale()).CohortBaselineMissingCollapse() }
+
+// CohortBaselineMissingCollapse says "Collapse"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineMissingCollapse() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineMissingCollapse", nil)
+}
+
+// CohortBaselineElectiveMismatch says "Class %s elective hint (%s) differs from dominant student elective (%s): %s of %s students."
+// in the language the app shows.
+func CohortBaselineElectiveMismatch() string {
+	return In(i18n.Locale()).CohortBaselineElectiveMismatch()
+}
+
+// CohortBaselineElectiveMismatch says "Class %s elective hint (%s) differs from dominant student elective (%s): %s of %s students."
+// in the language of msgs.
+func (msgs Messages) CohortBaselineElectiveMismatch() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineElectiveMismatch", nil)
+}
+
+// CohortBaselineWalkingPanelTitle says "Walking students & merged baselines"
+// in the language the app shows.
+func CohortBaselineWalkingPanelTitle() string {
+	return In(i18n.Locale()).CohortBaselineWalkingPanelTitle()
+}
+
+// CohortBaselineWalkingPanelTitle says "Walking students & merged baselines"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingPanelTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingPanelTitle", nil)
+}
+
+// CohortBaselineWalkingBucketItem says "%s · %s (%s, main %s)"
+// in the language the app shows.
+func CohortBaselineWalkingBucketItem() string {
+	return In(i18n.Locale()).CohortBaselineWalkingBucketItem()
+}
+
+// CohortBaselineWalkingBucketItem says "%s · %s (%s, main %s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingBucketItem() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingBucketItem", nil)
+}
+
+// CohortWalkingMergeAddBtn says "Add merge rule"
+// in the language the app shows.
+func CohortWalkingMergeAddBtn() string { return In(i18n.Locale()).CohortWalkingMergeAddBtn() }
+
+// CohortWalkingMergeAddBtn says "Add merge rule"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeAddBtn() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeAddBtn", nil)
+}
+
+// CohortWalkingMergeModalTitle says "Add walking baseline merge"
+// in the language the app shows.
+func CohortWalkingMergeModalTitle() string { return In(i18n.Locale()).CohortWalkingMergeModalTitle() }
+
+// CohortWalkingMergeModalTitle says "Add walking baseline merge"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeModalTitle() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeModalTitle", nil)
+}
+
+// CohortWalkingMergeLeadClass says "Lead class"
+// in the language the app shows.
+func CohortWalkingMergeLeadClass() string { return In(i18n.Locale()).CohortWalkingMergeLeadClass() }
+
+// CohortWalkingMergeLeadClass says "Lead class"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeLeadClass() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeLeadClass", nil)
+}
+
+// CohortWalkingMergeMemberClass says "Member class to merge"
+// in the language the app shows.
+func CohortWalkingMergeMemberClass() string { return In(i18n.Locale()).CohortWalkingMergeMemberClass() }
+
+// CohortWalkingMergeMemberClass says "Member class to merge"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeMemberClass() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeMemberClass", nil)
+}
+
+// CohortWalkingMergeNote says "Note (optional)"
+// in the language the app shows.
+func CohortWalkingMergeNote() string { return In(i18n.Locale()).CohortWalkingMergeNote() }
+
+// CohortWalkingMergeNote says "Note (optional)"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeNote() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeNote", nil)
+}
+
+// CohortWalkingMergeDeleteBtn says "Remove merge rule"
+// in the language the app shows.
+func CohortWalkingMergeDeleteBtn() string { return In(i18n.Locale()).CohortWalkingMergeDeleteBtn() }
+
+// CohortWalkingMergeDeleteBtn says "Remove merge rule"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeDeleteBtn() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeDeleteBtn", nil)
+}
+
+// CohortWalkingMergeRuleLabel says "%s → %s"
+// in the language the app shows.
+func CohortWalkingMergeRuleLabel() string { return In(i18n.Locale()).CohortWalkingMergeRuleLabel() }
+
+// CohortWalkingMergeRuleLabel says "%s → %s"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeRuleLabel() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeRuleLabel", nil)
+}
+
+// CohortWalkingMergeSameClassErr says "Lead class and member class must be different."
+// in the language the app shows.
+func CohortWalkingMergeSameClassErr() string {
+	return In(i18n.Locale()).CohortWalkingMergeSameClassErr()
+}
+
+// CohortWalkingMergeSameClassErr says "Lead class and member class must be different."
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeSameClassErr() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeSameClassErr", nil)
+}
+
+// CohortWalkingMergeSavedToast says "Walking baseline merge saved."
+// in the language the app shows.
+func CohortWalkingMergeSavedToast() string { return In(i18n.Locale()).CohortWalkingMergeSavedToast() }
+
+// CohortWalkingMergeSavedToast says "Walking baseline merge saved."
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeSavedToast() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeSavedToast", nil)
+}
+
+// CohortWalkingMergeDeletedToast says "Walking baseline merge removed."
+// in the language the app shows.
+func CohortWalkingMergeDeletedToast() string {
+	return In(i18n.Locale()).CohortWalkingMergeDeletedToast()
+}
+
+// CohortWalkingMergeDeletedToast says "Walking baseline merge removed."
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMergeDeletedToast() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMergeDeletedToast", nil)
+}
+
+// ImportBaselinesOverrideBtn says "Import baseline table (override)"
+// in the language the app shows.
+func ImportBaselinesOverrideBtn() string { return In(i18n.Locale()).ImportBaselinesOverrideBtn() }
+
+// ImportBaselinesOverrideBtn says "Import baseline table (override)"
+// in the language of msgs.
+func (msgs Messages) ImportBaselinesOverrideBtn() string {
+	return Catalog.Format(msgs.locale, "importBaselinesOverrideBtn", nil)
+}
+
+// CohortBaselineClearOverridesBtn says "Restore auto-computed"
+// in the language the app shows.
+func CohortBaselineClearOverridesBtn() string {
+	return In(i18n.Locale()).CohortBaselineClearOverridesBtn()
+}
+
+// CohortBaselineClearOverridesBtn says "Restore auto-computed"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineClearOverridesBtn() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineClearOverridesBtn", nil)
+}
+
+// CohortBaselineClearConfirmTitle says "Restore auto-computed baselines?"
+// in the language the app shows.
+func CohortBaselineClearConfirmTitle() string {
+	return In(i18n.Locale()).CohortBaselineClearConfirmTitle()
+}
+
+// CohortBaselineClearConfirmTitle says "Restore auto-computed baselines?"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineClearConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineClearConfirmTitle", nil)
+}
+
+// CohortBaselineClearConfirmBody says "This clears all manual and imported baseline overrides in this cohort stage and reverts to values auto-computed from …"
+// in the language the app shows.
+func CohortBaselineClearConfirmBody() string {
+	return In(i18n.Locale()).CohortBaselineClearConfirmBody()
+}
+
+// CohortBaselineClearConfirmBody says "This clears all manual and imported baseline overrides in this cohort stage and reverts to values auto-computed from …"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineClearConfirmBody() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineClearConfirmBody", nil)
+}
+
+// CohortBaselineClearedToast says "All baseline overrides cleared."
+// in the language the app shows.
+func CohortBaselineClearedToast() string { return In(i18n.Locale()).CohortBaselineClearedToast() }
+
+// CohortBaselineClearedToast says "All baseline overrides cleared."
+// in the language of msgs.
+func (msgs Messages) CohortBaselineClearedToast() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineClearedToast", nil)
+}
+
+// CohortBaselineRevertRowBtn says "Revert"
+// in the language the app shows.
+func CohortBaselineRevertRowBtn() string { return In(i18n.Locale()).CohortBaselineRevertRowBtn() }
+
+// CohortBaselineRevertRowBtn says "Revert"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineRevertRowBtn() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineRevertRowBtn", nil)
+}
+
+// CohortBaselineRevertedToast says "Reverted %s %s baseline to auto-computed."
+// in the language the app shows.
+func CohortBaselineRevertedToast() string { return In(i18n.Locale()).CohortBaselineRevertedToast() }
+
+// CohortBaselineRevertedToast says "Reverted %s %s baseline to auto-computed."
+// in the language of msgs.
+func (msgs Messages) CohortBaselineRevertedToast() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineRevertedToast", nil)
+}
+
+// BaselineSourceStatus says "Source / Status"
+// in the language the app shows.
+func BaselineSourceStatus() string { return In(i18n.Locale()).BaselineSourceStatus() }
+
+// BaselineSourceStatus says "Source / Status"
+// in the language of msgs.
+func (msgs Messages) BaselineSourceStatus() string {
+	return Catalog.Format(msgs.locale, "baselineSourceStatus", nil)
+}
+
+// BaselineStatusAuto says "Auto-computed"
+// in the language the app shows.
+func BaselineStatusAuto() string { return In(i18n.Locale()).BaselineStatusAuto() }
+
+// BaselineStatusAuto says "Auto-computed"
+// in the language of msgs.
+func (msgs Messages) BaselineStatusAuto() string {
+	return Catalog.Format(msgs.locale, "baselineStatusAuto", nil)
+}
+
+// BaselineStatusOverridden says "Overridden"
+// in the language the app shows.
+func BaselineStatusOverridden() string { return In(i18n.Locale()).BaselineStatusOverridden() }
+
+// BaselineStatusOverridden says "Overridden"
+// in the language of msgs.
+func (msgs Messages) BaselineStatusOverridden() string {
+	return Catalog.Format(msgs.locale, "baselineStatusOverridden", nil)
+}
+
+// BaselineStatusMergedFrom says "Merged from %s"
+// in the language the app shows.
+func BaselineStatusMergedFrom() string { return In(i18n.Locale()).BaselineStatusMergedFrom() }
+
+// BaselineStatusMergedFrom says "Merged from %s"
+// in the language of msgs.
+func (msgs Messages) BaselineStatusMergedFrom() string {
+	return Catalog.Format(msgs.locale, "baselineStatusMergedFrom", nil)
+}
+
+// ImportFieldNote says "Note"
+// in the language the app shows.
+func ImportFieldNote() string { return In(i18n.Locale()).ImportFieldNote() }
+
+// ImportFieldNote says "Note"
+// in the language of msgs.
+func (msgs Messages) ImportFieldNote() string {
+	return Catalog.Format(msgs.locale, "importFieldNote", nil)
+}
+
+// ImportFieldEntrySubject says "%s entry score"
+// in the language the app shows.
+func ImportFieldEntrySubject() string { return In(i18n.Locale()).ImportFieldEntrySubject() }
+
+// ImportFieldEntrySubject says "%s entry score"
+// in the language of msgs.
+func (msgs Messages) ImportFieldEntrySubject() string {
+	return Catalog.Format(msgs.locale, "importFieldEntrySubject", nil)
+}
+
+// ImportIssueDuplicateStudentNameInClass says "Class %s has multiple students named %s; confirm they are distinct students (both will be imported)."
+// in the language the app shows.
+func ImportIssueDuplicateStudentNameInClass() string {
+	return In(i18n.Locale()).ImportIssueDuplicateStudentNameInClass()
+}
+
+// ImportIssueDuplicateStudentNameInClass says "Class %s has multiple students named %s; confirm they are distinct students (both will be imported)."
+// in the language of msgs.
+func (msgs Messages) ImportIssueDuplicateStudentNameInClass() string {
+	return Catalog.Format(msgs.locale, "importIssueDuplicateStudentNameInClass", nil)
+}
+
+// ImportIssueMissingEntryScores says "%s %s has no Zhongkao scores; student will be imported but excluded from baseline denominators."
+// in the language the app shows.
+func ImportIssueMissingEntryScores() string { return In(i18n.Locale()).ImportIssueMissingEntryScores() }
+
+// ImportIssueMissingEntryScores says "%s %s has no Zhongkao scores; student will be imported but excluded from baseline denominators."
+// in the language of msgs.
+func (msgs Messages) ImportIssueMissingEntryScores() string {
+	return Catalog.Format(msgs.locale, "importIssueMissingEntryScores", nil)
+}
+
+// ImportWizardStudentSummary says "%s students parsed: %s with Zhongkao scores, %s missing scores, %s with remarks"
+// in the language the app shows.
+func ImportWizardStudentSummary() string { return In(i18n.Locale()).ImportWizardStudentSummary() }
+
+// ImportWizardStudentSummary says "%s students parsed: %s with Zhongkao scores, %s missing scores, %s with remarks"
+// in the language of msgs.
+func (msgs Messages) ImportWizardStudentSummary() string {
+	return Catalog.Format(msgs.locale, "importWizardStudentSummary", nil)
+}
+
+// ImportWizardMergeSuggestionsTitle says "Detected walking baseline merge remarks"
+// in the language the app shows.
+func ImportWizardMergeSuggestionsTitle() string {
+	return In(i18n.Locale()).ImportWizardMergeSuggestionsTitle()
+}
+
+// ImportWizardMergeSuggestionsTitle says "Detected walking baseline merge remarks"
+// in the language of msgs.
+func (msgs Messages) ImportWizardMergeSuggestionsTitle() string {
+	return Catalog.Format(msgs.locale, "importWizardMergeSuggestionsTitle", nil)
+}
+
+// ImportWizardMergeSuggestionsHint says "Checked rules will be applied automatically right after import."
+// in the language the app shows.
+func ImportWizardMergeSuggestionsHint() string {
+	return In(i18n.Locale()).ImportWizardMergeSuggestionsHint()
+}
+
+// ImportWizardMergeSuggestionsHint says "Checked rules will be applied automatically right after import."
+// in the language of msgs.
+func (msgs Messages) ImportWizardMergeSuggestionsHint() string {
+	return Catalog.Format(msgs.locale, "importWizardMergeSuggestionsHint", nil)
+}
+
+// ImportWizardMergeSuggestionItem says "%s: merge %s into %s (from %s)"
+// in the language the app shows.
+func ImportWizardMergeSuggestionItem() string {
+	return In(i18n.Locale()).ImportWizardMergeSuggestionItem()
+}
+
+// ImportWizardMergeSuggestionItem says "%s: merge %s into %s (from %s)"
+// in the language of msgs.
+func (msgs Messages) ImportWizardMergeSuggestionItem() string {
+	return Catalog.Format(msgs.locale, "importWizardMergeSuggestionItem", nil)
+}
+
+// ImportWizardWalkingNotesTitle says "Captured walking & baseline notes"
+// in the language the app shows.
+func ImportWizardWalkingNotesTitle() string { return In(i18n.Locale()).ImportWizardWalkingNotesTitle() }
+
+// ImportWizardWalkingNotesTitle says "Captured walking & baseline notes"
+// in the language of msgs.
+func (msgs Messages) ImportWizardWalkingNotesTitle() string {
+	return Catalog.Format(msgs.locale, "importWizardWalkingNotesTitle", nil)
+}
+
+// ImportWizardStudentResultExtra says "Missing Zhongkao scores: %s · Auto-computed class baselines ready (%s rows) · Applied walking merges: %s"
+// in the language the app shows.
+func ImportWizardStudentResultExtra() string {
+	return In(i18n.Locale()).ImportWizardStudentResultExtra()
+}
+
+// ImportWizardStudentResultExtra says "Missing Zhongkao scores: %s · Auto-computed class baselines ready (%s rows) · Applied walking merges: %s"
+// in the language of msgs.
+func (msgs Messages) ImportWizardStudentResultExtra() string {
+	return Catalog.Format(msgs.locale, "importWizardStudentResultExtra", nil)
+}
+
+// ImportWizardViewStudentsAndBaselines says "View students & baselines"
+// in the language the app shows.
+func ImportWizardViewStudentsAndBaselines() string {
+	return In(i18n.Locale()).ImportWizardViewStudentsAndBaselines()
+}
+
+// ImportWizardViewStudentsAndBaselines says "View students & baselines"
+// in the language of msgs.
+func (msgs Messages) ImportWizardViewStudentsAndBaselines() string {
+	return Catalog.Format(msgs.locale, "importWizardViewStudentsAndBaselines", nil)
+}
+
+// ImportCenterGuideTwoFileTip says "Recommended 2-file onboarding: 1. Full-school teaching roster (classes, head teachers & assignments) → 2. Students …"
+// in the language the app shows.
+func ImportCenterGuideTwoFileTip() string { return In(i18n.Locale()).ImportCenterGuideTwoFileTip() }
+
+// ImportCenterGuideTwoFileTip says "Recommended 2-file onboarding: 1. Full-school teaching roster (classes, head teachers & assignments) → 2. Students …"
+// in the language of msgs.
+func (msgs Messages) ImportCenterGuideTwoFileTip() string {
+	return Catalog.Format(msgs.locale, "importCenterGuideTwoFileTip", nil)
 }

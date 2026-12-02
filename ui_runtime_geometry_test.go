@@ -506,7 +506,6 @@ func TestRuntimeSplitSpacingAndImportGap(t *testing.T) {
 			locales.CohortTabClasses(),
 			locales.CohortTabStudents(),
 			locales.CohortTabAssignments(),
-			locales.CohortTabBaselines(),
 			locales.CohortTabExams(),
 		} {
 			if _, ok := findNode(tt, ui.RoleTab, tab); !ok {

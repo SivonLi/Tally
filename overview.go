@@ -26,20 +26,20 @@ func (a *app) mainContentWidth(c *ui.Context, t ui.Theme) float32 {
 	return w
 }
 
-func (a *app) firstIncompleteCohortPrep() (int64, int, bool) {
+func (a *app) firstIncompleteCohortPrep() (int64, int, int, bool) {
 	for _, card := range a.schoolOverview.ActiveCohorts {
 		switch {
 		case card.ClassCount == 0:
-			return card.Cohort.ID, 1, true
+			return card.Cohort.ID, 1, 0, true
 		case card.ActiveStudents == 0:
-			return card.Cohort.ID, 2, true
+			return card.Cohort.ID, 2, 0, true
 		case card.AssignmentCount == 0:
-			return card.Cohort.ID, 3, true
+			return card.Cohort.ID, 3, 0, true
 		case card.BaselineCount == 0:
-			return card.Cohort.ID, 4, true
+			return card.Cohort.ID, 2, 1, true
 		}
 	}
-	return 0, 0, false
+	return 0, 0, 0, false
 }
 
 func (a *app) overviewPage(c *ui.Context, p uiPalette) {
@@ -52,7 +52,7 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 	ui.Scroll(c).Fill().Children(func() {
 		ui.Column(c).FillWidth().Gap(t.Space(5)).Children(func() {
 			hasActive := len(a.schoolOverview.ActiveCohorts) > 0
-			prepCohortID, prepTab, needsPrep := a.firstIncompleteCohortPrep()
+			prepCohortID, prepTab, prepSubTab, needsPrep := a.firstIncompleteCohortPrep()
 			pageHeading(c, p, locales.OverviewTitle(), "", func() {
 				if labelledButton(c, locales.NewCohort(), iconPlus, false).Clicked() {
 					a.openNewCohort()
@@ -61,6 +61,7 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 					if needsPrep {
 						if labelledButton(c, locales.OverviewContinuePrepBtn(), iconArrowRight, false).Clicked() {
 							a.cohortDetailTab = prepTab
+							a.cohortStudentsSubTab = prepSubTab
 							a.openCohortDetail(prepCohortID)
 							a.navigateTo(pageCohorts)
 						}
@@ -548,6 +549,7 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 				Tone: toneWarning,
 				Action: func() {
 					a.cohortDetailTab = 2
+					a.cohortStudentsSubTab = 0
 					a.openCohortDetail(card.Cohort.ID)
 					a.navigateTo(pageCohorts)
 				},
@@ -571,7 +573,8 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 				Text: fmt.Sprintf(locales.OverviewReminderCohortSetup(), cname, locales.CohortTabBaselines()),
 				Tone: toneWarning,
 				Action: func() {
-					a.cohortDetailTab = 4
+					a.cohortDetailTab = 2
+					a.cohortStudentsSubTab = 1
 					a.openCohortDetail(card.Cohort.ID)
 					a.navigateTo(pageCohorts)
 				},

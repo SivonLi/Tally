@@ -66,10 +66,12 @@ func TestThirdBatchTableRowHeights(t *testing.T) {
 
 	a.openCohortDetail(a.cohorts[0].ID)
 	a.cohortDetailTab = 2
+	a.cohortStudentsSubTab = 0
 	render(pageCohorts)
 	assertTableRowHeight(t, &a.studentTable, "年级学生表")
 
-	a.cohortDetailTab = 4
+	a.cohortDetailTab = 2
+	a.cohortStudentsSubTab = 1
 	render(pageCohorts)
 	assertTableRowHeight(t, &a.baselineTable, "年级基线表")
 

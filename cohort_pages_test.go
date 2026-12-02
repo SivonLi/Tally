@@ -51,13 +51,12 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	a.openCohortDetail(cohortID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 验证年级详情 6 个页签与快照。
+	// 验证年级详情 5 个页签与快照。
 	for _, tab := range []string{
 		locales.CohortTabOverview(),
 		locales.CohortTabClasses(),
 		locales.CohortTabStudents(),
 		locales.CohortTabAssignments(),
-		locales.CohortTabBaselines(),
 		locales.CohortTabExams(),
 	} {
 		if !tt.HasText(tab) {

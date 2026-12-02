@@ -494,13 +494,14 @@ func (a *app) startWizardFromDetectedSheet(sheet importer.SheetClassification, t
 			return
 		}
 		wizard = &importWizardState{
-			Kind:     sheet.Kind,
-			Step:     wizardStepMapping,
-			Workbook: a.importCenterWorkbook,
-			FilePath: a.importCenterFilePath,
-			FileName: a.importCenterFileName,
-			Sheet:    sheet.Sheet,
-			Mapping:  cloneStringMap(sheet.Mapping),
+			Kind:                     sheet.Kind,
+			Step:                     wizardStepMapping,
+			Workbook:                 a.importCenterWorkbook,
+			FilePath:                 a.importCenterFilePath,
+			FileName:                 a.importCenterFileName,
+			Sheet:                    sheet.Sheet,
+			Mapping:                  cloneStringMap(sheet.Mapping),
+			SelectedMergeSuggestions: map[int]bool{},
 		}
 	}
 	a.importWizard = wizard
@@ -634,6 +635,7 @@ func (a *app) importCenterGuideTab(c *ui.Context, p uiPalette) {
 				if !editable {
 					inlineNotice(c, p, noticeInfo, locales.StageReadOnly())
 				}
+				inlineNotice(c, p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
 				for idx, step := range steps {
 					idx := idx
 					step := step
@@ -701,6 +703,7 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 		a.cohortDetailTab = 1
 	case pageStudents:
 		a.cohortDetailTab = 2
+		a.cohortStudentsSubTab = 0
 	case pageFaculty:
 		a.teacherProfileOpen = false
 		a.teacherProfileReturnCohort = 0
@@ -709,7 +712,8 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 	case pageGroups:
 		a.cohortDetailTab = 1
 	case pageBaseline:
-		a.cohortDetailTab = 4
+		a.cohortDetailTab = 2
+		a.cohortStudentsSubTab = 1
 	default:
 		a.navigateTo(page)
 		return

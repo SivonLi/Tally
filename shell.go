@@ -37,11 +37,12 @@ const (
 
 // importReturnContext 记录从某页面跳转到独立「数据导入」页时的来源上下文，用于导入后一键返回。
 type importReturnContext struct {
-	Page        pageID
-	BaseDataTab int
-	ExamID      int64
-	ExamTab     int
-	Label       string
+	Page           pageID
+	BaseDataTab    int
+	StudentsSubTab int
+	ExamID         int64
+	ExamTab        int
+	Label          string
 }
 
 // sidebarWidth 是左侧栏的展开基准宽度，sidebarCompactWidth 是窄窗折叠后的图标栏宽度。
@@ -184,11 +185,12 @@ func (a *app) openDataImport(kind string, examID, cohortID int64) {
 		origin := a.normalizedPage()
 		if origin != pageImports {
 			a.importReturn = &importReturnContext{
-				Page:        origin,
-				BaseDataTab: a.cohortDetailTab,
-				ExamID:      a.selectedExamID,
-				ExamTab:     a.examTab,
-				Label:       a.pageDisplayLabel(origin),
+				Page:           origin,
+				BaseDataTab:    a.cohortDetailTab,
+				StudentsSubTab: a.cohortStudentsSubTab,
+				ExamID:         a.selectedExamID,
+				ExamTab:        a.examTab,
+				Label:          a.pageDisplayLabel(origin),
 			}
 		}
 		a.page = pageImports
@@ -241,6 +243,7 @@ func (a *app) returnFromImport() {
 	}
 	a.page = ret.Page
 	a.cohortDetailTab = ret.BaseDataTab
+	a.cohortStudentsSubTab = ret.StudentsSubTab
 	if ret.ExamID != 0 {
 		a.selectedExamID = ret.ExamID
 		a.examTab = ret.ExamTab
@@ -298,6 +301,7 @@ func (a *app) view(c *ui.Context) {
 	a.studentEventModal(c, p)
 	a.editTeacherModal(c, p)
 	a.baselineEditModal(c, p)
+	a.walkingMergeModal(c, p)
 	a.newTeacherModal(c, p)
 	a.newExamModal(c, p)
 	a.statGroupModal(c, p)
@@ -476,7 +480,7 @@ func (a *app) openSidebarCohort(cohortID int64) {
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
 		a.selectedStudentID = 0
-		if a.cohortDetailTab < 0 || a.cohortDetailTab > 5 {
+		if a.cohortDetailTab < 0 || a.cohortDetailTab > 4 {
 			a.cohortDetailTab = 0
 		}
 		a.page = pageCohorts

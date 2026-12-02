@@ -73,7 +73,7 @@ func (a *app) reloadTeacherDirectory(ctx context.Context) {
 	}
 }
 
-// openCohortDetail 进入指定年级的 6 页签档案详情视图。
+// openCohortDetail 进入指定年级的 5 页签档案详情视图。
 func (a *app) openCohortDetail(cohortID int64) {
 	idStr := strconv.FormatInt(cohortID, 10)
 	changed := a.selectedCohortID != idStr
@@ -87,6 +87,7 @@ func (a *app) openCohortDetail(cohortID int64) {
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
 		a.studentPage = 0
+		a.cohortBaselineMissingExpanded = false
 	}
 	a.cohortDetailOpen = true
 	ctx := context.Background()
@@ -101,6 +102,8 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	a.cohortAssignments = nil
 	a.cohortExams = nil
 	a.cohortAssessments = nil
+	a.cohortBaselineSummary = store.CohortBaselineSummary{}
+	a.cohortBaselineSummaryLoaded = false
 	a.workspaceSummary = store.WorkspaceSummary{}
 	a.workspaceSummaryLoaded = false
 	cohort := a.selectedCohort()
@@ -164,6 +167,10 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 		a.prevPhaseClasses = lookup
 	}
 	a.reloadDataPages(ctx)
+	if sum, bErr := a.store.ComputeCohortBaselines(ctx, cohort.ID, stage.GradeLevel); bErr == nil {
+		a.cohortBaselineSummary = sum
+		a.cohortBaselineSummaryLoaded = true
+	}
 	if assigns, aErr := a.store.ListCohortAssignments(ctx, cohort.ID, stage.GradeLevel); aErr == nil {
 		a.cohortAssignments = assigns
 	}

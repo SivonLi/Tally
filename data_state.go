@@ -117,6 +117,35 @@ func (a *app) reloadStudents(ctx context.Context) {
 	}
 	a.students = students
 	a.studentsTotal = total
+	hasNo := false
+	for _, st := range students {
+		if strings.TrimSpace(st.StudentNo) != "" {
+			hasNo = true
+			break
+		}
+	}
+	if !hasNo && (total > len(students) || a.dataClassFilter != 0 || a.dataTrackFilter != "" || a.dataStatusFilter != "" || strings.TrimSpace(a.dataQuery) != "") {
+		for page := 0; ; page++ {
+			batch, allTotal, bErr := a.store.ListStudents(ctx, store.StudentFilter{
+				StageID:  stage.ID,
+				Page:     page,
+				PageSize: 2000,
+			})
+			if bErr != nil || len(batch) == 0 {
+				break
+			}
+			for _, st := range batch {
+				if strings.TrimSpace(st.StudentNo) != "" {
+					hasNo = true
+					break
+				}
+			}
+			if hasNo || (page+1)*2000 >= allTotal {
+				break
+			}
+		}
+	}
+	a.cohortStudentsHasNo = hasNo
 	if a.selectedStudentID == 0 {
 		a.studentDetailOpen = false
 	}

@@ -62,6 +62,7 @@ func (a *app) prepPage(c *ui.Context, p uiPalette) {
 		if !editable {
 			notice(c, p, noticeInfo, locales.StageReadOnly())
 		}
+		notice(c, p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
 		ui.Scroll(c).Fill().Children(func() {
 			ui.Column(c).FillWidth().Gap(0).Children(func() {
 				for index, step := range steps {
