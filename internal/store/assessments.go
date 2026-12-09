@@ -252,14 +252,16 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		data.Classes = append(data.Classes, Class{ID: intValue(r[0]), Name: stringValue(r[1])})
 	}
 
-	// 2. 参试学生与考务快照。
-	partRows, err := s.db.Query(ctx, `SELECT ep.student_id, st.student_no, st.name,
+	// 2. 参试学生与考务快照（无学号学生优先使用本次考试考号/考生号作为展示与核算标识）。
+	partRows, err := s.db.Query(ctx, `SELECT ep.student_id,
+		COALESCE(NULLIF(st.student_no, ''), NULLIF(ep.exam_no, ''), NULLIF(ep.candidate_no, ''), ''),
+		st.name,
 		COALESCE(ep.class_id, 0), ep.track_snapshot, ep.elective_snapshot,
 		ep.foreign_lang_snapshot, ep.status_snapshot, ep.total_score
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		WHERE ep.exam_cohort_id = ?
-		ORDER BY st.student_no, ep.id`, ac.ExamCohort.ID)
+		ORDER BY COALESCE(NULLIF(st.student_no, ''), NULLIF(ep.exam_no, ''), ''), ep.id`, ac.ExamCohort.ID)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -1027,7 +1029,7 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 		cutoffs[stringValue(cr[0])] = floatValue(cr[1])
 	}
 
-	scRows, err := s.db.Query(ctx, `SELECT st.student_no, st.id, ep.class_name_snapshot, ep.track_snapshot, es.score, es.flag
+	scRows, err := s.db.Query(ctx, `SELECT st.student_no, ep.exam_no, ep.candidate_no, st.id, ep.class_name_snapshot, ep.track_snapshot, es.score, es.flag
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		LEFT JOIN exam_scores es ON es.exam_participant_id = ep.id AND es.subject = ?
@@ -1042,24 +1044,34 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 		score     *float64
 		flag      string
 	}
-	snapByNo := map[string]stuSnap{}
+	snapByKey := map[string]stuSnap{}
 	for _, sr := range scRows.Values {
-		sc, has := nullableFloat(sr[4])
+		sc, has := nullableFloat(sr[6])
 		if !has {
 			sc = nil
 		}
-		snapByNo[stringValue(sr[0])] = stuSnap{
-			id:        intValue(sr[1]),
-			className: stringValue(sr[2]),
-			track:     stringValue(sr[3]),
+		sid := intValue(sr[3])
+		snap := stuSnap{
+			id:        sid,
+			className: stringValue(sr[4]),
+			track:     stringValue(sr[5]),
 			score:     sc,
-			flag:      stringValue(sr[5]),
+			flag:      stringValue(sr[7]),
+		}
+		if sid > 0 {
+			snapByKey[fmt.Sprintf("stu:%d", sid)] = snap
+		}
+		for _, rawKey := range []string{stringValue(sr[0]), stringValue(sr[1]), stringValue(sr[2])} {
+			if k := strings.TrimSpace(rawKey); k != "" {
+				snapByKey[k] = snap
+			}
 		}
 	}
 
 	for i := range students {
 		students[i].Position = i + 1
-		if snap, ok := snapByNo[students[i].StudentNo]; ok {
+		lookupKey := strings.TrimSpace(students[i].StudentNo)
+		if snap, ok := snapByKey[lookupKey]; ok {
 			students[i].StudentID = snap.id
 			students[i].ClassName = snap.className
 			students[i].Track = snap.track
@@ -1071,6 +1083,9 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 					students[i].Passed = true
 				}
 			}
+		}
+		if strings.HasPrefix(students[i].StudentNo, "stu:") {
+			students[i].StudentNo = ""
 		}
 	}
 	return students, nil

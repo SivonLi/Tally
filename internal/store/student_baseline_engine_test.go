@@ -362,6 +362,18 @@ func TestElectiveAwareAndMergeAwareBaselineEngine(t *testing.T) {
 	if !rows[0].IsOverridden || rows[0].Average != 105.0 || rows[0].Ratio != 1.25 || math.Abs(rows[0].ComputedAverage-96.0) > 1e-9 {
 		t.Fatalf("overridden BaselineRow = %+v", rows[0])
 	}
+	allC501Rows, err := s.ListBaselines(ctx, stage.ID, c501.ID, "")
+	if err != nil || len(allC501Rows) == 0 {
+		t.Fatalf("ListBaselines all c501 = %+v err=%v", allC501Rows, err)
+	}
+	for _, r := range allC501Rows {
+		if r.Subject == "total" {
+			t.Fatalf("ListBaselines must not include aggregate total as a subject row: %+v", r)
+		}
+	}
+	if allC501Rows[0].Subject != "chinese" {
+		t.Fatalf("expected standard exam subject ordering starting with chinese, got %+v", allC501Rows)
+	}
 
 	// 验证定量计算入口 fillCohortBaselines 输出相同基数。
 	exam, err := s.CreateExam(ctx, store.CreateExamInput{

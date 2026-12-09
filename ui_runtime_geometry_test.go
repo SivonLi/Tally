@@ -316,10 +316,16 @@ func TestRuntimeTwoLineListItemsFitTheirContent(t *testing.T) {
 	t.Run("本次考核列表项高度", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
 		a.page = pageAssessments
-		tt := newChineseTester(t, a.view, 1280, 800)
 		if len(a.assessments) == 0 {
 			t.Fatal("没有考核数据")
 		}
+		if len(a.assessments) == 1 {
+			second := a.assessments[0]
+			second.AssessmentID += 100
+			second.ExamType = "final"
+			a.assessments = append(a.assessments, second)
+		}
+		tt := newChineseTester(t, a.view, 1280, 800)
 		item := a.assessments[0]
 		row, ok := findNode(tt, ui.RoleButton, a.assessmentOverviewLabel(item))
 		if !ok {
@@ -426,6 +432,15 @@ func TestRuntimeSplitSpacingAndImportGap(t *testing.T) {
 	t.Run("本次考核分栏", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
 		a.page = pageAssessments
+		if len(a.assessments) == 0 {
+			t.Fatal("没有考核数据")
+		}
+		if len(a.assessments) == 1 {
+			second := a.assessments[0]
+			second.AssessmentID += 100
+			second.ExamType = "final"
+			a.assessments = append(a.assessments, second)
+		}
 		tt := newChineseTester(t, a.view, 1280, 800)
 
 		divider, ok := findNode(tt, ui.RoleSplitter, "")
@@ -505,7 +520,6 @@ func TestRuntimeSplitSpacingAndImportGap(t *testing.T) {
 			locales.CohortTabOverview(),
 			locales.CohortTabClasses(),
 			locales.CohortTabStudents(),
-			locales.CohortTabAssignments(),
 			locales.CohortTabExams(),
 		} {
 			if _, ok := findNode(tt, ui.RoleTab, tab); !ok {
@@ -599,15 +613,6 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		f.App.examCohortID = f.CohortID
 		f.App.reloadExamData(t.Context())
 		tt := newChineseTester(t, f.App.view, 1280, 800)
-
-		selectBox, ok := findNode(tt, ui.RolePopUpButton, locales.ExamDefaultTrack())
-		if !ok {
-			t.Fatalf("找不到选科下拉框")
-		}
-		if selectBox.Bounds.W < 128 {
-			failGeometry(t, tt, "选科下拉框宽度", fmt.Sprintf(
-				"选科下拉框宽度 %.1f，低于 128", selectBox.Bounds.W))
-		}
 
 		search, ok := findNode(tt, ui.RoleTextField, locales.ExamSearchRoster())
 		if !ok {
@@ -704,6 +709,11 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		a := newPopulatedTestApp(t)
 		a.page = pageOverview
 		tt := newChineseTester(t, a.view, 1024, 640)
+		// 1024 宽默认自动收起侧栏，点击顶栏展开按钮后检查完整侧栏几何。
+		if err := tt.Click(locales.SidebarToggle()); err != nil {
+			t.Fatalf("展开侧栏失败：%v", err)
+		}
+		settleTester(tt)
 
 		var navScroll *ui.AccessInfo
 		for _, info := range tt.AccessAll() {

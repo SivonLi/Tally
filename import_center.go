@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/importer"
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -92,7 +93,7 @@ func (a *app) importsPage(c *ui.Context, p uiPalette) {
 					for _, st := range a.cohortStages {
 						if curStage != nil && st.ID == curStage.ID {
 							chosenStage = fmt.Sprintf(locales.StageOption(), a.stageName(st.GradeLevel),
-								a.academicYearLabel(st.AcademicYearStart))
+								school.AcademicYearLabel(st.AcademicYearStart))
 							break
 						}
 					}
@@ -409,6 +410,8 @@ func (a *app) importCenterDetectedSheets(c *ui.Context, p uiPalette, targetExamC
 						ui.Text(c, sheet.Sheet).FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink).SingleLine()
 						if sheet.Kind != "" {
 							badge(c, p, importKindName(sheet.Kind), toneAccent)
+						} else if sheet.SuggestedScope == "exam" && sheet.SuggestedKind != "" {
+							badge(c, p, fmt.Sprintf(locales.ImportCenterSheetExamScope(), importKindName(sheet.SuggestedKind)), toneNeutral)
 						} else {
 							badge(c, p, locales.ImportCenterSheetUnrecognized(), toneNeutral)
 						}
@@ -444,6 +447,12 @@ func (a *app) importCenterDetectedSheets(c *ui.Context, p uiPalette, targetExamC
 					btn.Label(locales.ImportCenterGoImport() + " " + sheet.Sheet)
 					if btn.Clicked() {
 						a.startWizardFromDetectedSheet(sheet, targetExamCohortID)
+					}
+				} else if sheet.SuggestedScope == "exam" {
+					switchBtn := plainButton(c.Key(fmt.Sprintf("switch-exam-%d", idx)), locales.ImportCenterSwitchToExamScope())
+					if switchBtn.Clicked() {
+						a.importCenterScope = importScopeExam
+						a.reclassifyCenterWorkbook()
 					}
 				}
 			})
@@ -686,7 +695,8 @@ func (a *app) openBaseDataTabForKind(kind string) {
 		a.navigateTo(pageFaculty)
 		return
 	case importer.KindAssignments:
-		a.cohortDetailTab = 3
+		a.cohortDetailTab = 1
+		a.cohortDangerState().classView = 1
 		if a.selectedCohort() != nil {
 			a.cohortDetailOpen = true
 		}
@@ -701,9 +711,9 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 	switch page {
 	case pageCohorts:
 		a.cohortDetailTab = 1
+		a.cohortDangerState().classView = 0
 	case pageStudents:
 		a.cohortDetailTab = 2
-		a.cohortStudentsSubTab = 0
 	case pageFaculty:
 		a.teacherProfileOpen = false
 		a.teacherProfileReturnCohort = 0
@@ -711,9 +721,10 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 		return
 	case pageGroups:
 		a.cohortDetailTab = 1
+		a.cohortDangerState().classView = 1
 	case pageBaseline:
-		a.cohortDetailTab = 2
-		a.cohortStudentsSubTab = 1
+		a.cohortDetailTab = 1
+		a.cohortDangerState().classView = 2
 	default:
 		a.navigateTo(page)
 		return

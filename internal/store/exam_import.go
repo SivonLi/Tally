@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -134,6 +135,170 @@ func (s *Store) ApplyExamImport(ctx context.Context, req ExamImportRequest) (Imp
 	return summary, nil
 }
 
+type incomingClassStudent struct {
+	Name      string
+	ClassName string
+}
+
+type inferredClassAlias struct {
+	From string
+	To   string
+}
+
+// inferExamImportClassAliases 按当前考试报名名单（及该阶段学生花名册）中的姓名重合度，
+// 将考务表中的数字班号（如 800/900）自动匹配到已有行政班名称（如 卓越/鹭宁）。
+func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, roster rosterIndex, incoming []incomingClassStudent) (map[string]string, []inferredClassAlias, error) {
+	phase := phaseForStage(ec.GradeLevelAtExam)
+	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
+	if err != nil {
+		return nil, nil, err
+	}
+	knownKeys := map[string]bool{}
+	for k := range classMap {
+		if mk := ClassNameMatchKey(k); mk != "" {
+			knownKeys[mk] = true
+		}
+	}
+	for mk := range roster.classNames {
+		knownKeys[mk] = true
+	}
+	if len(knownKeys) == 0 {
+		return nil, nil, nil
+	}
+
+	nameToClasses := map[string][]string{}
+	for name, clsList := range roster.byName {
+		nameToClasses[name] = append([]string(nil), clsList...)
+	}
+	if len(nameToClasses) == 0 {
+		rows, qErr := s.db.Query(ctx, `SELECT st.name, c.name
+			FROM students st
+			JOIN classes c ON c.id = st.current_class_id
+			WHERE st.cohort_id = ? AND c.phase = ? AND st.status <> 'transferred_out'`,
+			ec.CohortID, phase)
+		if qErr != nil {
+			return nil, nil, qErr
+		}
+		for _, r := range rows.Values {
+			n := NormalizePersonName(stringValue(r[0]))
+			cn := normalizeClassName(stringValue(r[1]))
+			if n != "" && cn != "" {
+				nameToClasses[n] = append(nameToClasses[n], cn)
+			}
+		}
+	}
+	if len(nameToClasses) == 0 {
+		return nil, nil, nil
+	}
+
+	presentKnown := map[string]bool{}
+	type unknownGroup struct {
+		rawName string
+		names   []string
+	}
+	unknowns := map[string]*unknownGroup{}
+	for _, item := range incoming {
+		cn := normalizeClassName(item.ClassName)
+		mk := ClassNameMatchKey(cn)
+		if mk == "" {
+			continue
+		}
+		if knownKeys[mk] {
+			presentKnown[mk] = true
+			continue
+		}
+		g := unknowns[mk]
+		if g == nil {
+			g = &unknownGroup{rawName: cn}
+			unknowns[mk] = g
+		}
+		if n := NormalizePersonName(item.Name); n != "" {
+			g.names = append(g.names, n)
+		}
+	}
+	if len(unknowns) == 0 {
+		return nil, nil, nil
+	}
+
+	keys := make([]string, 0, len(unknowns))
+	for k := range unknowns {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	type candidateMatch struct {
+		rawKey  string
+		rawName string
+		target  string
+		votes   int
+	}
+	var candidates []candidateMatch
+	targetCount := map[string]int{}
+	for _, mk := range keys {
+		g := unknowns[mk]
+		if len(g.names) == 0 {
+			continue
+		}
+		votes := map[string]int{}
+		for _, n := range g.names {
+			seenClassForStudent := map[string]bool{}
+			for _, cls := range nameToClasses[n] {
+				cmk := ClassNameMatchKey(cls)
+				if cmk == "" || presentKnown[cmk] || seenClassForStudent[cls] {
+					continue
+				}
+				seenClassForStudent[cls] = true
+				votes[cls]++
+			}
+		}
+		bestClass := ""
+		bestVotes := 0
+		secondVotes := 0
+		for cls, v := range votes {
+			if v > bestVotes || (v == bestVotes && cls < bestClass) {
+				secondVotes = bestVotes
+				bestVotes = v
+				bestClass = cls
+			} else if v > secondVotes {
+				secondVotes = v
+			}
+		}
+		if bestClass == "" || bestVotes <= secondVotes {
+			continue
+		}
+		if !((bestVotes >= 2 && bestVotes*2 >= len(g.names)) || (len(g.names) == 1 && bestVotes == 1)) {
+			continue
+		}
+		candidates = append(candidates, candidateMatch{
+			rawKey: mk, rawName: g.rawName, target: bestClass, votes: bestVotes,
+		})
+		targetCount[bestClass]++
+	}
+
+	aliases := map[string]string{}
+	var resolved []inferredClassAlias
+	for _, cand := range candidates {
+		if targetCount[cand.target] != 1 {
+			continue
+		}
+		aliases[cand.rawKey] = cand.target
+		resolved = append(resolved, inferredClassAlias{From: cand.rawName, To: cand.target})
+	}
+	return aliases, resolved, nil
+}
+
+func resolveClassAliasName(className string, aliases map[string]string) string {
+	if len(aliases) == 0 {
+		return className
+	}
+	if mk := ClassNameMatchKey(className); mk != "" {
+		if mapped, ok := aliases[mk]; ok {
+			return mapped
+		}
+	}
+	return className
+}
+
 func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamImportRequest, preview *ImportPreview) error {
 	phase := phaseForStage(ec.GradeLevelAtExam)
 	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
@@ -144,8 +309,23 @@ func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamI
 	if err != nil {
 		return err
 	}
+	incoming := make([]incomingClassStudent, 0, len(req.Data.Roster))
+	for _, entry := range req.Data.Roster {
+		incoming = append(incoming, incomingClassStudent{Name: entry.Name, ClassName: entry.ClassName})
+	}
+	classAliases, resolvedAliases, err := s.inferExamImportClassAliases(ctx, ec, existing, incoming)
+	if err != nil {
+		return err
+	}
+	for _, al := range resolvedAliases {
+		preview.Issues = append(preview.Issues, ImportIssue{
+			Severity: "warning", Column: "class_name",
+			Code: "class_alias_inferred", Args: []string{al.From, al.To},
+		})
+	}
 	seen := map[string]bool{}
 	for _, entry := range req.Data.Roster {
+		entryClassName := resolveClassAliasName(entry.ClassName, classAliases)
 		sno := strings.TrimSpace(entry.StudentNo)
 		name := NormalizePersonName(entry.Name)
 		if sno == "" && strings.TrimSpace(entry.ExamNo) == "" && strings.TrimSpace(entry.CandidateNo) == "" && name == "" {
@@ -156,7 +336,7 @@ func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamI
 		}
 		key := sno
 		if key == "" {
-			key = strings.TrimSpace(entry.CandidateNo) + "\x00" + name + "\x00" + normalizeClassName(entry.ClassName)
+			key = strings.TrimSpace(entry.CandidateNo) + "\x00" + name + "\x00" + normalizeClassName(entryClassName)
 		}
 		if seen[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
@@ -172,7 +352,7 @@ func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamI
 		if track == "" {
 			track = trackFromElective(entry.Elective)
 		}
-		if _, found := existing.findMulti(sno, entry.CandidateNo, name, entry.ClassName); found {
+		if _, found := existing.findMulti(sno, entry.CandidateNo, name, entryClassName); found {
 			preview.Update++
 		} else {
 			preview.New++
@@ -220,8 +400,24 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 		return err
 	}
 
+	incoming := make([]incomingClassStudent, 0, len(req.Data.Students))
+	for _, student := range req.Data.Students {
+		incoming = append(incoming, incomingClassStudent{Name: student.Name, ClassName: student.ClassName})
+	}
+	classAliases, resolvedAliases, err := s.inferExamImportClassAliases(ctx, ec, roster, incoming)
+	if err != nil {
+		return err
+	}
+	for _, al := range resolvedAliases {
+		preview.Issues = append(preview.Issues, ImportIssue{
+			Severity: "warning", Column: "class_name",
+			Code: "class_alias_inferred", Args: []string{al.From, al.To},
+		})
+	}
+
 	seen := map[string]bool{}
 	for _, student := range req.Data.Students {
+		studentClassName := resolveClassAliasName(student.ClassName, classAliases)
 		sno := strings.TrimSpace(student.StudentNo)
 		if sno == "" {
 			sno = strings.TrimSpace(student.ExamNo)
@@ -233,13 +429,13 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 			})
 			continue
 		}
-		entry, ok := roster.findMulti(sno, student.CandidateCode, name, student.ClassName)
+		entry, ok := roster.findMulti(sno, student.CandidateCode, name, studentClassName)
 		if !ok {
-			if (sno != "" || strings.TrimSpace(student.CandidateCode) != "") && name != "" && normalizeClassName(student.ClassName) != "" ||
-				(name != "" && normalizeClassName(student.ClassName) != "") {
+			if (sno != "" || strings.TrimSpace(student.CandidateCode) != "") && name != "" && normalizeClassName(studentClassName) != "" ||
+				(name != "" && normalizeClassName(studentClassName) != "") {
 				dedupeKey := sno
 				if dedupeKey == "" {
-					dedupeKey = strings.TrimSpace(student.CandidateCode) + "\x00" + name + "\x00" + ClassNameMatchKey(student.ClassName)
+					dedupeKey = strings.TrimSpace(student.CandidateCode) + "\x00" + name + "\x00" + ClassNameMatchKey(studentClassName)
 				}
 				if seen[dedupeKey] {
 					preview.Issues = append(preview.Issues, ImportIssue{
@@ -549,13 +745,25 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		if err != nil {
 			return summary, nil, nil, err
 		}
+		rosterIdx, err := s.examRosterUserIndex(ctx, ec)
+		if err != nil {
+			return summary, nil, nil, err
+		}
+		incomingRoster := make([]incomingClassStudent, 0, len(req.Data.Roster))
+		for _, entry := range req.Data.Roster {
+			incomingRoster = append(incomingRoster, incomingClassStudent{Name: entry.Name, ClassName: entry.ClassName})
+		}
+		rosterClassAliases, _, err := s.inferExamImportClassAliases(ctx, ec, rosterIdx, incomingRoster)
+		if err != nil {
+			return summary, nil, nil, err
+		}
 		existingRoster, err := s.existingExamParticipantsMap(ctx, ec.ID)
 		if err != nil {
 			return summary, nil, nil, err
 		}
 		pendingStudents := map[string]int64{}
 		for _, entry := range req.Data.Roster {
-			cname := normalizeClassName(entry.ClassName)
+			cname := normalizeClassName(resolveClassAliasName(entry.ClassName, rosterClassAliases))
 			classID := lookupClassID(classes, cname)
 			if classID == 0 && cname != "" {
 				var cErr error
@@ -728,8 +936,17 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		if err != nil {
 			return summary, nil, nil, err
 		}
+		incomingScores := make([]incomingClassStudent, 0, len(req.Data.Students))
+		for _, st := range req.Data.Students {
+			incomingScores = append(incomingScores, incomingClassStudent{Name: st.Name, ClassName: st.ClassName})
+		}
+		scoreClassAliases, _, err := s.inferExamImportClassAliases(ctx, ec, roster, incomingScores)
+		if err != nil {
+			return summary, nil, nil, err
+		}
 		seenChange := map[string]bool{}
 		for _, st := range req.Data.Students {
+			st.ClassName = resolveClassAliasName(st.ClassName, scoreClassAliases)
 			sno := strings.TrimSpace(st.StudentNo)
 			examNo := strings.TrimSpace(st.ExamNo)
 			if sno == "" && examNo != "" {

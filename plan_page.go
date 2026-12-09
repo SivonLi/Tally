@@ -1102,7 +1102,9 @@ func (a *app) planSaveBar(c *ui.Context, p uiPalette) {
 			a.planRuntime().saveAsName = a.planConfig.Name
 			a.planSaveChoice = planSaveAsking
 		}
-		if pageActionButton(c, locales.PlanSaveUpdateBtn()).Clicked() {
+		updateBtn := labelledButton(c, locales.PlanSaveUpdateBtn(), nil, dirty)
+		updateBtn.Disabled(!dirty)
+		if updateBtn.Clicked() {
 			a.planError = ""
 			a.planMessage = ""
 			a.savePlan(true)

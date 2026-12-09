@@ -100,7 +100,7 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 	if a.page != pageCohorts || !a.cohortDetailOpen || a.selectedCohort() == nil || a.selectedCohort().EnrollmentYear != 2026 {
 		t.Fatalf("failed to open g1 cohort detail: page=%q open=%v sel=%+v", a.page, a.cohortDetailOpen, a.selectedCohort())
 	}
-	a.cohortDetailTab = 3 // 任课安排
+	a.cohortDetailTab = 1 // 班级管理
 	settleTester(tt)
 	if err := tt.Click(g2Label); err != nil {
 		t.Fatal(err)
@@ -109,8 +109,8 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 	if a.page != pageCohorts || !a.cohortDetailOpen || a.selectedCohort() == nil || a.selectedCohort().ID != c2025.ID {
 		t.Fatalf("failed to switch to g2 cohort: page=%q open=%v sel=%+v", a.page, a.cohortDetailOpen, a.selectedCohort())
 	}
-	if a.cohortDetailTab != 3 {
-		t.Fatalf("cohortDetailTab = %d, want 3 (preserved via Tab Memory)", a.cohortDetailTab)
+	if a.cohortDetailTab != 1 {
+		t.Fatalf("cohortDetailTab = %d, want 1 (preserved via Tab Memory)", a.cohortDetailTab)
 	}
 
 	// 4. 验证点击「历史届归档」进入已毕业年级列表。
@@ -143,26 +143,19 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 		t.Fatalf("deterministic NavExamHub failed: page=%q selectedExamID=%d", a.page, a.selectedExamID)
 	}
 
-	// 7. 验证 64px 折叠模式下中文显示「一 / 二 / 三」单字标，英文显示「G1 / G2 / G3」。
+	// 7. 验证侧栏收起后完全隐藏（避免 macOS 红绿灯溢出），点击顶栏按钮可重新展开。
 	compact := true
 	a.sidebarManualCompact = &compact
 	settleTester(tt)
-	for _, glyph := range []string{"一", "二", "三"} {
-		if !tt.HasText(glyph) {
-			t.Fatalf("compact zh sidebar missing glyph %q in %q", glyph, tt.Texts())
-		}
+	if tt.HasText(g1Label) {
+		t.Fatalf("hidden sidebar should not render cohort row %q", g1Label)
 	}
-	if _, ok := tt.AccessByRole(ui.RoleButton, g3Label); !ok {
-		t.Fatalf("compact sidebar missing accessible label %q for cohort %d", g3Label, c2024.ID)
+	if err := tt.Click(locales.SidebarToggle()); err != nil {
+		t.Fatalf("re-expanding sidebar failed: %v", err)
 	}
-	i18n.SetLocaleFunc(func() string { return "en" })
-	ttEn := ui.NewTester(a.view, 1280, 800)
-	ttEn.SetLocale("en")
-	settleTester(ttEn)
-	for _, glyph := range []string{"G1", "G2", "G3"} {
-		if !ttEn.HasText(glyph) {
-			t.Fatalf("compact en sidebar missing glyph %q in %q", glyph, ttEn.Texts())
-		}
+	settleTester(tt)
+	if !tt.HasText(g1Label) || !tt.HasText(g3Label) {
+		t.Fatalf("expanded sidebar missing cohort rows %q/%q (c2024=%d)", g1Label, g3Label, c2024.ID)
 	}
 
 	// 8. 验证超过 5 个在读年级时侧栏折叠上限为 5，并展示「全部年级 (N)」入口。

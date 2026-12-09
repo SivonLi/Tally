@@ -576,7 +576,7 @@ func (a *app) closeTeacherProfile() {
 	a.teacherChartHover = -1
 	if retCohort > 0 {
 		a.openCohortDetail(retCohort)
-		a.cohortDetailTab = 3
+		a.cohortDetailTab = 1
 		a.page = pageCohorts
 	}
 }

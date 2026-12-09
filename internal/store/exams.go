@@ -674,7 +674,7 @@ func (s *Store) ListExamScores(ctx context.Context, filter ExamScoreFilter) ([]E
 		FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
 		JOIN students st ON st.id = ep.student_id
-		WHERE `+cond+` ORDER BY st.student_no, es.subject LIMIT ? OFFSET ?`, qArgs...)
+		WHERE `+cond+` ORDER BY ep.class_name_snapshot, st.name, es.subject LIMIT ? OFFSET ?`, qArgs...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1452,10 +1452,10 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		issues = append(issues, ExamQualityIssue{Severity: "blocking", Code: "no_roster"})
 	}
 	if missingTrack > 0 {
-		mtRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
+		mtRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0), ep.class_name_snapshot
 			FROM exam_participants ep JOIN students st ON st.id = ep.student_id
 			WHERE ep.exam_cohort_id = ? AND ep.track_snapshot = ''
-			ORDER BY st.student_no`, ec.ID)
+			ORDER BY ep.class_name_snapshot, st.name`, ec.ID)
 		if err != nil {
 			return ExamPrepSummary{}, nil, err
 		}
@@ -1467,15 +1467,16 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 				Name:        stringValue(r[1]),
 				Row:         int(intValue(r[2])),
 				ImportRunID: intValue(r[3]),
+				ClassName:   stringValue(r[4]),
 			})
 		}
 	}
-	msRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0)
+	msRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0), ep.class_name_snapshot
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
 		WHERE ep.exam_cohort_id = ?
 		AND NOT EXISTS (SELECT 1 FROM exam_scores es WHERE es.exam_participant_id = ep.id)
-		ORDER BY st.student_no LIMIT 200`, ec.ID)
+		ORDER BY ep.class_name_snapshot, st.name LIMIT 200`, ec.ID)
 	if err != nil {
 		return ExamPrepSummary{}, nil, err
 	}
@@ -1487,6 +1488,7 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 			Name:        stringValue(r[1]),
 			Row:         int(intValue(r[2])),
 			ImportRunID: intValue(r[3]),
+			ClassName:   stringValue(r[4]),
 		})
 	}
 	examSubjects, err := s.ListExamSubjects(ctx, examID, cohortID)
@@ -1633,6 +1635,8 @@ type rosterIndex struct {
 	byCandCode  map[string]ExamRosterEntry
 	byNameClass map[string]ExamRosterEntry
 	ambigName   map[string]bool
+	byName      map[string][]string
+	classNames  map[string]string
 }
 
 func (r rosterIndex) find(studentNo string) (ExamRosterEntry, bool) {
@@ -1670,6 +1674,8 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 		byCandCode:  map[string]ExamRosterEntry{},
 		byNameClass: map[string]ExamRosterEntry{},
 		ambigName:   map[string]bool{},
+		byName:      map[string][]string{},
+		classNames:  map[string]string{},
 	}
 	rows, err := s.db.Query(ctx, `SELECT ep.id, ep.student_id, st.student_no, COALESCE(NULLIF(ep.candidate_no, ''), st.candidate_code), st.name,
 		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.track_snapshot, ep.exam_no
@@ -1698,7 +1704,14 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 			idx.byCandCode[entry.CandidateNo] = entry
 		}
 		if entry.Name != "" && entry.ClassName != "" {
-			key := entry.Name + "\x00" + ClassNameMatchKey(entry.ClassName)
+			classKey := ClassNameMatchKey(entry.ClassName)
+			if classKey != "" {
+				if _, exists := idx.classNames[classKey]; !exists {
+					idx.classNames[classKey] = entry.ClassName
+				}
+			}
+			idx.byName[entry.Name] = append(idx.byName[entry.Name], entry.ClassName)
+			key := entry.Name + "\x00" + classKey
 			if _, dup := idx.byNameClass[key]; dup {
 				idx.ambigName[key] = true
 			} else {

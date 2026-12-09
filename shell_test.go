@@ -274,17 +274,16 @@ func TestClampWindowSizeAndResponsiveSidebar(t *testing.T) {
 	tt := ui.NewTester(a.view, 880, 540)
 	tt.SetLocale("en")
 	tt.Frame()
-	navBox, ok := tt.Find(locales.NavOverview())
-	if !ok || navBox.W > sidebarCompactWidth {
-		t.Fatalf("compact sidebar nav item box = %+v (ok=%v), want width <= %v", navBox, ok, sidebarCompactWidth)
+	if tt.HasText(locales.NavDataImport()) {
+		t.Fatalf("compact sidebar should hide nav items on <1040 window, texts=%q", tt.Texts())
 	}
 	if err := tt.Click(locales.SidebarToggle()); err != nil {
 		t.Fatalf("clicking sidebar toggle failed: %v", err)
 	}
 	tt.Frame()
-	expandedBox, ok := tt.Find(locales.NavOverview())
-	if !ok || expandedBox.W <= sidebarCompactWidth {
-		t.Fatalf("expanded sidebar nav item box = %+v (ok=%v), want width > %v", expandedBox, ok, sidebarCompactWidth)
+	expandedBox, ok := tt.Find(locales.NavDataImport())
+	if !ok || expandedBox.W <= 64 {
+		t.Fatalf("expanded sidebar nav item box = %+v (ok=%v), want width > 64", expandedBox, ok)
 	}
 }
 

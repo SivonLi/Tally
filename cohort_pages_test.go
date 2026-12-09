@@ -51,12 +51,11 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	a.openCohortDetail(cohortID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 验证年级详情 5 个页签与快照。
+	// 验证年级详情 4 个页签（合并班级管理后）与快照。
 	for _, tab := range []string{
 		locales.CohortTabOverview(),
 		locales.CohortTabClasses(),
 		locales.CohortTabStudents(),
-		locales.CohortTabAssignments(),
 		locales.CohortTabExams(),
 	} {
 		if !tt.HasText(tab) {
@@ -83,17 +82,25 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 		t.Fatalf("promote failed: open=%v cohort=%+v err=%q", a.promoteOpen, a.selectedCohort(), a.promoteError)
 	}
 
-	// 切换到「班级与教学班」页签，查看班级继承链走势弹窗。
+	// 切换到「班级管理」页签，点击班级行打开右侧详情抽屉并核验班级继承链历史走势。
 	if err := tt.Click(locales.CohortTabClasses()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if err := tt.Click(locales.CohortClassTrendBtn()); err != nil {
-		t.Fatal(err)
+	clickedClass := false
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == a.classes[0].Name && info.Bounds.X > sidebarWidth {
+			tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+			clickedClass = true
+			break
+		}
+	}
+	if !clickedClass {
+		t.Fatalf("class row button %q not found in main pane", a.classes[0].Name)
 	}
 	settleTester(tt)
-	if !a.classTrendOpen || len(a.classTrendNodes) < 2 {
-		t.Fatalf("class trend chain did not open with 2 nodes: open=%v nodes=%+v", a.classTrendOpen, a.classTrendNodes)
+	if !a.cohortDangerState().classDrawerOpen || len(a.classTrendNodes) < 2 {
+		t.Fatalf("class detail drawer did not open with 2 trend nodes: open=%v nodes=%+v", a.cohortDangerState().classDrawerOpen, a.classTrendNodes)
 	}
 	if err := tt.Click(locales.Close()); err != nil {
 		t.Fatal(err)
@@ -210,7 +217,7 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileOccupancyTitle()) {
+	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileActiveDutiesTitle()) {
 		t.Fatalf("teacher profile did not open: open=%v texts=%q", a.teacherProfileOpen, tt.Texts())
 	}
 	if err := tt.Click(locales.TeachersToggleInactive()); err != nil {

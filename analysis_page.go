@@ -285,15 +285,22 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 			}
 			studentNames := make([]string, 0, len(students))
 			studentMap := map[string]int64{}
+			formatStudentOpt := func(name, studentNo, className string) string {
+				qual := strings.TrimSpace(strings.TrimSpace(studentNo) + " " + strings.TrimSpace(className))
+				if qual == "" {
+					return name
+				}
+				return fmt.Sprintf(locales.LabelQualifier(), name, qual)
+			}
 			for _, s := range students {
-				lbl := fmt.Sprintf(locales.LabelQualifier(), s.Name, s.StudentNo+" "+s.ClassName)
+				lbl := formatStudentOpt(s.Name, s.StudentNo, s.ClassName)
 				studentNames = append(studentNames, lbl)
 				studentMap[lbl] = s.ID
 			}
 			currentLabel := ""
 			for _, s := range students {
 				if s.ID == a.analysisStudentID {
-					currentLabel = fmt.Sprintf(locales.LabelQualifier(), s.Name, s.StudentNo+" "+s.ClassName)
+					currentLabel = formatStudentOpt(s.Name, s.StudentNo, s.ClassName)
 					break
 				}
 			}
@@ -302,7 +309,7 @@ func (a *app) analysisFilterBar(c *ui.Context, p uiPalette) {
 				selectField(c, "analysis-filter-student", &empty, nil, locales.AnalysisFilterStudent()).Width(t.Space(56))
 			} else {
 				nextStudent := currentLabel
-				comboboxField(c, "analysis-filter-student", &nextStudent, studentNames, locales.AnalysisFilterStudent()).Width(t.Space(72))
+				comboboxField(c, "analysis-filter-student", &nextStudent, studentNames, locales.AnalysisFilterStudent()).Width(t.Space(60))
 				if nextStudent != currentLabel {
 					if id, ok := studentMap[nextStudent]; ok {
 						a.analysisStudentID = id
@@ -343,8 +350,8 @@ func (a *app) analysisTeacherTrendTab(c *ui.Context, p uiPalette) {
 		})
 	})
 
-	// 柱状图对比
-	if len(res.Points) > 0 {
+	// 柱状图对比（仅在有 2 场及以上考试时绘制趋势图）
+	if len(res.Points) >= 2 {
 		sectionRule(c, p, func() {
 			sectionHeading(c, p, locales.AnalysisTabTeacherTrend(), -1)
 			labels := make([]string, 0, len(res.Points))
@@ -433,8 +440,8 @@ func (a *app) analysisClassTrendTab(c *ui.Context, p uiPalette) {
 		})
 	})
 
-	// 柱状图对比（完成率）
-	if len(res.Points) > 0 {
+	// 柱状图对比（完成率，仅 2 场及以上考试时绘制）
+	if len(res.Points) >= 2 {
 		sectionRule(c, p, func() {
 			sectionHeading(c, p, locales.AnalysisCompletionScore(), -1)
 			labels := make([]string, 0, len(res.Points))
@@ -511,7 +518,11 @@ func (a *app) analysisSubjectComparisonTab(c *ui.Context, p uiPalette) {
 
 	// 概览指标
 	sectionRule(c, p, func() {
-		sectionHeading(c, p, res.ExamName+" · "+a.subjectName(res.Subject, res.Subject), -1)
+		subjTitle := locales.AnalysisAllSubjects()
+		if res.Subject != "" {
+			subjTitle = a.subjectName(res.Subject, res.Subject)
+		}
+		sectionHeading(c, p, res.ExamName+" · "+subjTitle, -1)
 		ui.Row(c).Wrap().Gap(t.Space(8)).Children(func() {
 			a.analysisMetric(c, p, locales.AnalysisGroupCount(), formatInt(res.GroupCount))
 			a.analysisMetric(c, p, locales.AnalysisAverageScore(), formatScore(res.AverageScore))
@@ -539,7 +550,11 @@ func (a *app) analysisSubjectComparisonTab(c *ui.Context, p uiPalette) {
 		labels := make([]string, 0, len(res.Groups))
 		values := make([]float64, 0, len(res.Groups))
 		for _, g := range res.Groups {
-			labels = append(labels, g.LeadClassName)
+			lbl := g.LeadClassName
+			if res.Subject == "" && len(g.TeacherNames) > 0 {
+				lbl = g.LeadClassName + " · " + g.TeacherNames[0]
+			}
+			labels = append(labels, lbl)
 			values = append(values, g.Total)
 		}
 		a.analysisBars(c, p, labels, values, res.AverageScore)
@@ -624,22 +639,26 @@ func (a *app) analysisStudentTrackTab(c *ui.Context, p uiPalette) {
 		})
 	})
 
-	// 柱状图：总分变化
-	sectionRule(c, p, func() {
-		sectionHeading(c, p, locales.AnalysisStudentScore(), -1)
-		labels := make([]string, 0, len(res.Points))
-		values := make([]float64, 0, len(res.Points))
-		overall := 0.0
-		for _, pt := range res.Points {
-			labels = append(labels, pt.ExamName)
-			values = append(values, pt.TotalScore)
-			overall += pt.TotalScore
-		}
-		if len(res.Points) > 0 {
-			overall /= float64(len(res.Points))
-		}
-		a.analysisBars(c, p, labels, values, overall)
-	})
+	// 柱状图：总分变化（2 场及以上考试时绘制）
+	if len(res.Points) >= 2 {
+		sectionRule(c, p, func() {
+			sectionHeading(c, p, locales.AnalysisStudentScore(), -1)
+			labels := make([]string, 0, len(res.Points))
+			values := make([]float64, 0, len(res.Points))
+			overall := 0.0
+			for _, pt := range res.Points {
+				labels = append(labels, pt.ExamName)
+				values = append(values, pt.TotalScore)
+				overall += pt.TotalScore
+			}
+			if len(res.Points) > 0 {
+				overall /= float64(len(res.Points))
+			}
+			a.analysisBars(c, p, labels, values, overall)
+		})
+	} else {
+		notice(c, p, noticeInfo, locales.AnalysisSingleExamHint())
+	}
 
 	// 历次学科成绩列表
 	sectionRule(c, p, func() {
@@ -858,7 +877,7 @@ func (a *app) analysisBars(c *ui.Context, p uiPalette, labels []string, values [
 				ui.Box(c).Grow(1).Shrink(1).MinWidth(0).Height(t.Space(1.5)).Radius(t.Space(1)).
 					Background(p.fill).Children(func() {
 					ui.Box(c).WidthPercent(width).MaxWidthPercent(100).FillHeight().
-						Radius(t.Space(1)).Background(p.ink)
+						Radius(t.Space(1)).Background(p.info)
 				})
 				ui.Text(c, formatScore(value)).FontSize(captionSize(t)).
 					FontFeatures("tnum").Width(t.Space(18)).Shrink(0).TextAlign(ui.End)

@@ -150,7 +150,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileOccupancyTitle()) {
+	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileActiveDutiesTitle()) {
 		t.Fatalf("teacher profile did not open: open=%v texts=%q", a.teacherProfileOpen, tt.Texts())
 	}
 	a.teacherProfileOpen = false

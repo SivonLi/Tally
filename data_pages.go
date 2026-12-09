@@ -176,7 +176,7 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
 		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Gap(0).Children(func() {
 			nextQuery := a.dataQuery
-			searchField(c, &nextQuery, locales.DataSearchStudents(), "")
+			searchField(c, &nextQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder())
 			if nextQuery != a.dataQuery {
 				a.dataQuery = nextQuery
 				a.studentPage = 0
@@ -751,7 +751,7 @@ func (a *app) baselineFilters(c *ui.Context, p uiPalette) {
 	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
 		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
 			nextQuery := a.baselineQuery
-			searchField(c, &nextQuery, locales.DataSearchBaseline(), "")
+			searchField(c, &nextQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder())
 			if nextQuery != a.baselineQuery {
 				a.baselineQuery = nextQuery
 				a.reloadDataPages(context.Background())

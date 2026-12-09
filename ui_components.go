@@ -195,11 +195,88 @@ func badge(c *ui.Context, p uiPalette, text string, tone badgeTone) {
 	})
 }
 
+// renderToasts 在窗口顶部居中以 Sunbeam 浮层渲染 Toast，避开左侧导航栏、右上角主操作与右下角翻页/保存按钮。
+func renderToasts(c *ui.Context, closeLabel string) ui.Element {
+	p := uiPaletteFor(c)
+	sb := p.sb
+	t := p.theme
+	winW, winH := c.Size()
+	return ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
+		if len(toasts) == 0 {
+			viewport.Left(-9999).Top(-9999).Right(9999).Bottom(9999).Size(1, 1)
+			return
+		}
+		const toastW float32 = 340
+		const margin float32 = 16
+		const topInset float32 = 6
+		w := toastW
+		if winW > 0 && winW-2*margin < w {
+			w = max(200, winW-2*margin)
+		}
+		left := max(margin, (winW-w)/2)
+		estH := float32(len(toasts))*44 + float32(max(0, len(toasts)-1))*8
+		bottom := max(margin, winH-topInset-estH)
+		viewport.Left(left).Right(left).Top(topInset).Bottom(bottom).Width(w).Justify(ui.Start).AlignItems(ui.Center).Gap(8)
+		for _, item := range toasts {
+			toast := ui.ToastBase(c, item)
+			root := toast.Root.Row().FillWidth().Gap(10).Padding(6, 12).AlignItems(ui.Center)
+			sunbeam.PanelSurface(c, root)
+			root.Radius(sunbeam.RadiusXL)
+			root.Children(func() {
+				sunbeam.Layer(sunbeam.Raised, func() {
+					var dotColor *ui.Color
+					switch item.Type {
+					case "success":
+						dotColor = &p.success
+					case "danger", "error":
+						dotColor = &p.danger
+					case "warning":
+						dotColor = &p.warning
+					case "info":
+						dotColor = &p.info
+					}
+					if dotColor != nil {
+						ui.Box(c).Size(8, 8).Radius(4).Background(*dotColor).Shrink(0)
+					}
+					ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+						ui.Text(c, item.Title).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).Pretty()
+						if item.Description != "" {
+							ui.Text(c, item.Description).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+						}
+					})
+					if item.Action != "" {
+						actBtn := toast.ActionButton().Height(28).PaddingX(10).Radius(sunbeam.RadiusFull).
+							Center().Cursor(ui.CursorPointer).Shrink(0).Label(item.Action)
+						if actBtn.Pressed() {
+							actBtn.Background(sb.FlatFacePressed)
+						} else if actBtn.Hovered() {
+							actBtn.Background(sb.FlatFaceHover)
+						} else {
+							actBtn.Background(sb.FlatFace)
+						}
+						actBtn.Children(func() {
+							ui.Text(c, item.Action).FontSize(captionSize(t)).FontWeight(500).TextColor(p.ink).SingleLine()
+						})
+					}
+					closeBtn := toast.CloseButton().Size(26, 26).Radius(13).Center().Label(closeLabel).
+						TextColor(p.muted).Cursor(ui.CursorPointer).Shrink(0)
+					if closeBtn.Hovered() {
+						closeBtn.Background(sb.FlatFaceHover)
+					}
+					closeBtn.Children(func() {
+						ui.Icon(c, iconX).Size(14, 14)
+					})
+				})
+			})
+		}
+	})
+}
+
 func statusBadge(c *ui.Context, p uiPalette, status string, label string) {
 	switch status {
-	case "published", "calculated", "ready":
+	case "published", "calculated", "ready", "assessed":
 		badge(c, p, label, toneSuccess)
-	case "imported", "applied", "scored", "assessed":
+	case "imported", "applied", "scored":
 		badge(c, p, label, toneAccent)
 	case "draft", "pending", "stale":
 		badge(c, p, label, toneWarning)
@@ -533,7 +610,7 @@ func backButton(c *ui.Context, p uiPalette) ui.Element {
 	return element
 }
 
-// progressBar 是 Sunbeam 风格的进度条，内部委托 sunbeam.Progress。
+// progressBar 是 Sunbeam 风格的语义进度条，使用柔和绿色填充避免刺眼纯黑/纯白条。
 func progressBar(c *ui.Context, p uiPalette, percent float32, label string) ui.Element {
 	t := p.theme
 	pct := min(max(percent, 0), 100)
@@ -541,16 +618,14 @@ func progressBar(c *ui.Context, p uiPalette, percent float32, label string) ui.E
 	if label != "" {
 		root.Label(label)
 	}
-	mounted := ui.Local(root, "progress-mounted", func() bool { return false })
 	root.Children(func() {
 		if label != "" {
 			ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 		}
-		bar := sunbeam.Progress(c, float64(pct)/100)
-		if !*mounted {
-			*mounted = true
-			bar.Jump("value", pct/100)
-		}
+		ui.Box(c).FillWidth().Height(6).Radius(sunbeam.RadiusFull).Background(p.fill).Children(func() {
+			ui.Box(c).WidthPercent(pct).MaxWidthPercent(100).FillHeight().
+				Radius(sunbeam.RadiusFull).Background(p.success)
+		})
 	})
 	return root
 }
@@ -1482,16 +1557,15 @@ type kpiCardProps struct {
 func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
 	t := p.theme
 	renderBody := func() {
-		ui.Text(c, props.Title).FontSize(captionSize(t)).FontWeight(500).
-			TextColor(p.muted).FillWidth().SingleLine().Tooltip(props.Title)
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, props.Value).FontSize(titleSize(t)).FontWeight(500).
-				TextColor(p.ink).FontFeatures("tnum").SingleLine().Tooltip(props.Value).
-				Grow(1).Shrink(1).MinWidth(0)
+			ui.Text(c, props.Title).FontSize(captionSize(t)).FontWeight(500).
+				TextColor(p.muted).Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(props.Title)
 			if props.BadgeText != "" {
 				badge(c, p, props.BadgeText, props.BadgeTone)
 			}
 		})
+		ui.Text(c, props.Value).FontSize(titleSize(t)).FontWeight(500).
+			TextColor(p.ink).FontFeatures("tnum").FillWidth().SingleLine().Tooltip(props.Value)
 		if props.Subtitle != "" {
 			ui.Text(c, props.Subtitle).FontSize(captionSize(t)).TextColor(p.muted).
 				SingleLine().MinWidth(0).Tooltip(props.Subtitle)
@@ -2050,7 +2124,7 @@ func tableColWidth(c *ui.Context, minWidth float32, header, sample string, extra
 	t := *c.Theme()
 	hw, _ := c.MeasureText(0, ui.Span{Text: header, Font: t.Font, Size: captionSize(t), Weight: 500})
 	sw, _ := c.MeasureText(0, ui.Span{Text: sample, Font: t.Font, Size: bodySize(t), Weight: 400})
-	need := max(hw, sw) + extraChrome + 16
+	need := max(hw, sw) + extraChrome + 20
 	width := max(minWidth, need)
 	return float32(math.Ceil(float64(width)/4) * 4)
 }

@@ -288,22 +288,21 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// A. Sub-tab 0「学生花名册」：无学号时自动隐藏“学号”列，展示备注与“无中考分”徽章
+	// A. Tab 2「学生名册」：无学号时自动隐藏“学号”列，展示备注与“无中考分”徽章，不再嵌套二级基数分段
 	for _, txt := range tt.Texts() {
 		if txt == locales.ColumnStudentNo() {
 			t.Fatalf("student roster should omit empty %q column; texts=%q", locales.ColumnStudentNo(), tt.Texts())
 		}
 	}
 	for _, want := range []string{
-		locales.CohortSubTabStudentRoster(),
-		locales.CohortSubTabClassBaselines(),
+		locales.CohortTabStudents(),
 		locales.StudentColNote(),
 		locales.StudentNoEntryScoreBadge(),
 		"市外转入",
 		"走班到2班",
 	} {
 		if !tt.HasText(want) {
-			t.Fatalf("roster sub-tab missing %q in %q", want, tt.Texts())
+			t.Fatalf("roster tab missing %q in %q", want, tt.Texts())
 		}
 	}
 	saveReviewPair(t, tt, "review_cohort_students_roster")
@@ -343,12 +342,19 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	if err := tt.Click(locales.Back()); err != nil {
 		t.Fatal(err)
 	}
-	a.cohortDetailTab = 2
-	a.cohortStudentsSubTab = 1
+	a.cohortDetailTab = 1
+	a.cohortDangerState().classView = 2
 	settleTester(tt)
 
-	// B. Sub-tab 1「各班入口基数」：自动基数、缺分提示、选科偏离提示、走班面板
+	// B. 班级管理 → 「基数总览」：横向班级×学科对照表（无 raw total）、缺分提示、选科偏离提示、走班面板
+	for _, txt := range tt.Texts() {
+		if txt == "total" || txt == "Total" {
+			t.Fatalf("baselines view must not display raw %q in %q", txt, tt.Texts())
+		}
+	}
 	for _, want := range []string{
+		locales.CohortClassViewBaselines(),
+		locales.CohortClassEntryTotalLabel(),
 		fmt.Sprintf(locales.CohortBaselineAutoSourceCaption(), "8"),
 		locales.CohortBaselineWalkingPanelTitle(),
 		locales.CohortWalkingMergeAddBtn(),
@@ -356,7 +362,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 		fmt.Sprintf(locales.BaselineStatusMergedFrom(), "3班"),
 	} {
 		if !tt.HasText(want) {
-			t.Fatalf("baselines sub-tab missing %q in %q", want, tt.Texts())
+			t.Fatalf("baselines view missing %q in %q", want, tt.Texts())
 		}
 	}
 	if !tt.HasText("预设选科（物化地）与实际学生主流选科（物化生）不一致") {
@@ -365,8 +371,27 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	if a.cohortBaselineSummary.ValidStudents == 0 || len(a.baselines) == 0 {
 		t.Fatal("expected computed baseline summary")
 	}
+	for _, b := range a.baselines {
+		if b.Subject == "total" {
+			t.Fatalf("ListBaselines should not return total as a subject row: %+v", b)
+		}
+	}
 	captureDualSnapshot(t, tt, "cohort_students_baselines")
 	saveReviewPair(t, tt, "review_cohort_class_baselines")
+
+	// B2. 打开 1班 班级详情抽屉：验证「入口总分」概要与「任课与入口基数」集成展示
+	a.openCohortClassDrawer(a.classes[0].ID)
+	settleTester(tt)
+	for _, want := range []string{
+		locales.CohortClassTeachersAndBaselines(),
+		locales.CohortClassBaselineEditAction(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("class detail drawer missing %q in %q", want, tt.Texts())
+		}
+	}
+	a.cohortDangerState().classDrawerOpen = false
+	settleTester(tt)
 
 	// C. 删除已有的走班合并规则，再通过弹窗重新添加
 	merges, err := a.store.ListCohortWalkingMerges(context.Background(), cohort.ID, phase)

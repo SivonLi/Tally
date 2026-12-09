@@ -577,6 +577,9 @@ func (s *Store) ListBaselines(ctx context.Context, stageID, classID int64, query
 			continue
 		}
 		for subj, metric := range cls.Metrics {
+			if subj == "total" {
+				continue
+			}
 			if metric.ValidCount == 0 && !metric.IsOverridden {
 				continue
 			}
@@ -610,9 +613,33 @@ func (s *Store) ListBaselines(ctx context.Context, stageID, classID int64, query
 			})
 		}
 	}
+	subjOrder := map[string]int{
+		"chinese":   1,
+		"math":      2,
+		"english":   3,
+		"physics":   4,
+		"chemistry": 5,
+		"biology":   6,
+		"history":   7,
+		"geography": 8,
+		"politics":  9,
+		"japanese":  10,
+	}
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].ClassName != result[j].ClassName {
 			return result[i].ClassName < result[j].ClassName
+		}
+		oi, oj := subjOrder[result[i].Subject], subjOrder[result[j].Subject]
+		if oi != 0 || oj != 0 {
+			if oi == 0 {
+				return false
+			}
+			if oj == 0 {
+				return true
+			}
+			if oi != oj {
+				return oi < oj
+			}
 		}
 		return result[i].Subject < result[j].Subject
 	})

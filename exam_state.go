@@ -48,6 +48,8 @@ func (a *app) selectedExam() *store.Exam {
 func (a *app) setExamSelectionState(id, cohortID int64) {
 	a.selectedExamID = id
 	a.examCohortID = cohortID
+	a.examMessage = ""
+	a.examError = ""
 	a.examTab = 0
 	a.examRosterQuery = ""
 	a.examRosterPage = 0
@@ -395,8 +397,8 @@ func (a *app) createExam(autoRoster ...bool) {
 	}
 	a.newExamOpen = false
 	a.examError = ""
-	a.examMessage = locales.ExamCreated()
-	a.notifyMain(a.examMessage)
+	a.examMessage = ""
+	a.notifyMain(locales.ExamCreated())
 	a.reloadExams(context.Background())
 	a.selectExam(exam.ID)
 }
@@ -495,7 +497,11 @@ func (a *app) examTypeName(code string) string {
 
 func (a *app) examStatusName(code string) string {
 	switch code {
-	case "imported", "applied", "scored", "assessed":
+	case "assessed":
+		return locales.ExamStatusAssessed()
+	case "archived":
+		return locales.ExamStatusArchived()
+	case "imported", "applied", "scored":
 		return locales.ExamStatusImported()
 	default:
 		return locales.ExamStatusDraft()

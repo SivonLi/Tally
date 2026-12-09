@@ -13,6 +13,8 @@ type SheetClassification struct {
 	Kind            string
 	Score           int
 	Recommended     bool
+	SuggestedScope  string
+	SuggestedKind   string
 	RowCount        int
 	Headers         []string
 	PreviewRows     [][]string
@@ -44,13 +46,25 @@ func ClassifyWorkbookSheets(workbook *Workbook, scope string, subjects []store.S
 				bestKind = kind
 			}
 		}
+		suggestedScope := ""
+		suggestedKind := ""
+		if scope == "stage" {
+			if examKind, ok := examPreferredKindForStage(table, bestKind, bestScore); ok {
+				bestKind = ""
+				bestScore = 0
+				suggestedScope = "exam"
+				suggestedKind = examKind
+			}
+		}
 		item := SheetClassification{
-			Sheet:       table.Sheet,
-			Kind:        bestKind,
-			Score:       bestScore,
-			RowCount:    len(table.Rows),
-			Headers:     append([]string(nil), table.Headers...),
-			PreviewRows: previewTableRows(table, previewLimit),
+			Sheet:          table.Sheet,
+			Kind:           bestKind,
+			Score:          bestScore,
+			SuggestedScope: suggestedScope,
+			SuggestedKind:  suggestedKind,
+			RowCount:       len(table.Rows),
+			Headers:        append([]string(nil), table.Headers...),
+			PreviewRows:    previewTableRows(table, previewLimit),
 		}
 		if bestKind != "" {
 			item.Mapping = AutoMappingFor(bestKind, table, subjects, tiers)
@@ -66,6 +80,27 @@ func ClassifyWorkbookSheets(workbook *Workbook, scope string, subjects []store.S
 		results[idx].Recommended = true
 	}
 	return results
+}
+
+func examPreferredKindForStage(table excel.Table, stageKind string, stageScore int) (string, bool) {
+	if stageKind == KindSchoolRoster || stageKind == KindAssignments || stageKind == KindTeachers {
+		return "", false
+	}
+	if DetectSheet(KindTargets, table) > 0 && (stageKind == "" || stageKind == KindClasses) {
+		return KindTargets, true
+	}
+	if DetectSheet(KindCutoffs, table) > 0 && stageKind != KindBaselines {
+		return KindCutoffs, true
+	}
+	if DetectSheet(KindScores, table) > 0 {
+		// 含中考总分/入口总分的表属于基础学生档案，不误判为考试成绩表；仅含选科与考号/多科成绩的属于考试成绩表。
+		hasEntryTotal := findHeader(table.Headers, "中考成绩", "中考总分", "入口总分") >= 0
+		if stageKind == KindStudents && hasEntryTotal {
+			return "", false
+		}
+		return KindScores, true
+	}
+	return "", false
 }
 
 func classificationKinds(scope string) []string {

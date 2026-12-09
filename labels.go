@@ -40,6 +40,8 @@ func subjectLabel(code string) string {
 		return locales.SubjectIT()
 	case "tech":
 		return locales.SubjectTech()
+	case "total":
+		return locales.SubjectTotal()
 	}
 	return code
 }

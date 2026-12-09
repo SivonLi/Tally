@@ -404,8 +404,8 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(ttIdle)
-	if aIdle.page != pageCohorts || !aIdle.cohortDetailOpen || aIdle.cohortDetailTab != 3 {
-		t.Fatalf("expected jump to cohort assignments tab, got page=%q detail=%v tab=%d",
+	if aIdle.page != pageCohorts || !aIdle.cohortDetailOpen || aIdle.cohortDetailTab != 1 {
+		t.Fatalf("expected jump to cohort classes/assignments tab, got page=%q detail=%v tab=%d",
 			aIdle.page, aIdle.cohortDetailOpen, aIdle.cohortDetailTab)
 	}
 
@@ -502,14 +502,15 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 	a.page = pageCohorts
 	a.openCohortDetail(c2026ID)
-	a.cohortDetailTab = 3
+	a.cohortDetailTab = 1
+	a.openCohortClassDrawer(a.classes[0].ID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 	if err := tt.Click("张老师"); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
 	if !a.teacherProfileOpen || a.selectedTeacherID != zhangID || a.teacherProfileReturnCohort != c2026ID {
-		t.Fatalf("assignment matrix click failed: open=%v tid=%d ret=%d",
+		t.Fatalf("class drawer teacher click failed: open=%v tid=%d ret=%d",
 			a.teacherProfileOpen, a.selectedTeacherID, a.teacherProfileReturnCohort)
 	}
 	if !tt.HasText(locales.TeacherProfileBackToCohort()) {
@@ -519,7 +520,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.teacherProfileOpen || a.page != pageCohorts || a.cohortDetailTab != 3 {
+	if a.teacherProfileOpen || a.page != pageCohorts || a.cohortDetailTab != 1 {
 		t.Fatalf("back to cohort failed: open=%v page=%q tab=%d", a.teacherProfileOpen, a.page, a.cohortDetailTab)
 	}
 

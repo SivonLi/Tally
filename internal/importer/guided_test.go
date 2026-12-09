@@ -305,3 +305,70 @@ func TestGuidedWideTeacherSheet(t *testing.T) {
 		t.Fatalf("other grade = %+v", other.Assignments)
 	}
 }
+
+func TestParseExamTargetSheetFillsBlankTiersAsZeroWhenRowHasValue(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "targets.xlsx")
+	wb := excelize.NewFile()
+	defer wb.Close()
+	if err := wb.SetSheetName("Sheet1", "高考目标"); err != nil {
+		t.Fatal(err)
+	}
+	rows := [][]any{
+		{"班级", "清北", "C9", "985", "211", "特控", "本科", "班级目标任务"},
+		{"卓越", 2, 18, 1, 3, "", "", 24},
+		{"539", "", "", "", "", "", 35, 35},
+		{"空班", "", "", "", "", "", "", ""},
+	}
+	for i, row := range rows {
+		cell, _ := excelize.CoordinatesToCellName(1, i+1)
+		if err := wb.SetSheetRow("高考目标", cell, &row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := wb.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	inspect, err := importer.InspectWorkbook(path, importer.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	table, ok := inspect.Sheet("高考目标")
+	if !ok {
+		t.Fatal("missing sheet 高考目标")
+	}
+	tiers := importer.DefaultTiers()
+	mapping := importer.AutoMappingFor(importer.KindTargets, table, nil, tiers)
+	data, issues, err := importer.ParseSheetFor(inspect, "高考目标", importer.KindTargets, mapping, nil, tiers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("unexpected issues: %+v", issues)
+	}
+	if len(data.ClassTargets) != 3 {
+		t.Fatalf("expected 3 class targets, got %d", len(data.ClassTargets))
+	}
+	// 卓越: 清北=2, C9=18, 985=1, 211=3, 留空的特控与本科自动补 0, 单科目标=24
+	zy := data.ClassTargets[0]
+	if zy.Counts["special_control"] == nil || *zy.Counts["special_control"] != 0 ||
+		zy.Counts["undergraduate"] == nil || *zy.Counts["undergraduate"] != 0 ||
+		zy.Counts["single_subject"] == nil || *zy.Counts["single_subject"] != 24 {
+		t.Fatalf("expected blank tiers filled with 0 and single_subject=24 for 卓越, got %+v", zy.Counts)
+	}
+	// 539: 仅本科=35, 其余 5 档自动补 0
+	c539 := data.ClassTargets[1]
+	for _, tk := range []string{"qingbei", "c9", "project985", "project211", "special_control"} {
+		if c539.Counts[tk] == nil || *c539.Counts[tk] != 0 {
+			t.Fatalf("expected blank tier %s = 0 for 539, got %+v", tk, c539.Counts)
+		}
+	}
+	if c539.Counts["undergraduate"] == nil || *c539.Counts["undergraduate"] != 35 {
+		t.Fatalf("expected undergraduate=35 for 539, got %+v", c539.Counts)
+	}
+	// 空班: 整行全空，保持 Counts 为空以触发零目标拦截
+	empty := data.ClassTargets[2]
+	if len(empty.Counts) != 0 {
+		t.Fatalf("expected empty row to stay missing, got %+v", empty.Counts)
+	}
+}

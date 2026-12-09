@@ -1516,7 +1516,7 @@ func (a *app) wizardValidateStep(c *ui.Context, p uiPalette, wizard *importWizar
 					rule(c)
 					a.wizardPreviewCountBadges(c, p, wizard)
 					if len(wizard.Issues) == 0 {
-						smallEmptyState(c, p, locales.ImportWizardNoIssues())
+						a.wizardNoIssuesPreview(c, p, wizard)
 					} else {
 						ui.Column(c).FillWidth().Gap(t.Space(1.5)).Children(func() {
 							for _, issue := range wizard.Issues {
@@ -1559,7 +1559,7 @@ func (a *app) wizardValidateStep(c *ui.Context, p uiPalette, wizard *importWizar
 						TextColor(p.muted).Pretty()
 				}
 				if len(wizard.Issues) == 0 {
-					smallEmptyState(c, p, locales.ImportWizardNoIssues())
+					a.wizardNoIssuesPreview(c, p, wizard)
 				} else {
 					a.wizardIssuesList.Key = func(row int) any {
 						issue := wizard.Issues[row]
@@ -1668,6 +1668,89 @@ func (a *app) wizardPreviewCountBadges(c *ui.Context, p uiPalette, wizard *impor
 	})
 }
 
+func (a *app) wizardNoIssuesPreview(c *ui.Context, p uiPalette, wizard *importWizardState) {
+	t := p.theme
+	ui.Column(c).FillWidth().Grow(1).Shrink(1).MinHeight(0).Gap(t.Space(3)).Children(func() {
+		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).
+			Padding(t.Space(2.5), t.Space(3.5)).Radius(sunbeam.RadiusLG).Background(p.fill).Children(func() {
+			ui.Icon(c, iconCheck).Size(16, 16).TextColor(p.success).Shrink(0)
+			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
+				ui.Text(c, locales.ImportWizardNoIssues()).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
+				ui.Text(c, locales.ImportWizardPassedHint()).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			})
+		})
+		if wizard.Workbook == nil || wizard.Sheet == "" {
+			return
+		}
+		table, ok := wizard.Workbook.Sheet(wizard.Sheet)
+		if !ok || len(table.Headers) == 0 || len(table.Rows) == 0 {
+			return
+		}
+		// 优先展示已映射列，最多展示 6 列 × 前 5 行抽样。
+		type previewCol struct {
+			index int
+			title string
+		}
+		headerIndex := make(map[string]int, len(table.Headers))
+		for idx, h := range table.Headers {
+			headerIndex[h] = idx
+		}
+		seenIdx := map[int]bool{}
+		cols := make([]previewCol, 0, 6)
+		for _, field := range a.wizardFields() {
+			if colName := wizard.Mapping[field.Key]; colName != "" {
+				if idx, exists := headerIndex[colName]; exists && !seenIdx[idx] {
+					seenIdx[idx] = true
+					cols = append(cols, previewCol{index: idx, title: colName})
+					if len(cols) >= 6 {
+						break
+					}
+				}
+			}
+		}
+		if len(cols) < 6 {
+			for idx, h := range table.Headers {
+				if seenIdx[idx] || strings.TrimSpace(h) == "" {
+					continue
+				}
+				seenIdx[idx] = true
+				cols = append(cols, previewCol{index: idx, title: h})
+				if len(cols) >= 6 {
+					break
+				}
+			}
+		}
+		if len(cols) == 0 {
+			return
+		}
+		sampleCount := min(len(table.Rows), 5)
+		ui.Textf(c, locales.ImportWizardPreviewHeading(), formatInt(sampleCount)).
+			FontSize(captionSize(t)).FontWeight(500).TextColor(p.muted)
+		ui.Column(c).FillWidth().Radius(sunbeam.RadiusLG).Border(1, p.border).Gap(0).Children(func() {
+			ui.Row(c).FillWidth().Padding(t.Space(2), t.Space(3)).Gap(t.Space(3)).Background(p.panelMuted).Children(func() {
+				for _, col := range cols {
+					ui.Text(c, col.title).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted).
+						Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(col.title)
+				}
+			})
+			for rIdx := 0; rIdx < sampleCount; rIdx++ {
+				rule(c)
+				rowVals := table.Rows[rIdx].Values
+				ui.Row(c).FillWidth().Padding(t.Space(2), t.Space(3)).Gap(t.Space(3)).Children(func() {
+					for _, col := range cols {
+						val := ""
+						if col.index < len(rowVals) {
+							val = strings.TrimSpace(rowVals[col.index])
+						}
+						ui.Text(c, dashOr(val)).FontSize(bodySize(t)).TextColor(p.ink).FontFeatures("tnum").
+							Grow(1).Shrink(1).MinWidth(0).SingleLine()
+					}
+				})
+			}
+		})
+	})
+}
+
 func wizardStudentCounts(students []store.ImportStudent) (withEntry, missingEntry, withNote int) {
 	for _, s := range students {
 		hasScore := (s.TotalScore != nil && *s.TotalScore > 0) || len(s.Scores) > 0
@@ -1735,22 +1818,24 @@ func (a *app) schoolRosterPreviewPanel(c *ui.Context, p uiPalette, wizard *impor
 	t := p.theme
 	needRevalidate := false
 	ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-		// 1. 顶部汇总徽标
+		// 1. 顶部汇总指标
 		ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
 			ui.Text(c, locales.SchoolRosterPreviewTitle()).FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink)
+			stats := []string{
+				fmt.Sprintf(locales.SchoolRosterStatGrades(), formatInt(len(rp.Grades))),
+				fmt.Sprintf(locales.SchoolRosterStatClasses(), formatInt(rp.TotalClasses)),
+				fmt.Sprintf(locales.SchoolRosterStatHeadTeachers(), formatInt(rp.TotalHeadTeachers)),
+				fmt.Sprintf(locales.SchoolRosterStatTeachers(), formatInt(rp.DistinctTeachers)),
+				fmt.Sprintf(locales.SchoolRosterStatAssignments(), formatInt(rp.TotalAssignments)),
+			}
 			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				badge(c, p, fmt.Sprintf(locales.SchoolRosterStatGrades(), formatInt(len(rp.Grades))), toneAccent)
-				badge(c, p, fmt.Sprintf(locales.SchoolRosterStatClasses(), formatInt(rp.TotalClasses)), toneNeutral)
-				badge(c, p, fmt.Sprintf(locales.SchoolRosterStatHeadTeachers(), formatInt(rp.TotalHeadTeachers)), toneNeutral)
-				badge(c, p, fmt.Sprintf(locales.SchoolRosterStatTeachers(), formatInt(rp.DistinctTeachers)), toneNeutral)
-				badge(c, p, fmt.Sprintf(locales.SchoolRosterStatAssignments(), formatInt(rp.TotalAssignments)), toneNeutral)
-				crossLabel := fmt.Sprintf(locales.SchoolRosterStatCrossGrade(), formatInt(len(rp.CrossGradeTeachers)))
+				ui.Text(c, strings.Join(stats, " · ")).FontSize(bodySize(t)).FontWeight(500).
+					TextColor(p.inkSecondary).FontFeatures("tnum").Pretty()
 				if len(rp.CrossGradeTeachers) > 0 {
+					crossLabel := fmt.Sprintf(locales.SchoolRosterStatCrossGrade(), formatInt(len(rp.CrossGradeTeachers)))
 					ui.Box(c).Tooltip(strings.Join(rp.CrossGradeTeachers, locales.ListSeparator())).Children(func() {
 						badge(c, p, crossLabel, toneWarning)
 					})
-				} else {
-					badge(c, p, crossLabel, toneNeutral)
 				}
 			})
 		})
@@ -2440,6 +2525,8 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 		return fmt.Sprintf(locales.ImportIssueMissingTrack(), arg(0))
 	case "unknown_roster":
 		return fmt.Sprintf(locales.ImportIssueUnknownRoster(), arg(0))
+	case "class_alias_inferred":
+		return fmt.Sprintf(locales.ImportIssueClassAliasInferred(), arg(0), arg(1))
 	case "no_scores":
 		return fmt.Sprintf(locales.ImportIssueNoScores(), arg(0))
 	case "unknown_exam_subject":

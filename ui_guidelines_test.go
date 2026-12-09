@@ -9,12 +9,32 @@ import (
 // assertAccessibleWithin 检查可访问元素都在窗口范围内，并跳过滚动区外的元素。
 func assertAccessibleWithin(t *testing.T, tt *ui.Tester, width, height float32) {
 	t.Helper()
-	for _, info := range tt.AccessAll() {
+	all := tt.AccessAll()
+	var scrolls []ui.Rect
+	for _, info := range all {
+		if info.Role == ui.RoleScroll && info.Bounds.W > 0 && info.Bounds.H > 0 {
+			scrolls = append(scrolls, info.Bounds)
+		}
+	}
+	inScroll := func(box ui.Rect) bool {
+		cx := box.X + box.W/2
+		for _, s := range scrolls {
+			if cx >= s.X-1 && cx <= s.X+s.W+1 && box.Y >= s.Y-1 && box.Y <= s.Y+s.H+1 {
+				return true
+			}
+		}
+		return false
+	}
+	for _, info := range all {
 		if info.Offscreen || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
 			continue
 		}
 		box := info.Bounds
-		if box.X < -0.5 || box.Y < -0.5 || box.X+box.W > width+0.5 || box.Y+box.H > height+0.5 {
+		if box.X < -0.5 || box.X+box.W > width+0.5 || box.Y < -0.5 {
+			t.Errorf("%v %q 超出窗口：%+v", info.Role, info.Name, box)
+			continue
+		}
+		if box.Y+box.H > height+0.5 && !inScroll(box) {
 			t.Errorf("%v %q 超出窗口：%+v", info.Role, info.Name, box)
 		}
 	}
@@ -70,8 +90,8 @@ func TestThirdBatchTableRowHeights(t *testing.T) {
 	render(pageCohorts)
 	assertTableRowHeight(t, &a.studentTable, "年级学生表")
 
-	a.cohortDetailTab = 2
-	a.cohortStudentsSubTab = 1
+	a.cohortDetailTab = 1
+	a.cohortDangerState().classView = 2
 	render(pageCohorts)
 	assertTableRowHeight(t, &a.baselineTable, "年级基线表")
 

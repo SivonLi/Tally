@@ -45,13 +45,14 @@ type importReturnContext struct {
 	Label          string
 }
 
-// sidebarWidth 是左侧栏的展开基准宽度，sidebarCompactWidth 是窄窗折叠后的图标栏宽度。
+// sidebarWidth 是左侧栏的展开基准宽度；收起时完全隐藏（0），由顶部 44px 导航栏统一控制，彻底避免 macOS 红绿灯溢出。
 const (
 	sidebarWidth        = 232
-	sidebarCompactWidth = 64
+	sidebarCompactWidth = 0
+	topNavBarHeight     = 44
 )
 
-// isSidebarCompact 判断侧栏当前是否处于 64px 图标折叠模式；窗口宽度跨越 1040px 时自动切换，也支持手动按钮覆盖。
+// isSidebarCompact 判断侧栏当前是否处于收起隐藏模式；窗口宽度跨越 1040px 时自动切换，也支持顶部导航栏按钮手动切换。
 func (a *app) isSidebarCompact(c *ui.Context) bool {
 	winW, _ := c.Size()
 	autoCompact := winW > 0 && winW < 1040
@@ -65,10 +66,10 @@ func (a *app) isSidebarCompact(c *ui.Context) bool {
 	return autoCompact
 }
 
-// effectiveSidebarWidth 返回当前帧左侧栏的实际宽度，展开时随系统文字缩放弹性放大。
+// effectiveSidebarWidth 返回当前帧左侧栏的实际宽度，收起时为 0，展开时随系统文字缩放弹性放大。
 func (a *app) effectiveSidebarWidth(c *ui.Context, t ui.Theme) float32 {
 	if a.isSidebarCompact(c) {
-		return sidebarCompactWidth
+		return 0
 	}
 	scaled := float32(math.Ceil(float64(sidebarWidth) * float64(textScale(t))))
 	if scaled < sidebarWidth {
@@ -77,8 +78,8 @@ func (a *app) effectiveSidebarWidth(c *ui.Context, t ui.Theme) float32 {
 	return scaled
 }
 
-// topStripHeight 是窗口顶部留给拖动与标题的高度。
-const topStripHeight = 40
+// topStripHeight 是窗口顶部导航栏基准高度。
+const topStripHeight = topNavBarHeight
 
 // pagePadding 是页面内容距窗口两侧与底部的距离。
 const pagePadding = 28
@@ -187,7 +188,7 @@ func (a *app) openDataImport(kind string, examID, cohortID int64) {
 			a.importReturn = &importReturnContext{
 				Page:           origin,
 				BaseDataTab:    a.cohortDetailTab,
-				StudentsSubTab: a.cohortStudentsSubTab,
+				StudentsSubTab: a.cohortDangerState().classView,
 				ExamID:         a.selectedExamID,
 				ExamTab:        a.examTab,
 				Label:          a.pageDisplayLabel(origin),
@@ -243,7 +244,9 @@ func (a *app) returnFromImport() {
 	}
 	a.page = ret.Page
 	a.cohortDetailTab = ret.BaseDataTab
-	a.cohortStudentsSubTab = ret.StudentsSubTab
+	if a.cohortDetailTab == 1 {
+		a.cohortDangerState().classView = ret.StudentsSubTab
+	}
 	if ret.ExamID != 0 {
 		a.selectedExamID = ret.ExamID
 		a.examTab = ret.ExamTab
@@ -254,38 +257,42 @@ func (a *app) returnFromImport() {
 	}
 }
 
-// topStrip 返回窗口顶部需要避开的竖直空间。
+// topStrip 返回窗口顶部导航栏需要占用的竖直高度。
 func topStrip(c *ui.Context) float32 {
-	return max(c.TitleBar().Height, topStripHeight)
+	return max(c.TitleBar().Height, topNavBarHeight)
 }
 
-// pageInsets 返回页面内容需要的上、右、下、左内边距。
+// pageInsets 返回主内容区需要的上、右、下、左内边距（顶部已有独立导航栏，不再叠加系统标题栏高度）。
 func pageInsets(c *ui.Context) (top, right, bottom, left float32) {
-	return topStrip(c) + 12, pagePadding, pagePadding, pagePadding
+	return 20, pagePadding, pagePadding, pagePadding
 }
 
 func (a *app) view(c *ui.Context) {
 	p := uiPaletteFor(c)
-	page := ui.Row(c).Fill().AlignItems(ui.Stretch).Background(p.canvas)
-	page.Children(func() {
-		a.sidebar(c, p)
-		ui.Box(c).Width(1).FillHeight().Background(p.border).Shrink(0)
-		top, right, bottom, left := pageInsets(c)
-		ui.Column(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).FillHeight().Background(p.canvas).
-			Padding(top, right, bottom, left).Role(ui.RoleMain).Children(func() {
-			if a.loadError != "" {
-				errorState(c, p, locales.PlanLoadError(), a.loadError, func() {
-					a.loadError = ""
-					a.load()
-				}, func() {
-					a.openSettings()
-				})
-				return
+	hidden := a.isSidebarCompact(c)
+	ui.Column(c).Fill().Background(p.canvas).Children(func() {
+		a.topNavBar(c, p, hidden)
+		ui.Box(c).FillWidth().Height(1).Background(p.border).Shrink(0)
+		ui.Row(c).FillWidth().Grow(1).Shrink(1).MinHeight(0).AlignItems(ui.Stretch).Background(p.canvas).Children(func() {
+			if !hidden {
+				a.sidebar(c, p)
+				ui.Box(c).Width(1).FillHeight().Background(p.border).Shrink(0)
 			}
-			a.pageContent(c, p)
+			top, right, bottom, left := pageInsets(c)
+			ui.Column(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).FillHeight().Background(p.canvas).
+				Padding(top, right, bottom, left).Role(ui.RoleMain).Children(func() {
+				if a.loadError != "" {
+					errorState(c, p, locales.PlanLoadError(), a.loadError, func() {
+						a.loadError = ""
+						a.load()
+					}, func() {
+						a.openSettings()
+					})
+					return
+				}
+				a.pageContent(c, p)
+			})
 		})
-		ui.Box(c.Key("title-strip")).Absolute().Top(0).Right(0).Left(a.effectiveSidebarWidth(c, p.theme)).
-			Height(topStrip(c)).DragWindow()
 	})
 	a.newCohortModal(c, p)
 	a.stageReviewModal(c, p)
@@ -319,7 +326,7 @@ func (a *app) view(c *ui.Context) {
 		c.Toast(a.mainToast)
 		a.mainToast = ""
 	}
-	sunbeam.Toasts(c, locales.Close())
+	renderToasts(c, locales.Close())
 }
 
 func (a *app) renderUnsavedGuard(c *ui.Context, p uiPalette) {
@@ -480,7 +487,7 @@ func (a *app) openSidebarCohort(cohortID int64) {
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
 		a.selectedStudentID = 0
-		if a.cohortDetailTab < 0 || a.cohortDetailTab > 4 {
+		if a.cohortDetailTab < 0 || a.cohortDetailTab > 3 {
 			a.cohortDetailTab = 0
 		}
 		a.page = pageCohorts
@@ -504,61 +511,281 @@ func (a *app) openCohortsArchiveList(filter int) {
 	})
 }
 
-// sidebar 是 Sunbeam Flat 材质的暖纸左侧栏（Plan 1：源列表分区布局）：
-// 顶栏（应用标识 + 可点学年徽标 + 折叠钮）、顶部主入口（工作台 / 数据导入）、
-// 「在读年级」直达列表（含新建、Tab 记忆一键切级与历史届归档）、
-// 「全校事务」（教师档案 / 考试与考核 / 考核方案）与底部工具栏（设置与同步 / 帮助）。
+type topBreadcrumbItem struct {
+	Label  string
+	Action func()
+}
+
+func (a *app) canNavigateBack() bool {
+	if a.importWizardActive() {
+		return a.importReturn != nil
+	}
+	page := a.normalizedPage()
+	switch page {
+	case pageCohorts, pageBaseData:
+		return a.studentProfileOpen || a.cohortDetailOpen
+	case pageFaculty:
+		return a.teacherProfileOpen
+	case pageExams:
+		return a.examPrepOpen || a.selectedExamID != 0
+	default:
+		return false
+	}
+}
+
+func (a *app) navigateBack() {
+	if a.importWizardActive() && a.importReturn != nil {
+		a.returnFromImport()
+		return
+	}
+	page := a.normalizedPage()
+	switch page {
+	case pageCohorts, pageBaseData:
+		if a.studentProfileOpen {
+			a.closeStudentProfile()
+			return
+		}
+		if a.cohortDetailOpen {
+			a.cohortDetailOpen = false
+			a.dataError = ""
+			a.dataMessage = ""
+			return
+		}
+	case pageFaculty:
+		if a.teacherProfileOpen {
+			a.closeTeacherProfile()
+			return
+		}
+	case pageExams:
+		if a.examPrepOpen {
+			a.examPrepOpen = false
+			return
+		}
+		if a.selectedExamID != 0 {
+			a.guardNavigation(func() {
+				a.selectedExamID = 0
+				a.exam = store.Exam{}
+				a.examError = ""
+				a.examMessage = ""
+			})
+			return
+		}
+	}
+}
+
+func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
+	if a.importWizardActive() {
+		return []topBreadcrumbItem{
+			{Label: locales.NavDataImport(), Action: func() {
+				if a.importReturn != nil {
+					a.returnFromImport()
+				} else {
+					a.importWizard = nil
+				}
+			}},
+			{Label: importKindName(a.importWizard.Kind)},
+		}
+	}
+	page := a.normalizedPage()
+	switch page {
+	case pageOverview:
+		return []topBreadcrumbItem{{Label: locales.NavOverview()}}
+	case pageImports:
+		return []topBreadcrumbItem{{Label: locales.NavDataImport()}}
+	case pageCohorts, pageBaseData:
+		if a.studentProfileOpen && a.studentProfile.Student.ID > 0 {
+			cohortName := a.cohortName(a.studentProfile.Cohort.EnrollmentYear)
+			items := make([]topBreadcrumbItem, 0, 3+len(a.studentProfileStack))
+			items = append(items,
+				topBreadcrumbItem{Label: locales.CohortDetailBackToList(), Action: func() {
+					a.studentProfileStack = nil
+					a.studentProfileOpen = false
+					a.selectedStudentID = 0
+					a.cohortDetailOpen = false
+				}},
+				topBreadcrumbItem{Label: cohortName, Action: func() {
+					a.studentProfileStack = nil
+					a.studentProfileOpen = false
+					a.selectedStudentID = 0
+				}},
+			)
+			for idx, entry := range a.studentProfileStack {
+				target := idx
+				items = append(items, topBreadcrumbItem{
+					Label: entry.Name,
+					Action: func() {
+						a.popStudentProfileStack(target)
+					},
+				})
+			}
+			items = append(items, topBreadcrumbItem{Label: a.studentProfile.Student.Name})
+			return items
+		}
+		if a.cohortDetailOpen {
+			if cohort := a.selectedCohort(); cohort != nil {
+				return []topBreadcrumbItem{
+					{Label: locales.CohortDetailBackToList(), Action: func() {
+						a.cohortDetailOpen = false
+						a.dataError = ""
+						a.dataMessage = ""
+					}},
+					{Label: a.cohortName(cohort.EnrollmentYear)},
+				}
+			}
+		}
+		return []topBreadcrumbItem{{Label: locales.NavCohorts()}}
+	case pageFaculty:
+		if a.teacherProfileOpen && a.teacherProfile.Teacher.ID > 0 {
+			if a.teacherProfileReturnCohort > 0 {
+				cohortTitle := locales.NavCohorts()
+				for _, co := range a.cohorts {
+					if co.ID == a.teacherProfileReturnCohort {
+						cohortTitle = a.cohortName(co.EnrollmentYear)
+						break
+					}
+				}
+				return []topBreadcrumbItem{
+					{Label: cohortTitle, Action: func() { a.closeTeacherProfile() }},
+					{Label: locales.CohortTabClasses(), Action: func() { a.closeTeacherProfile() }},
+					{Label: a.teacherProfile.Teacher.Name},
+				}
+			}
+			return []topBreadcrumbItem{
+				{Label: locales.TeachersDirectoryTitle(), Action: func() { a.closeTeacherProfile() }},
+				{Label: a.teacherProfile.Teacher.Name},
+			}
+		}
+		return []topBreadcrumbItem{{Label: locales.NavTeachers()}}
+	case pageExams:
+		if a.examPrepOpen {
+			return []topBreadcrumbItem{
+				{Label: locales.NavExamHub(), Action: func() {
+					a.examPrepOpen = false
+					a.selectedExamID = 0
+				}},
+				{Label: locales.ExamPrepTitle()},
+			}
+		}
+		if a.selectedExamID != 0 && a.exam.ID != 0 {
+			return []topBreadcrumbItem{
+				{Label: locales.NavExamHub(), Action: func() {
+					a.guardNavigation(func() {
+						a.selectedExamID = 0
+						a.exam = store.Exam{}
+						a.examError = ""
+						a.examMessage = ""
+					})
+				}},
+				{Label: a.exam.Name},
+			}
+		}
+		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
+			a.selectedExamID = 0
+			a.navigateTo(pageExams)
+		}}, {Label: locales.ExamHubTabExams()}}
+	case pageAssessments:
+		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
+			a.selectedExamID = 0
+			a.navigateTo(pageExams)
+		}}, {Label: locales.ExamHubTabWorkbench()}}
+	case pageAnalysis:
+		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
+			a.selectedExamID = 0
+			a.navigateTo(pageExams)
+		}}, {Label: locales.ExamHubTabAnalysis()}}
+	case pagePlans:
+		return []topBreadcrumbItem{{Label: locales.NavPlans()}}
+	case pageHelp:
+		return []topBreadcrumbItem{{Label: locales.NavHelp()}}
+	default:
+		return []topBreadcrumbItem{{Label: a.pageDisplayLabel(page)}}
+	}
+}
+
+// topNavBar 是 44px 全宽统一顶部导航栏：左侧避开 macOS 红绿灯并固定承载侧栏折叠钮、返回钮与页面路径面包屑，右侧展示当前学年。
+func (a *app) topNavBar(c *ui.Context, p uiPalette, sidebarHidden bool) {
+	t := p.theme
+	barH := topStrip(c)
+	leftPad := float32(14)
+	if c.TitleBar().Left > 0 {
+		leftPad = max(c.TitleBar().Left+12, 84)
+	}
+	rightPad := float32(16)
+	if c.TitleBar().Right > 0 {
+		rightPad = max(c.TitleBar().Right+12, rightPad)
+	}
+	bar := ui.Row(c.Key("top-nav-bar")).FillWidth().Height(barH).Shrink(0).
+		Background(p.panelMuted).Padding(0, rightPad, 0, leftPad).
+		AlignItems(ui.Center).Gap(t.Space(2)).DragWindow()
+	bar.Children(func() {
+		a.sidebarToggleButton(c, p, sidebarHidden)
+		if a.canNavigateBack() {
+			bk := ui.ButtonBase(c.Key("topnav-back")).Label(locales.Back()).Tooltip(locales.Back()).
+				Size(28, 28).Radius(sunbeam.RadiusMD).AlignItems(ui.Center).Justify(ui.Center).
+				Cursor(ui.CursorPointer).FocusRing(false).Shrink(0)
+			switch {
+			case bk.Pressed():
+				bk.Background(p.sb.FlatFacePressed)
+			case bk.Hovered():
+				bk.Background(p.hover)
+			}
+			bk.Children(func() {
+				ui.Icon(c, iconArrowLeft).Size(15, 15).TextColor(p.ink)
+			})
+			if bk.Clicked() {
+				a.navigateBack()
+			}
+		}
+		ui.Box(c).Width(1).Height(16).Background(p.border).Shrink(0)
+		crumbs := a.topNavBreadcrumbs()
+		if len(crumbs) > 0 {
+			labels := make([]string, len(crumbs))
+			for i, item := range crumbs {
+				labels[i] = item.Label
+			}
+			chosen := len(labels) - 1
+			if ui.Breadcrumbs(c.Key("topnav-breadcrumbs"), labels, &chosen).Label(locales.AppTitle()).Changed() {
+				if chosen >= 0 && chosen < len(crumbs) && crumbs[chosen].Action != nil {
+					crumbs[chosen].Action()
+				}
+			}
+		}
+		ui.Spacer(c)
+		yearLabel := a.academicYearLabel(a.academicYearStart)
+		yearBtn := ui.ButtonBase(c.Key("sidebar-academic-year")).
+			Label(yearLabel).Tooltip(locales.SidebarAcademicYearTooltip()).
+			Height(26).PaddingX(10).Radius(sunbeam.RadiusFull).
+			AlignItems(ui.Center).Justify(ui.Center).Cursor(ui.CursorPointer).FocusRing(false).Shrink(0)
+		switch {
+		case yearBtn.Pressed():
+			yearBtn.Background(p.sb.FlatFacePressed)
+		case yearBtn.Hovered():
+			yearBtn.Background(p.hover)
+		default:
+			yearBtn.Background(p.fill)
+		}
+		yearBtn.Children(func() {
+			ui.Text(c, yearLabel).FontSize(captionSize(t)).FontWeight(500).TextColor(p.inkSecondary).
+				FontFeatures("tnum").SingleLine()
+		})
+		if yearBtn.Clicked() {
+			a.settingsPageID = "school"
+			a.openSettings()
+		}
+	})
+}
+
+// sidebar 是 Sunbeam Flat 材质的暖纸左侧栏（位于顶部统一导航栏下方，支持完全收起）。
 func (a *app) sidebar(c *ui.Context, p uiPalette) {
 	t := p.theme
-	compact := a.isSidebarCompact(c)
+	compact := false
 	width := a.effectiveSidebarWidth(c, t)
-	top := t.Space(3)
-	if c.TitleBar().Left > 0 {
-		top = topStrip(c) + t.Space(1)
-	}
 	padX := t.Space(3)
-	if compact {
-		padX = t.Space(2)
-	}
 	side := ui.Column(c).Width(width).Shrink(0).FillHeight().
 		Background(p.panelMuted).
-		Padding(top, padX, t.Space(2), padX).
-		Gap(t.Space(2)).DragWindow()
+		Padding(t.Space(3), padX, t.Space(2), padX).
+		Gap(t.Space(2))
 	side.Children(func() {
-		if compact {
-			ui.Column(c).FillWidth().Padding(t.Space(1), 0, t.Space(1), 0).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Icon(c, iconMark).Size(20, 20).TextColor(p.ink).Tooltip(locales.AppTitle()).Shrink(0)
-				a.sidebarToggleButton(c, p, compact)
-			})
-		} else {
-			ui.Row(c).Padding(t.Space(1), 10, t.Space(1), 10).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Icon(c, iconMark).Size(20, 20).TextColor(p.ink).Shrink(0)
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, locales.AppTitle()).FontSize(sectionSize(t)).FontWeight(600).
-						TextColor(p.ink).SingleLine().Tooltip(locales.AppTitle())
-					yearLabel := a.academicYearLabel(a.academicYearStart)
-					yearBtn := ui.ButtonBase(c.Key("sidebar-academic-year")).
-						Label(yearLabel).Tooltip(locales.SidebarAcademicYearTooltip()).
-						Height(20).PaddingX(4).Margin(0, 0, 0, -4).Radius(sunbeam.RadiusSM).
-						AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).FocusRing(false)
-					switch {
-					case yearBtn.Pressed():
-						yearBtn.Background(p.sb.FlatFacePressed)
-					case yearBtn.Hovered():
-						yearBtn.Background(p.hover)
-					}
-					yearBtn.Children(func() {
-						ui.Text(c, yearLabel).FontSize(captionSize(t)).TextColor(p.muted).
-							FontFeatures("tnum").SingleLine().MinWidth(0).Shrink(1)
-					})
-					if yearBtn.Clicked() {
-						a.settingsPageID = "school"
-						a.openSettings()
-					}
-				})
-				a.sidebarToggleButton(c, p, compact)
-			})
-		}
 		ui.Scroll(c.Key("nav")).Grow(1).Shrink(1).MinHeight(0).
 			Margin(0, -padX).Padding(0, padX).
 			Gap(0).Children(func() {
@@ -652,11 +879,11 @@ func (a *app) sidebarCohortRow(c *ui.Context, p uiPalette, compact bool, item si
 	label := a.sidebarCohortLabel(item.Cohort)
 	selected := a.isSidebarCohortActive(item.Cohort.ID)
 	key := "sidebar-cohort-" + strconv.FormatInt(item.Cohort.ID, 10)
-	b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(36).
+	b := ui.ButtonBase(c.Key(key)).Label(label).Height(36).
 		Radius(sunbeam.RadiusLG).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).FocusRing(false)
 	if compact {
-		b.PaddingX(0).Gap(0).Justify(ui.Center)
+		b.Tooltip(label).PaddingX(0).Gap(0).Justify(ui.Center)
 	} else {
 		b.PaddingX(10).Gap(8).Justify(ui.Start)
 	}
@@ -683,7 +910,7 @@ func (a *app) sidebarCohortRow(c *ui.Context, p uiPalette, compact bool, item si
 			return
 		}
 		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(weight).TextColor(textColor).
-			SingleLine().Grow(1).Shrink(1).MinWidth(0).Tooltip(label)
+			SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		trailing := locales.SidebarCohortPending()
 		if item.ClassCount > 0 {
 			trailing = fmt.Sprintf(locales.SidebarCohortClassCount(), item.ClassCount)
@@ -698,11 +925,11 @@ func (a *app) sidebarCohortRow(c *ui.Context, p uiPalette, compact bool, item si
 
 func (a *app) sidebarNavCustomRow(c *ui.Context, p uiPalette, compact bool, key string, icon *ui.SVG, label, trailing string, selected bool, action func()) {
 	t := p.theme
-	b := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(36).
+	b := ui.ButtonBase(c.Key(key)).Label(label).Height(36).
 		Radius(sunbeam.RadiusLG).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).FocusRing(false)
 	if compact {
-		b.PaddingX(0).Gap(0).Justify(ui.Center)
+		b.Tooltip(label).PaddingX(0).Gap(0).Justify(ui.Center)
 	} else {
 		b.PaddingX(10).Gap(10).Justify(ui.Start)
 	}
@@ -730,7 +957,7 @@ func (a *app) sidebarNavCustomRow(c *ui.Context, p uiPalette, compact bool, key 
 			return
 		}
 		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(weight).TextColor(color).
-			SingleLine().Grow(1).Shrink(1).MinWidth(0).Tooltip(label)
+			SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if trailing != "" {
 			ui.Text(c, trailing).FontSize(captionSize(t)).TextColor(p.muted).
 				FontFeatures("tnum").SingleLine().Shrink(0)
@@ -741,11 +968,7 @@ func (a *app) sidebarNavCustomRow(c *ui.Context, p uiPalette, compact bool, key 
 	}
 }
 
-func (a *app) sidebarToggleButton(c *ui.Context, p uiPalette, compact bool) {
-	icon := iconArrowLeft
-	if compact {
-		icon = iconArrowRight
-	}
+func (a *app) sidebarToggleButton(c *ui.Context, p uiPalette, hidden bool) {
 	btn := ui.ButtonBase(c.Key("sidebar-toggle")).Label(locales.SidebarToggle()).Tooltip(locales.SidebarToggle()).
 		Size(28, 28).Radius(sunbeam.RadiusMD).AlignItems(ui.Center).Justify(ui.Center).
 		Cursor(ui.CursorPointer).FocusRing(false).Shrink(0)
@@ -756,10 +979,14 @@ func (a *app) sidebarToggleButton(c *ui.Context, p uiPalette, compact bool) {
 		btn.Background(p.hover)
 	}
 	btn.Children(func() {
-		ui.Icon(c, icon).Size(14, 14).TextColor(p.muted)
+		iconColor := p.ink
+		if hidden {
+			iconColor = p.muted
+		}
+		ui.Icon(c, iconSidebar).Size(15, 15).TextColor(iconColor)
 	})
 	if btn.Clicked() {
-		next := !compact
+		next := !hidden
 		a.sidebarManualCompact = &next
 	}
 }
@@ -812,11 +1039,11 @@ func (a *app) navSection(c *ui.Context, p uiPalette, title string) {
 // 可选右侧异常计数角标采用安静圆点/等宽数字，不将明黄分散到侧栏。
 func (a *app) navItem(c *ui.Context, p uiPalette, compact bool, page pageID, icon *ui.SVG, label string, alertCount int) {
 	selected := a.navActiveFor(page)
-	b := ui.ButtonBase(c.Key(string(page))).Label(label).Tooltip(label).Height(36).
+	b := ui.ButtonBase(c.Key(string(page))).Label(label).Height(36).
 		Radius(sunbeam.RadiusLG).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).FocusRing(false)
 	if compact {
-		b.PaddingX(0).Gap(0).Justify(ui.Center)
+		b.Tooltip(label).PaddingX(0).Gap(0).Justify(ui.Center)
 	} else {
 		b.PaddingX(10).Gap(10).Justify(ui.Start)
 	}
@@ -847,7 +1074,7 @@ func (a *app) navItem(c *ui.Context, p uiPalette, compact bool, page pageID, ico
 			return
 		}
 		ui.Text(c, label).FontSize(bodySize(p.theme)).FontWeight(weight).TextColor(color).
-			SingleLine().Grow(1).Shrink(1).MinWidth(0).Tooltip(label)
+			SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		if alertCount > 0 {
 			badge(c, p, formatInt(alertCount), toneDanger)
 		}
@@ -879,11 +1106,11 @@ func (a *app) navItem(c *ui.Context, p uiPalette, compact bool, page pageID, ico
 
 func (a *app) sidebarAction(c *ui.Context, p uiPalette, compact bool, key string, icon *ui.SVG, label string, action func()) {
 	t := p.theme
-	button := ui.ButtonBase(c.Key(key)).Label(label).Tooltip(label).Height(36).
+	button := ui.ButtonBase(c.Key(key)).Label(label).Height(36).
 		Radius(sunbeam.RadiusLG).AlignItems(ui.Center).
 		Cursor(ui.CursorPointer).FocusRing(false)
 	if compact {
-		button.Padding(0, 0).Gap(0).Justify(ui.Center)
+		button.Tooltip(label).Padding(0, 0).Gap(0).Justify(ui.Center)
 	} else {
 		button.Padding(0, 10).Gap(10).Justify(ui.Start)
 	}
@@ -897,7 +1124,7 @@ func (a *app) sidebarAction(c *ui.Context, p uiPalette, compact bool, key string
 		ui.Icon(c, icon).Size(16, 16).TextColor(p.muted).Shrink(0)
 		if !compact {
 			ui.Text(c, label).FontSize(bodySize(t)).TextColor(p.inkSecondary).
-				SingleLine().Grow(1).Shrink(1).MinWidth(0).Tooltip(label)
+				SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		}
 	})
 	if button.Clicked() {

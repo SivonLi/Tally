@@ -584,3 +584,138 @@ func TestZeroScoreConsistencyAcrossPipelineAndCalc(t *testing.T) {
 		}
 	}
 }
+
+func TestCalculateWithNoStudentNoAndExamNoFallback(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.Open(ctx, filepath.Join(t.TempDir(), "tally.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	ver, err := s.EnsureDefaultPlan(ctx)
+	if err != nil {
+		t.Fatalf("EnsureDefaultPlan: %v", err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2025, 2025)
+	if err != nil {
+		t.Fatalf("CreateCohort: %v", err)
+	}
+	stage, err := s.GetCohortStage(ctx, cohort.ID, 2025)
+	if err != nil {
+		t.Fatalf("GetCohortStage: %v", err)
+	}
+	// 无学号花名册：3 名学生都没有 student_no，其中丙一缺考（连考号也没有）。
+	if _, err := s.MergeStageRoster(ctx, cohort.ID, stage.ID, store.ImportData{
+		Students: []store.ImportStudent{
+			{Name: "甲一", ClassName: "1班", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "乙一", ClassName: "2班", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "丙一", ClassName: "2班", Track: "physics", Elective: "物化生", Status: "active"},
+		},
+	}, store.ImportReport{FileHash: "no-sno-roster", Path: "roster.xlsx", RowCount: 3}); err != nil {
+		t.Fatalf("MergeStageRoster: %v", err)
+	}
+	if _, err := s.MergeStageAssignments(ctx, cohort.ID, stage.ID, store.ImportData{
+		Assignments: []store.ImportAssignment{
+			{ClassName: "1班", Subject: "chinese", TeacherName: "张老师"},
+			{ClassName: "2班", Subject: "chinese", TeacherName: "李老师"},
+		},
+	}, store.ImportReport{FileHash: "no-sno-assign", Path: "assign.xlsx", RowCount: 2}); err != nil {
+		t.Fatalf("MergeStageAssignments: %v", err)
+	}
+	if _, err := s.MergeStageBaselines(ctx, cohort.ID, stage.ID, store.ImportData{
+		ClassBaselines: []store.ImportClassBaseline{
+			{ClassName: "1班", Subject: "chinese", Average: 95},
+			{ClassName: "2班", Subject: "chinese", Average: 90},
+		},
+		GradeBaselines: map[string]float64{"chinese": 92.5},
+	}, store.ImportReport{FileHash: "no-sno-base", Path: "base.xlsx", RowCount: 2}); err != nil {
+		t.Fatalf("MergeStageBaselines: %v", err)
+	}
+	exam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025, Term: store.ExamTermSecond, ExamType: store.ExamMidterm,
+		Name: "无学号期中测试", ExamDate: "2026-04-21", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatalf("CreateExam: %v", err)
+	}
+	if _, err := s.GenerateExamRoster(ctx, exam.ID, cohort.ID, ""); err != nil {
+		t.Fatalf("GenerateExamRoster: %v", err)
+	}
+	// 仅甲一、乙一参加考试并带考号，丙一无学号也无考号。
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "EX001", Name: "甲一", ClassName: "1班", TotalScore: fp(520), Scores: map[string]float64{"chinese": 105}},
+				{StudentNo: "EX002", Name: "乙一", ClassName: "2班", TotalScore: fp(480), Scores: map[string]float64{"chinese": 95}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-scores", Path: "scores.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport scores: %v", err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs,
+		Data: store.ImportData{
+			SubjectCutoffs: []store.ImportSubjectCutoff{{Subject: "chinese", Track: "physics", Value: 90}},
+			TierCutoffs: []store.ImportTierCutoff{
+				{TierKey: "qingbei", Track: "physics", Value: 650},
+				{TierKey: "c9", Track: "physics", Value: 620},
+				{TierKey: "project985", Track: "physics", Value: 580},
+				{TierKey: "project211", Track: "physics", Value: 520},
+				{TierKey: "special_control", Track: "physics", Value: 480},
+				{TierKey: "undergraduate", Track: "physics", Value: 370},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-cutoffs", Path: "cutoffs.xlsx", RowCount: 7},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport cutoffs: %v", err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets,
+		Data: store.ImportData{
+			ClassTargets: []store.ImportClassTarget{
+				{ClassName: "1班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(1), "special_control": fp(1), "undergraduate": fp(1)}},
+				{ClassName: "2班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(1), "special_control": fp(1), "undergraduate": fp(1)}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-targets", Path: "targets.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport targets: %v", err)
+	}
+
+	ec, err := s.GetExamCohort(ctx, exam.ID, cohort.ID)
+	if err != nil {
+		t.Fatalf("GetExamCohort: %v", err)
+	}
+	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
+	if err != nil {
+		t.Fatalf("AssessmentForExamCohort: %v", err)
+	}
+	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, ver.ID)
+	if err != nil {
+		t.Fatalf("CalculateAssessment failed with no-student-no roster: %v", err)
+	}
+	if len(res.Rows) != 2 {
+		t.Fatalf("expected 2 result rows, got %d", len(res.Rows))
+	}
+	runID, err := s.SaveAssessmentRun(ctx, assess.ID, ver.ID, "no-sno-hash", nil, res, true)
+	if err != nil {
+		t.Fatalf("SaveAssessmentRun: %v", err)
+	}
+	_, rows, _, err := s.AssessmentRunDetail(ctx, assess.ID, runID)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("AssessmentRunDetail: err=%v len=%d", err, len(rows))
+	}
+	// 验证结果明细反查：考号正常展示且不泄露 stu: 内部前缀，且能关联到真实成绩。
+	rowStudents, err := s.AssessmentRowStudents(ctx, runID, rows[0].StatGroupID, rows[0].Subject)
+	if err != nil {
+		t.Fatalf("AssessmentRowStudents: %v", err)
+	}
+	if len(rowStudents) != 1 || rowStudents[0].Score == nil || rowStudents[0].StudentID == 0 {
+		t.Fatalf("unexpected row students detail: %+v", rowStudents)
+	}
+	if rowStudents[0].StudentNo != "EX001" && rowStudents[0].StudentNo != "EX002" {
+		t.Fatalf("expected exam_no EX001/EX002 in detail, got %q", rowStudents[0].StudentNo)
+	}
+}

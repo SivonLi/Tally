@@ -449,8 +449,12 @@ func toCalcStudent(student store.Student) calc.Student {
 	for subject, id := range student.TeachingGroups {
 		teachingGroups[subject] = strconv.FormatInt(id, 10)
 	}
+	studentID := strings.TrimSpace(student.StudentNo)
+	if studentID == "" && student.ID > 0 {
+		studentID = fmt.Sprintf("stu:%d", student.ID)
+	}
 	return calc.Student{
-		ID:             student.StudentNo,
+		ID:             studentID,
 		Name:           student.Name,
 		AdminClassID:   strconv.FormatInt(student.ClassID, 10),
 		Track:          normalizeTrack(student),

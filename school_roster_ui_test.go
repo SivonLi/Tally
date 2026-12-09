@@ -259,8 +259,8 @@ func TestOpenBaseDataTabForKindTeachersVsAssignmentsAndDirectoryEntry(t *testing
 	// KindAssignments -> 年级详情 Tab 3（任课安排）
 	a.openBaseDataTabForKind(importer.KindAssignments)
 	settleTester(tt)
-	if a.page != pageCohorts || !a.cohortDetailOpen || a.cohortDetailTab != 3 {
-		t.Fatalf("KindAssignments should jump to cohort detail tab 3, got page=%q open=%v tab=%d",
+	if a.page != pageCohorts || !a.cohortDetailOpen || a.cohortDetailTab != 1 {
+		t.Fatalf("KindAssignments should jump to cohort detail tab 1, got page=%q open=%v tab=%d",
 			a.page, a.cohortDetailOpen, a.cohortDetailTab)
 	}
 

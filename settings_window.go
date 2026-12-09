@@ -310,7 +310,7 @@ func (a *app) settingsView(c *ui.Context) {
 		c.Toast(a.settingsToast)
 		a.settingsToast = ""
 	}
-	sunbeam.Toasts(c, locales.Close())
+	renderToasts(c, locales.Close())
 }
 
 type settingsPage struct {

@@ -760,3 +760,96 @@ func TestAutoEnsureAssessmentStatGroups(t *testing.T) {
 		t.Fatal("expected default 1:1 stat groups auto-created on CreateExam, got 0")
 	}
 }
+
+func TestApplyExamImportInfersClassAliasFromRoster(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	t.Cleanup(func() { s.Close() })
+	if _, err := s.EnsureDefaultPlan(ctx); err != nil {
+		t.Fatalf("EnsureDefaultPlan: %v", err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2025, 2025)
+	if err != nil {
+		t.Fatalf("CreateCohort: %v", err)
+	}
+	stage, err := s.GetCohortStage(ctx, cohort.ID, 2025)
+	if err != nil {
+		t.Fatalf("GetCohortStage: %v", err)
+	}
+	if _, err := s.MergeStageRoster(ctx, cohort.ID, stage.ID, store.ImportData{
+		Students: []store.ImportStudent{
+			{Name: "甲一", ClassName: "卓越", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "甲二", ClassName: "卓越", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "乙一", ClassName: "鹭宁", Track: "history", Elective: "政史地", Status: "active"},
+			{Name: "乙二", ClassName: "鹭宁", Track: "history", Elective: "政史地", Status: "active"},
+			{Name: "丙一", ClassName: "537", Track: "physics", Elective: "物化生", Status: "active"},
+		},
+	}, store.ImportReport{FileHash: "stu-alias", Path: "students.xlsx", RowCount: 5}); err != nil {
+		t.Fatalf("MergeStageRoster: %v", err)
+	}
+	exam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025,
+		Term:              store.ExamTermSecond,
+		ExamType:          store.ExamMidterm,
+		Name:              "2026春期中测试",
+		ExamDate:          "2026-04-21",
+		CohortIDs:         []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatalf("CreateExam: %v", err)
+	}
+	if _, err := s.GenerateExamRoster(ctx, exam.ID, cohort.ID, ""); err != nil {
+		t.Fatalf("GenerateExamRoster: %v", err)
+	}
+
+	req := store.ExamImportRequest{
+		ExamID:   exam.ID,
+		CohortID: cohort.ID,
+		Kind:     store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "90080001", Name: "甲一", ClassName: "800", Scores: map[string]float64{"chinese": 110}},
+				{StudentNo: "90080002", Name: "甲二", ClassName: "800", Scores: map[string]float64{"chinese": 108}},
+				{StudentNo: "90090001", Name: "乙一", ClassName: "900", Scores: map[string]float64{"chinese": 115}},
+				{StudentNo: "90090002", Name: "乙二", ClassName: "900", Scores: map[string]float64{"chinese": 112}},
+				{StudentNo: "90053701", Name: "丙一", ClassName: "537", Scores: map[string]float64{"chinese": 105}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "scores-alias", Path: "scores.xlsx", RowCount: 5},
+	}
+
+	preview, err := s.ValidateExamImport(ctx, req)
+	if err != nil {
+		t.Fatalf("ValidateExamImport: %v", err)
+	}
+	if preview.Blocking != 0 {
+		t.Fatalf("expected 0 blocking issues, got %d: %+v", preview.Blocking, preview.Issues)
+	}
+	inferred := map[string]string{}
+	for _, iss := range preview.Issues {
+		if iss.Code == "class_alias_inferred" && len(iss.Args) == 2 {
+			inferred[iss.Args[0]] = iss.Args[1]
+		}
+	}
+	if inferred["800"] != "卓越" || inferred["900"] != "鹭宁" {
+		t.Fatalf("expected aliases 800->卓越 and 900->鹭宁, got %+v (issues=%+v)", inferred, preview.Issues)
+	}
+
+	if _, err := s.ApplyExamImport(ctx, req); err != nil {
+		t.Fatalf("ApplyExamImport: %v", err)
+	}
+	classes, err := s.ListClasses(ctx, cohort.ID, stage.ID)
+	if err != nil {
+		t.Fatalf("ListClasses: %v", err)
+	}
+	if len(classes) != 3 {
+		t.Fatalf("expected 3 classes (no 800/900 created), got %d: %+v", len(classes), classes)
+	}
+	_, totalStu, err := s.ListStudents(ctx, store.StudentFilter{CohortID: cohort.ID})
+	if err != nil {
+		t.Fatalf("ListStudents: %v", err)
+	}
+	if totalStu != 5 {
+		t.Fatalf("expected 5 students (no duplicates), got %d", totalStu)
+	}
+}

@@ -73,7 +73,6 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 	}
 
 	prof := a.studentProfile
-	cohortName := a.cohortName(prof.Cohort.EnrollmentYear)
 	if toast, ok := a.takePendingExportToast(); ok {
 		path := toast.path
 		c.ToastAction(toast.message, locales.ExportOpenFolderAction(), func() {
@@ -88,40 +87,8 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 	}
 	scroll.Children(func() {
 		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			// 1. 面包屑导航（支持复读前溯多层返回栈）
-			crumbs := make([]string, 0, 3+len(a.studentProfileStack))
-			crumbs = append(crumbs, locales.CohortDetailBackToList(), cohortName)
-			for _, entry := range a.studentProfileStack {
-				crumbs = append(crumbs, entry.Name)
-			}
-			crumbs = append(crumbs, prof.Student.Name)
-			chosen := len(crumbs) - 1
-			if ui.Breadcrumbs(c, crumbs, &chosen).Label(locales.StudentDetailTitle()).Changed() {
-				switch {
-				case chosen == 0:
-					a.studentProfileStack = nil
-					a.studentProfileOpen = false
-					a.selectedStudentID = 0
-					a.cohortDetailOpen = false
-					return
-				case chosen == 1:
-					a.studentProfileStack = nil
-					a.studentProfileOpen = false
-					a.selectedStudentID = 0
-					return
-				case chosen >= 2 && chosen-2 < len(a.studentProfileStack):
-					a.popStudentProfileStack(chosen - 2)
-					return
-				}
-			}
-
-			// 2. 顶部名片与主操作栏
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
-				if backButton(c, p).Clicked() {
-					a.closeStudentProfile()
-					return
-				}
-				avatarBadge(c, p, avatarInitials(prof.Student.Name), t.Space(8))
+			// 顶部名片与主操作栏（返回与面包屑已上移至统一顶栏，取消头像保持绝对水平对齐）
+			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(48)).Gap(t.Space(1)).Children(func() {
 					ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 						ui.Text(c, prof.Student.Name).FontSize(titleSize(t)).FontWeight(500).
@@ -213,7 +180,17 @@ func (a *app) studentProfilePage(c *ui.Context, p uiPalette) {
 				})
 				groupSub := ""
 				if len(prof.Student.TeachingGroups) > 0 {
-					groupSub = strings.Join(prof.Student.TeachingGroups, locales.ListSeparator())
+					localizedGroups := make([]string, 0, len(prof.Student.TeachingGroups))
+					for _, raw := range prof.Student.TeachingGroups {
+						if parts := strings.SplitN(raw, ":", 2); len(parts) == 2 {
+							subjKey := strings.TrimSpace(parts[0])
+							grpName := strings.TrimSpace(parts[1])
+							localizedGroups = append(localizedGroups, a.subjectName(subjKey, subjKey)+" "+grpName)
+						} else {
+							localizedGroups = append(localizedGroups, raw)
+						}
+					}
+					groupSub = strings.Join(localizedGroups, locales.ListSeparator())
 				}
 				kpiCard(c, p, kpiCardProps{
 					Key:      "sp-groups",
@@ -295,9 +272,6 @@ func (a *app) studentProfileChartSection(c *ui.Context, p uiPalette, prof store.
 		}
 
 		isRank := a.studentChartMetric == 0 || a.studentChartMetric == 1
-		if isRank {
-			ui.Text(c, locales.StudentProfileTrendHintRank()).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
-		}
 
 		availSubjects := a.studentProfileSubjects(prof)
 		if a.studentChartMetric == 3 && len(availSubjects) > 0 {
@@ -328,6 +302,29 @@ func (a *app) studentProfileChartSection(c *ui.Context, p uiPalette, prof store.
 		if len(xLabels) == 0 || !hasAnyPoint {
 			smallEmptyState(c, p, locales.StudentProfileChartEmpty())
 			return
+		}
+
+		if len(xLabels) < 2 {
+			// 单场考试仅展示本次成绩/名次摘要，避免出现无意义的“较上次持平”与“纵轴越靠上”坐标说明。
+			primary := seriesList[0]
+			for _, pt := range primary.Points {
+				if pt.Valid {
+					valText := formatScore(pt.Value)
+					if isRank {
+						valText = formatRankOf(int(pt.Value), pt.OutOf)
+					}
+					ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(4)).Children(func() {
+						profileInlineMetric(c, p, locales.StudentProfileLatestRank(), valText, pt.FullLabel)
+					})
+					break
+				}
+			}
+			ui.Text(c, locales.AnalysisSingleExamHint()).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			return
+		}
+
+		if isRank {
+			ui.Text(c, locales.StudentProfileTrendHintRank()).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
 		}
 
 		// 极值/进退步摘要指标卡
@@ -744,7 +741,7 @@ func (a *app) studentProfileExamTableSection(c *ui.Context, p uiPalette, prof st
 			{Title: locales.ColumnStudentTotal(), Width: tableColWidth(c, t.Space(18), locales.ColumnStudentTotal(), "750.0", 0), Align: ui.End},
 			{Title: locales.StudentProfileColGradeRank(), Width: tableColWidth(c, t.Space(24), locales.StudentProfileColGradeRank(), rankSample, 0), Align: ui.End},
 			{Title: locales.StudentProfileColTrackRank(), Width: tableColWidth(c, t.Space(24), locales.StudentProfileColTrackRank(), rankSample, 0), Align: ui.End},
-			{Title: locales.StudentProfileColClassRank(), Width: tableColWidth(c, t.Space(18), locales.StudentProfileColClassRank(), formatRank(99), 0), Align: ui.End},
+			{Title: locales.StudentProfileColClassRank(), Width: tableColWidth(c, t.Space(22), locales.StudentProfileColClassRank(), formatRank(99), 0), Align: ui.End},
 			{Title: locales.StudentProfileColSubjects(), Width: tableColWidth(c, t.Space(64), locales.StudentProfileColSubjects(), "语文 120.0、数学 130.0、英语 125.0、物理 88.0", 0)},
 		}
 		tableHeight := min(float32(len(prof.Exams)+1)*tableRowHeight(t)+t.Space(2), t.Space(72))
@@ -1093,34 +1090,6 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 	}
 	scroll.Children(func() {
 		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			// 1. 面包屑与返回
-			if a.teacherProfileReturnCohort > 0 {
-				cohortTitle := locales.NavCohorts()
-				for _, co := range a.cohorts {
-					if co.ID == a.teacherProfileReturnCohort {
-						cohortTitle = a.cohortName(co.EnrollmentYear)
-						break
-					}
-				}
-				crumb := 2
-				if ui.Breadcrumbs(c, []string{cohortTitle, locales.CohortTabAssignments(), prof.Teacher.Name}, &crumb).
-					Label(locales.TeachersDirectoryTitle()).Changed() {
-					if crumb < 2 {
-						a.closeTeacherProfile()
-						return
-					}
-				}
-			} else {
-				crumb := 1
-				if ui.Breadcrumbs(c, []string{locales.TeachersDirectoryTitle(), prof.Teacher.Name}, &crumb).
-					Label(locales.TeachersDirectoryTitle()).Changed() {
-					if crumb == 0 {
-						a.closeTeacherProfile()
-						return
-					}
-				}
-			}
-
 			confirmOpen := ui.Local(ui.Box(c.Key("teacher-toggle-confirm-state")).Absolute().Size(0, 0), "open", func() bool {
 				return false
 			})
@@ -1128,28 +1097,57 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 			if prof.Teacher.Status == store.TeacherStatusInactive {
 				toggleLbl = locales.TeachersToggleActive()
 			}
-			// 2. 顶部名片与编辑/停用操作
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
-				if backButton(c, p).Clicked() {
-					a.closeTeacherProfile()
-					return
+			// 顶部名片与编辑/停用操作（返回与面包屑已上移至统一顶栏，取消头像并合并重复的占用状态说明）
+			occ := prof.Occupancy
+			cohortNamesMap := map[int64]bool{}
+			var cohortNames []string
+			for _, item := range occ.ActiveAssignments {
+				if !cohortNamesMap[item.CohortID] {
+					cohortNamesMap[item.CohortID] = true
+					cohortNames = append(cohortNames, a.cohortName(item.EnrollmentYear))
 				}
-				avatarBadge(c, p, avatarInitials(prof.Teacher.Name), t.Space(8))
+			}
+			joinedCohorts := strings.Join(cohortNames, locales.ListSeparator())
+			var occDesc string
+			switch occ.Status {
+			case store.TeacherStatusActiveSingle:
+				occDesc = fmt.Sprintf(locales.TeacherProfileOccSingleDesc(), joinedCohorts, formatInt(len(occ.ActiveAssignments)))
+			case store.TeacherStatusActiveMulti:
+				occDesc = fmt.Sprintf(locales.TeacherProfileOccMultiDesc(), joinedCohorts)
+			case store.TeacherStatusIdle:
+				occDesc = locales.TeacherProfileOccIdleDesc()
+			default:
+				occDesc = locales.TeacherProfileOccInactiveDesc()
+			}
+
+			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
 				ui.Column(c).Grow(1).Shrink(1).MinWidth(t.Space(48)).Gap(t.Space(1)).Children(func() {
 					ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 						ui.Text(c, prof.Teacher.Name).FontSize(titleSize(t)).FontWeight(500).
 							Role(ui.RoleHeading).Level(1).SingleLine()
 						occLabel, occTone := a.teacherOccupancyBadge(prof.Occupancy.Status)
 						badge(c, p, occLabel, occTone)
+						if occ.Status == store.TeacherStatusIdle && occ.LastRelease != nil {
+							target := strings.TrimSpace(a.cohortName(occ.LastRelease.EnrollmentYear) + " " + occ.LastRelease.ClassName)
+							relText := fmt.Sprintf(locales.TeacherProfileReleasedFrom(),
+								target, a.teacherReleaseReasonLabel(occ.LastRelease.EndReason))
+							badge(c, p, relText, toneNeutral)
+						}
 					})
-					metaParts := []string{
-						dashOr(prof.Teacher.TeacherNo),
-						a.subjectName(prof.Teacher.Subject, prof.Teacher.Subject),
+					metaParts := make([]string, 0, 4)
+					if tno := strings.TrimSpace(prof.Teacher.TeacherNo); tno != "" {
+						metaParts = append(metaParts, tno)
+					}
+					if subj := strings.TrimSpace(a.subjectName(prof.Teacher.Subject, prof.Teacher.Subject)); subj != "" {
+						metaParts = append(metaParts, subj)
+					}
+					if occDesc != "" {
+						metaParts = append(metaParts, occDesc)
 					}
 					if strings.TrimSpace(prof.Teacher.Note) != "" {
 						metaParts = append(metaParts, prof.Teacher.Note)
 					}
-					ui.Text(c, strings.Join(metaParts, locales.ListSeparator())).
+					ui.Text(c, strings.Join(metaParts, " · ")).
 						FontSize(captionSize(t)).TextColor(p.muted).Pretty()
 					if len(prof.Aliases) > 0 {
 						ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
@@ -1203,10 +1201,7 @@ func (a *app) teacherProfilePage(c *ui.Context, p uiPalette) {
 				notice(c, p, noticeDanger, a.dataError)
 			}
 
-			// 3. 实时占用大徽章卡
-			a.teacherProfileOccupancyCard(c, p, prof)
-
-			// 4. 累计执教届数 / 考核次数 / 最高分 / 最近分 指标卡
+			// 3. 累计执教届数 / 考核次数 / 最高分 / 最近分 指标卡
 			bestScore := "-"
 			latestScore := "-"
 			if len(prof.CrossCohortScores) > 0 {
@@ -1314,7 +1309,7 @@ func (a *app) teacherProfileActiveSection(c *ui.Context, p uiPalette, prof store
 						for _, co := range a.cohorts {
 							if co.CurrentPhase != store.PhaseGraduated {
 								a.openCohortDetail(co.ID)
-								a.cohortDetailTab = 3
+								a.cohortDetailTab = 1
 								break
 							}
 						}
@@ -1349,16 +1344,17 @@ func (a *app) teacherProfileActiveSection(c *ui.Context, p uiPalette, prof store
 				}
 				ui.Column(c).FillWidth().Padding(t.Space(2), 0).Gap(t.Space(1)).Children(func() {
 					ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						badge(c, p, a.cohortName(item.EnrollmentYear), toneNeutral)
-						badge(c, p, a.stageName(item.Phase), toneNeutral)
 						ui.Text(c, dashOr(title)).FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink).SingleLine()
+						dutyMeta := []string{a.cohortName(item.EnrollmentYear), a.stageName(item.Phase)}
 						if item.Subject != "" {
-							badge(c, p, a.subjectName(item.Subject, item.Subject), toneAccent)
+							dutyMeta = append(dutyMeta, a.subjectName(item.Subject, item.Subject))
 						}
+						if item.Role != "head_teacher" {
+							dutyMeta = append(dutyMeta, a.teacherRoleLabel(item.Role))
+						}
+						ui.Text(c, strings.Join(dutyMeta, " · ")).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 						if item.Role == "head_teacher" {
 							badge(c, p, locales.TeacherProfileRoleHead(), toneSuccess)
-						} else {
-							badge(c, p, a.teacherRoleLabel(item.Role), toneNeutral)
 						}
 					})
 					if ex := latestByCohort[item.CohortID]; ex != nil {
@@ -1392,6 +1388,19 @@ func (a *app) teacherProfileChartSection(c *ui.Context, p uiPalette, prof store.
 		sectionHeading(c, p, locales.TeacherProfileCrossChartTitle(), len(prof.CrossCohortScores))
 		if len(prof.CrossCohortScores) == 0 {
 			smallEmptyState(c, p, locales.TeacherProfileCrossChartEmpty())
+			return
+		}
+		if len(prof.CrossCohortScores) == 1 {
+			pt := prof.CrossCohortScores[0]
+			ui.Column(c).FillWidth().Gap(t.Space(1.5)).Children(func() {
+				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+					ui.Text(c, pt.ExamName).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
+					ui.Spacer(c)
+					ui.Text(c, fmt.Sprintf(locales.AnalysisScorePoints(), formatScore(pt.PersonalScore))).
+						FontSize(bodySize(t)).FontWeight(600).TextColor(p.ink).FontFeatures("tnum")
+				})
+				ui.Text(c, locales.AnalysisSingleExamHint()).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			})
 			return
 		}
 

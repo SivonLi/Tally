@@ -119,7 +119,7 @@ func (a *app) reloadStudents(ctx context.Context) {
 	a.studentsTotal = total
 	hasNo := false
 	for _, st := range students {
-		if strings.TrimSpace(st.StudentNo) != "" {
+		if s := strings.TrimSpace(st.StudentNo); s != "" && s != "-" {
 			hasNo = true
 			break
 		}
@@ -135,7 +135,7 @@ func (a *app) reloadStudents(ctx context.Context) {
 				break
 			}
 			for _, st := range batch {
-				if strings.TrimSpace(st.StudentNo) != "" {
+				if s := strings.TrimSpace(st.StudentNo); s != "" && s != "-" {
 					hasNo = true
 					break
 				}

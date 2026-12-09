@@ -34,9 +34,9 @@ func (a *app) firstIncompleteCohortPrep() (int64, int, int, bool) {
 		case card.ActiveStudents == 0:
 			return card.Cohort.ID, 2, 0, true
 		case card.AssignmentCount == 0:
-			return card.Cohort.ID, 3, 0, true
+			return card.Cohort.ID, 1, 1, true
 		case card.BaselineCount == 0:
-			return card.Cohort.ID, 2, 1, true
+			return card.Cohort.ID, 1, 2, true
 		}
 	}
 	return 0, 0, 0, false
@@ -61,7 +61,9 @@ func (a *app) overviewPage(c *ui.Context, p uiPalette) {
 					if needsPrep {
 						if labelledButton(c, locales.OverviewContinuePrepBtn(), iconArrowRight, false).Clicked() {
 							a.cohortDetailTab = prepTab
-							a.cohortStudentsSubTab = prepSubTab
+							if prepTab == 1 {
+								a.cohortDangerState().classView = prepSubTab
+							}
 							a.openCohortDetail(prepCohortID)
 							a.navigateTo(pageCohorts)
 						}
@@ -299,7 +301,7 @@ func (a *app) overviewCohortCard(c *ui.Context, p uiPalette, card store.CohortOv
 		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
 				ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).
-					TextColor(p.ink).SingleLine().Tooltip(title)
+					TextColor(p.ink).SingleLine()
 				ui.Text(c, fmt.Sprintf("%s · %s", a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart))).
 					FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
 			})
@@ -381,8 +383,15 @@ func (a *app) overviewTeacherOccupancySection(c *ui.Context, p uiPalette) {
 			}
 		})
 		if activeTotal > 0 {
-			ratio := float64(singleCount+multiCount) / float64(activeTotal)
-			sunbeam.Progress(c, ratio).Label(locales.OverviewOccupancyTitle())
+			ratio := float32(singleCount+multiCount) / float32(activeTotal) * 100
+			if ratio > 100 {
+				ratio = 100
+			}
+			ui.Box(c).FillWidth().Height(6).Radius(sunbeam.RadiusFull).Background(p.fill).
+				Label(locales.OverviewOccupancyTitle()).Children(func() {
+				ui.Box(c).WidthPercent(ratio).MaxWidthPercent(100).FillHeight().
+					Radius(sunbeam.RadiusFull).Background(p.success)
+			})
 		}
 		ui.Row(c).FillWidth().Wrap().Gap(t.Space(3)).Children(func() {
 			jump := func(filter string) {
@@ -561,7 +570,8 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 				Text: fmt.Sprintf(locales.OverviewReminderCohortSetup(), cname, locales.CohortTabAssignments()),
 				Tone: toneWarning,
 				Action: func() {
-					a.cohortDetailTab = 3
+					a.cohortDetailTab = 1
+					a.cohortDangerState().classView = 1
 					a.openCohortDetail(card.Cohort.ID)
 					a.navigateTo(pageCohorts)
 				},
@@ -573,8 +583,8 @@ func (a *app) overviewRemindersCard(c *ui.Context, p uiPalette) {
 				Text: fmt.Sprintf(locales.OverviewReminderCohortSetup(), cname, locales.CohortTabBaselines()),
 				Tone: toneWarning,
 				Action: func() {
-					a.cohortDetailTab = 2
-					a.cohortStudentsSubTab = 1
+					a.cohortDetailTab = 1
+					a.cohortDangerState().classView = 2
 					a.openCohortDetail(card.Cohort.ID)
 					a.navigateTo(pageCohorts)
 				},

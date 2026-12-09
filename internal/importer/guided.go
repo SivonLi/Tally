@@ -431,8 +431,15 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 		}
 	case KindTargets:
 		fields := []Field{{Key: FieldClassName, Required: true}}
+		hasSingle := false
 		for _, tier := range tiers {
+			if tier == "single_subject" {
+				hasSingle = true
+			}
 			fields = append(fields, Field{Key: "tier:" + tier})
+		}
+		if !hasSingle {
+			fields = append(fields, Field{Key: "tier:single_subject"})
 		}
 		return fields
 	default:
@@ -1867,9 +1874,18 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		index int
 	}
 	var columns []tierColumn
+	hasSingleCol := false
 	for _, tier := range tiers {
+		if tier == "single_subject" {
+			hasSingleCol = true
+		}
 		if index := columnIndex(table, mapping, "tier:"+tier); index >= 0 {
 			columns = append(columns, tierColumn{key: tier, index: index})
+		}
+	}
+	if !hasSingleCol {
+		if index := columnIndex(table, mapping, "tier:single_subject"); index >= 0 {
+			columns = append(columns, tierColumn{key: "single_subject", index: index})
 		}
 	}
 	if len(columns) == 0 {
@@ -1895,6 +1911,7 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		}
 		seen[className] = true
 		target := store.ImportClassTarget{ClassName: className, Counts: map[string]*float64{}}
+		hasValue := false
 		for _, column := range columns {
 			text := strings.TrimSpace(valueAt(row.Values, column.index))
 			if text == "" {
@@ -1915,6 +1932,20 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 			}
 			copied := number
 			target.Counts[column.key] = &copied
+			hasValue = true
+		}
+		// 学校目标表通常只填该班型承担任务的档位，其余留空单元格按 0 处理；
+		// 仅整行全部留空时保留缺失状态，交由计算前的零目标拦截处理。
+		if hasValue {
+			for _, column := range columns {
+				if column.key == "single_subject" {
+					continue
+				}
+				if _, exists := target.Counts[column.key]; !exists {
+					zero := 0.0
+					target.Counts[column.key] = &zero
+				}
+			}
 		}
 		data.ClassTargets = append(data.ClassTargets, target)
 	}

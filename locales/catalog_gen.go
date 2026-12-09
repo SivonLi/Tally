@@ -2214,11 +2214,11 @@ func (msgs Messages) NavBaseline() string {
 	return Catalog.Format(msgs.locale, "navBaseline", nil)
 }
 
-// NavExams says "Scores and cutoffs"
+// NavExams says "Exams"
 // in the language the app shows.
 func NavExams() string { return In(i18n.Locale()).NavExams() }
 
-// NavExams says "Scores and cutoffs"
+// NavExams says "Exams"
 // in the language of msgs.
 func (msgs Messages) NavExams() string {
 	return Catalog.Format(msgs.locale, "navExams", nil)
@@ -2734,31 +2734,31 @@ func (msgs Messages) HelpImportGuide() string {
 	return Catalog.Format(msgs.locale, "helpImportGuide", nil)
 }
 
-// HelpImportGuideHint says "Each data item has its own import. Column names follow the file you receive."
+// HelpImportGuideHint says "Recommended onboarding: 1) Full-school teaching roster, 2) Students & entry scores. Column names follow the file you …"
 // in the language the app shows.
 func HelpImportGuideHint() string { return In(i18n.Locale()).HelpImportGuideHint() }
 
-// HelpImportGuideHint says "Each data item has its own import. Column names follow the file you receive."
+// HelpImportGuideHint says "Recommended onboarding: 1) Full-school teaching roster, 2) Students & entry scores. Column names follow the file you …"
 // in the language of msgs.
 func (msgs Messages) HelpImportGuideHint() string {
 	return Catalog.Format(msgs.locale, "helpImportGuideHint", nil)
 }
 
-// HelpStudents says "Student list"
+// HelpStudents says "Students & entry scores"
 // in the language the app shows.
 func HelpStudents() string { return In(i18n.Locale()).HelpStudents() }
 
-// HelpStudents says "Student list"
+// HelpStudents says "Students & entry scores"
 // in the language of msgs.
 func (msgs Messages) HelpStudents() string {
 	return Catalog.Format(msgs.locale, "helpStudents", nil)
 }
 
-// HelpStudentsRequirement says "Columns: student ID, name, class. Classes are created from the class column."
+// HelpStudentsRequirement says "Required columns: name, class (student ID is optional). Entry subject scores and total score automatically compute cl…"
 // in the language the app shows.
 func HelpStudentsRequirement() string { return In(i18n.Locale()).HelpStudentsRequirement() }
 
-// HelpStudentsRequirement says "Columns: student ID, name, class. Classes are created from the class column."
+// HelpStudentsRequirement says "Required columns: name, class (student ID is optional). Entry subject scores and total score automatically compute cl…"
 // in the language of msgs.
 func (msgs Messages) HelpStudentsRequirement() string {
 	return Catalog.Format(msgs.locale, "helpStudentsRequirement", nil)
@@ -2774,31 +2774,31 @@ func (msgs Messages) HelpAssignments() string {
 	return Catalog.Format(msgs.locale, "helpAssignments", nil)
 }
 
-// HelpAssignmentsRequirement says "Columns: teacher name, subject, teaching group or class."
+// HelpAssignmentsRequirement says "Import a full-school teaching roster (grade, class, head teacher, subject teachers) to initialize classes, faculty, a…"
 // in the language the app shows.
 func HelpAssignmentsRequirement() string { return In(i18n.Locale()).HelpAssignmentsRequirement() }
 
-// HelpAssignmentsRequirement says "Columns: teacher name, subject, teaching group or class."
+// HelpAssignmentsRequirement says "Import a full-school teaching roster (grade, class, head teacher, subject teachers) to initialize classes, faculty, a…"
 // in the language of msgs.
 func (msgs Messages) HelpAssignmentsRequirement() string {
 	return Catalog.Format(msgs.locale, "helpAssignmentsRequirement", nil)
 }
 
-// HelpBaseline says "Entry scores"
+// HelpBaseline says "Class baselines (optional override)"
 // in the language the app shows.
 func HelpBaseline() string { return In(i18n.Locale()).HelpBaseline() }
 
-// HelpBaseline says "Entry scores"
+// HelpBaseline says "Class baselines (optional override)"
 // in the language of msgs.
 func (msgs Messages) HelpBaseline() string {
 	return Catalog.Format(msgs.locale, "helpBaseline", nil)
 }
 
-// HelpBaselineRequirement says "Columns: student ID or candidate number, each subject score, total score."
+// HelpBaselineRequirement says "Auto-computed from student entry scores. Only import a standalone baseline table when overriding specific classes or …"
 // in the language the app shows.
 func HelpBaselineRequirement() string { return In(i18n.Locale()).HelpBaselineRequirement() }
 
-// HelpBaselineRequirement says "Columns: student ID or candidate number, each subject score, total score."
+// HelpBaselineRequirement says "Auto-computed from student entry scores. Only import a standalone baseline table when overriding specific classes or …"
 // in the language of msgs.
 func (msgs Messages) HelpBaselineRequirement() string {
 	return Catalog.Format(msgs.locale, "helpBaselineRequirement", nil)
@@ -6240,6 +6240,26 @@ func (msgs Messages) ExamStatusImported() string {
 	return Catalog.Format(msgs.locale, "examStatusImported", nil)
 }
 
+// ExamStatusAssessed says "Assessed"
+// in the language the app shows.
+func ExamStatusAssessed() string { return In(i18n.Locale()).ExamStatusAssessed() }
+
+// ExamStatusAssessed says "Assessed"
+// in the language of msgs.
+func (msgs Messages) ExamStatusAssessed() string {
+	return Catalog.Format(msgs.locale, "examStatusAssessed", nil)
+}
+
+// ExamStatusArchived says "Archived"
+// in the language the app shows.
+func ExamStatusArchived() string { return In(i18n.Locale()).ExamStatusArchived() }
+
+// ExamStatusArchived says "Archived"
+// in the language of msgs.
+func (msgs Messages) ExamStatusArchived() string {
+	return Catalog.Format(msgs.locale, "examStatusArchived", nil)
+}
+
 // ExamPrepOpen says "Exam preparation"
 // in the language the app shows.
 func ExamPrepOpen() string { return In(i18n.Locale()).ExamPrepOpen() }
@@ -7218,6 +7238,16 @@ func ImportIssueUnknownRoster() string { return In(i18n.Locale()).ImportIssueUnk
 // in the language of msgs.
 func (msgs Messages) ImportIssueUnknownRoster() string {
 	return Catalog.Format(msgs.locale, "importIssueUnknownRoster", nil)
+}
+
+// ImportIssueClassAliasInferred says "Class code %s was automatically matched to %s from the student roster."
+// in the language the app shows.
+func ImportIssueClassAliasInferred() string { return In(i18n.Locale()).ImportIssueClassAliasInferred() }
+
+// ImportIssueClassAliasInferred says "Class code %s was automatically matched to %s from the student roster."
+// in the language of msgs.
+func (msgs Messages) ImportIssueClassAliasInferred() string {
+	return Catalog.Format(msgs.locale, "importIssueClassAliasInferred", nil)
 }
 
 // ImportIssueNoScores says "Student %s has no scores or absence mark."
@@ -10390,21 +10420,21 @@ func (msgs Messages) CohortTabOverview() string {
 	return Catalog.Format(msgs.locale, "cohortTabOverview", nil)
 }
 
-// CohortTabClasses says "Classes & groups"
+// CohortTabClasses says "Classes"
 // in the language the app shows.
 func CohortTabClasses() string { return In(i18n.Locale()).CohortTabClasses() }
 
-// CohortTabClasses says "Classes & groups"
+// CohortTabClasses says "Classes"
 // in the language of msgs.
 func (msgs Messages) CohortTabClasses() string {
 	return Catalog.Format(msgs.locale, "cohortTabClasses", nil)
 }
 
-// CohortTabStudents says "Students & baselines"
+// CohortTabStudents says "Student roster"
 // in the language the app shows.
 func CohortTabStudents() string { return In(i18n.Locale()).CohortTabStudents() }
 
-// CohortTabStudents says "Students & baselines"
+// CohortTabStudents says "Student roster"
 // in the language of msgs.
 func (msgs Messages) CohortTabStudents() string {
 	return Catalog.Format(msgs.locale, "cohortTabStudents", nil)
@@ -15028,4 +15058,380 @@ func ImportCenterGuideTwoFileTip() string { return In(i18n.Locale()).ImportCente
 // in the language of msgs.
 func (msgs Messages) ImportCenterGuideTwoFileTip() string {
 	return Catalog.Format(msgs.locale, "importCenterGuideTwoFileTip", nil)
+}
+
+// ImportCenterSheetExamScope says "Exam data · %s"
+// in the language the app shows.
+func ImportCenterSheetExamScope() string { return In(i18n.Locale()).ImportCenterSheetExamScope() }
+
+// ImportCenterSheetExamScope says "Exam data · %s"
+// in the language of msgs.
+func (msgs Messages) ImportCenterSheetExamScope() string {
+	return Catalog.Format(msgs.locale, "importCenterSheetExamScope", nil)
+}
+
+// ImportCenterSwitchToExamScope says "Switch to exam import"
+// in the language the app shows.
+func ImportCenterSwitchToExamScope() string { return In(i18n.Locale()).ImportCenterSwitchToExamScope() }
+
+// ImportCenterSwitchToExamScope says "Switch to exam import"
+// in the language of msgs.
+func (msgs Messages) ImportCenterSwitchToExamScope() string {
+	return Catalog.Format(msgs.locale, "importCenterSwitchToExamScope", nil)
+}
+
+// AnalysisSingleExamHint says "Trend charts appear automatically after 2 or more exams."
+// in the language the app shows.
+func AnalysisSingleExamHint() string { return In(i18n.Locale()).AnalysisSingleExamHint() }
+
+// AnalysisSingleExamHint says "Trend charts appear automatically after 2 or more exams."
+// in the language of msgs.
+func (msgs Messages) AnalysisSingleExamHint() string {
+	return Catalog.Format(msgs.locale, "analysisSingleExamHint", nil)
+}
+
+// ImportWizardPreviewHeading says "Data preview (first %s rows)"
+// in the language the app shows.
+func ImportWizardPreviewHeading() string { return In(i18n.Locale()).ImportWizardPreviewHeading() }
+
+// ImportWizardPreviewHeading says "Data preview (first %s rows)"
+// in the language of msgs.
+func (msgs Messages) ImportWizardPreviewHeading() string {
+	return Catalog.Format(msgs.locale, "importWizardPreviewHeading", nil)
+}
+
+// ImportWizardPassedHint says "No issues found. Review sample rows below before importing."
+// in the language the app shows.
+func ImportWizardPassedHint() string { return In(i18n.Locale()).ImportWizardPassedHint() }
+
+// ImportWizardPassedHint says "No issues found. Review sample rows below before importing."
+// in the language of msgs.
+func (msgs Messages) ImportWizardPassedHint() string {
+	return Catalog.Format(msgs.locale, "importWizardPassedHint", nil)
+}
+
+// CohortBaselineAlertsTitle says "Baseline notices (%s)"
+// in the language the app shows.
+func CohortBaselineAlertsTitle() string { return In(i18n.Locale()).CohortBaselineAlertsTitle() }
+
+// CohortBaselineAlertsTitle says "Baseline notices (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAlertsTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAlertsTitle", nil)
+}
+
+// CohortClassViewList says "Classes"
+// in the language the app shows.
+func CohortClassViewList() string { return In(i18n.Locale()).CohortClassViewList() }
+
+// CohortClassViewList says "Classes"
+// in the language of msgs.
+func (msgs Messages) CohortClassViewList() string {
+	return Catalog.Format(msgs.locale, "cohortClassViewList", nil)
+}
+
+// CohortClassViewMatrix says "Assignment matrix"
+// in the language the app shows.
+func CohortClassViewMatrix() string { return In(i18n.Locale()).CohortClassViewMatrix() }
+
+// CohortClassViewMatrix says "Assignment matrix"
+// in the language of msgs.
+func (msgs Messages) CohortClassViewMatrix() string {
+	return Catalog.Format(msgs.locale, "cohortClassViewMatrix", nil)
+}
+
+// CohortClassDrawerTitle says "Class details"
+// in the language the app shows.
+func CohortClassDrawerTitle() string { return In(i18n.Locale()).CohortClassDrawerTitle() }
+
+// CohortClassDrawerTitle says "Class details"
+// in the language of msgs.
+func (msgs Messages) CohortClassDrawerTitle() string {
+	return Catalog.Format(msgs.locale, "cohortClassDrawerTitle", nil)
+}
+
+// CohortClassSubjectTeachers says "Subject teachers"
+// in the language the app shows.
+func CohortClassSubjectTeachers() string { return In(i18n.Locale()).CohortClassSubjectTeachers() }
+
+// CohortClassSubjectTeachers says "Subject teachers"
+// in the language of msgs.
+func (msgs Messages) CohortClassSubjectTeachers() string {
+	return Catalog.Format(msgs.locale, "cohortClassSubjectTeachers", nil)
+}
+
+// CohortClassOtherSubjects says "Other subjects"
+// in the language the app shows.
+func CohortClassOtherSubjects() string { return In(i18n.Locale()).CohortClassOtherSubjects() }
+
+// CohortClassOtherSubjects says "Other subjects"
+// in the language of msgs.
+func (msgs Messages) CohortClassOtherSubjects() string {
+	return Catalog.Format(msgs.locale, "cohortClassOtherSubjects", nil)
+}
+
+// CohortClassAssignedCount says "%s subjects assigned"
+// in the language the app shows.
+func CohortClassAssignedCount() string { return In(i18n.Locale()).CohortClassAssignedCount() }
+
+// CohortClassAssignedCount says "%s subjects assigned"
+// in the language of msgs.
+func (msgs Messages) CohortClassAssignedCount() string {
+	return Catalog.Format(msgs.locale, "cohortClassAssignedCount", nil)
+}
+
+// CohortClassStudentCount says "%s students"
+// in the language the app shows.
+func CohortClassStudentCount() string { return In(i18n.Locale()).CohortClassStudentCount() }
+
+// CohortClassStudentCount says "%s students"
+// in the language of msgs.
+func (msgs Messages) CohortClassStudentCount() string {
+	return Catalog.Format(msgs.locale, "cohortClassStudentCount", nil)
+}
+
+// CohortClassChangeHead says "Change"
+// in the language the app shows.
+func CohortClassChangeHead() string { return In(i18n.Locale()).CohortClassChangeHead() }
+
+// CohortClassChangeHead says "Change"
+// in the language of msgs.
+func (msgs Messages) CohortClassChangeHead() string {
+	return Catalog.Format(msgs.locale, "cohortClassChangeHead", nil)
+}
+
+// CohortClassDangerZone says "Danger zone"
+// in the language the app shows.
+func CohortClassDangerZone() string { return In(i18n.Locale()).CohortClassDangerZone() }
+
+// CohortClassDangerZone says "Danger zone"
+// in the language of msgs.
+func (msgs Messages) CohortClassDangerZone() string {
+	return Catalog.Format(msgs.locale, "cohortClassDangerZone", nil)
+}
+
+// CohortWalkingAutoMatchTitle says "Walking students & target matching"
+// in the language the app shows.
+func CohortWalkingAutoMatchTitle() string { return In(i18n.Locale()).CohortWalkingAutoMatchTitle() }
+
+// CohortWalkingAutoMatchTitle says "Walking students & target matching"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingAutoMatchTitle() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingAutoMatchTitle", nil)
+}
+
+// CohortWalkingSuggestedTarget says "Suggested: %s"
+// in the language the app shows.
+func CohortWalkingSuggestedTarget() string { return In(i18n.Locale()).CohortWalkingSuggestedTarget() }
+
+// CohortWalkingSuggestedTarget says "Suggested: %s"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingSuggestedTarget() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingSuggestedTarget", nil)
+}
+
+// CohortWalkingMatchApply says "Match"
+// in the language the app shows.
+func CohortWalkingMatchApply() string { return In(i18n.Locale()).CohortWalkingMatchApply() }
+
+// CohortWalkingMatchApply says "Match"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMatchApply() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMatchApply", nil)
+}
+
+// CohortWalkingMatchAll says "Apply all suggestions (%s)"
+// in the language the app shows.
+func CohortWalkingMatchAll() string { return In(i18n.Locale()).CohortWalkingMatchAll() }
+
+// CohortWalkingMatchAll says "Apply all suggestions (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMatchAll() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMatchAll", nil)
+}
+
+// CohortWalkingMatchedBadge says "Merged into %s"
+// in the language the app shows.
+func CohortWalkingMatchedBadge() string { return In(i18n.Locale()).CohortWalkingMatchedBadge() }
+
+// CohortWalkingMatchedBadge says "Merged into %s"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingMatchedBadge() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingMatchedBadge", nil)
+}
+
+// CohortWalkingNoSuggestion says "Choose target class"
+// in the language the app shows.
+func CohortWalkingNoSuggestion() string { return In(i18n.Locale()).CohortWalkingNoSuggestion() }
+
+// CohortWalkingNoSuggestion says "Choose target class"
+// in the language of msgs.
+func (msgs Messages) CohortWalkingNoSuggestion() string {
+	return Catalog.Format(msgs.locale, "cohortWalkingNoSuggestion", nil)
+}
+
+// ExamStatGroupsOnlyMerged says "Cross-class merged only"
+// in the language the app shows.
+func ExamStatGroupsOnlyMerged() string { return In(i18n.Locale()).ExamStatGroupsOnlyMerged() }
+
+// ExamStatGroupsOnlyMerged says "Cross-class merged only"
+// in the language of msgs.
+func (msgs Messages) ExamStatGroupsOnlyMerged() string {
+	return Catalog.Format(msgs.locale, "examStatGroupsOnlyMerged", nil)
+}
+
+// ExamQualityStudentMissingScoresNoID says "%s has no scores."
+// in the language the app shows.
+func ExamQualityStudentMissingScoresNoID() string {
+	return In(i18n.Locale()).ExamQualityStudentMissingScoresNoID()
+}
+
+// ExamQualityStudentMissingScoresNoID says "%s has no scores."
+// in the language of msgs.
+func (msgs Messages) ExamQualityStudentMissingScoresNoID() string {
+	return Catalog.Format(msgs.locale, "examQualityStudentMissingScoresNoID", nil)
+}
+
+// ExamQualityStudentMissingTrackNoID says "%s has no track assigned."
+// in the language the app shows.
+func ExamQualityStudentMissingTrackNoID() string {
+	return In(i18n.Locale()).ExamQualityStudentMissingTrackNoID()
+}
+
+// ExamQualityStudentMissingTrackNoID says "%s has no track assigned."
+// in the language of msgs.
+func (msgs Messages) ExamQualityStudentMissingTrackNoID() string {
+	return Catalog.Format(msgs.locale, "examQualityStudentMissingTrackNoID", nil)
+}
+
+// SearchStudentsPlaceholder says "Search by name or class"
+// in the language the app shows.
+func SearchStudentsPlaceholder() string { return In(i18n.Locale()).SearchStudentsPlaceholder() }
+
+// SearchStudentsPlaceholder says "Search by name or class"
+// in the language of msgs.
+func (msgs Messages) SearchStudentsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchStudentsPlaceholder", nil)
+}
+
+// SearchBaselinesPlaceholder says "Search by class or subject"
+// in the language the app shows.
+func SearchBaselinesPlaceholder() string { return In(i18n.Locale()).SearchBaselinesPlaceholder() }
+
+// SearchBaselinesPlaceholder says "Search by class or subject"
+// in the language of msgs.
+func (msgs Messages) SearchBaselinesPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchBaselinesPlaceholder", nil)
+}
+
+// SearchTeachersPlaceholder says "Search by teacher name"
+// in the language the app shows.
+func SearchTeachersPlaceholder() string { return In(i18n.Locale()).SearchTeachersPlaceholder() }
+
+// SearchTeachersPlaceholder says "Search by teacher name"
+// in the language of msgs.
+func (msgs Messages) SearchTeachersPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchTeachersPlaceholder", nil)
+}
+
+// WorkbenchSelectExam says "Switch exam"
+// in the language the app shows.
+func WorkbenchSelectExam() string { return In(i18n.Locale()).WorkbenchSelectExam() }
+
+// WorkbenchSelectExam says "Switch exam"
+// in the language of msgs.
+func (msgs Messages) WorkbenchSelectExam() string {
+	return Catalog.Format(msgs.locale, "workbenchSelectExam", nil)
+}
+
+// SubjectTotal says "Total"
+// in the language the app shows.
+func SubjectTotal() string { return In(i18n.Locale()).SubjectTotal() }
+
+// SubjectTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) SubjectTotal() string {
+	return Catalog.Format(msgs.locale, "subjectTotal", nil)
+}
+
+// CohortClassViewBaselines says "Entry baselines"
+// in the language the app shows.
+func CohortClassViewBaselines() string { return In(i18n.Locale()).CohortClassViewBaselines() }
+
+// CohortClassViewBaselines says "Entry baselines"
+// in the language of msgs.
+func (msgs Messages) CohortClassViewBaselines() string {
+	return Catalog.Format(msgs.locale, "cohortClassViewBaselines", nil)
+}
+
+// CohortClassEntryTotalLabel says "Entry total"
+// in the language the app shows.
+func CohortClassEntryTotalLabel() string { return In(i18n.Locale()).CohortClassEntryTotalLabel() }
+
+// CohortClassEntryTotalLabel says "Entry total"
+// in the language of msgs.
+func (msgs Messages) CohortClassEntryTotalLabel() string {
+	return Catalog.Format(msgs.locale, "cohortClassEntryTotalLabel", nil)
+}
+
+// CohortClassEntryTotalShort says "Entry %s"
+// in the language the app shows.
+func CohortClassEntryTotalShort() string { return In(i18n.Locale()).CohortClassEntryTotalShort() }
+
+// CohortClassEntryTotalShort says "Entry %s"
+// in the language of msgs.
+func (msgs Messages) CohortClassEntryTotalShort() string {
+	return Catalog.Format(msgs.locale, "cohortClassEntryTotalShort", nil)
+}
+
+// CohortClassEntryTotalSummary says "Entry total %s · Ratio %s · %s students"
+// in the language the app shows.
+func CohortClassEntryTotalSummary() string { return In(i18n.Locale()).CohortClassEntryTotalSummary() }
+
+// CohortClassEntryTotalSummary says "Entry total %s · Ratio %s · %s students"
+// in the language of msgs.
+func (msgs Messages) CohortClassEntryTotalSummary() string {
+	return Catalog.Format(msgs.locale, "cohortClassEntryTotalSummary", nil)
+}
+
+// CohortClassTeachersAndBaselines says "Teachers & entry baselines"
+// in the language the app shows.
+func CohortClassTeachersAndBaselines() string {
+	return In(i18n.Locale()).CohortClassTeachersAndBaselines()
+}
+
+// CohortClassTeachersAndBaselines says "Teachers & entry baselines"
+// in the language of msgs.
+func (msgs Messages) CohortClassTeachersAndBaselines() string {
+	return Catalog.Format(msgs.locale, "cohortClassTeachersAndBaselines", nil)
+}
+
+// CohortClassBaselineMetric says "Avg %s · ×%s · %s"
+// in the language the app shows.
+func CohortClassBaselineMetric() string { return In(i18n.Locale()).CohortClassBaselineMetric() }
+
+// CohortClassBaselineMetric says "Avg %s · ×%s · %s"
+// in the language of msgs.
+func (msgs Messages) CohortClassBaselineMetric() string {
+	return Catalog.Format(msgs.locale, "cohortClassBaselineMetric", nil)
+}
+
+// CohortClassBaselineEditAction says "Baseline"
+// in the language the app shows.
+func CohortClassBaselineEditAction() string { return In(i18n.Locale()).CohortClassBaselineEditAction() }
+
+// CohortClassBaselineEditAction says "Baseline"
+// in the language of msgs.
+func (msgs Messages) CohortClassBaselineEditAction() string {
+	return Catalog.Format(msgs.locale, "cohortClassBaselineEditAction", nil)
+}
+
+// CohortClassBaselineMatrixHint says "Click a class row to view or edit subject baselines and overrides."
+// in the language the app shows.
+func CohortClassBaselineMatrixHint() string { return In(i18n.Locale()).CohortClassBaselineMatrixHint() }
+
+// CohortClassBaselineMatrixHint says "Click a class row to view or edit subject baselines and overrides."
+// in the language of msgs.
+func (msgs Messages) CohortClassBaselineMatrixHint() string {
+	return Catalog.Format(msgs.locale, "cohortClassBaselineMatrixHint", nil)
 }

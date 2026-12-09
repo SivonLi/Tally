@@ -17,17 +17,6 @@
 | 版本升级、崩溃修复、API 行为不确定 | `mygo-maintenance` |
 | 需要 Go 没有的系统能力，用 Swift、Kotlin、Rust 或 Zig 实现 | `mygo-native-modules` |
 | Excel 导入导出、xlsx 读写、多工作表、样式、合并单元格、打印布局 | `excelize` |
-| 新需求、规格、任务划分、需求澄清 | `spec-driven-development`、`planning-and-task-breakdown`、`interview-me` |
-| 实现功能、分片提交 | `incremental-implementation`、`test-driven-development` |
-| 代码审查、简化实现 | `code-review-and-quality`、`code-simplification` |
-| 分支、提交、标签、变更日志 | `git-workflow-and-versioning` |
-| 更新更严格的质量数字、维护 `CONSTRAINTS.md` | `constraint-driven-development` |
-| 写文档、记录架构决策 | `documentation-and-adrs` |
-| 处理用户数据、权限、外部输入 | `security-and-hardening` |
-| 日志、指标、崩溃诊断 | `observability-and-instrumentation` |
-| 高风险改动、不可逆操作、陌生代码 | `doubt-driven-development` |
-| 发布前检查、打标签、发布 | `shipping-and-launch` |
-| 核对 API 与文档 | `source-driven-development` |
 
 `mygo-web` 当前不适用：项目没有网页窗口。加入网页窗口时再引用它。
 
@@ -48,7 +37,7 @@ Waza 的八个通用技能已全局安装，任务匹配时先读对应的 `SKIL
 - `read`：读取 URL 或 PDF。
 - `health`：检查 agent 配置与项目规则。
 
-同一任务同时匹配 Waza 与 Agent Skills 时，使用 Waza。完整工程规则见 https://github.com/tw93/Waza/blob/main/docs/ai-coding-rules.md。
+完整工程规则见 https://github.com/tw93/Waza/blob/main/docs/ai-coding-rules.md。
 
 任务按下面的阶段执行：
 
