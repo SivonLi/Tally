@@ -306,7 +306,10 @@ func TestViewMatrix_PrepWizard_Empty(t *testing.T) {
 
 func TestViewMatrix_ImportWizard_Empty(t *testing.T) {
 	a := newTestApp(t)
-	a.openImportWizard(importer.KindStudents)
+	a.openImportWizard("")
+	if a.importWizard == nil {
+		t.Fatal("expected importWizard to open")
+	}
 	tt := ui.NewTester(a.view, 1280, 800)
 	useChineseUI(t)
 	tt.SetLocale("zh-Hans")
@@ -448,9 +451,11 @@ func TestViewMatrix_PrepWizard_WithData(t *testing.T) {
 }
 
 func TestViewMatrix_ImportWizard_WithData(t *testing.T) {
-	useChineseUI(t)
-	a := newTestApp(t)
+	a := newChinesePopulatedTestApp(t)
 	a.openImportWizard(importer.KindStudents)
+	if a.importWizard == nil {
+		t.Fatal("expected importWizard to open")
+	}
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("zh-Hans")

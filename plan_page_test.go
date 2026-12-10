@@ -129,7 +129,16 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 	seen := map[string]int{}
 	wantH := controlHeight(ui.Theme{FontSize: baseBodySize})
 	inspectVisible := func() {
-		for _, info := range tt.AccessAll() {
+		nodes := tt.AccessAll()
+		var scrollRect ui.Rect
+		var hasScroll bool
+		for _, info := range nodes {
+			if info.Role == ui.RoleScroll && info.Bounds.W > scrollRect.W {
+				scrollRect = info.Bounds
+				hasScroll = true
+			}
+		}
+		for _, info := range nodes {
 			switch info.Role {
 			case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton:
 			default:
@@ -137,6 +146,10 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 			}
 			_, ok := want[info.Name]
 			if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+				continue
+			}
+			// 滚动视口边缘被裁剪的控件高度会小于真实高度，仅统计并校验完整落入视口内的控件。
+			if hasScroll && (info.Bounds.Y <= scrollRect.Y+1 || info.Bounds.Y+info.Bounds.H >= scrollRect.Y+scrollRect.H-1) {
 				continue
 			}
 			seen[info.Name]++

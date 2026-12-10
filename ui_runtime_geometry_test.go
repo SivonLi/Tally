@@ -818,7 +818,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 				locales.AnalysisTabStudentTrack(),
 				locales.AnalysisTabAssessmentComparison(),
 			} {
-				node, ok := findNode(tt, ui.RoleRadio, tab)
+				node, ok := findNode(tt, ui.RoleTab, tab)
 				if !ok {
 					failGeometry(t, tt, "分析页签_"+lang, fmt.Sprintf("找不到页签 %q", tab))
 					continue
