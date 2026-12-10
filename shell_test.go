@@ -213,7 +213,7 @@ func TestSettingsWindowCategories(t *testing.T) {
 	}
 }
 
-// 设置窗口与主窗口一致：采用 MyGo 原生深色主题画布与 Liquid Glass 侧栏（减少透明度时退化为不透明 Surface）。
+// 设置窗口与主窗口一致：采用 MyGo 原生深色主题画布与实底语义侧栏（Surface），在常规与减少透明度模式下保持一致层次。
 func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	a := newTestApp(t)
 	tt := ui.NewTester(a.settingsView, 760, 620)
@@ -225,17 +225,18 @@ func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	img := tt.Image()
 	dark := ui.DarkTheme()
 	wantBg := color.RGBA{R: dark.Background.R, G: dark.Background.G, B: dark.Background.B, A: dark.Background.A}
+	wantSidebar := color.RGBA{R: dark.Surface.R, G: dark.Surface.G, B: dark.Surface.B, A: dark.Surface.A}
 	if got := img.RGBAAt(600, 400); got != wantBg {
 		t.Fatalf("content background = %v, want dark theme background %v", got, wantBg)
 	}
-	if got := img.RGBAAt(40, 400); got == wantBg {
-		t.Fatalf("sidebar glass background = %v, should differ from dark canvas %v", got, wantBg)
+	if got := img.RGBAAt(40, 400); got != wantSidebar {
+		t.Fatalf("sidebar background = %v, want dark theme surface %v (differs from canvas %v)", got, wantSidebar, wantBg)
 	}
 	if _, ok := tt.Find("Subjects"); !ok {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 
-	// 开启 ReduceTransparency 时侧栏退化为不透明 dark.Surface。
+	// 开启 ReduceTransparency 时侧栏同样使用实底 dark.Surface。
 	ttOpaque := ui.NewTesterWith(a.settingsView, 760, 620, ui.TesterOptions{
 		Dark:        true,
 		Preferences: ui.Preferences{ReduceTransparency: true},
@@ -244,7 +245,6 @@ func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	ttOpaque.Frame()
 	ttOpaque.Advance(2 * time.Second)
 	ttOpaque.Frame()
-	wantSidebar := color.RGBA{R: dark.Surface.R, G: dark.Surface.G, B: dark.Surface.B, A: dark.Surface.A}
 	if got := ttOpaque.Image().RGBAAt(40, 400); got != wantSidebar {
 		t.Fatalf("reduce-transparency sidebar background = %v, want dark theme surface %v", got, wantSidebar)
 	}

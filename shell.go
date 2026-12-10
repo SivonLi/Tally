@@ -4,10 +4,11 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
+	"time"
 
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -56,7 +57,10 @@ const (
 // isSidebarCompact 判断侧栏当前是否处于收起隐藏模式；窗口宽度跨越 1040px 时自动切换，也支持顶部导航栏按钮手动切换。
 func (a *app) isSidebarCompact() bool {
 	c := ui.Current()
-	winW := c.Size().Peek().Width
+	return a.isSidebarCompactAtWidth(c.Size().Peek().Width)
+}
+
+func (a *app) isSidebarCompactAtWidth(winW float32) bool {
 	autoCompact := winW > 0 && winW < 1040
 	if autoCompact != a.sidebarAutoCompact {
 		a.sidebarAutoCompact = autoCompact
@@ -85,6 +89,118 @@ const topStripHeight = topNavBarHeight
 
 // pagePadding 是页面内容距窗口两侧与底部的距离。
 const pagePadding = 28
+
+const uiDurationPageEnter = 150 * time.Millisecond
+
+var (
+	uiChromeColorTransition = &ui.Transition{
+		Colors:    true,
+		Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+	}
+	uiChromeButtonTransition = &ui.Transition{
+		Colors:    true,
+		Pose:      true,
+		Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+	}
+	uiBackButtonTransition = &ui.Transition{
+		Pose:      true,
+		Opacity:   true,
+		Colors:    true,
+		Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+	}
+	uiSidebarTransition = &ui.Transition{
+		Opacity:   true,
+		Animation: ui.Smooth,
+	}
+	uiPageEnterTransition = &ui.Transition{
+		Pose:      true,
+		Opacity:   true,
+		Animation: ui.Animation{Duration: uiDurationPageEnter, Ease: ui.EaseOut},
+	}
+)
+
+type shellChromeKey struct {
+	locale       string
+	textScale    float32
+	highContrast bool
+	tbHeight     float32
+	tbLeft       float32
+	tbRight      float32
+}
+
+type mainRouteKey struct {
+	loadError    bool
+	importWizard bool
+	importReturn bool
+	importKind   string
+	page         pageID
+	prepOpen     bool
+	cohortDetail bool
+	cohortID     string
+	studentOpen  bool
+	studentID    int64
+	teacherOpen  bool
+	teacherID    int64
+	examPrepOpen bool
+	examID       int64
+}
+
+type navHighlightKey struct {
+	page               pageID
+	importWizard       bool
+	cohortDetail       bool
+	selectedCohortID   string
+	cohortArchive      int
+	teacherProfileOpen bool
+	selectedExamID     int64
+}
+
+type sidebarCohortSnap struct {
+	id         int64
+	phase      string
+	year       int
+	classCount int
+}
+
+type sidebarCohortsKey struct {
+	locale      string
+	cohorts     [maxSidebarActiveCohorts]sidebarCohortSnap
+	shownCount  int
+	totalActive int
+	gradCount   int
+}
+
+type modalRenderKey struct {
+	open         bool
+	rev          uint64
+	locale       string
+	textScale    float32
+	highContrast bool
+}
+
+func mountModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPalette)) {
+	c := ui.Current()
+	ui.DynamicOn(func() modalRenderKey {
+		r := rev.Get()
+		loc := c.Locale()
+		prefs := c.Preferences()
+		if !isOpen() {
+			return modalRenderKey{}
+		}
+		return modalRenderKey{
+			open:         true,
+			rev:          r,
+			locale:       loc,
+			textScale:    prefs.TextScale,
+			highContrast: prefs.HighContrast,
+		}
+	}, func(k modalRenderKey) {
+		if !k.open {
+			return
+		}
+		render(uiPaletteFor())
+	})
+}
 
 func (a *app) normalizedPage() pageID {
 	if a.page == "" {
@@ -277,6 +393,91 @@ func pageInsets() (top, right, bottom, left float32) {
 	return 20, pagePadding, pagePadding, pagePadding
 }
 
+func (a *app) currentRouteKey() mainRouteKey {
+	if a.loadError != "" {
+		return mainRouteKey{loadError: true}
+	}
+	if a.importWizardActive() {
+		return mainRouteKey{
+			importWizard: true,
+			importReturn: a.importReturn != nil,
+			importKind:   a.importWizard.Kind,
+		}
+	}
+	page := a.normalizedPage()
+	key := mainRouteKey{page: page}
+	switch page {
+	case pageOverview:
+		key.prepOpen = a.prepOpen
+	case pageCohorts, pageBaseData:
+		if a.studentProfileOpen && a.selectedStudentID > 0 {
+			key.studentOpen = true
+			key.studentID = a.selectedStudentID
+		} else if a.cohortDetailOpen {
+			key.cohortDetail = true
+			key.cohortID = a.selectedCohortID
+		}
+	case pageStudents:
+		if a.studentProfileOpen && a.selectedStudentID > 0 {
+			key.studentOpen = true
+			key.studentID = a.selectedStudentID
+		}
+	case pageFaculty:
+		if a.teacherProfileOpen && a.selectedTeacherID > 0 {
+			key.teacherOpen = true
+			key.teacherID = a.selectedTeacherID
+		}
+	case pageAssessments:
+		if a.studentProfileOpen && a.selectedStudentID > 0 {
+			key.studentOpen = true
+			key.studentID = a.selectedStudentID
+		} else if a.teacherProfileOpen && a.selectedTeacherID > 0 {
+			key.teacherOpen = true
+			key.teacherID = a.selectedTeacherID
+		}
+	case pageExams:
+		if a.examPrepOpen {
+			key.examPrepOpen = true
+		} else if a.selectedExamID != 0 {
+			key.examID = a.selectedExamID
+		}
+	}
+	return key
+}
+
+func (a *app) currentNavHighlightKey() navHighlightKey {
+	return navHighlightKey{
+		page:               a.normalizedPage(),
+		importWizard:       a.importWizardActive(),
+		cohortDetail:       a.cohortDetailOpen,
+		selectedCohortID:   a.selectedCohortID,
+		cohortArchive:      a.cohortArchiveFilter,
+		teacherProfileOpen: a.teacherProfileOpen,
+		selectedExamID:     a.selectedExamID,
+	}
+}
+
+func (a *app) currentSidebarCohortsKey(locale string) sidebarCohortsKey {
+	active := a.sidebarActiveCohorts()
+	shown := min(len(active), maxSidebarActiveCohorts)
+	var snaps [maxSidebarActiveCohorts]sidebarCohortSnap
+	for i := 0; i < shown; i++ {
+		snaps[i] = sidebarCohortSnap{
+			id:         active[i].Cohort.ID,
+			phase:      active[i].Cohort.CurrentPhase,
+			year:       active[i].Cohort.EnrollmentYear,
+			classCount: active[i].ClassCount,
+		}
+	}
+	return sidebarCohortsKey{
+		locale:      locale,
+		cohorts:     snaps,
+		shownCount:  shown,
+		totalActive: len(active),
+		gradCount:   a.sidebarGraduatedCount(),
+	}
+}
+
 func (a *app) view() {
 	a.ensureSignals()
 	applyNativeTheme()
@@ -294,82 +495,156 @@ func (a *app) view() {
 			c.AddToast(ui.Toast{Title: msg})
 		}
 	})
-	ui.Dynamic(func() {
+
+	chromeSig := ui.NewMemo(func() shellChromeKey {
+		prefs := c.Preferences()
+		tb := c.TitleBar().Get()
+		return shellChromeKey{
+			locale:       c.Locale(),
+			textScale:    prefs.TextScale,
+			highContrast: prefs.HighContrast,
+			tbHeight:     tb.Height,
+			tbLeft:       tb.Left,
+			tbRight:      tb.Right,
+		}
+	})
+	sidebarHiddenSig := ui.NewMemo(func() bool {
+		a.rev.Get()
+		return a.isSidebarCompactAtWidth(c.Size().Get().Width)
+	})
+	sidebarVisibleSig := ui.NewMemo(func() bool {
+		return !sidebarHiddenSig.Get()
+	})
+	canBackSig := ui.NewMemo(func() bool {
+		a.rev.Get()
+		return a.canNavigateBack()
+	})
+	crumbsSig := ui.NewMemoFunc(func() []string {
 		a.rev.Get()
 		_ = c.Locale()
-		_ = c.Preferences()
-		_ = c.Size().Get()
-		_ = c.TitleBar().Get()
-		a.renderMainShell()
+		crumbs := a.topNavBreadcrumbs()
+		labels := make([]string, len(crumbs))
+		for i, item := range crumbs {
+			labels[i] = item.Label
+		}
+		return labels
+	}, slices.Equal)
+	yearLabelSig := ui.NewMemo(func() string {
+		a.rev.Get()
+		_ = c.Locale()
+		return a.academicYearLabel(a.academicYearStart)
 	})
-}
+	navStateSig := ui.NewMemo(func() navHighlightKey {
+		a.rev.Get()
+		return a.currentNavHighlightKey()
+	})
+	alertCountSig := ui.NewMemo(func() int {
+		a.rev.Get()
+		return a.schoolBlockingAlertCount()
+	})
+	cohortsSig := ui.NewMemo(func() sidebarCohortsKey {
+		a.rev.Get()
+		return a.currentSidebarCohortsKey(c.Locale())
+	})
+	routeSig := ui.NewMemo(func() mainRouteKey {
+		a.rev.Get()
+		return a.currentRouteKey()
+	})
 
-func (a *app) renderMainShell() {
 	p := uiPaletteFor()
-	hidden := a.isSidebarCompact()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.canvas)).Children(func() {
-		a.topNavBar(p, hidden)
+		ui.DynamicOn(chromeSig.Get, func(ck shellChromeKey) {
+			a.topNavBarPersistent(uiPaletteFor(), ck, sidebarHiddenSig, canBackSig, crumbsSig, yearLabelSig)
+		})
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
 		ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Align(s.Stretch), s.Background(p.canvas)).Children(func() {
-			if !hidden {
-				a.sidebar(p)
-				ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(p.border), s.NoShrink(true))
-			}
+			ui.Show(sidebarVisibleSig, func() {
+				ui.Row().Key("sidebar-shell").Style(
+					s.Width(func() s.Length {
+						_ = chromeSig.Get()
+						return s.Px(a.expandedSidebarWidth(uiPaletteFor().theme) + 1)
+					}),
+					s.NoShrink(true),
+					s.Height(s.Fill),
+					s.Align(s.Stretch),
+					s.Enter(s.Collapse(true), s.Opacity(0)),
+					s.Exit(s.Collapse(true), s.Opacity(0)),
+					ui.Animate(uiSidebarTransition),
+				).Children(func() {
+					ui.DynamicOn(chromeSig.Get, func(_ shellChromeKey) {
+						a.sidebarPersistent(uiPaletteFor(), navStateSig, alertCountSig, cohortsSig)
+					})
+					ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(p.border), s.NoShrink(true))
+				})
+			})
 			top, right, bottom, left := pageInsets()
-			ui.Box().Style(
+			ui.Column().Style(
 				s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill),
 				s.Background(p.canvas),
-			).Children(func() {
-				ui.Column().Style(
-					s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.MinWidth(0),
-					s.Padding(top, right, bottom, left),
-				).Role(ui.RoleMain).Children(func() {
-					if a.loadError != "" {
-						errorState(p, locales.PlanLoadError(), a.loadError, func() {
-							a.loadError = ""
-							a.load()
-							a.bump()
-						}, func() {
-							a.openSettings()
+				s.Padding(top, right, bottom, left),
+			).Role(ui.RoleMain).Children(func() {
+				ui.DynamicOn(routeSig.Get, func(_ mainRouteKey) {
+					ui.Column().Style(
+						s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.MinWidth(0),
+						s.Enter(s.Opacity(0), s.Y(6)),
+						ui.Animate(uiPageEnterTransition),
+					).Children(func() {
+						ui.Dynamic(func() {
+							a.rev.Get()
+							_ = c.Locale()
+							_ = c.Preferences()
+							_ = c.Size().Get()
+							p := uiPaletteFor()
+							if a.loadError != "" {
+								errorState(p, locales.PlanLoadError(), a.loadError, func() {
+									a.loadError = ""
+									a.load()
+									a.bump()
+								}, func() {
+									a.openSettings()
+								})
+								return
+							}
+							a.pageContent(p)
 						})
-						return
-					}
-					a.pageContent(p)
+					})
 				})
-				ui.Box().Style(
-					s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(top),
-				).Material(glass.ScrollEdge{})
 			})
 		})
 	})
-	a.newCohortModal(p)
-	a.stageReviewModal(p)
-	a.promoteCohortModal(p)
-	a.graduateCohortModal(p)
-	a.newClassModal(p)
-	a.headTeacherModal(p)
-	a.classTrendModal(p)
-	a.newWalkingGroupModal(p)
-	a.walkingStudentsModal(p)
-	a.assignTeacherModal(p)
-	a.newStudentModal(p)
-	a.studentEventModal(p)
-	a.editTeacherModal(p)
-	a.baselineEditModal(p)
-	a.walkingMergeModal(p)
-	a.newTeacherModal(p)
-	a.newExamModal(p)
-	a.statGroupModal(p)
-	a.statGroupDeleteDialog(p)
-	a.zeroModal(p)
-	a.resultDetailModal(p)
-	a.runCompareDrawer(p)
-	a.qualityFixDrawer(p)
-	a.analysisSaveViewModal(p)
-	a.analysisDeleteViewDialog(p)
-	a.planSaveDialog(p)
-	a.importUndoConfirmModal(p)
-	a.renderUnsavedGuard(p)
+
+	a.mountMainModals()
+}
+
+func (a *app) mountMainModals() {
+	mountModalSlot(func() bool { return a.newCohortOpen }, a.rev, a.newCohortModal)
+	mountModalSlot(func() bool { return a.stageReviewOpen }, a.rev, a.stageReviewModal)
+	mountModalSlot(func() bool { return a.promoteOpen }, a.rev, a.promoteCohortModal)
+	mountModalSlot(func() bool { return a.graduateOpen }, a.rev, a.graduateCohortModal)
+	mountModalSlot(func() bool { return a.newClassOpen }, a.rev, a.newClassModal)
+	mountModalSlot(func() bool { return a.headTeacherOpen }, a.rev, a.headTeacherModal)
+	mountModalSlot(func() bool { return a.classTrendOpen }, a.rev, a.classTrendModal)
+	mountModalSlot(func() bool { return a.newWalkingGroupOpen }, a.rev, a.newWalkingGroupModal)
+	mountModalSlot(func() bool { return a.walkingStudentsOpen }, a.rev, a.walkingStudentsModal)
+	mountModalSlot(func() bool { return a.assignTeacherOpen }, a.rev, a.assignTeacherModal)
+	mountModalSlot(func() bool { return a.newStudentOpen }, a.rev, a.newStudentModal)
+	mountModalSlot(func() bool { return a.studentEventModalOpen }, a.rev, a.studentEventModal)
+	mountModalSlot(func() bool { return a.editTeacherOpen }, a.rev, a.editTeacherModal)
+	mountModalSlot(func() bool { return a.baselineEditOpen }, a.rev, a.baselineEditModal)
+	mountModalSlot(func() bool { return a.walkingMergeOpen }, a.rev, a.walkingMergeModal)
+	mountModalSlot(func() bool { return a.newTeacherOpen }, a.rev, a.newTeacherModal)
+	mountModalSlot(func() bool { return a.newExamOpen }, a.rev, a.newExamModal)
+	mountModalSlot(func() bool { return a.statGroupOpen }, a.rev, a.statGroupModal)
+	mountModalSlot(func() bool { return a.statGroupDeleteOpen }, a.rev, a.statGroupDeleteDialog)
+	mountModalSlot(func() bool { return a.zeroOpen }, a.rev, a.zeroModal)
+	mountModalSlot(func() bool { return a.resultDetailOpen }, a.rev, a.resultDetailModal)
+	mountModalSlot(func() bool { return a.runCompareOpen }, a.rev, a.runCompareDrawer)
+	mountModalSlot(func() bool { return a.qualityFixOpen }, a.rev, a.qualityFixDrawer)
+	mountModalSlot(func() bool { return a.analysisSaveViewOpen }, a.rev, a.analysisSaveViewModal)
+	mountModalSlot(func() bool { return a.analysisDeleteViewOpen }, a.rev, a.analysisDeleteViewDialog)
+	mountModalSlot(func() bool { return a.planSaveChoice == planSaveAsking }, a.rev, a.planSaveDialog)
+	mountModalSlot(func() bool { return a.importUndoConfirmOpen }, a.rev, a.importUndoConfirmModal)
+	mountModalSlot(func() bool { return a.unsavedGuardOpen }, a.rev, a.renderUnsavedGuard)
 }
 
 func (a *app) renderUnsavedGuard(p uiPalette) {
@@ -566,10 +841,12 @@ type topBreadcrumbItem struct {
 
 func (a *app) canNavigateBack() bool {
 	if a.importWizardActive() {
-		return a.importReturn != nil
+		return true
 	}
 	page := a.normalizedPage()
 	switch page {
+	case pageOverview:
+		return a.prepOpen
 	case pageCohorts, pageBaseData:
 		return a.studentProfileOpen || a.cohortDetailOpen
 	case pageFaculty:
@@ -582,12 +859,22 @@ func (a *app) canNavigateBack() bool {
 }
 
 func (a *app) navigateBack() {
-	if a.importWizardActive() && a.importReturn != nil {
-		a.returnFromImport()
+	if a.importWizardActive() {
+		if a.importReturn != nil {
+			a.returnFromImport()
+		} else {
+			a.closeImportWizard()
+		}
 		return
 	}
 	page := a.normalizedPage()
 	switch page {
+	case pageOverview:
+		if a.prepOpen {
+			a.prepOpen = false
+			a.bump()
+			return
+		}
 	case pageCohorts, pageBaseData:
 		if a.studentProfileOpen {
 			a.closeStudentProfile()
@@ -643,7 +930,24 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 	page := a.normalizedPage()
 	switch page {
 	case pageOverview:
+		if a.prepOpen {
+			return []topBreadcrumbItem{
+				{Label: locales.NavOverview(), Action: func() {
+					a.prepOpen = false
+					a.bump()
+				}},
+				{Label: locales.PrepTitle()},
+			}
+		}
 		return []topBreadcrumbItem{{Label: locales.NavOverview()}}
+	case pageQuality:
+		return []topBreadcrumbItem{
+			{Label: locales.NavExamHub(), Action: func() {
+				a.selectedExamID = 0
+				a.navigateTo(pageExams)
+			}},
+			{Label: locales.NavQuality()},
+		}
 	case pageImports:
 		return []topBreadcrumbItem{{Label: locales.NavDataImport()}}
 	case pageCohorts, pageBaseData:
@@ -762,19 +1066,24 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 	}
 }
 
-// topNavBar 是 44px 全宽统一顶部导航栏：左侧避开 macOS 红绿灯并固定承载侧栏折叠钮、返回钮与页面路径面包屑，右侧展示当前学年。
-func (a *app) topNavBar(p uiPalette, sidebarHidden bool) {
-	c := ui.Current()
+// topNavBarPersistent 是常驻的 44px 全宽顶部导航栏：左侧避开 macOS 红绿灯并承载独立图标钮与路径面包屑，右侧展示当前学年胶囊。
+func (a *app) topNavBarPersistent(
+	p uiPalette,
+	ck shellChromeKey,
+	sidebarHiddenSig *ui.Memo[bool],
+	canBackSig *ui.Memo[bool],
+	crumbsSig *ui.Memo[[]string],
+	yearLabelSig *ui.Memo[string],
+) {
 	t := p.theme
-	tb := c.TitleBar().Peek()
-	barH := max(tb.Height, topNavBarHeight)
+	barH := max(ck.tbHeight, topNavBarHeight)
 	leftPad := float32(14)
-	if tb.Left > 0 {
-		leftPad = max(tb.Left+12, 84)
+	if ck.tbLeft > 0 {
+		leftPad = max(ck.tbLeft+12, 84)
 	}
 	rightPad := float32(16)
-	if tb.Right > 0 {
-		rightPad = max(tb.Right+12, rightPad)
+	if ck.tbRight > 0 {
+		rightPad = max(ck.tbRight+12, rightPad)
 	}
 	bar := ui.Row().Key("top-nav-bar").Style(
 		s.Width(s.Fill),
@@ -783,50 +1092,50 @@ func (a *app) topNavBar(p uiPalette, sidebarHidden bool) {
 		s.Padding(0, rightPad, 0, leftPad),
 		s.Align(s.Center),
 		s.Gap(t.Space(2)),
-	).Material(glass.Glass{Clarity: 0.2}).DragWindow()
+		s.Background(p.panel),
+	).DragWindow()
 	bar.Children(func() {
-		navGroup := glass.NewGroup(glass.Group{Radius: 14})
-		navGroup.Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			navGroup.Pane(a.sidebarToggleButton(p, sidebarHidden))
-			if a.canNavigateBack() {
-				backBtn := ui.ButtonBase().Key("topnav-back").Label(locales.Back()).Tooltip(locales.Back()).Style(
-					s.Width(28), s.Height(28), s.Radius(14),
+		ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			a.sidebarToggleButton(p, sidebarHiddenSig)
+			ui.Show(canBackSig, func() {
+				ui.ButtonBase().Key("topnav-back").Label(locales.Back()).Tooltip(locales.Back()).Style(
+					s.Width(28), s.Height(28), s.Radius(uiRadiusMD),
 					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
+					s.Background(s.Transparent),
 					s.Hover(s.Background(p.hover)),
-					s.Pressed(s.Background(p.pressed)),
+					s.Pressed(s.Background(p.pressed), s.Scale(0.96)),
+					s.Enter(s.Collapse(true), s.Opacity(0), s.Scale(0.9)),
+					s.Exit(s.Collapse(true), s.Opacity(0), s.Scale(0.9)),
+					ui.Animate(uiBackButtonTransition),
 				).FocusRing(false).OnClick(func() {
 					a.navigateBack()
 				}).Children(func() {
 					ui.Icon(iconArrowLeft).Style(s.Width(15), s.Height(15), s.TextColor(p.ink))
 				})
-				navGroup.Pane(backBtn)
-			}
+			})
 		})
 		ui.Box().Style(s.Width(1), s.Height(16), s.Background(p.border), s.NoShrink(true))
-		crumbs := a.topNavBreadcrumbs()
-		if len(crumbs) > 0 {
-			labels := make([]string, len(crumbs))
-			for i, item := range crumbs {
-				labels[i] = item.Label
+		ui.Breadcrumbs(crumbsSig, func(chosen int) {
+			crumbs := a.topNavBreadcrumbs()
+			if chosen >= 0 && chosen < len(crumbs) && crumbs[chosen].Action != nil {
+				crumbs[chosen].Action()
 			}
-			ui.Breadcrumbs(labels, func(chosen int) {
-				if chosen >= 0 && chosen < len(crumbs) && crumbs[chosen].Action != nil {
-					crumbs[chosen].Action()
-				}
-			}).Key("topnav-breadcrumbs").Label(locales.AppTitle())
-		}
+		}).Key("topnav-breadcrumbs").Label(locales.AppTitle())
 		ui.Spacer()
-		yearLabel := a.academicYearLabel(a.academicYearStart)
 		ui.ButtonBase().Key("sidebar-academic-year").
-			Label(yearLabel).Tooltip(locales.SidebarAcademicYearTooltip()).
+			Label(yearLabelSig).Tooltip(locales.SidebarAcademicYearTooltip()).
 			Style(
-				s.Height(26), s.Padding(0, 14), s.Radius(uiRadiusFull),
+				s.Height(26), s.Padding(0, 12), s.Radius(uiRadiusFull),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
-			).Material(glass.Glass{Interactive: true}).FocusRing(false).OnClick(func() {
+				s.Background(p.canvas), s.BorderWidth(1), s.BorderColor(p.border),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+				ui.Animate(uiChromeButtonTransition),
+			).FocusRing(false).OnClick(func() {
 			a.settingsPageID = "school"
 			a.openSettings()
 		}).Children(func() {
-			ui.Text(yearLabel).Style(
+			ui.Text(yearLabelSig).Style(
 				s.FontSize(captionSize(t)),
 				s.FontWeight(s.Medium),
 				s.TextColor(p.inkSecondary),
@@ -837,11 +1146,15 @@ func (a *app) topNavBar(p uiPalette, sidebarHidden bool) {
 	})
 }
 
-// sidebar 是左侧源列表导航栏（位于顶部统一导航栏下方，支持完全收起）。
-func (a *app) sidebar(p uiPalette) {
+// sidebarPersistent 是常驻的左侧源列表导航栏（位于顶部统一导航栏下方，使用干净实底背景并支持平滑折叠）。
+func (a *app) sidebarPersistent(
+	p uiPalette,
+	navStateSig *ui.Memo[navHighlightKey],
+	alertCountSig *ui.Memo[int],
+	cohortsSig *ui.Memo[sidebarCohortsKey],
+) {
 	t := p.theme
-	compact := false
-	width := a.effectiveSidebarWidth(t)
+	width := a.expandedSidebarWidth(t)
 	padX := t.Space(3)
 	side := ui.Column().Style(
 		s.Width(width),
@@ -849,69 +1162,75 @@ func (a *app) sidebar(p uiPalette) {
 		s.Height(s.Fill),
 		s.Padding(t.Space(3), padX, t.Space(2), padX),
 		s.Gap(t.Space(2)),
-	).Material(glass.Glass{Clarity: 0.2})
+		s.Background(p.panel),
+	)
 	side.Children(func() {
 		ui.ScrollView().Key("nav").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(0)).Children(func() {
 			// 顶部高频入口：工作台 + 数据导入
-			a.navItem(p, compact, pageOverview, iconHome, locales.NavOverview(), 0)
-			a.navItem(p, compact, pageImports, iconImports, locales.NavDataImport(), 0)
+			a.navItem(p, navStateSig, pageOverview, iconHome, locales.NavOverview(), nil)
+			a.navItem(p, navStateSig, pageImports, iconImports, locales.NavDataImport(), nil)
 
 			// 在读年级分区
-			if compact {
-				ui.Box().Style(s.Width(s.Fill), s.Padding(t.Space(1.5), 0)).Children(func() { rule() })
-			} else {
-				a.sidebarActiveGradesHeader(p)
-			}
-			activeCohorts := a.sidebarActiveCohorts()
-			gradCount := a.sidebarGraduatedCount()
-			if len(activeCohorts) == 0 {
-				a.sidebarAction(p, compact, "sidebar-init-grades", iconPlus, locales.SidebarInitGrades(), func() {
-					if a.normalizedPage() == pageOverview {
-						a.openNewCohort()
-						a.bump()
-					} else {
-						a.navigateTo(pageOverview)
+			a.sidebarActiveGradesHeader(p)
+			ui.DynamicOn(cohortsSig.Get, func(sk sidebarCohortsKey) {
+				activeCohorts := a.sidebarActiveCohorts()
+				if len(activeCohorts) == 0 {
+					a.sidebarAction(p, "sidebar-init-grades", iconPlus, locales.SidebarInitGrades(), func() {
+						if a.normalizedPage() == pageOverview {
+							a.openNewCohort()
+							a.bump()
+						} else {
+							a.navigateTo(pageOverview)
+						}
+					})
+				} else {
+					shown := min(len(activeCohorts), maxSidebarActiveCohorts)
+					for i := 0; i < shown; i++ {
+						a.sidebarCohortRow(p, navStateSig, activeCohorts[i])
 					}
-				})
-			} else {
-				shown := min(len(activeCohorts), maxSidebarActiveCohorts)
-				for i := 0; i < shown; i++ {
-					a.sidebarCohortRow(p, compact, activeCohorts[i])
+					if len(activeCohorts) > maxSidebarActiveCohorts {
+						allLabel := fmt.Sprintf(locales.SidebarAllGrades(), formatInt(len(activeCohorts)))
+						a.sidebarNavCustomRow(p, "sidebar-all-grades", iconCohort, allLabel, "", func() bool {
+							st := navStateSig.Get()
+							return !st.importWizard && st.page == pageCohorts && !st.cohortDetail && st.cohortArchive == 0
+						}, func() {
+							a.openCohortsArchiveList(0)
+						})
+					}
 				}
-				if len(activeCohorts) > maxSidebarActiveCohorts {
-					allLabel := fmt.Sprintf(locales.SidebarAllGrades(), formatInt(len(activeCohorts)))
-					allActive := !a.importWizardActive() && a.normalizedPage() == pageCohorts && !a.cohortDetailOpen && a.cohortArchiveFilter == 0
-					a.sidebarNavCustomRow(p, compact, "sidebar-all-grades", iconCohort, allLabel, "", allActive, func() {
-						a.openCohortsArchiveList(0)
-					})
+				if sk.gradCount > 0 {
+					a.sidebarNavCustomRow(p, "sidebar-graduated-archive", iconCohort,
+						locales.SidebarGraduatedArchive(), formatInt(sk.gradCount), func() bool {
+							st := navStateSig.Get()
+							return !st.importWizard && st.page == pageCohorts && !st.cohortDetail && st.cohortArchive == 1
+						}, func() {
+							a.openCohortsArchiveList(1)
+						})
 				}
-			}
-			if gradCount > 0 {
-				gradActive := !a.importWizardActive() && a.normalizedPage() == pageCohorts && !a.cohortDetailOpen && a.cohortArchiveFilter == 1
-				a.sidebarNavCustomRow(p, compact, "sidebar-graduated-archive", iconCohort,
-					locales.SidebarGraduatedArchive(), formatInt(gradCount), gradActive, func() {
-						a.openCohortsArchiveList(1)
-					})
-			}
+			})
 
 			// 全校事务分区
-			if compact {
-				ui.Box().Style(s.Width(s.Fill), s.Padding(t.Space(1.5), 0)).Children(func() { rule() })
-			} else {
-				a.navSection(p, locales.NavGroupSchool())
-			}
-			a.navItem(p, compact, pageFaculty, iconFaculty, locales.NavTeachers(), 0)
-			a.navItem(p, compact, pageExams, iconBatches, locales.NavExamHub(), a.schoolBlockingAlertCount())
-			a.navItem(p, compact, pagePlans, iconPlans, locales.NavPlans(), 0)
+			a.navSection(p, locales.NavGroupSchool())
+			a.navItem(p, navStateSig, pageFaculty, iconFaculty, locales.NavTeachers(), nil)
+			a.navItem(p, navStateSig, pageExams, iconBatches, locales.NavExamHub(), alertCountSig)
+			a.navItem(p, navStateSig, pagePlans, iconPlans, locales.NavPlans(), nil)
 		})
 		rule()
 		ui.Column().Style(s.Gap(0), s.Padding(t.Space(0.5), 0, 0, 0)).Children(func() {
-			a.sidebarAction(p, compact, "settings", iconSettings, locales.NavSettingsSync(), func() {
+			a.sidebarAction(p, "settings", iconSettings, locales.NavSettingsSync(), func() {
 				a.openSettings()
 			})
-			a.navItem(p, compact, pageHelp, iconHelp, locales.NavHelp(), 0)
+			a.navItem(p, navStateSig, pageHelp, iconHelp, locales.NavHelp(), nil)
 		})
 	})
+}
+
+func (a *app) expandedSidebarWidth(t ui.Theme) float32 {
+	scaled := float32(math.Ceil(float64(sidebarWidth) * float64(textScale(t))))
+	if scaled < sidebarWidth {
+		return sidebarWidth
+	}
+	return scaled
 }
 
 func (a *app) sidebarActiveGradesHeader(p uiPalette) {
@@ -932,8 +1251,10 @@ func (a *app) sidebarActiveGradesHeader(p uiPalette) {
 			Style(
 				s.Width(24), s.Height(24), s.Radius(uiRadiusSM),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
+				s.Background(s.Transparent),
 				s.Hover(s.Background(p.hover)),
-				s.Pressed(s.Background(p.pressed)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.96)),
+				ui.Animate(uiChromeButtonTransition),
 			).FocusRing(false).OnClick(func() {
 			a.openNewCohort()
 			a.bump()
@@ -943,39 +1264,57 @@ func (a *app) sidebarActiveGradesHeader(p uiPalette) {
 	})
 }
 
-func (a *app) sidebarCohortRow(p uiPalette, compact bool, item sidebarCohortItem) {
+func (a *app) sidebarItemStyle(p uiPalette, layoutAttr s.Attr, isSelected func() bool) s.Attr {
+	return s.Of(
+		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
+		layoutAttr,
+		s.Dynamic(func() s.Attr {
+			if isSelected() {
+				return s.Of(
+					s.Background(p.accentSoft),
+					s.Hover(s.Background(p.accentSoft)),
+					s.Pressed(s.Background(p.accentSoft)),
+				)
+			}
+			return s.Of(
+				s.Background(s.Transparent),
+				s.Hover(s.Background(p.hover)),
+				s.Pressed(s.Background(p.pressed)),
+			)
+		}),
+		ui.Animate(uiChromeColorTransition),
+	)
+}
+
+func (a *app) sidebarCohortRow(p uiPalette, navStateSig *ui.Memo[navHighlightKey], item sidebarCohortItem) {
 	t := p.theme
 	label := a.sidebarCohortLabel(item.Cohort)
-	selected := a.isSidebarCohortActive(item.Cohort.ID)
-	key := "sidebar-cohort-" + strconv.FormatInt(item.Cohort.ID, 10)
-	layoutAttr := s.Of(s.Padding(0, 10), s.Gap(8), s.Justify(s.Start))
-	if compact {
-		layoutAttr = s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
-	}
-	bgAttr := s.Of(s.Background(s.Transparent), s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.pressed)))
-	textColor := p.inkSecondary
-	weight := s.Regular
-	if selected {
-		bgAttr = s.Of(s.Background(p.fill))
-		textColor = p.ink
-		weight = s.Medium
+	cohortIDStr := strconv.FormatInt(item.Cohort.ID, 10)
+	key := "sidebar-cohort-" + cohortIDStr
+	isSelected := func() bool {
+		st := navStateSig.Get()
+		return !st.importWizard && st.page == pageCohorts && st.cohortDetail && st.selectedCohortID == cohortIDStr
 	}
 	b := ui.ButtonBase().Key(key).Label(label).Style(
-		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
-		layoutAttr, bgAttr,
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(8), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
-	if compact {
-		b.Tooltip(label)
-	}
 	b.Children(func() {
-		if compact {
-			glyph := a.sidebarGradeGlyph(item.Cohort.CurrentPhase)
-			ui.Text(glyph).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Semibold), s.TextColor(textColor), s.SingleLine(true))
-			return
-		}
 		ui.Text(label).Style(
-			s.FontSize(bodySize(t)), s.FontWeight(weight), s.TextColor(textColor),
+			s.FontSize(bodySize(t)),
+			s.FontWeight(func() s.Weight {
+				if isSelected() {
+					return s.Medium
+				}
+				return s.Regular
+			}),
+			s.TextColor(func() s.Color {
+				if isSelected() {
+					return p.ink
+				}
+				return p.inkSecondary
+			}),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+			ui.Animate(uiChromeColorTransition),
 		)
 		trailing := locales.SidebarCohortPending()
 		if item.ClassCount > 0 {
@@ -991,37 +1330,38 @@ func (a *app) sidebarCohortRow(p uiPalette, compact bool, item sidebarCohortItem
 	})
 }
 
-func (a *app) sidebarNavCustomRow(p uiPalette, compact bool, key string, icon *ui.SVG, label, trailing string, selected bool, action func()) {
+func (a *app) sidebarNavCustomRow(p uiPalette, key string, icon *ui.SVG, label, trailing string, isSelected func() bool, action func()) {
 	t := p.theme
-	layoutAttr := s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start))
-	if compact {
-		layoutAttr = s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
-	}
-	bgAttr := s.Of(s.Background(s.Transparent), s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.pressed)))
-	color := p.inkSecondary
-	iconColor := p.muted
-	weight := s.Regular
-	if selected {
-		bgAttr = s.Of(s.Background(p.fill))
-		color = p.ink
-		iconColor = p.ink
-		weight = s.Medium
-	}
 	b := ui.ButtonBase().Key(key).Label(label).Style(
-		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
-		layoutAttr, bgAttr,
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
-	if compact {
-		b.Tooltip(label)
-	}
 	b.Children(func() {
-		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(iconColor), s.NoShrink(true))
-		if compact {
-			return
-		}
+		ui.Icon(icon).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+			s.TextColor(func() s.Color {
+				if isSelected() {
+					return p.accent
+				}
+				return p.muted
+			}),
+			ui.Animate(uiChromeColorTransition),
+		)
 		ui.Text(label).Style(
-			s.FontSize(bodySize(t)), s.FontWeight(weight), s.TextColor(color),
+			s.FontSize(bodySize(t)),
+			s.FontWeight(func() s.Weight {
+				if isSelected() {
+					return s.Medium
+				}
+				return s.Regular
+			}),
+			s.TextColor(func() s.Color {
+				if isSelected() {
+					return p.ink
+				}
+				return p.inkSecondary
+			}),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+			ui.Animate(uiChromeColorTransition),
 		)
 		if trailing != "" {
 			ui.Text(trailing).Style(
@@ -1035,22 +1375,29 @@ func (a *app) sidebarNavCustomRow(p uiPalette, compact bool, key string, icon *u
 	}
 }
 
-func (a *app) sidebarToggleButton(p uiPalette, hidden bool) ui.Element {
-	iconColor := p.ink
-	if hidden {
-		iconColor = p.muted
-	}
+func (a *app) sidebarToggleButton(p uiPalette, sidebarHiddenSig *ui.Memo[bool]) ui.Element {
 	return ui.ButtonBase().Key("sidebar-toggle").Label(locales.SidebarToggle()).Tooltip(locales.SidebarToggle()).Style(
-		s.Width(28), s.Height(28), s.Radius(14),
+		s.Width(28), s.Height(28), s.Radius(uiRadiusMD),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
+		s.Background(s.Transparent),
 		s.Hover(s.Background(p.hover)),
-		s.Pressed(s.Background(p.pressed)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.96)),
+		ui.Animate(uiChromeButtonTransition),
 	).FocusRing(false).OnClick(func() {
-		next := !hidden
+		next := !sidebarHiddenSig.Peek()
 		a.sidebarManualCompact = &next
 		a.bump()
 	}).Children(func() {
-		ui.Icon(iconSidebar).Style(s.Width(15), s.Height(15), s.TextColor(iconColor))
+		ui.Icon(iconSidebar).Style(
+			s.Width(15), s.Height(15),
+			s.TextColor(func() s.Color {
+				if sidebarHiddenSig.Get() {
+					return p.muted
+				}
+				return p.ink
+			}),
+			ui.Animate(uiChromeColorTransition),
+		)
 	})
 }
 
@@ -1066,12 +1413,12 @@ func (a *app) schoolBlockingAlertCount() int {
 	return total
 }
 
-// navActiveFor 判断指定侧栏顶层入口在当前路由下是否处于激活状态。
-func (a *app) navActiveFor(item pageID) bool {
-	if a.importWizardActive() {
+// navActiveForKey 判断指定侧栏顶层入口在给定导航状态快照下是否处于激活状态。
+func navActiveForKey(st navHighlightKey, item pageID) bool {
+	if st.importWizard {
 		return item == pageImports
 	}
-	current := a.normalizedPage()
+	current := st.page
 	switch item {
 	case pageCohorts:
 		switch current {
@@ -1102,44 +1449,48 @@ func (a *app) navSection(p uiPalette, title string) {
 	)
 }
 
-// navItem 是导航里的一个页面入口。
-func (a *app) navItem(p uiPalette, compact bool, page pageID, icon *ui.SVG, label string, alertCount int) {
-	selected := a.navActiveFor(page)
-	layoutAttr := s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start))
-	if compact {
-		layoutAttr = s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
-	}
-	bgAttr := s.Of(s.Background(s.Transparent), s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.pressed)))
-	color := p.inkSecondary
-	iconColor := p.muted
-	weight := s.Regular
-	if selected {
-		bgAttr = s.Of(s.Background(p.fill))
-		color = p.ink
-		iconColor = p.ink
-		weight = s.Medium
+// navItem 是导航里的一个常驻页面入口。
+func (a *app) navItem(p uiPalette, navStateSig *ui.Memo[navHighlightKey], page pageID, icon *ui.SVG, label string, alertCountSig *ui.Memo[int]) {
+	isSelected := func() bool {
+		return navActiveForKey(navStateSig.Get(), page)
 	}
 	b := ui.ButtonBase().Key(string(page)).Label(label).Style(
-		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
-		layoutAttr, bgAttr,
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
-	if compact {
-		b.Tooltip(label)
-	}
 	b.Children(func() {
-		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(iconColor), s.NoShrink(true))
-		if compact {
-			if alertCount > 0 {
-				ui.Box().Style(s.Position(s.Absolute), s.Top(6), s.Right(8), s.Width(6), s.Height(6), s.Radius(uiRadiusFull), s.Background(p.danger))
-			}
-			return
-		}
-		ui.Text(label).Style(
-			s.FontSize(bodySize(p.theme)), s.FontWeight(weight), s.TextColor(color),
-			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+		ui.Icon(icon).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+			s.TextColor(func() s.Color {
+				if isSelected() {
+					return p.accent
+				}
+				return p.muted
+			}),
+			ui.Animate(uiChromeColorTransition),
 		)
-		if alertCount > 0 {
-			badge(p, formatInt(alertCount), toneDanger)
+		ui.Text(label).Style(
+			s.FontSize(bodySize(p.theme)),
+			s.FontWeight(func() s.Weight {
+				if isSelected() {
+					return s.Medium
+				}
+				return s.Regular
+			}),
+			s.TextColor(func() s.Color {
+				if isSelected() {
+					return p.ink
+				}
+				return p.inkSecondary
+			}),
+			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+			ui.Animate(uiChromeColorTransition),
+		)
+		if alertCountSig != nil {
+			ui.DynamicOn(alertCountSig.Get, func(cnt int) {
+				if cnt > 0 {
+					badge(p, formatInt(cnt), toneDanger)
+				}
+			})
 		}
 	})
 	b.OnClick(func() {
@@ -1167,29 +1518,22 @@ func (a *app) navItem(p uiPalette, compact bool, page pageID, icon *ui.SVG, labe
 	})
 }
 
-func (a *app) sidebarAction(p uiPalette, compact bool, key string, icon *ui.SVG, label string, action func()) {
+func (a *app) sidebarAction(p uiPalette, key string, icon *ui.SVG, label string, action func()) {
 	t := p.theme
-	layoutAttr := s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start))
-	if compact {
-		layoutAttr = s.Of(s.Padding(0), s.Gap(0), s.Justify(s.Center))
-	}
 	button := ui.ButtonBase().Key(key).Label(label).Style(
 		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
+		s.Padding(0, 10), s.Gap(10), s.Justify(s.Start),
+		s.Background(s.Transparent),
 		s.Hover(s.Background(p.hover)),
 		s.Pressed(s.Background(p.pressed)),
-		layoutAttr,
+		ui.Animate(uiChromeColorTransition),
 	).FocusRing(false)
-	if compact {
-		button.Tooltip(label)
-	}
 	button.Children(func() {
 		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
-		if !compact {
-			ui.Text(label).Style(
-				s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary),
-				s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
-			)
-		}
+		ui.Text(label).Style(
+			s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary),
+			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+		)
 	})
 	button.OnClick(action)
 }
