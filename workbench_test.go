@@ -531,3 +531,35 @@ func TestResultDetailUsesSingleContentClose(t *testing.T) {
 		t.Fatal("content close button did not close the result detail")
 	}
 }
+
+func TestWorkbenchSingleH1AndPopoverMenuButtonStyle(t *testing.T) {
+	useChineseUI(t)
+	fixture := newAssessmentPageFixture(t, false)
+	tt := newChineseTester(t, fixture.App.view, 1280, 800)
+
+	h1Count := 0
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleHeading && info.Level == 1 {
+			h1Count++
+		}
+	}
+	if h1Count != 1 {
+		t.Fatalf("expected exactly 1 Level-1 heading in workbench, got %d", h1Count)
+	}
+	examH2, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
+	if !ok || examH2.Level != 2 {
+		t.Fatalf("expected exam name heading at Level 2, got ok=%v info=%+v", ok, examH2)
+	}
+
+	prepBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentStepPrepare())
+	if !ok {
+		t.Fatalf("missing PopoverMenuButton %q", locales.AssessmentStepPrepare())
+	}
+	trialBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentTrial())
+	if !ok {
+		t.Fatalf("missing Trial button %q", locales.AssessmentTrial())
+	}
+	if prepBtn.Bounds.H != trialBtn.Bounds.H {
+		t.Fatalf("PopoverMenuButton height %.1f != Trial button height %.1f", prepBtn.Bounds.H, trialBtn.Bounds.H)
+	}
+}

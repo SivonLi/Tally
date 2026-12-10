@@ -540,3 +540,92 @@ func TestQualityFixDrawerLegalFlagsAndSubjectMaxMark(t *testing.T) {
 		t.Fatalf("unexpected legacy 'void' flag in %q", tt.Texts())
 	}
 }
+
+func TestExamTargetsTableFitsAndEditsWithoutStepperClipping(t *testing.T) {
+	useChineseUI(t)
+	f := newExamPageFixture(t)
+	a := f.App
+	a.page = pageExams
+	a.selectExam(f.ExamID)
+	a.examCohortID = f.CohortID
+	a.reloadExamData(context.Background())
+	a.examTierKeys = []string{"qingbei", "c9", "project985", "project211", "special_control", "undergraduate"}
+	a.examTab = 3
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 6 个档位列表头均在 1280px 窗口内完整可见。
+	headers := make(map[string]ui.AccessInfo, len(a.examTierKeys))
+	for _, tier := range a.examTierKeys {
+		title := a.tierName(tier)
+		hdr, ok := tt.AccessByRole(ui.RoleColumnHeader, title)
+		if !ok {
+			t.Fatalf("missing tier column header %q in %q", title, tt.Texts())
+		}
+		if hdr.Bounds.X+hdr.Bounds.W > 1280.5 {
+			t.Fatalf("tier column header %q overflows 1280px: %+v", title, hdr.Bounds)
+		}
+		headers[title] = hdr
+	}
+
+	// 单元格内使用紧凑数字输入，不出现被裁切的 +/- 步进器，且输入框右缘不越出列头。
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleStepper {
+			t.Fatalf("unexpected stepper inside dense targets table: %+v", info)
+		}
+	}
+	firstInputName := a.examClasses[0].Name + " " + a.tierName("qingbei")
+	inputNode, ok := tt.AccessByRole(ui.RoleTextField, firstInputName)
+	if !ok {
+		t.Fatalf("missing compact target input %q", firstInputName)
+	}
+	hdr := headers[a.tierName("qingbei")]
+	if inputNode.Bounds.X+inputNode.Bounds.W > hdr.Bounds.X+hdr.Bounds.W+1 {
+		t.Fatalf("target input %+v clipped beyond column header %+v", inputNode.Bounds, hdr.Bounds)
+	}
+
+	// 输入新目标值后应立即标记未保存，保存后恢复干净状态。
+	tt.ClickAt(ui.Point{X: inputNode.Bounds.X + inputNode.Bounds.W/2, Y: inputNode.Bounds.Y + inputNode.Bounds.H/2})
+	tt.Type("12")
+	settleTester(tt)
+	if !a.examTargetsDirty() {
+		t.Fatal("expected examTargetsDirty() == true after typing into compact target input")
+	}
+	if err := tt.Click(locales.ExamSaveTargets()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.examTargetsDirty() {
+		t.Fatal("expected examTargetsDirty() == false after saving targets")
+	}
+}
+
+func TestExamDetailSixTabsConsistentToolbar(t *testing.T) {
+	useChineseUI(t)
+	f := newExamPageFixture(t)
+	a := f.App
+	a.page = pageExams
+	a.selectExam(f.ExamID)
+	a.examCohortID = f.CohortID
+	a.reloadExamData(context.Background())
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+	if _, ok := tt.AccessByRole(ui.RoleTabList, locales.ExamViewLabel()); !ok {
+		t.Fatalf("missing tabBar RoleTabList %q", locales.ExamViewLabel())
+	}
+
+	// 验证「分数线」Tab 工具栏左侧不再空白（展示说明文案），且「数据质量」Tab 工具栏正常对齐。
+	a.examTab = 2
+	a.bump()
+	settleTester(tt)
+	if !tt.HasText(locales.ExamKindCutoffsPurpose()) {
+		t.Fatalf("cutoffs tab toolbar missing purpose hint %q in %q", locales.ExamKindCutoffsPurpose(), tt.Texts())
+	}
+
+	a.examTab = 5
+	a.bump()
+	settleTester(tt)
+	if !tt.HasText(locales.ExamRevalidate()) {
+		t.Fatalf("quality tab missing revalidate button in %q", tt.Texts())
+	}
+}

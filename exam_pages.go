@@ -72,7 +72,7 @@ func (a *app) examsPage(p uiPalette) {
 		return
 	}
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		a.examHubSubnav(p, 0)
 		pageHeading(p, locales.NavExams(), locales.ExamsPageSubtitle(), func() {
 			labelledButton(locales.ExamNew(), iconPlus, len(a.exams) == 0).OnClick(func() {
@@ -158,7 +158,7 @@ func (a *app) examDetailPage(p uiPalette) {
 		st.guardOpen = true
 		a.bump()
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(3))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(0)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
@@ -286,7 +286,7 @@ func (a *app) examCohortPillLabel(cohort store.ExamCohort) string {
 	return fmt.Sprintf(locales.SidebarCohortLabel(), a.stageName(cohort.GradeLevelAtExam), cohort.EnrollmentYear)
 }
 
-// examCohortPillSwitcher 在多届联考详情顶部提供等宽可切换的年级胶囊条（含就绪状态圆点），
+// examCohortPillSwitcher 在多届联考详情顶部提供紧凑可切换的年级分段控制器，
 // 切换前经过 guardExamNav 未保存保护。
 func (a *app) examCohortPillSwitcher(p uiPalette, guardExamNav func(func())) {
 	t := p.theme
@@ -302,87 +302,18 @@ func (a *app) examCohortPillSwitcher(p uiPalette, guardExamNav func(func())) {
 			chosen = i
 		}
 	}
-
-	const wellInset float32 = 4
-	const segPad float32 = 14
-	const dotSize float32 = 6
-	const dotGap float32 = 6
-	trackH := controlHeight(t)
-	segH := trackH - 2*wellInset
-
-	segW := float32(0)
-	for _, option := range labels {
-		laid := ui.ShapeText(option, s.Of(s.Font(t.Font), s.FontSize(bodySize(t)), s.FontWeight(500)), 0)
-		segW = max(segW, laid.Width+dotSize+dotGap+2*segPad+2)
-	}
-	totalNeed := float32(len(labels))*segW + float32(len(labels)-1)*wellInset + 2*wellInset
-
-	selSig := ui.NewSignal(chosen)
-	ui.Watch(selSig.Get, func(next, _ int) {
-		if next != chosen && next >= 0 && next < len(cohorts) {
-			nextCohortID := cohorts[next].CohortID
-			guardExamNav(func() {
-				a.examCohortID = nextCohortID
-				a.reloadExamData(context.Background())
-				a.bump()
-			})
-		}
-	})
-
+	next := chosen
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-		parts := ui.SegmentedBase(selSig)
-		parts.Group.Key("exam-cohort-pills").Label(locales.ExamCohortSelect()).Style(
-			s.Width(totalNeed),
-			s.MaxWidth(s.Percent(100)),
-			s.Height(trackH),
-			s.Shrink(1),
-			s.MinWidth(0),
-			s.Padding(wellInset),
-			s.Gap(wellInset),
-			s.Radius(trackH/2),
-			s.Background(p.fill),
-			s.BorderWidth(1),
-			s.BorderColor(p.border),
-		).Children(func() {
-			for index, cohort := range cohorts {
-				option := labels[index]
-				dotColor := p.borderStrong
-				switch {
-				case cohort.RosterCount > 0 && cohort.ScoreCount > 0:
-					dotColor = p.success
-				case cohort.RosterCount > 0 || cohort.ScoreCount > 0:
-					dotColor = p.warning
-				}
-				segment := parts.Segment().Style(
-					s.Grow(1),
-					s.Shrink(1),
-					s.MinWidth(0),
-					s.Height(segH),
-					s.Radius(segH/2),
-					s.Padding(0, segPad),
-					s.Align(s.Center),
-					s.Justify(s.Center),
-					s.Cursor(s.CursorPointer),
-					s.BorderWidth(1),
-					s.BorderColor(s.Transparent),
-					s.TextColor(p.muted),
-					s.Hover(s.TextColor(p.ink), s.Background(p.hover)),
-					s.Pressed(s.TextColor(p.ink), s.Background(p.pressed)),
-					s.Checked(
-						s.Background(p.panel),
-						s.BorderColor(p.borderStrong),
-						s.TextColor(p.ink),
-						s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.08)}),
-					),
-				).Label(option).Tooltip(a.examCohortLabel(cohort))
-				segment.Children(func() {
-					ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(dotGap), s.MinWidth(0), s.Shrink(1)).Children(func() {
-						ui.Box().Style(s.Width(dotSize), s.Height(dotSize), s.Radius(uiRadiusFull), s.Background(dotColor), s.NoShrink(true))
-						ui.Text(option).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
-					})
+		segmentedField(&next, labels, locales.ExamCohortSelect(), func() {
+			if next != chosen && next >= 0 && next < len(cohorts) {
+				nextCohortID := cohorts[next].CohortID
+				guardExamNav(func() {
+					a.examCohortID = nextCohortID
+					a.reloadExamData(context.Background())
+					a.bump()
 				})
 			}
-		})
+		}).Key("exam-cohort-pills")
 	})
 }
 
@@ -421,7 +352,7 @@ func (a *app) examRosterTab(p uiPalette) {
 	t := p.theme
 	queryRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 			ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 				searchField(&a.examRosterQuery, locales.ExamSearchRoster(), locales.ExamSearchRoster(), func() {
 					a.examRosterPage = 0
@@ -528,7 +459,7 @@ func (a *app) examScoresTab(p uiPalette) {
 	t := p.theme
 	queryRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 			ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 				searchField(&a.examScoreQuery, locales.ExamSearchScores(), locales.ExamSearchScores(), func() {
 					a.examScorePage = 0
@@ -827,9 +758,9 @@ func (a *app) examCutoffsTab(p uiPalette) {
 			}
 		}
 	}
-	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(3))).Children(func() {
-		ui.Row().Children(func() {
-			ui.Spacer()
+	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			ui.Text(locales.ExamKindCutoffsPurpose()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
 			impBtn := labelledButton(locales.ExamImportCutoffs(), iconImports, !a.examAssessment.Archived && !a.examReadyForAssessment())
 			impBtn.Disabled(a.examAssessment.Archived)
 			impBtn.OnClick(func() {
@@ -970,7 +901,7 @@ func (a *app) examTargetsTab(p uiPalette) {
 	a.ensureSignals()
 	t := p.theme
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 			ui.Text(locales.ExamTargetsHint()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
 			ui.Show(func() bool {
 				a.dirtyRev.Get()
@@ -1018,9 +949,19 @@ func (a *app) examTargetsTab(p uiPalette) {
 			})
 			return
 		}
-		columns := []ui.TableColumn{{Title: locales.ColumnClass(), Width: t.Space(18)}}
+		columns := []ui.TableColumn{{
+			Title: locales.ColumnClass(),
+			Width: tableColWidth(t.Space(22), locales.ColumnClass(), "高三(12)班", 0),
+			Fixed: true,
+		}}
 		for _, tier := range a.examTierKeys {
-			columns = append(columns, ui.TableColumn{Title: a.tierName(tier), Width: t.Space(32), Align: s.End})
+			title := a.tierName(tier)
+			columns = append(columns, ui.TableColumn{
+				Title:    title,
+				Width:    0,
+				MinWidth: tableColWidth(t.Space(22), title, "999.0", t.Space(4)),
+				Align:    s.End,
+			})
 		}
 		classes := a.examClasses
 		ui.Table(classes, func(class store.SchoolClass) int64 { return class.ID }, columns, func(class store.SchoolClass, col int) {
@@ -1034,16 +975,88 @@ func (a *app) examTargetsTab(p uiPalette) {
 				empty := 0.0
 				value = &empty
 			}
-			numberField(value, 0, 10000, 1, class.Name+" "+a.tierName(tier), a.bumpDirty)
+			compactTargetNumberInput(p, value, 0, 10000, class.Name+" "+a.tierName(tier), a.examAssessment.Archived, a.bumpDirty)
 		}).RowHeight(tableRowHeight(t)).Label(locales.ExamTabTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 	})
+}
+
+func formatCompactTargetNumber(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// compactTargetNumberInput 在目标表格窄单元格内渲染右对齐紧凑数字输入框，避免步进器 +/- 按钮被裁切并与右对齐表头对齐。
+func compactTargetNumberInput(p uiPalette, value *float64, lo, hi float64, label string, disabled bool, onChange func()) ui.Element {
+	t := p.theme
+	textSig := ui.NewSignal(formatCompactTargetNumber(*value))
+	inputH := max(float32(26), tableRowHeight(t)-12)
+	in := ui.TextInput(textSig).Label(label).Disabled(disabled).Style(
+		s.Width(s.Fill),
+		s.MinWidth(t.Space(12)),
+		s.Height(inputH),
+		s.Padding(0, t.Space(2)),
+		s.Radius(uiRadiusMD),
+		s.FontSize(bodySize(t)),
+		s.FontFeatures("tnum"),
+		s.TextAlign(s.End),
+		s.TextColor(p.ink),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.Focused(s.BorderColor(p.focus)),
+	)
+	apply := func(v float64) {
+		if v < lo {
+			v = lo
+		} else if v > hi {
+			v = hi
+		}
+		if *value != v {
+			*value = v
+			if onChange != nil {
+				onChange()
+			}
+		}
+	}
+	in.OnChange(func() {
+		raw := strings.TrimSpace(textSig.Peek())
+		if raw == "" {
+			apply(lo)
+			return
+		}
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v >= lo && v <= hi {
+			apply(v)
+		}
+	})
+	in.OnFocus(func(focused bool) {
+		if !focused {
+			textSig.Set(formatCompactTargetNumber(*value))
+		}
+	})
+	in.OnKey(func(k ui.KeyEvent) bool {
+		if disabled || k.Mods != 0 {
+			return false
+		}
+		switch k.Key {
+		case ui.KeyUp:
+			apply(*value + 1)
+			textSig.Set(formatCompactTargetNumber(*value))
+			return true
+		case ui.KeyDown:
+			apply(*value - 1)
+			textSig.Set(formatCompactTargetNumber(*value))
+			return true
+		default:
+			return false
+		}
+	})
+	return in
 }
 
 func (a *app) examStatGroupsTab(p uiPalette) {
 	t := p.theme
 	st := a.examUIState()
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 			if len(a.examStatGroups) > 0 {
 				subjLabels, subjCodes := a.examSubjectLabels()
 				chosenSubj := subjLabels[0]
@@ -1066,6 +1079,8 @@ func (a *app) examStatGroupsTab(p uiPalette) {
 					}
 				}).Style(s.Width(t.Space(32)))
 				checkboxField(&st.statGroupOnlyMerged, locales.ExamStatGroupsOnlyMerged(), a.bump)
+			} else {
+				metricInline(p, 0, locales.ExamTabGroups())
 			}
 			ui.Spacer()
 			newBtn := labelledButton(locales.ExamNewStatGroup(), iconPlus, !a.examAssessment.Archived && !a.examReadyForAssessment())
@@ -1175,7 +1190,7 @@ func (a *app) examQualityTab(p uiPalette) {
 	t := p.theme
 	blocking, warnings := examIssueCounts(a.examQuality)
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 			blockingTone := toneDanger
 			if blocking == 0 {
 				blockingTone = toneNeutral
@@ -1207,19 +1222,26 @@ func (a *app) examQualityTab(p uiPalette) {
 		for i, issue := range a.examQuality {
 			items[i] = indexedExamQualityIssue{index: i, issue: issue}
 		}
-		ui.List(items, func(it indexedExamQualityIssue) string {
-			return fmt.Sprintf("%d:%s:%s:%s:%d", it.index, it.issue.Code, it.issue.StudentNo, it.issue.Subject, it.issue.Row)
-		}, func(it indexedExamQualityIssue, _ ui.ListRow) {
-			issue := it.issue
-			tone := toneWarning
-			if issue.Severity == "blocking" {
-				tone = toneDanger
-			}
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(t.Space(2)), s.Padding(t.Space(1.5), 0)).Children(func() {
-				badge(p, a.examSeverityName(issue.Severity), tone)
-				ui.Text(a.examQualityText(issue)).Style(s.FontSize(bodySize(t)), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
-			})
-		}).Label(locales.ExamTabQuality()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+		panel(p).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Padding(t.Space(1))).Children(func() {
+			ui.List(items, func(it indexedExamQualityIssue) string {
+				return fmt.Sprintf("%d:%s:%s:%s:%d", it.index, it.issue.Code, it.issue.StudentNo, it.issue.Subject, it.issue.Row)
+			}, func(it indexedExamQualityIssue, _ ui.ListRow) {
+				issue := it.issue
+				tone := toneWarning
+				if issue.Severity == "blocking" {
+					tone = toneDanger
+				}
+				ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+					if it.index > 0 {
+						rule()
+					}
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2.5), t.Space(3))).Children(func() {
+						badge(p, a.examSeverityName(issue.Severity), tone)
+						ui.Text(a.examQualityText(issue)).Style(s.FontSize(bodySize(t)), s.LineHeight(1.45), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
+					})
+				})
+			}).Label(locales.ExamTabQuality()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+		})
 	})
 }
 
@@ -1272,7 +1294,7 @@ func (a *app) examQualityText(issue store.ExamQualityIssue) string {
 
 func (a *app) examPrepPage(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(s.Align(s.End), s.Gap(t.Space(3))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Gap(0)).Children(func() {
 				ui.Text(locales.ExamPrepTitle()).Style(s.FontSize(titleSize(t)), s.FontWeight(500)).
@@ -1379,7 +1401,7 @@ func (a *app) newExamModal(p uiPalette) {
 			a.bump()
 		},
 	}, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
 			ui.Text(locales.ExamNewSubtitle()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
 			a.dialogForm(func() {
 				ui.Box().Style(s.Width(s.Fill), s.Columns(s.Tracks(s.Fr(1), s.Fr(1))), s.Gap(t.Space(4))).Children(func() {
@@ -1512,7 +1534,7 @@ func (a *app) statGroupModal(p uiPalette) {
 			a.bump()
 		},
 	}, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
 			a.dialogForm(func() {
 				ui.Box().Style(s.Width(s.Fill), s.Columns(s.Tracks(s.Fr(1), s.Fr(1))), s.Gap(t.Space(4))).Children(func() {
 					ui.Column().Style(s.Gap(t.Space(2))).Children(func() {

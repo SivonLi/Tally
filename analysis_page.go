@@ -17,7 +17,7 @@ func (a *app) analysisPage(p uiPalette) {
 	t := p.theme
 	ctx := context.Background()
 
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(4))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
 		a.examHubSubnav(p, 2)
 		cohort := a.selectedCohort()
 		var actions func()
@@ -78,11 +78,13 @@ func (a *app) analysisPage(p uiPalette) {
 			locales.AnalysisTabStudentTrack(),
 			locales.AnalysisTabAssessmentComparison(),
 		}
-		ui.Row().Children(func() {
-			segmentedField(&a.analysisTabIndex, tabLabels, locales.NavAnalysis(), func() {
+		nextTab := a.analysisTabIndex
+		tabBar(p, "analysis-dimension-tabs", &nextTab, tabLabels, locales.NavAnalysis(), func() {
+			if nextTab != a.analysisTabIndex {
+				a.analysisTabIndex = nextTab
 				a.reloadAnalysis(ctx)
 				a.bump()
-			})
+			}
 		})
 
 		// 过滤工具栏
@@ -233,14 +235,30 @@ func (a *app) analysisFilterBar(p uiPalette) {
 		case 0:
 			// 教师筛选
 			teacherNames := a.uniqueTeacherNames()
-			nextTeacher := a.analysisTeacherName
-			selectField("analysis-filter-teacher", &nextTeacher, teacherNames, locales.AnalysisFilterTeacher(), func() {
-				if len(teacherNames) > 0 && nextTeacher != a.analysisTeacherName {
-					a.analysisTeacherName = nextTeacher
-					a.reloadAnalysis(ctx)
-					a.bump()
+			if len(teacherNames) == 0 {
+				placeholder := locales.AnalysisFilterTeacher()
+				selectField("analysis-filter-teacher", &placeholder, nil, locales.AnalysisFilterTeacher()).Style(style.Width(t.Space(40)))
+			} else {
+				currentTeacher := a.analysisTeacherName
+				hasCurrent := false
+				for _, name := range teacherNames {
+					if name == currentTeacher {
+						hasCurrent = true
+						break
+					}
 				}
-			}).Style(style.Width(t.Space(40)))
+				if !hasCurrent {
+					currentTeacher = locales.AnalysisFilterTeacher()
+				}
+				nextTeacher := currentTeacher
+				selectField("analysis-filter-teacher", &nextTeacher, teacherNames, locales.AnalysisFilterTeacher(), func() {
+					if nextTeacher != currentTeacher && nextTeacher != a.analysisTeacherName {
+						a.analysisTeacherName = nextTeacher
+						a.reloadAnalysis(ctx)
+						a.bump()
+					}
+				}).Style(style.Width(t.Space(40)))
+			}
 
 		case 1:
 			// 班级筛选
@@ -250,21 +268,29 @@ func (a *app) analysisFilterBar(p uiPalette) {
 				classNames = append(classNames, cls.Name)
 				classMap[cls.Name] = cls.ID
 			}
-			currentName := ""
-			for _, cls := range a.classes {
-				if cls.ID == a.analysisClassID {
-					currentName = cls.Name
-					break
+			if len(classNames) == 0 {
+				placeholder := locales.AnalysisFilterClass()
+				selectField("analysis-filter-class", &placeholder, nil, locales.AnalysisFilterClass()).Style(style.Width(t.Space(40)))
+			} else {
+				currentName := ""
+				for _, cls := range a.classes {
+					if cls.ID == a.analysisClassID {
+						currentName = cls.Name
+						break
+					}
 				}
+				if currentName == "" {
+					currentName = locales.AnalysisFilterClass()
+				}
+				nextClass := currentName
+				selectField("analysis-filter-class", &nextClass, classNames, locales.AnalysisFilterClass(), func() {
+					if id, ok := classMap[nextClass]; ok && nextClass != currentName {
+						a.analysisClassID = id
+						a.reloadAnalysis(ctx)
+						a.bump()
+					}
+				}).Style(style.Width(t.Space(40)))
 			}
-			nextClass := currentName
-			selectField("analysis-filter-class", &nextClass, classNames, locales.AnalysisFilterClass(), func() {
-				if len(classNames) > 0 && nextClass != currentName {
-					a.analysisClassID = classMap[nextClass]
-					a.reloadAnalysis(ctx)
-					a.bump()
-				}
-			}).Style(style.Width(t.Space(40)))
 
 		case 2:
 			// 学科对比筛选：选本次考核 + 学科
@@ -325,7 +351,7 @@ func (a *app) analysisFilterBar(p uiPalette) {
 				}
 			}
 			if len(studentNames) == 0 {
-				empty := ""
+				empty := locales.AnalysisFilterStudent()
 				selectField("analysis-filter-student", &empty, nil, locales.AnalysisFilterStudent()).Style(style.Width(t.Space(56)))
 			} else {
 				nextStudent := currentLabel
@@ -831,9 +857,12 @@ func (a *app) analysisAssessmentSelect(p uiPalette) {
 		}
 	}
 	if len(labels) == 0 {
-		empty := ""
+		empty := locales.AssessmentResultsSelect()
 		selectField("analysis-results", &empty, nil, locales.AssessmentResultsSelect()).Style(style.Width(t.Space(72)))
 		return
+	}
+	if chosen == "" {
+		chosen = locales.AssessmentResultsSelect()
 	}
 	next := chosen
 	selectField("analysis-results", &next, labels, locales.AssessmentResultsSelect(), func() {

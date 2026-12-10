@@ -479,3 +479,50 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 		a.reloadAnalysis(ctx)
 	}
 }
+
+func TestAnalysisEmptyOrUnselectedFilterNeverBlankAndUsesTabBar(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageAnalysis
+	a.analysisTabIndex = 0
+	a.analysisTeacherName = ""
+	a.teachers = nil
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 5 维度切换应使用 tabBar (RoleTab)，避免两层 segmentedField 堆叠。
+	for _, tab := range []string{
+		locales.AnalysisTabTeacherTrend(),
+		locales.AnalysisTabClassTrend(),
+		locales.AnalysisTabSubjectComparison(),
+		locales.AnalysisTabStudentTrack(),
+		locales.AnalysisTabAssessmentComparison(),
+	} {
+		if _, ok := tt.AccessByRole(ui.RoleTab, tab); !ok {
+			t.Fatalf("expected RoleTab %q in analysis tabBar, texts=%q", tab, tt.Texts())
+		}
+	}
+
+	// 教师趋势第二个下拉框无数据时显示明确占位提示，绝不为空白框。
+	teacherSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.AnalysisFilterTeacher())
+	if !ok {
+		t.Fatalf("missing teacher filter select %q", locales.AnalysisFilterTeacher())
+	}
+	if teacherSel.Value != locales.AnalysisFilterTeacher() {
+		t.Fatalf("expected placeholder %q when teacher list empty, got %q", locales.AnalysisFilterTeacher(), teacherSel.Value)
+	}
+
+	// 切到班级趋势且未选中班级时同样显示占位提示而非空白框。
+	if err := tt.Click(locales.AnalysisTabClassTrend()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	classSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.AnalysisFilterClass())
+	if !ok {
+		t.Fatalf("missing class filter select %q", locales.AnalysisFilterClass())
+	}
+	if classSel.Value != locales.AnalysisFilterClass() {
+		t.Fatalf("expected placeholder %q when class list empty, got %q", locales.AnalysisFilterClass(), classSel.Value)
+	}
+}

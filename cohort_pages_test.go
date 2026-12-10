@@ -413,3 +413,80 @@ func clickLastModalButton(t *testing.T, tt *ui.Tester, label string) {
 	cy := target.Bounds.Y + target.Bounds.H/2
 	tt.ClickAt(ui.Point{X: cx, Y: cy})
 }
+
+func TestCohortDetailPhaseSwitcherLimitKPIsAndFourTabs(t *testing.T) {
+	useChineseUI(t)
+	a := newChinesePopulatedTestApp(t)
+	ctx := context.Background()
+	cohortID := a.cohorts[0].ID
+
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG2,
+		ToAcademicYearStart: a.academicYearStart + 1,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadCohorts(ctx)
+	a.page = pageCohorts
+	a.openCohortDetail(cohortID)
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 1. 年级阶段切换下拉框不得横跨整行，宽度限制在 260px 以内。
+	phaseSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.CohortPhaseSwitcher())
+	if !ok {
+		t.Fatalf("missing cohort phase switcher %q", locales.CohortPhaseSwitcher())
+	}
+	if phaseSel.Bounds.W > 261 {
+		t.Fatalf("cohort phase switcher too wide: %.1f > 260", phaseSel.Bounds.W)
+	}
+
+	// 2. 5 张 KPI 卡片标题完整显示不截断（第 4 张使用简洁的「入口成绩」）。
+	for _, want := range []string{
+		locales.ReadinessClasses(),
+		locales.ReadinessStudents(),
+		locales.ReadinessTeachers(),
+		locales.AssessmentItemBaseline(),
+		locales.CohortTabExams(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing full KPI title %q in %q", want, tt.Texts())
+		}
+	}
+
+	// 3. 切到「历次考试」Tab：无重复的 sectionHeading，主按钮为「新建考试」。
+	if err := tt.Click(locales.CohortTabExams()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	tabCount := 0
+	for _, txt := range tt.Texts() {
+		if txt == locales.CohortTabExams() {
+			tabCount++
+		}
+	}
+	if tabCount != 1 {
+		t.Fatalf("expected %q to appear once (only in tabBar), got %d in %q", locales.CohortTabExams(), tabCount, tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ExamNew()); !ok {
+		t.Fatalf("missing ExamNew button in cohort exams tab")
+	}
+
+	// 4. 教师档案列表页：搜索框与右侧「N 条」计数垂直居中对齐。
+	a.page = pageFaculty
+	ttFac := newChineseTester(t, a.view, 1280, 800)
+	searchNode, ok := ttFac.AccessByRole(ui.RoleTextField, locales.DataSearchFaculty())
+	if !ok {
+		t.Fatalf("missing faculty search field")
+	}
+	countLabel := fmt.Sprintf(locales.DataRecordCount(), formatInt(len(a.teacherOccupancy)))
+	countNode, ok := ttFac.AccessByRole(ui.RoleText, countLabel)
+	if !ok {
+		t.Fatalf("missing faculty count label %q in %q", countLabel, ttFac.Texts())
+	}
+	searchMidY := searchNode.Bounds.Y + searchNode.Bounds.H/2
+	countMidY := countNode.Bounds.Y + countNode.Bounds.H/2
+	if diff := searchMidY - countMidY; diff < -4 || diff > 4 {
+		t.Fatalf("faculty count not vertically centered with search field: searchMidY=%.1f countMidY=%.1f", searchMidY, countMidY)
+	}
+}

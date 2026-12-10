@@ -94,7 +94,7 @@ func (a *app) studentProfilePage(p uiPalette) {
 		}
 	}
 	scroll.Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, t.Space(3.5), t.Space(4), 0)).Children(func() {
 			// 顶部名片与主操作栏（返回与面包屑已上移至统一顶栏，取消头像保持绝对水平对齐）
 			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(48)), style.Gap(t.Space(1))).Children(func() {
@@ -1121,7 +1121,7 @@ func (a *app) teacherProfilePage(p uiPalette) {
 		}
 	}
 	scroll.Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, t.Space(3.5), t.Space(4), 0)).Children(func() {
 			confirmOpen := ui.NewSignal(false)
 			toggleLbl := locales.TeachersToggleInactive()
 			if prof.Teacher.Status == store.TeacherStatusInactive {

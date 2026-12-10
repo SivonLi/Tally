@@ -524,11 +524,11 @@ func (a *app) assessmentDetail(p uiPalette) {
 		stage = 1
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(1.5))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.End), style.Gap(t.Space(3))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
-				ui.Text(overview.ExamName).Style(style.FontSize(titleSize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(overview.ExamName).
-					Role(ui.RoleHeading).Level(1)
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+					ui.Text(overview.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(style.Semibold), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(overview.ExamName).
+						Role(ui.RoleHeading).Level(2)
 					badge(p, a.examTypeName(overview.ExamType), toneAccent)
 					badge(p, overview.CohortName, toneNeutral)
 					badge(p, a.stageName(overview.GradeLevel), toneNeutral)
@@ -732,7 +732,19 @@ func (a *app) assessmentActions(p uiPalette, overview store.AssessmentOverview) 
 						})
 					}
 				}).Key("workbench-secondary-actions").
-					Style(style.Height(controlHeight(t)), style.Radius(uiRadiusFull)).Role(ui.RoleButton).
+					Style(
+						style.Height(controlHeight(t)),
+						style.Padding(0, t.Space(3.5)),
+						style.Radius(uiRadiusLG),
+						style.Background(p.panel),
+						style.BorderWidth(1),
+						style.BorderColor(p.border),
+						style.TextColor(p.ink),
+						style.FontSize(bodySize(t)),
+						style.FontWeight(style.Medium),
+						style.Hover(style.Background(p.hover), style.BorderColor(p.borderStrong)),
+						style.Pressed(style.Background(p.pressed), style.BorderColor(p.borderStrong)),
+					).Role(ui.RoleButton).
 					Label(secondaryLabel).Tooltip(locales.AssessmentFixExamShort())
 				trial := labelledButton(locales.AssessmentTrial(), iconCalculate, false)
 				trial.Disabled(a.assessmentBusy || (!overview.Archived && (len(a.published) == 0 || !a.assessmentReady(overview))))

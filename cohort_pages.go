@@ -174,19 +174,17 @@ func (a *app) cohortArchiveCard(p uiPalette, cohort store.Cohort) {
 		}
 	}
 
-	btn := ui.ButtonBase().Key("cohort-card-"+strconv.FormatInt(cohort.ID, 10)).
+	btn := panel(p).Key("cohort-card-"+strconv.FormatInt(cohort.ID, 10)).
+		Role(ui.RoleButton).Label(title).Focusable().
 		Style(
 			style.Width(style.Fill),
-			style.Padding(t.Space(4)),
-			style.Radius(uiRadius2XL),
-			style.Background(p.panel),
-			style.BorderWidth(1),
-			style.BorderColor(p.border),
+			style.Padding(t.Space(5)),
+			style.Gap(t.Space(3)),
 			style.Cursor(style.CursorPointer),
 			style.TextColor(p.ink),
 			style.Hover(style.Background(p.panelHover), style.BorderColor(p.borderStrong)),
 			style.Pressed(style.Background(p.pressed), style.BorderColor(p.borderStrong)),
-		).Label(title)
+		)
 	btn.Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
@@ -265,7 +263,7 @@ func (a *app) cohortDetailPage(p uiPalette) {
 							break
 						}
 					}
-				}).Style(style.MinWidth(220))
+				}).Style(style.Width(t.Space(56)), style.MinWidth(200), style.MaxWidth(260), style.NoShrink(true))
 			}
 		})
 
@@ -319,7 +317,6 @@ func (a *app) cohortDetailPage(p uiPalette) {
 			a.cohortDetailTab = 0
 		}
 		tabBar(p, "cohort-detail-tabs", &a.cohortDetailTab, tabLabels, locales.CohortTabGroupLabel(), a.bump)
-		rule()
 
 		ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill)).Children(func() {
 			switch a.cohortDetailTab {
@@ -431,7 +428,7 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(3))).Children(func() {
 				clsBadge, clsTone := kpiReadyBadge(a.stageCounts.Classes)
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(30))).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(36))).Children(func() {
 					kpiCard(p, kpiCardProps{
 						Key:       "co-kpi-classes",
 						Title:     locales.ReadinessClasses(),
@@ -447,7 +444,7 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					})
 				})
 				stuBadge, stuTone := kpiReadyBadge(a.stageCounts.Students)
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(30))).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(36))).Children(func() {
 					kpiCard(p, kpiCardProps{
 						Key:       "co-kpi-students",
 						Title:     locales.ReadinessStudents(),
@@ -462,7 +459,7 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					})
 				})
 				tchBadge, tchTone := kpiReadyBadge(a.stageCounts.Teachers)
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(30))).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(36))).Children(func() {
 					kpiCard(p, kpiCardProps{
 						Key:       "co-kpi-teachers",
 						Title:     locales.ReadinessTeachers(),
@@ -478,10 +475,10 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					})
 				})
 				blBadge, blTone := kpiReadyBadge(a.stageCounts.Baselines)
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(30))).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(36))).Children(func() {
 					kpiCard(p, kpiCardProps{
 						Key:       "co-kpi-baselines",
-						Title:     locales.ReadinessBaseline(),
+						Title:     locales.AssessmentItemBaseline(),
 						Value:     formatInt(a.stageCounts.Baselines),
 						BadgeText: blBadge,
 						BadgeTone: blTone,
@@ -494,7 +491,7 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					})
 				})
 				exBadge, exTone := kpiReadyBadge(len(a.cohortExams))
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(30))).Children(func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(36))).Children(func() {
 					kpiCard(p, kpiCardProps{
 						Key:       "co-kpi-exams",
 						Title:     locales.CohortTabExams(),
@@ -568,7 +565,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 	}
 
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			segmentedField(&st.classView, []string{
 				locales.CohortClassViewList(),
 				locales.CohortClassViewMatrix(),
@@ -576,7 +573,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 			}, locales.CohortTabClasses(), a.bump)
 			ui.Spacer()
 			if st.classView == 2 {
-				editBtn := plainButton(locales.CohortBaselineEditBtn())
+				editBtn := labelledButton(locales.CohortBaselineEditBtn(), iconEdit, true)
 				editBtn.Disabled(!editable)
 				editBtn.OnClick(func() {
 					a.openBaselineEditModal()
@@ -1170,9 +1167,88 @@ func prevStagePhase(stage *store.CohortStage) string {
 func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 	t := p.theme
 	editable := a.stageEditable()
+	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Column().Style(style.MinWidth(180), style.MaxWidth(260), style.Grow(1), style.Gap(0)).Children(func() {
+				searchField(&a.dataQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder(), func() {
+					a.studentPage = 0
+					a.selectedStudentID = 0
+					a.studentDetailOpen = false
+					a.reloadStudents(context.Background())
+					filterRev.Update(func(n uint64) uint64 { return n + 1 })
+				})
+			})
+			labels, ids := a.classFilterLabels()
+			chosenClass := labels[0]
+			for index, id := range ids {
+				if id == a.dataClassFilter {
+					chosenClass = labels[index]
+					break
+				}
+			}
+			nextClass := chosenClass
+			selectField("students-class", &nextClass, labels, locales.DataFilterClass(), func() {
+				for index, label := range labels {
+					if label == nextClass {
+						a.dataClassFilter = ids[index]
+						break
+					}
+				}
+				a.studentPage = 0
+				a.selectedStudentID = 0
+				a.reloadStudents(context.Background())
+				a.bump()
+			}).Style(style.Width(t.Space(32)))
+			trackLabels := a.trackLabels()
+			chosenTrack := trackLabels[0]
+			for index, track := range a.tracks {
+				if track.Key == a.dataTrackFilter {
+					chosenTrack = trackLabels[index+1]
+					break
+				}
+			}
+			nextTrack := chosenTrack
+			selectField("students-track", &nextTrack, trackLabels, locales.DataFilterTrack(), func() {
+				a.dataTrackFilter = ""
+				for index, track := range a.tracks {
+					if trackLabels[index+1] == nextTrack {
+						a.dataTrackFilter = track.Key
+						break
+					}
+				}
+				a.studentPage = 0
+				a.selectedStudentID = 0
+				a.reloadStudents(context.Background())
+				a.bump()
+			}).Style(style.Width(t.Space(28)))
+			statusLabels := a.statusLabels()
+			statusCodes := []string{"", "active", "transferred", "suspended", "borrowed", "left_school"}
+			chosenStatus := statusLabels[0]
+			for index, code := range statusCodes {
+				if code == a.dataStatusFilter {
+					chosenStatus = statusLabels[index]
+					break
+				}
+			}
+			nextStatus := chosenStatus
+			selectField("students-status", &nextStatus, statusLabels, locales.DataFilterStatus(), func() {
+				for index, label := range statusLabels {
+					if label == nextStatus {
+						a.dataStatusFilter = statusCodes[index]
+						break
+					}
+				}
+				a.studentPage = 0
+				a.selectedStudentID = 0
+				a.reloadStudents(context.Background())
+				a.bump()
+			}).Style(style.Width(t.Space(32)))
 			ui.Spacer()
+			ui.Text(func() string {
+				filterRev.Get()
+				return pluralCount(a.studentsTotal, locales.DataStudentCountOne(), locales.DataStudentCount())
+			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 			impBtn := plainButton(locales.ImportStudents())
 			impBtn.Disabled(a.dataBusy || !editable)
 			impBtn.OnClick(func() {
@@ -1193,7 +1269,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.bump()
 			})
 		})
-		a.cohortStudentsRosterSubTab(p, cohort)
+		a.cohortStudentsRosterSubTab(p, cohort, filterRev)
 	})
 }
 
@@ -1216,11 +1292,9 @@ func cohortStudentColumns(t ui.Theme, hasStudentNo bool) []ui.TableColumn {
 	return cols
 }
 
-func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort) {
+func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort, filterRev *ui.Signal[uint64]) {
 	t := p.theme
 	editable := a.stageEditable()
-	filterRev := ui.NewSignal[uint64](0)
-	a.studentFilters(p, filterRev)
 	ui.Dynamic(func() {
 		filterRev.Get()
 		if len(a.students) == 0 {
@@ -1324,7 +1398,7 @@ func (a *app) cohortAssignmentsTab(p uiPalette, cohort *store.Cohort) {
 	editable := a.stageEditable()
 	ui.ScrollView().Key("cohort-tab-assignments").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(5))).Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 				sectionHeading(p, locales.CohortAssignAdminTitle(), len(a.cohortAssignments))
 				ui.Spacer()
 				impBtn := plainButton(locales.ImportAssignments())
@@ -1634,7 +1708,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 						a.bump()
 					}
 					walkCard.Children(func() {
-						ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 							ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
 								sectionHeading(p, locales.CohortBaselineWalkingPanelTitle(), len(sum.WalkingBuckets)+len(sum.ActiveMerges))
 							})
@@ -1820,7 +1894,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 				return out
 			}
 
-			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 				ui.Column().Style(style.MinWidth(220), style.MaxWidth(300), style.Grow(1)).Children(func() {
 					searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
 						querySig.Set(a.baselineQuery)
@@ -2000,66 +2074,67 @@ func (a *app) cohortExamsTab(p uiPalette, cohort *store.Cohort) {
 		assessByExam[ov.ExamID] = ov
 	}
 
-	ui.ScrollView().Key("cohort-tab-exams").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-				ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
-					sectionHeading(p, locales.CohortTabExams(), len(a.cohortExams))
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			metricInline(p, uint64(len(a.cohortExams)), locales.CohortMetricExams())
+			ui.Spacer()
+			if cohort.CurrentPhase != store.PhaseGraduated {
+				labelledButton(locales.ExamNew(), iconPlus, true).OnClick(func() {
+					a.navigateTo(pageExams)
+					a.openNewExam()
+					a.bump()
 				})
-				if cohort.CurrentPhase != store.PhaseGraduated {
-					labelledButton(locales.ExamNew(), iconPlus, false).OnClick(func() {
-						a.navigateTo(pageExams)
-						a.openNewExam()
+			}
+		})
+		if len(a.cohortExams) == 0 {
+			smallEmptyState(p, locales.CohortExamsEmpty())
+			return
+		}
+		ui.ScrollView().Key("cohort-tab-exams").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+				for _, exam := range a.cohortExams {
+					exam := exam
+					phaseAtExam := ""
+					rosterCount := 0
+					for _, ec := range exam.Cohorts {
+						if ec.CohortID == cohort.ID {
+							phaseAtExam = ec.GradeLevelAtExam
+							rosterCount = ec.RosterCount
+							break
+						}
+					}
+					ov, hasOv := assessByExam[exam.ID]
+					title := a.examBatchLabel(exam)
+					row := linkRow(p, title, func() {
+						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+								ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true)).Tooltip(title)
+								if phaseAtExam != "" {
+									badge(p, a.stageName(phaseAtExam), toneAccent)
+								}
+							})
+							ui.Text(strings.Join([]string{
+								a.academicYearLabel(exam.AcademicYearStart),
+								a.examTermName(exam.Term),
+								dashOr(exam.ExamDate),
+							}, locales.ListSeparator())).
+								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
+						})
+						if rosterCount > 0 {
+							metricInline(p, uint64(rosterCount), locales.ExamRosterCountLabel())
+						}
+						if hasOv && ov.HasOfficial {
+							badge(p, locales.OverviewLatestOfficial(), toneSuccess)
+						} else {
+							statusBadge(p, exam.Status, a.examStatusName(exam.Status))
+						}
+					})
+					row.OnClick(func() {
+						a.openExamForCohort(exam.ID, cohort.ID)
 						a.bump()
 					})
 				}
 			})
-			if len(a.cohortExams) == 0 {
-				smallEmptyState(p, locales.CohortExamsEmpty())
-				return
-			}
-			for _, exam := range a.cohortExams {
-				exam := exam
-				phaseAtExam := ""
-				rosterCount := 0
-				for _, ec := range exam.Cohorts {
-					if ec.CohortID == cohort.ID {
-						phaseAtExam = ec.GradeLevelAtExam
-						rosterCount = ec.RosterCount
-						break
-					}
-				}
-				ov, hasOv := assessByExam[exam.ID]
-				title := a.examBatchLabel(exam)
-				row := linkRow(p, title, func() {
-					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
-						ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-							ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true)).Tooltip(title)
-							if phaseAtExam != "" {
-								badge(p, a.stageName(phaseAtExam), toneAccent)
-							}
-						})
-						ui.Text(strings.Join([]string{
-							a.academicYearLabel(exam.AcademicYearStart),
-							a.examTermName(exam.Term),
-							dashOr(exam.ExamDate),
-						}, locales.ListSeparator())).
-							Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
-					})
-					if rosterCount > 0 {
-						metricInline(p, uint64(rosterCount), locales.ExamRosterCountLabel())
-					}
-					if hasOv && ov.HasOfficial {
-						badge(p, locales.OverviewLatestOfficial(), toneSuccess)
-					} else {
-						statusBadge(p, exam.Status, a.examStatusName(exam.Status))
-					}
-				})
-				row.OnClick(func() {
-					a.openExamForCohort(exam.ID, cohort.ID)
-					a.bump()
-				})
-			}
 		})
 	})
 }
@@ -2541,7 +2616,7 @@ func (a *app) headTeacherModal(p uiPalette) {
 			}
 			if len(labels) == 0 {
 				inlineNotice(p, noticeWarning, locales.FacultyEmptyHint())
-				labelledButton(locales.TeachersNewTeacher(), iconPlus, false).OnClick(func() {
+				labelledButton(locales.TeachersNewTeacher(), iconPlus, true).OnClick(func() {
 					a.headTeacherOpen = false
 					a.newTeacherNo = ""
 					a.newTeacherName = ""
@@ -2997,7 +3072,7 @@ func (a *app) assignTeacherModal(p uiPalette) {
 				}
 				if len(tLabels) == 0 {
 					inlineNotice(p, noticeWarning, locales.FacultyEmptyHint())
-					labelledButton(locales.TeachersNewTeacher(), iconPlus, false).OnClick(func() {
+					labelledButton(locales.TeachersNewTeacher(), iconPlus, true).OnClick(func() {
 						a.assignTeacherOpen = false
 						a.newTeacherNo = ""
 						a.newTeacherName = ""
@@ -3599,7 +3674,7 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 				a.openDataImport(importer.KindSchoolRoster, 0, 0)
 				a.bump()
 			})
-			labelledButton(locales.TeachersNewTeacher(), iconPlus, false).OnClick(func() {
+			labelledButton(locales.TeachersNewTeacher(), iconPlus, true).OnClick(func() {
 				a.newTeacherNo = ""
 				a.newTeacherName = ""
 				a.newTeacherSubject = ""
@@ -3640,7 +3715,7 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 		}, locales.TeachersOccupancyCol(), a.bump)
 
 		querySig := ui.NewSignal(a.teacherQuery)
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.End), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			ui.Column().Style(style.MinWidth(240), style.MaxWidth(360), style.Grow(1)).Children(func() {
 				searchField(&a.teacherQuery, locales.DataSearchFaculty(), locales.SearchTeachersPlaceholder(), func() {
 					querySig.Set(a.teacherQuery)

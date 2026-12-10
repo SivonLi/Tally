@@ -667,3 +667,64 @@ func TestProfilePages_AsyncLoadErrorShowsErrorStateNotStaleOrZero(t *testing.T) 
 		t.Fatalf("teacher error state leaked stale profile %q: %q", prevTeacherName, tt.Texts())
 	}
 }
+
+func TestProfilePages_RightScrollbarGutterClearance(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	_, _, curCohortID, _ := seedThreeYearStudentFixture(t, a)
+
+	// 1. 学生档案：右上「导出 Excel」按钮右缘必须为垂直滚动条留出至少 12px 安全槽。
+	a.page = pageCohorts
+	a.openCohortDetail(curCohortID)
+	a.cohortDetailTab = 2
+	ttStu := newChineseTester(t, a.view, 1280, 800)
+	if err := ttStu.Click("陈远航"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(ttStu)
+	var stuScroll *ui.AccessInfo
+	for _, info := range ttStu.AccessAll() {
+		if info.Role == ui.RoleScroll && info.Bounds.X >= sidebarWidth && info.Bounds.W > 400 {
+			cp := info
+			stuScroll = &cp
+			break
+		}
+	}
+	if stuScroll == nil {
+		t.Fatal("missing student profile ScrollView")
+	}
+	exportBtn, ok := ttStu.AccessByRole(ui.RoleButton, locales.StudentProfileExportExcel())
+	if !ok {
+		t.Fatalf("missing student export button %q", locales.StudentProfileExportExcel())
+	}
+	if gap := (stuScroll.Bounds.X + stuScroll.Bounds.W) - (exportBtn.Bounds.X + exportBtn.Bounds.W); gap < 12 {
+		t.Fatalf("student profile export button too close to scrollbar edge: gap=%.1f (scroll=%+v btn=%+v)", gap, stuScroll.Bounds, exportBtn.Bounds)
+	}
+
+	// 2. 教师档案：右上停用/启用按钮右缘必须为垂直滚动条留出至少 12px 安全槽。
+	aTch := newChinesePopulatedTestApp(t)
+	aTch.page = pageFaculty
+	ttTch := newChineseTester(t, aTch.view, 1280, 800)
+	if err := ttTch.Click("张老师"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(ttTch)
+	var tchScroll *ui.AccessInfo
+	for _, info := range ttTch.AccessAll() {
+		if info.Role == ui.RoleScroll && info.Bounds.X >= sidebarWidth && info.Bounds.W > 400 {
+			cp := info
+			tchScroll = &cp
+			break
+		}
+	}
+	if tchScroll == nil {
+		t.Fatal("missing teacher profile ScrollView")
+	}
+	toggleBtn, ok := ttTch.AccessByRole(ui.RoleButton, locales.TeachersToggleInactive())
+	if !ok {
+		t.Fatalf("missing teacher toggle button %q", locales.TeachersToggleInactive())
+	}
+	if gap := (tchScroll.Bounds.X + tchScroll.Bounds.W) - (toggleBtn.Bounds.X + toggleBtn.Bounds.W); gap < 12 {
+		t.Fatalf("teacher profile toggle button too close to scrollbar edge: gap=%.1f (scroll=%+v btn=%+v)", gap, tchScroll.Bounds, toggleBtn.Bounds)
+	}
+}
