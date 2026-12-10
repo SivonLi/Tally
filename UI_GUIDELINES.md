@@ -1,6 +1,6 @@
 # Tally 界面规范
 
-本文档约束 `ui` 包构建的全部窗口、页面、弹窗、菜单与自定义容器。长度单位是设备无关像素（DIP）。设计体系基于 Sunbeam（参见 [DESIGN.md](DESIGN.md) 与 `ui_theme.go`）：`Spacing` 基准单位为 `sunbeam.SpaceUnit`（4px），基准 `FontSize` 为 `sunbeam.TypeBodySM.Size`（14px），默认控件高度为 40px，默认圆角为 `sunbeam.RadiusLG`（10px）。新增或修改界面代码必须先满足本文档，再处理页面局部表现。
+本文档约束 `ui` 包构建的全部窗口、页面、弹窗、菜单与自定义容器。长度单位是设备无关像素（DIP）。设计体系基于 MyGo 1.0 原生主题（`ui.LightTheme()` / `ui.DarkTheme()` 与 `style.Palette` 符号令牌，定义见 `ui_theme.go`）：`Spacing` 基准单位为 `4px`，正文基准字号为 `14px`（`baseBodySize`），默认控件高度为 40px，卡片与容器使用语义圆角常量（`uiRadiusSM`–`uiRadiusFull`）。新增或修改界面代码必须先满足本文档，再处理页面局部表现。
 
 ## 1. Design Tokens（基准常量表）
 
@@ -17,7 +17,7 @@
 | `t.Space(3)` | 12 | 分区内部间距、卡片紧凑内边距、提示条上下内边距 |
 | `t.Space(4)` | 16 | 分区之间、卡片标准内边距、弹窗内容横向留白、表单元数据之间 |
 | `t.Space(5)` | 20 | 表单分组与总览卡片内边距、胶囊按钮横向内边距 |
-| `t.Space(6)` | 24 | 页面区块之间、大卡片内边距（对应 `DESIGN.md` `card.padding`）、弹窗标准内边距 |
+| `t.Space(6)` | 24 | 页面区块之间、大卡片内边距、弹窗标准内边距 |
 | `t.Space(7)` | 28 | 页面四边内边距（`pagePadding`） |
 | `t.Space(8)` | 32 | 页面底部、大型区块内边距、空状态容器内边距、表格表头高度 |
 | `t.Space(10)` | 40 | 默认控件高度（`controlHeight`）、表格数据行高、窗口标题条高度（`topStripHeight`） |
@@ -26,7 +26,7 @@
 
 ### 1.2 字号梯度
 
-字体族使用 `fonts.UIFontFamily`（Allo + 霞鹜文楷屏幕阅读版），通过 `applySunbeamTheme` 注入。字号以主题的 `FontSize`（14px，`sunbeam.TypeBodySM.Size`）为基准，跟随系统文字缩放（`textScale(t)`）；12px 是 `DESIGN.md` 规定的最小可读字号底线。
+字体族使用 `fonts.UIFontFamily`（Allo + 霞鹜文楷屏幕阅读版），通过 `applyNativeTheme` 注入到 `ui.LightTheme()` / `ui.DarkTheme()`。字号以主题的 `FontSize` 与系统无障碍偏好（`WithPreferences(c.Preferences())`）为基准，跟随系统文字缩放（`textScale(t)`）；12px 是正文可读字号底线。
 
 | 角色 | 基准字号 | 字重 | 行高 | 计算函数 | 使用位置 |
 |---|---:|---:|---:|---|---|
@@ -39,31 +39,26 @@
 
 ### 1.3 色彩体系
 
-页面只使用 `uiPalette`（来自 `ui_theme.go` 的 `uiPaletteFor(c)`）或 `sunbeam.Colors(c)`。浅色与深色模式完全由 Sunbeam token 层承载，页面与组件代码不得写物理色值（`ui.Hex`、`ui.RGBA`）或 `dark` 条件分支。
+页面只使用 `uiPalette`（来自 `ui_theme.go` 的 `uiPaletteFor()`），所有颜色均映射为 MyGo 1.0 `style.Palette` 符号令牌，浅/深色切换在绘制期自动解析，页面与组件代码不得写物理色值（`style.Hex`、`style.RGBA`）或 `dark` 条件分支。
 
-| 用途 | 浅色 | 深色 | 常量 |
-|---|---|---|---|
-| 主色（唯一核心动作） | `#ffcc00` | `#ffcc00` | `sb.Primary` / `p.accent` |
-| 主色前景 | `#14110f` | `#14110f` | `sb.PrimaryForeground` / `p.accentText` |
-| 主色柔和表面 | `#fff3c2` | `#382d0a` | `sb.Accent` / `p.accentSoft` |
-| 主色强调文字 | `#8a6700` | `#ffda47` | `sb.AccentForeground` / `p.accentInk` |
-| 页面背景（暖纸） | `#faf8f5` | `#090706` | `sb.Background` / `p.canvas` |
-| 卡片与抬升表面 | `#ffffff` | `#221e1b` | `sb.Card` / `p.panel` |
-| 侧栏与次级画布 | `#f5f3ef` | `#110f0d` | `sb.Canvas` / `p.panelMuted` |
-| 悬停表面 | `FlatFaceHover` | `FlatFaceHover` | `sb.FlatFaceHover` / `p.hover` |
-| 选中填充表面 | `#efece6` | `#38322e` | `sb.Secondary` / `p.fill` |
-| 边框 | `#dfdad3` | `#322d29` | `sb.Border` / `p.border` |
-| 输入框边框 | `#dfdad3` | `#322d29` | `sb.Input` / `p.borderStrong` |
-| 主文字（暖墨） | `#14110f` | `#faf8f5` | `sb.Foreground` / `p.ink` |
-| 次要文字 | `#38322e` | `#faf8f5` | `sb.SecondaryForeground` / `p.inkSecondary` |
-| 弱化文字 | `#6c6660` | `#c0b9af` | `sb.MutedForeground` / `p.muted` |
-| 极弱文字 / 线条 | `#988f86` | `#988f86` | `sb.Faint` / `p.faint` |
-| 危险 | `#e03f1f` | `#e03f1f` | `sb.Danger` / `p.danger` |
-| 警告（图标/状态） | `#8a6700` | `#ffda47` | `p.warning` |
-| 成功 | `#1f9e5e` | `#1f9e5e` | `sb.Success` / `p.success` |
-| 信息 | `#335ddb` | `#335ddb` | `sb.Info` / `p.info` |
+| 用途 | MyGo 符号令牌 | `uiPalette` 字段 |
+|---|---|---|
+| 主色（核心主动作与选中指示） | `style.Palette.Accent` | `p.accent` |
+| 主色前景 | `style.Palette.AccentText` | `p.accentText` |
+| 主色柔和表面 | `style.Palette.AccentSoft` | `p.accentSoft` |
+| 页面画布底色 | `style.Palette.Background` | `p.canvas` |
+| 卡片、侧栏与容器表面 | `style.Palette.Surface` | `p.panel` / `p.panelMuted` / `p.fill` |
+| 悬停表面 | `style.Palette.SurfaceHover` | `p.hover` / `p.panelHover` |
+| 按压表面 | `style.Palette.SurfacePressed` | `p.pressed` |
+| 边框 / 强调边框 | `style.Palette.Border` / `style.Palette.BorderStrong` | `p.border` / `p.borderStrong` |
+| 键盘焦点环 | `style.Palette.Focus` | `p.focus` |
+| 主文字 / 弱化文字 | `style.Palette.Text` / `style.Palette.TextMuted` | `p.ink` / `p.muted` |
+| 危险 / 危险柔和底 | `style.Palette.Danger` / `style.Palette.DangerSoft` | `p.danger` / `p.dangerSoft` |
+| 警告 / 警告柔和底 | `style.Palette.Warning` / `style.Palette.WarningSoft` | `p.warning` / `p.warningSoft` |
+| 成功 / 成功柔和底 | `style.Palette.Success` / `style.Palette.SuccessSoft` | `p.success` / `p.successSoft` |
+| 信息 / 信息柔和底 | `style.Palette.Info` / `style.Palette.InfoSoft` | `p.info` / `p.infoSoft` |
 
-主色（明黄 `#ffcc00`）仅用于每个视图唯一的核心主按钮与焦点环，正文与普通选中态不使用大面积明黄。成功色用于完成与通过，警告色用于待处理与提示图标，危险色只用于错误与不可恢复操作。提示条（`notice`）保持「实底卡片 + 1px 细边，状态色仅用于图标，正文保持暖墨色」。
+主色（`style.Palette.Accent`）仅用于每个视图核心主按钮、焦点环与选中态指示；成功色用于完成与通过，警告色用于待处理与提示图标，危险色只用于错误与不可恢复操作。提示条（`notice`）保持「表面卡片 + 1px 细边，状态色仅用于图标，正文保持 `p.ink` 主文字色」。
 
 ### 1.4 标准控件尺寸
 
@@ -71,12 +66,12 @@
 |---|---:|---|
 | 默认控件高度 | 40 | `controlHeight(t)`（`t.Space(10)`），按钮、输入框、下拉框统一高度 |
 | 紧凑控件高度 | 32 | `controlHeightSM(t)`（`t.Space(8)`），用于紧凑图标按钮等辅助控件 |
-| 大号控件高度 | 40 | `controlHeightLG(t)`（`t.Space(10)`），与 Sunbeam 40px 胶囊体系保持一致 |
+| 大号控件高度 | 40 | `controlHeightLG(t)`（`t.Space(10)`），与标准 40px 控件高度保持一致 |
 | 表格行高 | 40px | `tableRowHeight(t)`（`t.Space(10)`） |
 | 表格表头高度 | 32px | `t.Space(8)` |
-| 胶囊按钮横向内边距 | 20px | `sunbeamPillBase` / `pageActionButton` |
+| 按钮横向内边距 | 16px | `ui.Button` / `ui.PrimaryButton` / `pageActionButton` |
 | 主导航侧栏宽度 | 232 | `sidebarWidth` |
-| 设置侧栏宽度 | 200 | `settingsSidebarWidth` |
+| 设置侧栏宽度 | 236 | `settingsSidebarWidth` |
 | 标题条高度 | 40 | `topStripHeight` |
 | 页面内边距 | 28 | `pagePadding`，左右与底部一致 |
 | 页面顶部内边距 | 52 | `topStrip + 12` |
@@ -94,15 +89,14 @@
 
 | 用途 | 值 | 常量 |
 |---|---:|---|
-| 微表面、进度条 | 4 | `sunbeam.RadiusSM` |
-| 徽章小点、标签内嵌块 | 6 | `sunbeam.RadiusMD` |
-| 输入框、下拉框、导航项、列表行 | 10 | `sunbeam.RadiusLG` |
-| 弹出菜单、提示条（`notice`） | 14 | `sunbeam.RadiusXL` |
-| 拖拽上传区、大型容器 | 18 | `sunbeam.Radius2XL` |
-| 卡片容器（`panel`、`kpiCard`） | 24 | `sunbeam.Radius3XL` |
-| 胶囊按钮、徽标、开关轨道 | 9999 | `sunbeam.RadiusFull`（或 `h / 2`） |
+| 微表面、进度条、菜单选项 | 4 | `uiRadiusSM` |
+| 按钮、输入框、导航项 | 6 | `uiRadiusMD` |
+| 弹出菜单、列表行、行内提示条 | 8 | `uiRadiusLG` |
+| 提示条（`notice`）、卡片面板 | 10 | `uiRadiusXL` |
+| 拖拽上传区、大型容器 | 12 | `uiRadius2XL` |
+| 胶囊徽标、圆点 | 999 | `uiRadiusFull` |
 
-文档流内的内容卡片（`panel`）始终保持 Flat 材质（实底 + 1px `p.border` 细边，不加浮层阴影）。弹窗（`modal`）与右侧抽屉（`sideDrawer`）使用 `sunbeam.PanelSurface` 与 `sunbeam.Layer(sunbeam.Raised, ...)`，禁止手写 `Shadow(...)`。
+全部界面组件统一由 MyGo 官方 `plugins/glass`（Liquid Glass 材质）驱动：内容卡片（`panel`、`kpiCard`）、提示条（`notice`、`inlineNotice`）、上下文返回条与拖拽上传区使用 `glass.Glass{Clarity: 0.2–0.25}`；全部按钮（主按钮、次按钮、危险按钮、返回按钮、关闭按钮）、筛选胶囊、多选开关胶囊、下拉框触发器与弹层、输入框、分段选择器采用交互式 `glass.Glass{Interactive: true}` / 语义 `Tint`；弹窗（`modal`）、危险确认框（`confirmDangerModal`）与右侧抽屉（`sideDrawer`）使用 `ui.DialogBase` + `glass.Glass`；顶栏操作组使用 `glass.NewGroup`，主窗口与设置窗口滚动区顶部使用 `glass.ScrollEdge{}`。当系统开启减少透明度（`ReduceTransparency`）时，所有玻璃材质自动退化为不透明主题表面。
 
 ## 2. 布局与对齐强制规则
 
@@ -140,7 +134,7 @@
 
 - 所有固定宽度取 4 的倍数；重复出现的宽度必须命名为常量或复用现有 helper。
 - 页面主体只允许纵向滚动。横向滚动只能出现在 `ui.Table` 内部。
-- 滚动容器不得互相嵌套；`ui.Table` 已经包含自己的滚动区，不得外包 `ui.Scroll`。
+- 滚动容器不得互相嵌套；`ui.Table` 已经包含自己的滚动区，不得外包 `ui.ScrollView`。
 
 ### 2.6 检查方式
 
@@ -153,13 +147,13 @@ go tool mygo i18n check
 go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 ```
 
-`ui.NewTester` 需要在 1280 × 800 与 1024 × 640 两个尺寸下分别断言关键控件的 `Bounds()`，并确认 `tt.FramePending()` 为 `false`。
+`ui.NewTester` 需要在 1280 × 800 与 1024 × 640 两个尺寸下分别断言关键控件的 `Bounds`，并确认 `tt.Animating() || tt.FrameRequested()` 为 `false`。
 
 ### 2.7 运行态几何与内容规则
 
 以下规则针对实际渲染后的边界，静态代码检查不能代替。
 
-- **滚动区域与页头隔离**：固定页头、筛选栏与下方滚动区必须上下分块。`ui.Scroll` 与 `ui.Table` 必须裁剪到自身边界，滚动内容不得与页头、筛选栏或窗口标题条发生 Bounds 重叠。滚动区在页面布局中必须获得明确的可视高度，不能按内容高度撑开。
+- **滚动区域与页头隔离**：固定页头、筛选栏与下方滚动区必须上下分块。`ui.ScrollView` 与 `ui.Table` 必须裁剪到自身边界，滚动内容不得与页头、筛选栏或窗口标题条发生 Bounds 重叠。滚动区在页面布局中必须获得明确的可视高度，不能按内容高度撑开。
 - **单行与多行列表项高度**：36px 与 40px 只用于纯单行导航项与表格行。包含主标题与副标题的双行列表项（考试记录、导入记录等）必须按内容自适应高度，上下内边距不小于 12px，总高度通常不低于 56px。
 - **数字步进框宽度**：3 位数字的步进框宽度不小于 112px，4 位数字不小于 128px。数字区域必须容纳完整数值，上下箭头不得遮挡或截断数字。
 - **分栏布局留白**：左右分栏的左栏容器必须裁剪文字。分割线左右两侧各保留至少 16px 间距，左侧列表文字不得越过左栏右边界。
@@ -172,7 +166,7 @@ go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 ### 3.1 主按钮数量
 
 - 单个操作区域最多一个主按钮。操作区域指页头、卡片工具栏、弹窗底部、保存条。
-- 主按钮使用 `primaryButton` / `labelledButton(..., true)` / `pageActionButton`，背景为明黄强调色，文字为主色前景。
+- 主按钮使用 `primaryButton` / `labelledButton(..., true)` / `pageActionButton`（基于 MyGo 原生 `ui.PrimaryButton`），背景为 `p.accent`，文字为 `p.accentText`。
 - 次要动作使用 `plainButton` / `labelledButton(..., false)`，轻量动作使用 `textButton` 或 `iconButton`。
 - 同一区域出现两个同等重要的动作时，保留一个主按钮，另一个改为次要按钮。
 
@@ -194,14 +188,14 @@ go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 
 ### 3.4 反馈位置
 
-- 一次性操作结果使用 `c.Toast`（由 `sunbeam.Toasts` 渲染），默认 4 秒后消失；需要更短时显式设置 `Timeout`，不短于 1 秒。
+- 一次性操作结果使用 `c.Toast` / `c.ToastAction`（由 MyGo 原生 Toast 层渲染），默认 4 秒后消失；需要更短时显式设置 `Timeout`，不短于 1 秒。
 - 持续存在的状态使用页面内 `notice`，位于相关区域上方。
 - 失败必须同时在界面上出现可见文字；只写日志不算反馈。
 - 成功也需要可见反馈；静默成功与静默失败在界面上不可区分。
 
 ### 3.5 Tab 栏与分段切换
 
-- Tab 栏与分段切换必须有清晰视觉分隔。选中态使用主色或暖墨高对比指示，未选中态使用次要文字颜色。
+- Tab 栏与分段切换使用 MyGo 原生 `ui.Tabs` 与 `ui.Segmented`，具有清晰视觉分隔与主题强调色选中指示，未选中态使用次要文字颜色。
 - 选中态不能只依靠 `p.panel` 与 `p.canvas` 之间的浅灰差异表达。
 - 页签数量多于可用宽度时，优先缩短文案或允许横向滚动，不允许把页签压到文字截断。
 
@@ -252,7 +246,7 @@ go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 - 可读文字小于 12px，或未随 `textScale(t)` 缩放。
 - 控件高度不在 32（或 28 步进器）、40、44 之内，或同一行控件高度差大于 1px。
 - 间距、内边距、外边距硬编码非 token 数值。
-- 页面代码出现 `ui.Hex`、`ui.RGBA`、手写 `Shadow(...)` 或 `dark` 分支。
+- 页面代码出现 `style.Hex`、`style.RGBA`、手写 `Shadow(...)`（弹层封装外）或 `dark` 分支。
 - 同一操作区域出现两个主按钮。
 - 危险动作使用普通按钮样式，或不确认就执行不可恢复操作。
 - 弹窗内容列宽度大于弹窗可用宽度，造成右侧裁切。
@@ -261,11 +255,11 @@ go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 - 表格单元格换行成两行，或数字列左对齐。
 - 界面出现 `null`、`NaN`、`Inf`、`0.00%` 表示缺失值。
 - 空状态只有一行“暂无数据”，没有说明或下一步动作。
-- 在 `Scroll` 内再放 `Scroll` 或 `ui.Table`，形成嵌套滚动。
+- 在 `ui.ScrollView` 内再放 `ui.ScrollView` 或 `ui.Table`，形成嵌套滚动。
 - 同一列导航项使用不同行高，或主导航行高与设置导航行高不同。
 - 同一页面并列卡片使用不同的内边距档位。
 - 图标尺寸不在 16、20、32 档位（极小装饰图标 12 除外）。
-- 滚动内容越过 `ui.Scroll` 或 `ui.Table` 的边界，与页头、筛选栏或窗口标题条重叠。
+- 滚动内容越过 `ui.ScrollView` 或 `ui.Table` 的边界，与页头、筛选栏或窗口标题条重叠。
 - 双行列表项使用 36px/40px 单行高度，导致副标题或状态标签被裁切。
 - 数字步进框宽度不足，数字被箭头遮挡或截断。
 - 分栏布局的左栏文字越过容器边界，或分割线两侧间距小于 16px。

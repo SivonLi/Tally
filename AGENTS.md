@@ -8,10 +8,11 @@
 
 | 任务 | 技能 |
 |---|---|
-| 新增或修改界面、选控件、检查页面是否用了该用的控件 | `mygo-components`、`sunbeam` |
+| 新增或修改界面、选控件、检查页面是否用了该用的控件 | `mygo-components` |
 | 窗口、视图函数、状态与身份、`ui.NewTester` 测试 | `mygo-usage` |
 | 外部自动化测试、驱动运行中的应用、获取控件树与截图 | `mygo-automation` |
 | 对话框、通知、菜单、托盘、剪贴板、全局快捷键、文件监听、电源、网络 | `mygo-desktop` |
+| 官方插件（SQLite、自动更新窗口、自动化插件、加载与权限流等 `plugins/`） | `mygo-plugins` |
 | 过渡、弹簧、关键帧、手势动画以及动画测试 | `mygo-motion` |
 | 自绘、画布、着色器、路径与文字绘制 | `mygo-drawing` |
 | 版本升级、崩溃修复、API 行为不确定 | `mygo-maintenance` |

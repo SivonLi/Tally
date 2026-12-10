@@ -589,9 +589,9 @@ erDiagram
 
 ## 界面设计
 
-视觉方向遵循 AstraFoundry Sunbeam 设计系统（规范见仓库根目录 `DESIGN.md` 与 `.agents/skills/sunbeam/SKILL.md`）：浅色以暖纸 `#FAF8F5`、深色以暖墨黑 `#090706` 为画布，中性色全部取自暖墨色阶，单屏唯一明黄 `#FFCC00` 仅用于核心主操作与键盘焦点环；窗口壳体、侧栏与文档流卡片采用 Flat 材质（无毛玻璃与阴影），模态弹窗、下拉菜单与 Toast 浮层采用 Raised 材质（`sunbeam.PanelSurface` + `sunbeam.Layer(sunbeam.Raised)` + 同心圆角）。颜色与材质集中在 `ui_theme.go` 与 `ui_components.go`，组件内不写物理色值或深浅分支；字体通过 `internal/fonts` 内嵌 Allo（西文/数字）与霞鹜文楷屏幕阅读版 GB（简体中文），以逗号回退链 `"Allo, LXGW WenKai Screen"` 注册到 MyGo；不再依赖 `lobe-mygo`。
+视觉与组件体系完全基于 MyGo 1.0 原生 `ui` 与 `style.Palette` 符号令牌（规范见仓库根目录 `UI_GUIDELINES.md`）：通过 `applyNativeTheme` 为窗口注入 `ui.LightTheme()` 与 `ui.DarkTheme()`（响应系统 `Preferences` 缩放、高对比度与强调色），并通过 `uiPaletteFor()` 统一映射到语义色板，浅/深色切换在绘制期自动解析，组件内不写物理色值或深浅分支；字体通过 `internal/fonts` 内嵌 Allo（西文/数字）与霞鹜文楷屏幕阅读版 GB（简体中文），以逗号回退链 `"Allo, LXGW WenKai Screen"` 注册到 MyGo；不再依赖第三方设计包。
 
-主窗口由 `app.view` 构建，采用 Plan 1 暖纸 Flat 源列表分区侧栏（移除单级工作区锁定）：顶栏显示应用标识、可点学年徽标与折叠钮；顶部高频入口为「工作台 / 数据导入」；「在读年级」分区直接列出高一/高二/高三在读年级及班级数（支持 Tab Memory 跨级切页、内联新建与历史届归档）；「全校事务」分区为「教师档案 / 考试与考核 / 考核方案」；底部固定「设置与同步 / 帮助」。
+主窗口由 `app.view` 构建（MyGo 1.0 保留式视图：挂载一次，由 `ui.Dynamic` 订阅 `rev` 信号、`c.Locale()`、`c.Preferences()`、`c.Size()` 与 `c.TitleBar()` 驱动增量更新），采用 Plan 1 源列表分区侧栏（移除单级工作区锁定）：顶栏显示应用标识、可点学年徽标与折叠钮；顶部高频入口为「工作台 / 数据导入」；「在读年级」分区直接列出高一/高二/高三在读年级及班级数（支持 Tab Memory 跨级切页、内联新建与历史届归档）；「全校事务」分区为「教师档案 / 考试与考核 / 考核方案」；底部固定「设置与同步 / 帮助」。
 
 - 工作台：无年级时展示 4 步初始化卡片与一键初始化标准在读年级；有年级时展示全校高一/高二/高三在读态势卡、下一步准备提示条、教师占用统计、近期考试与待办提醒。
 - 数据导入中心与向导：无年级时也可打开并直接拖拽 `.xlsx` / `.xls` / `.csv`；顶部提供「全校基础表 / 单年级数据 / 考试数据」三档范围切换；`KindSchoolRoster` 多年级任课一览表提供结构化预检（汇总徽标、分年级明细、自动建届勾选、别名识别列表、1 字错字确认选择器、忽略列提示）与完整原子撤销。
@@ -617,7 +617,7 @@ erDiagram
 
 所有用户可见文字来自 `locales/en.json` 与 `locales/zh-Hans.json`。`locales/catalog_gen.go` 由 `go tool mygo generate` 生成。语言切换调用 `mygo.App.SetLocale`；窗口标题在 `OnLocaleChanged` 中重新设置。测试固定语言，不依赖系统语言。
 
-主导航使用 `ui.Sidebar` 与 `ui.SidebarSection`，表格使用 `ui.Table`，对话框使用 `ui.Modal` 与 `ui.AlertDialog`，表单使用 `ui.Form` 与 `ui.Field`，搜索使用 `ui.SearchField`，筛选使用 `ui.Select`。应用栏与主体分别设置 `RoleBanner` 与 `RoleMain`，详情面板设置 `RoleComplementary`。结果表和学生表使用稳定的 `Key`，表格的选中状态保存在 `ui.ListState`。
+表格使用 `ui.Table` 与 `ui.List`，滚动区使用 `ui.ScrollView`，全部共享组件（按钮、徽标、卡片、提示条、筛选胶囊、下拉选择器、输入框、分段选择器、拖拽上传区、弹窗、危险确认框、侧边抽屉）与顶栏/侧栏壳体均由官方 `plugins/glass`（`glass.Glass` / `glass.NewGroup` / `glass.ScrollEdge`）提供原生 Liquid Glass 材质，并在 `ReduceTransparency` 下自动退化为不透明表面。应用栏与主体分别设置 `RoleBanner` 与 `RoleMain`，详情面板设置 `RoleComplementary`。结果表和学生表使用稳定的 `Key`，表格的多选/单选状态保存在 `*ui.Set[string]`。
 
 窗口默认尺寸为 1280×800，最小尺寸为 1024×640。测试覆盖默认尺寸、最小尺寸、深色主题、中英文切换、数据页面搜索与筛选（含下拉框的读屏名称与当前值）、备份恢复确认、方案公式选项表单、试算与重新计算标记、结果版本切换与结果详情和批次流程。
 
@@ -645,7 +645,7 @@ erDiagram
 
 导入、核算和导出都在后台执行。核算一次读取本次考核数据到内存，计算复杂度主要随学生数、统计组数和学科数增长。真实高一期中工作簿的黄金样例规模是 965 名有效考生、135 个统计组、135 条结果和 73 条个人得分（697 个核对点 0 差异）。
 
-当前 macOS 应用包为 35.0 MB，质量上限为 40 MB。主要体积来源是 MyGo、SQLite 插件、excelize 以及内嵌字体（Allo OTF 约 0.4 MB，zstd 压缩的霞鹜文楷屏幕阅读版 GB 约 11.0 MB）。
+当前 macOS 应用包为 45.5 MB（DMG 19.6 MB），质量上限为 50 MB。主要体积来源是 MyGo 1.0 运行时（保留式界面与图形/文本/无障碍引擎）、SQLite 插件（约 1.9 MB）、excelize 以及内嵌字体（Allo OTF 约 0.4 MB，zstd 压缩的霞鹜文楷屏幕阅读版 GB 约 11.0 MB）。
 
 ## 测试设计
 

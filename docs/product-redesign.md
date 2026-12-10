@@ -204,7 +204,7 @@ flowchart LR
 - **在读年级与历史届归档**：侧栏直接列出当前在读年级及班级数，一键直达年级详情 5 页签（概览与周期 / 班级与教学班 / 学生与基数 / 任课安排 / 历次考试）并保留当前页签记忆（Tab Memory）；「学生与基数」内设「学生花名册」（全空学号自动隐藏学号列，支持备注与无中考分标记）与「各班入口基数」（按学生选科自动算基数、缺考/选科偏离预警、走班合并规则管理、手工/导入覆盖与一键恢复自动计算）；底部提供历史届归档入口与升学流转/毕业封存向导；行政班卡片展示班型、选科类别、选科组合与走班徽标。
 - **教师档案**：全校师资库（全空工号时自动隐藏工号列，重名自动附带 `姓名 · 学科` 消歧，支持按导入别名搜索），支持按状态（`全部 / 单届在任 / 跨届兼任 / 空闲 / 已停用`）、学科与关键词筛选；顶部与空态入口直接触发全校《任课教师一览表》导入；教师执教档案页展示实时占用徽章、导入别名 chips、当前在任班级与最近考核表现、跨届个人得分趋势图（按届分色）及按届折叠的历史带班与历次考核履历。
 - **学生三年完整档案**：档案名片（含复读/留级前溯 `previous_student_id` 一键跳转）+ 三年成绩/排名趋势图（支持年级排名/类别排名/总分/多选单科切换，横轴含中考入口锚点与高一/高二/高三阶段标识）+ 历次考试成绩明细表 + 学籍与分班异动时间线（`student_events`）+ 记录异动与导出。
-- **考试与考核**：全校考试列表 → 点进考试详情（采用等宽 Sunbeam 分段选择器切换年级，含参考名单 / 成绩管理 / 量化考核 + 横向对比）。
+- **考试与考核**：全校考试列表 → 点进考试详情（采用分段选择器切换年级，含参考名单 / 成绩管理 / 量化考核 + 横向对比）。
 - **考核方案**：保留完整方案库与公式选项表单配置。
 - **底部固定**：设置与同步（含 15 个学科配置与非考核科目徽标）、帮助。
 
@@ -787,47 +787,37 @@ stateDiagram-v2
 
 ### 6.1 视觉方向
 
-视觉方向：遵循 AstraFoundry **Sunbeam** 设计系统（见仓库根目录 `DESIGN.md` 与 `.agents/skills/sunbeam/SKILL.md`）——暖纸与暖墨、克制的单明黄主动作、Flat/Raised 双材质分层、同心圆角，以及「说明后即静止」的克制动效。
+视觉与组件体系完全基于 **MyGo 1.0 原生设计语言与主题系统**（见仓库根目录 `UI_GUIDELINES.md` 与 `ui_theme.go`）——原生浅/深双色画布、清晰的语义强调色、平实的卡片容器与原生浮层对话框，以及克制的入场/退场过渡动画。
 
-- **暖纸与暖墨**：中性色统一使用暖墨色阶（色相 22–40），浅色画布 `#FAF8F5`、深色画布 `#090706`，杜绝冷蓝灰与纯中性黑。
-- **唯一明黄主动作**：`#FFCC00`（配 `#14110F` 深墨文字，对比度 12.4:1）仅用于每个屏幕的唯一核心主按钮与键盘焦点环，不用于徽标、侧栏图标、进度条或普通数据可视化。
-- **Flat 与 Raised 双材质分层**：
-  - 窗口主体、侧栏、文档流卡片、工具栏为 **Flat** 材质（纯色或半透明暖墨填充，无阴影、无毛玻璃、无渐变）。
-  - 浮层（模态弹窗、下拉菜单、Popover、Toast）为 **Raised** 材质（由 `sunbeam.PanelSurface` 与 `sunbeam.Layer(sunbeam.Raised, ...)` 统一驱动，带微弱纵向渐变、1px 边缘高光与暖墨多层投影）。
-- **同心圆角**：内层圆角 = 外层圆角 − 内边距（例如浮层菜单 `14px − 4px = 10px` 列表项，弹窗/面板 `28px − 8px = 20px` 对应 40px 胶囊按钮）。
-- **无玻璃**：不启用 macOS 侧栏毛玻璃（`Vibrancy`），不使用 `backdrop-filter`、外发光与彩色阴影。
+- **原生浅/深双色与无障碍响应**：通过 `ui.LightTheme().WithPreferences(prefs)` 与 `ui.DarkTheme().WithPreferences(prefs)` 自动跟随系统明暗外观、文字缩放、高对比度与系统强调色，不使用毛玻璃或彩色外发光。
+- **单一主操作强调**：每个操作区域最多一个主按钮（`ui.PrimaryButton`），使用主题 `style.Palette.Accent`；次要动作与危险动作明确分层。
+- **全套 Liquid Glass 组件材质**：按钮、徽标、卡片、提示条、筛选胶囊、下拉触发器与弹层、输入框、分段选择器、上传区、弹窗（`modal`）、危险确认框（`confirmDangerModal`）、右侧抽屉（`sideDrawer`）以及顶栏/侧栏壳体统一使用 MyGo 官方 `plugins/glass`（`glass.Glass` / `glass.NewGroup` / `glass.ScrollEdge`），在系统开启 `ReduceTransparency` 时自动退化为不透明原生表面；瞬时反馈使用 `c.Toast` / `c.ToastAction`。
 
 ### 6.2 颜色
 
-所有颜色直接取自 `github.com/AstraFoundry/design/packages/mygo/sunbeam` 的生成 Token（与 `DESIGN.md` 一致），由 `uiPaletteFor(c)` 映射到界面语义，组件内不写物理色值或 `dark:` 分支。
+所有颜色统一映射自 MyGo 1.0 `style.Palette` 符号令牌（由 `ui_theme.go` 中的 `uiPaletteFor()` 集中导出），浅/深色切换在绘制期自动解析，组件内不写物理色值或 `dark:` 分支。
 
-#### 6.2.1 浅色与深色语义 Token（Sunbeam）
+#### 6.2.1 语义 Token（MyGo 1.0 `style.Palette`）
 
-| 语义名称 | Sunbeam Token | 浅色值 | 深色值 | 用途 |
-|---|---|---|---|---|
-| `canvas` | `Background` | `#FAF8F5` | `#090706` | 窗口底色、全局主画布 |
-| `panel` | `Card` | `#FFFFFF` | `#221E1B` | 内容卡片、表格表面、表单分组 |
-| `panelMuted` | `Canvas` | `#F5F3EF` | `#110F0D` | 左侧栏底色、次级浅暖容器 |
-| `fill` | `Secondary` | `#EFECE6` | `#38322E` | 侧栏选中项、徽标底色、安静填充 |
-| `hover` | `FlatFaceHover` | `rgba(20,18,14,0.08)` | `rgba(255,255,255,0.10)` | Flat 控件与列表行悬停态 |
-| `border` / `borderStrong` | `Border` / `Input` | `#DFDAD3` | `#322D29` | 1px 分隔线、卡片与输入框细边 |
-| `ink` | `Foreground` | `#14110F` | `#FAF8F5` | 主文字、标题、选中项文字与图标 |
-| `inkSecondary` | `SecondaryForeground` | `#38322E` | `#FAF8F5` | 次级标题、徽标文字、非选中导航文字 |
-| `muted` | `MutedForeground` | `#6C6660` | `#C0B9AF` | 说明文字、辅助信息、常规图标 |
-| `faint` | `Faint` | `#988F86` | `#988F86` | 弱分割线、辅助刻度 |
-| `accent` | `Primary` / `Ring` | `#FFCC00` | `#FFCC00` | 单屏唯一主按钮、键盘焦点环 |
-| `accentText` | `PrimaryForeground` | `#14110F` | `#14110F` | 明黄主按钮文字 |
-| `accentSoft` / `warningSoft` | `Accent` | `#FFF3C2` | `#382D0A` | 弱强调底色 |
-| `accentInk` / `warning` | `AccentForeground` | `#8A6700` | `#FFDA47` | 警告图标与圆点（Sunbeam 无独立 warning token，取暖黄高对比度阶） |
-| `success` | `Success` | `#1F9E5E` | `#1F9E5E` | 成功状态图标与圆点 |
-| `danger` | `Danger` | `#E03F1F` | `#E03F1F` | 危险动作描边、错误图标与圆点 |
-| `info` | `Info` | `#335DDB` | `#335DDB` | 信息提示图标与圆点 |
+| 语义名称 | MyGo 符号令牌 | 用途 |
+|---|---|---|
+| `canvas` | `style.Palette.Background` | 窗口底色、全局主画布 |
+| `panel` / `panelMuted` | `style.Palette.Surface` | 内容卡片、表格表面、侧栏底色、表头行 |
+| `fill` | `style.Palette.Surface` | 选中项底色、徽标中性底色、行内提示底色 |
+| `hover` / `pressed` | `style.Palette.SurfaceHover` / `SurfacePressed` | 控件与列表行悬停与按压态 |
+| `border` / `borderStrong` | `style.Palette.Border` / `BorderStrong` | 1px 分隔线、卡片与输入框细边 |
+| `ink` / `muted` | `style.Palette.Text` / `TextMuted` | 主文字、标题、次要说明与常规图标 |
+| `accent` / `accentText` | `style.Palette.Accent` / `AccentText` | 主按钮、键盘焦点与页签选中指示 |
+| `accentSoft` | `style.Palette.AccentSoft` | 柔和强调底色与徽标底色 |
+| `success` / `successSoft` | `style.Palette.Success` / `SuccessSoft` | 成功状态图标、徽标与完成标记 |
+| `warning` / `warningSoft` | `style.Palette.Warning` / `WarningSoft` | 警告图标、待处理提示与徽标 |
+| `danger` / `dangerSoft` | `style.Palette.Danger` / `DangerSoft` | 危险动作、阻断错误图标与徽标 |
+| `info` / `infoSoft` | `style.Palette.Info` / `InfoSoft` | 信息提示图标、链接与走势图主线 |
 
 #### 6.2.2 状态色使用约束
 
-- 状态色（`success`、`warning`、`danger`、`info`）仅用于 6px 状态圆点、图标与危险按钮描边，不用于普通正文文字。
-- 徽标统一采用暖灰胶囊底色（`Secondary`）+ 暖墨文字（`SecondaryForeground`）+ 6px 状态圆点，绝不使用明黄填充徽标。
-- 提示条（`notice`）采用实底内容卡片（`Card` + `Border`）配状态图标，正文保持 `Foreground` 暖墨色以保证 WCAG AA 对比度。
+- 状态色（`success`、`warning`、`danger`、`info`）用于状态徽标、图标、图表线条与危险按钮，不用于普通正文段落。
+- 提示条（`notice`）采用表面卡片（`p.panel` + `p.border`）配状态图标，正文保持 `p.ink` 以保证 WCAG AA 对比度。
 
 ### 6.3 字体
 
@@ -836,14 +826,14 @@ stateDiagram-v2
 - **西文、数字与符号**：[Allo](https://github.com/joshpuckett/allo)（SIL OFL 1.1，内嵌 Regular / Medium / SemiBold / Bold 静态 OTF），默认开启等宽数字 `tnum` 以便成绩与排名纵向对齐。
 - **简体中文**：[霞鹜文楷屏幕阅读版 GB（LXGW WenKai GB Screen）](https://github.com/lxgw/LxgwWenKai-Screen)（SIL OFL 1.1，zstd 压缩嵌入并在启动时一次性解压注册）。
 
-字号阶梯直接映射 Sunbeam 排版 Token（随系统文字缩放按比例放大）：
+字号阶梯定义在 `ui_theme.go`（随系统文字缩放按比例放大）：
 
-| 角色 | Token | 默认字号 | 字重 | 用途 |
+| 角色 | 常量 | 默认字号 | 字重 | 用途 |
 |---|---|---|---|---|
-| 页面标题与关键指标数字 | `TypeHeadlineMD` | 24 | 500 | 页面主标题、核心指标 |
-| 区块标题、卡片标题、弹窗标题 | `TypeBodyLG` | 18 | 500 | 分区标题、表单组标题、弹窗标题 |
-| 正文、表格、输入框、按钮 | `TypeBodySM` / `TypeLabelMD` | 14 | 400 / 500 | 界面常规正文、表格单元格、控件标签 |
-| 辅助说明、表头、徽标、页脚 | `TypeCaption` | 13 | 400 / 500 | 说明文字、时间、统计摘要、徽标 |
+| 页面标题与关键指标数字 | `baseHeadlineSize` | 24 | 500 | 页面主标题、核心指标 |
+| 区块标题、卡片标题、弹窗标题 | `baseSectionSize` | 18 | 500 | 分区标题、表单组标题、弹窗标题 |
+| 正文、表格、输入框、按钮 | `baseBodySize` | 14 | 400 / 500 | 界面常规正文、表格单元格、控件标签 |
+| 辅助说明、表头、徽标、页脚 | `baseCaptionSize` | 13 | 400 / 500 | 说明文字、时间、统计摘要、徽标 |
 
 规则：
 - 中文标题字间距为 0；不使用斜体；不随按钮或表头全大写。
@@ -851,18 +841,17 @@ stateDiagram-v2
 
 ### 6.4 间距与形状
 
-| 项目 | 数值（DIP） | Sunbeam Token | 说明 |
+| 项目 | 数值（DIP） | 常量 | 说明 |
 |---|---|---|---|
-| 基础间距单位 | 4 | `SpaceUnit` | 所有间距取 4 的倍数 |
-| 标准控件高度 | 40 | `controlHeight` | 按钮、输入框、下拉框、分段选择器 |
+| 基础间距单位 | 4 | `t.Space(1)` | 所有间距取 4 的倍数 |
+| 标准控件高度 | 40 | `controlHeight` | 按钮、输入框、下拉框、数值输入 |
 | 表格行高 | 40 | `tableRowHeight` | 舒适阅读与触控高度 |
 | 导航行高 | 36 | — | 左侧栏与设置栏导航项 |
-| 按钮圆角 | 20（胶囊） | `RadiusFull` | 主按钮、次按钮、危险按钮、幽灵按钮 |
-| 输入框 / 下拉项 / 导航圆角 | 10 | `RadiusLG` | `Field` 输入框、弹层列表项、侧栏项 |
-| 弹出菜单 / 提示条圆角 | 14 | `RadiusXL` | 与 4px 内边距构成 10px 同心圆角 |
-| 表单分组卡片圆角 | 18 | `Radius2XL` | 文档流内 Flat 卡片 |
-| 弹窗 / 浮层面板圆角 | 28 | `RadiusTile` | `PanelSurface` 浮层容器 |
-| 焦点环宽度与外扩 | 2 / 2 | `Ring` (`#FFCC00`) | 键盘焦点环 |
+| 按钮 / 输入框圆角 | 6 | `uiRadiusMD` | 原生按钮、输入框、侧栏导航项 |
+| 弹出菜单 / 列表行圆角 | 8 | `uiRadiusLG` | 下拉弹层、列表行、行内提示 |
+| 卡片 / 提示条圆角 | 10 | `uiRadiusXL` | 文档流卡片与页面级提示条 |
+| 拖拽上传区 / 大容器圆角 | 12 | `uiRadius2XL` | 上传区域与大卡片 |
+| 徽标 / 胶囊圆角 | 999 | `uiRadiusFull` | 徽标与圆点 |
 
 ### 6.5 布局
 
@@ -871,19 +860,19 @@ stateDiagram-v2
 | 默认窗口 | 1280 × 800 | 主流笔记本与桌面显示器 |
 | 最小窗口 | 1024 × 640 | 低于此尺寸不保证可用 |
 | 顶部拖动条高度 | 40 | 隐藏标题栏下的窗口拖动与红绿灯避让区 |
-| 左侧栏宽度 | 232 | Flat 暖纸侧栏，右侧 1px `--border` 分割线 |
+| 左侧栏宽度 | 232 | 源列表侧栏，右侧 1px `p.border` 分割线 |
 | 页面内容内边距 | 上 52 / 其余 28 | 兼顾顶部拖动条与呼吸留白 |
 
 ### 6.6 组件规范
 
-彻底移除 `lobe-mygo`，统一由「`github.com/AstraFoundry/design/packages/mygo/sunbeam` + MyGo v0.10.0 原生 `ui` 控件 + `ui_components.go` 薄封装」实现：
+统一由「MyGo 1.0 原生 `ui` 控件 + `ui_components.go` 语义薄封装」实现，不依赖第三方 UI 皮肤库：
 
-- **按钮**：`primaryButton` / `plainButton` / `textButton` / `dangerButton` / `dangerIconButton` 全部采用 40px 胶囊造型，按压缩放至 `0.97`（`120ms`，`cubic-bezier(0.22, 1, 0.36, 1)`），自动跟随所在层的 Flat/Raised 材质。
-- **分段选择与页签**：`segmentedField` 采用 Sunbeam 凹槽轨道（`Well`）+ 严格等宽分段 + 弹簧滑动选中滑块（`Thumb`），窄窗口下等比收缩且保持严格等宽。
-- **表单与输入**：`textField`、`textAreaField`、`passwordField`、`numberField`、`searchField`、`dateField`（原生 `ui.DateInput`）与 `selectField` 统一调用 `sunbeam.Field`；下拉弹层与弹窗统一进入 `sunbeam.Layer(sunbeam.Raised, ...)`。
-- **开关与复选框**：直接使用 `sunbeam.Switch` 与 `sunbeam.Checkbox`（暖墨勾选态，不用明黄）。
-- **浮层提示**：窗口根视图挂载 `sunbeam.Toasts`，以 Raised 卡片在右下角呈现瞬时操作反馈。
-- **图标**：37 个实际使用的 Lucide 线性图标直接内联至 `ui_icons.go`，不引入整包图标库依赖。
+- **按钮**：`primaryButton` / `plainButton` / `textButton` / `dangerButton` / `dangerIconButton` / `backButton` / `modalCloseButton` 全部采用交互式 Liquid Glass 胶囊按钮（`glass.Glass{Interactive: true}`，主按钮与危险按钮叠加语义 `Tint`）。
+- **分段选择与页签**：`segmentedField` 与 `tabBar` 基于 MyGo 原生 `ui.Segmented`（Liquid Glass 轨道）与 `ui.Tabs`。
+- **表单与输入**：`textField`、`textAreaField`、`passwordField`、`searchField`、`dateField`、`comboboxField`、`selectField`（统一 `ui.SelectBase` + 玻璃触发器与限高滚动玻璃弹层）统一搭载 Liquid Glass 材质；数值步进使用 `ui.NumberInput`。
+- **开关、复选框与胶囊组**：开关与复选框使用 `ui.Switch`、`ui.Checkbox`、`ui.RadioGroup`；多选开关组（`toggleCodeGroup`）与筛选胶囊条（`filterPillBar`）采用交互式 Liquid Glass 胶囊。
+- **浮层与玻璃材质**：模态框、危险确认框与侧边抽屉统一使用 `ui.DialogBase` 搭配 `plugins/glass`（`glass.Glass`），顶栏与侧栏及滚动边缘使用 `glass.Glass`、`glass.NewGroup` 与 `glass.ScrollEdge`，瞬时反馈使用 `c.Toast` / `c.ToastAction`。
+- **图标**：实际使用的 Lucide 线性图标直接内联至 `ui_icons.go`，不引入整包图标库依赖。
 
 ### 6.7 页面清单
 
@@ -1559,7 +1548,7 @@ erDiagram
 - 应用数据目录保存 `tally.db`、`files/`、`converted/` 和 `backups/`。`files/` 存放导入工作簿的副本，`converted/` 存放旧版 `.xls` 转换结果，导出文件由用户在保存对话框中选择路径，记录写入 `export_records`。
 - 目标数据规模为三个级同时在读、每个级每个阶段两千名学生、十个学科、五年历史。
 - 单个一万行成绩文件导入不超过三秒，一次完整计算不超过一秒。
-- 应用包体积不超过 40 MB（含内嵌字体），新增依赖前先测量。
+- 应用包体积不超过 50 MB（含内嵌字体），新增依赖前先测量。
 
 ## 8. 国际化
 
@@ -1622,12 +1611,12 @@ erDiagram
 13. 图表在数据不足时显示缺少的数据项，不使用零值填补。
 14. 浅色与深色主题、默认与最小窗口、125% 与 150% 缩放、键盘操作和读屏标签全部通过检查。
 15. 旧数据库迁移后，旧批次、学生、成绩、结果行和个人得分数量与原数据库一致；迁移前自动备份，失败时恢复备份。
-16. 单个一万行成绩文件导入不超过三秒，一次完整计算不超过一秒，应用包体积不超过 40 MB（含内嵌字体）。
+16. 单个一万行成绩文件导入不超过三秒，一次完整计算不超过一秒，应用包体积不超过 50 MB（含内嵌字体）。
 17. 一位没有使用过产品的教务老师，在没有任何说明的情况下可以完成 3.6.4 的七个任务。
 18. 主链路每一步只有一个主按钮；阻断问题都能在当前页面找到修复动作或者问题清单。
 19. 中英文文案在默认与最小窗口、125% 与 150% 缩放下不截断、不改变字号，两种语言的最长文案仍然可以读完整。
 20. 需要二次确认的操作只包括 6.14 表中的不可逆操作；普通保存、试算、正式计算和导出不弹出确认框。
-21. 页面采用 Sunbeam 暖纸暖墨与四级字号体系，单屏仅一个明黄主操作，文档流卡片保持 Flat 不叠加阴影，浮层统一采用 Raised 材质与同心圆角。
+21. 页面采用 MyGo 1.0 原生浅/深双色主题与四级字号体系，单屏主操作清晰唯一，文档流卡片平实不叠加阴影，弹窗与抽屉统一使用 MyGo 原生浮层控件。
 22. 导入的工作簿副本保存在应用数据目录，原文件移动或者删除后，来源记录仍然可以打开。
 23. 同一考试的不同级可以分别保存科目满分、分数线和目标，互不覆盖；同一考试可以一次新建多个级的本次考核。
 24. 单科 0 分在导入预览中单独列出，用户知道它按未参加该科处理，总分仍然保留。

@@ -87,7 +87,7 @@ func captureDualSnapshot(t *testing.T, tt *ui.Tester, name string) {
     
     // 1. 确保视图稳定
     settleView(tt)
-    if tt.FramePending() {
+    if tt.Animating() || tt.FrameRequested() {
         t.Fatalf("snapshot %s: view did not settle", name)
     }
 
