@@ -261,7 +261,7 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	}
 
 	// 向下滚动并点击历次考试行展开单科详情
-	tt.Scroll(600, 400, 0, 600)
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 600)
 	settleTester(tt)
 	examLabel := fmt.Sprintf(locales.LabelQualifier(), "高三一模", "2028-11-08")
 	if err := tt.Click(examLabel); err != nil {
@@ -273,7 +273,7 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	}
 
 	// 滚回顶部验证复读前溯跳转与多层返回栈
-	tt.Scroll(600, 400, 0, -600)
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 0, -600)
 	settleTester(tt)
 	prevLink := fmt.Sprintf(locales.StudentProfilePreviousLink(), a.cohortName(2025), "林往届")
 	if err := tt.Click(prevLink); err != nil {
@@ -341,12 +341,14 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 
 	// 验证 1024×640 最小窗口无溢出且状态稳定
 	a.mainToast = ""
+	a.takePendingExportToast()
 	a.studentChartMetric = 0
 	ttMin := newChineseTester(t, a.view, 1024, 640)
-	assertAccessibleWithin(t, ttMin, 1024, 640)
-	if ttMin.FramePending() {
+	if testerPending(ttMin) {
 		t.Fatal("student profile 1024x640 did not settle")
 	}
+	assertAccessibleWithin(t, ttMin, 1024, 640)
+	settleTester(ttMin)
 	captureDualSnapshot(t, ttMin, "view_student_profile_1024")
 }
 
@@ -540,7 +542,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	captureDualSnapshot(t, ttDir, "view_teacher_profile_populated")
 
 	// 向下滚动并测试折叠与展开某届历史履历
-	ttDir.Scroll(600, 400, 0, 700)
+	ttDir.Scroll(ui.Point{X: 600, Y: 400}, 0, 700)
 	settleTester(ttDir)
 	beforeExpanded := a.teacherCohortExpanded[c2025.ID]
 	summary2025 := a.cohortName(2025) + locales.ListSeparator() + locales.TeacherProfileHistoryCohortActive()
@@ -560,7 +562,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 
 	// 滚回顶部并测试「编辑基本信息」弹窗
-	ttDir.Scroll(600, 400, 0, -700)
+	ttDir.Scroll(ui.Point{X: 600, Y: 400}, 0, -700)
 	settleTester(ttDir)
 	if err := ttDir.Click(locales.TeacherProfileEditBtn()); err != nil {
 		t.Fatal(err)
@@ -603,11 +605,14 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 
 	// 验证 1024×640 最小窗口无溢出且状态稳定
+	a.mainToast = ""
+	a.takePendingExportToast()
 	ttMin := newChineseTester(t, a.view, 1024, 640)
-	assertAccessibleWithin(t, ttMin, 1024, 640)
-	if ttMin.FramePending() {
+	if testerPending(ttMin) {
 		t.Fatal("teacher profile 1024x640 did not settle")
 	}
+	assertAccessibleWithin(t, ttMin, 1024, 640)
+	settleTester(ttMin)
 	captureDualSnapshot(t, ttMin, "view_teacher_profile_1024")
 }
 

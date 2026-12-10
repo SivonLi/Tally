@@ -36,7 +36,9 @@ func In(locale string) Messages { return Messages{locale} }
 
 // AppTitle says "Tally"
 // in the language the app shows.
-func AppTitle() string { return In(i18n.Locale()).AppTitle() }
+func AppTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AppTitle() })
+}
 
 // AppTitle says "Tally"
 // in the language of msgs.
@@ -46,7 +48,9 @@ func (msgs Messages) AppTitle() string {
 
 // AppTagline says "Teaching assessment"
 // in the language the app shows.
-func AppTagline() string { return In(i18n.Locale()).AppTagline() }
+func AppTagline() string {
+	return i18n.Say(func(l string) string { return In(l).AppTagline() })
+}
 
 // AppTagline says "Teaching assessment"
 // in the language of msgs.
@@ -56,7 +60,9 @@ func (msgs Messages) AppTagline() string {
 
 // LanguageLabel says "Language"
 // in the language the app shows.
-func LanguageLabel() string { return In(i18n.Locale()).LanguageLabel() }
+func LanguageLabel() string {
+	return i18n.Say(func(l string) string { return In(l).LanguageLabel() })
+}
 
 // LanguageLabel says "Language"
 // in the language of msgs.
@@ -66,7 +72,9 @@ func (msgs Messages) LanguageLabel() string {
 
 // Increment says "Increase"
 // in the language the app shows.
-func Increment() string { return In(i18n.Locale()).Increment() }
+func Increment() string {
+	return i18n.Say(func(l string) string { return In(l).Increment() })
+}
 
 // Increment says "Increase"
 // in the language of msgs.
@@ -76,7 +84,9 @@ func (msgs Messages) Increment() string {
 
 // Decrement says "Decrease"
 // in the language the app shows.
-func Decrement() string { return In(i18n.Locale()).Decrement() }
+func Decrement() string {
+	return i18n.Say(func(l string) string { return In(l).Decrement() })
+}
 
 // Decrement says "Decrease"
 // in the language of msgs.
@@ -86,7 +96,9 @@ func (msgs Messages) Decrement() string {
 
 // ShowPassword says "Show password"
 // in the language the app shows.
-func ShowPassword() string { return In(i18n.Locale()).ShowPassword() }
+func ShowPassword() string {
+	return i18n.Say(func(l string) string { return In(l).ShowPassword() })
+}
 
 // ShowPassword says "Show password"
 // in the language of msgs.
@@ -96,7 +108,9 @@ func (msgs Messages) ShowPassword() string {
 
 // HidePassword says "Hide password"
 // in the language the app shows.
-func HidePassword() string { return In(i18n.Locale()).HidePassword() }
+func HidePassword() string {
+	return i18n.Say(func(l string) string { return In(l).HidePassword() })
+}
 
 // HidePassword says "Hide password"
 // in the language of msgs.
@@ -106,7 +120,9 @@ func (msgs Messages) HidePassword() string {
 
 // PlanLibraryTitle says "Assessment plans"
 // in the language the app shows.
-func PlanLibraryTitle() string { return In(i18n.Locale()).PlanLibraryTitle() }
+func PlanLibraryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PlanLibraryTitle() })
+}
 
 // PlanLibraryTitle says "Assessment plans"
 // in the language of msgs.
@@ -116,7 +132,9 @@ func (msgs Messages) PlanLibraryTitle() string {
 
 // PlanPageSubtitle says "Configure calculation rules and save."
 // in the language the app shows.
-func PlanPageSubtitle() string { return In(i18n.Locale()).PlanPageSubtitle() }
+func PlanPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPageSubtitle() })
+}
 
 // PlanPageSubtitle says "Configure calculation rules and save."
 // in the language of msgs.
@@ -126,7 +144,9 @@ func (msgs Messages) PlanPageSubtitle() string {
 
 // PlanSelectorLabel says "Plan"
 // in the language the app shows.
-func PlanSelectorLabel() string { return In(i18n.Locale()).PlanSelectorLabel() }
+func PlanSelectorLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSelectorLabel() })
+}
 
 // PlanSelectorLabel says "Plan"
 // in the language of msgs.
@@ -136,7 +156,9 @@ func (msgs Messages) PlanSelectorLabel() string {
 
 // PlanSave says "Save"
 // in the language the app shows.
-func PlanSave() string { return In(i18n.Locale()).PlanSave() }
+func PlanSave() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSave() })
+}
 
 // PlanSave says "Save"
 // in the language of msgs.
@@ -146,7 +168,9 @@ func (msgs Messages) PlanSave() string {
 
 // PlanSaveHint says "Saved changes are used by the next calculation."
 // in the language the app shows.
-func PlanSaveHint() string { return In(i18n.Locale()).PlanSaveHint() }
+func PlanSaveHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveHint() })
+}
 
 // PlanSaveHint says "Saved changes are used by the next calculation."
 // in the language of msgs.
@@ -156,7 +180,9 @@ func (msgs Messages) PlanSaveHint() string {
 
 // PlanSaveTitle says "Save changes"
 // in the language the app shows.
-func PlanSaveTitle() string { return In(i18n.Locale()).PlanSaveTitle() }
+func PlanSaveTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveTitle() })
+}
 
 // PlanSaveTitle says "Save changes"
 // in the language of msgs.
@@ -166,7 +192,9 @@ func (msgs Messages) PlanSaveTitle() string {
 
 // PlanSaveMessage says "Keep the current plan updated, or save these rules as a new plan?"
 // in the language the app shows.
-func PlanSaveMessage() string { return In(i18n.Locale()).PlanSaveMessage() }
+func PlanSaveMessage() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveMessage() })
+}
 
 // PlanSaveMessage says "Keep the current plan updated, or save these rules as a new plan?"
 // in the language of msgs.
@@ -176,7 +204,9 @@ func (msgs Messages) PlanSaveMessage() string {
 
 // PlanSavedToast says "Changes saved."
 // in the language the app shows.
-func PlanSavedToast() string { return In(i18n.Locale()).PlanSavedToast() }
+func PlanSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSavedToast() })
+}
 
 // PlanSavedToast says "Changes saved."
 // in the language of msgs.
@@ -186,7 +216,9 @@ func (msgs Messages) PlanSavedToast() string {
 
 // PlanSavedNewToast says "Saved as %s."
 // in the language the app shows.
-func PlanSavedNewToast() string { return In(i18n.Locale()).PlanSavedNewToast() }
+func PlanSavedNewToast() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSavedNewToast() })
+}
 
 // PlanSavedNewToast says "Saved as %s."
 // in the language of msgs.
@@ -196,7 +228,9 @@ func (msgs Messages) PlanSavedNewToast() string {
 
 // PlanSectionBasics says "Plan"
 // in the language the app shows.
-func PlanSectionBasics() string { return In(i18n.Locale()).PlanSectionBasics() }
+func PlanSectionBasics() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionBasics() })
+}
 
 // PlanSectionBasics says "Plan"
 // in the language of msgs.
@@ -206,7 +240,9 @@ func (msgs Messages) PlanSectionBasics() string {
 
 // PlanSectionBasicsHint says "The name and note shown when you pick a plan for an assessment."
 // in the language the app shows.
-func PlanSectionBasicsHint() string { return In(i18n.Locale()).PlanSectionBasicsHint() }
+func PlanSectionBasicsHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionBasicsHint() })
+}
 
 // PlanSectionBasicsHint says "The name and note shown when you pick a plan for an assessment."
 // in the language of msgs.
@@ -216,7 +252,9 @@ func (msgs Messages) PlanSectionBasicsHint() string {
 
 // PlanDescriptionLabel says "Description"
 // in the language the app shows.
-func PlanDescriptionLabel() string { return In(i18n.Locale()).PlanDescriptionLabel() }
+func PlanDescriptionLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanDescriptionLabel() })
+}
 
 // PlanDescriptionLabel says "Description"
 // in the language of msgs.
@@ -226,7 +264,9 @@ func (msgs Messages) PlanDescriptionLabel() string {
 
 // PlanSectionScope says "Applies to"
 // in the language the app shows.
-func PlanSectionScope() string { return In(i18n.Locale()).PlanSectionScope() }
+func PlanSectionScope() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionScope() })
+}
 
 // PlanSectionScope says "Applies to"
 // in the language of msgs.
@@ -236,7 +276,9 @@ func (msgs Messages) PlanSectionScope() string {
 
 // PlanGradesLabel says "Grade levels"
 // in the language the app shows.
-func PlanGradesLabel() string { return In(i18n.Locale()).PlanGradesLabel() }
+func PlanGradesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanGradesLabel() })
+}
 
 // PlanGradesLabel says "Grade levels"
 // in the language of msgs.
@@ -246,7 +288,9 @@ func (msgs Messages) PlanGradesLabel() string {
 
 // PlanExamTypesLabel says "Exam types"
 // in the language the app shows.
-func PlanExamTypesLabel() string { return In(i18n.Locale()).PlanExamTypesLabel() }
+func PlanExamTypesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanExamTypesLabel() })
+}
 
 // PlanExamTypesLabel says "Exam types"
 // in the language of msgs.
@@ -256,7 +300,9 @@ func (msgs Messages) PlanExamTypesLabel() string {
 
 // PlanSectionData says "Data rules"
 // in the language the app shows.
-func PlanSectionData() string { return In(i18n.Locale()).PlanSectionData() }
+func PlanSectionData() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionData() })
+}
 
 // PlanSectionData says "Data rules"
 // in the language of msgs.
@@ -266,7 +312,9 @@ func (msgs Messages) PlanSectionData() string {
 
 // PlanValidStudentLabel says "Students counted"
 // in the language the app shows.
-func PlanValidStudentLabel() string { return In(i18n.Locale()).PlanValidStudentLabel() }
+func PlanValidStudentLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidStudentLabel() })
+}
 
 // PlanValidStudentLabel says "Students counted"
 // in the language of msgs.
@@ -276,7 +324,9 @@ func (msgs Messages) PlanValidStudentLabel() string {
 
 // PlanValidRegisteredAndScored says "Registered and scored"
 // in the language the app shows.
-func PlanValidRegisteredAndScored() string { return In(i18n.Locale()).PlanValidRegisteredAndScored() }
+func PlanValidRegisteredAndScored() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidRegisteredAndScored() })
+}
 
 // PlanValidRegisteredAndScored says "Registered and scored"
 // in the language of msgs.
@@ -286,7 +336,9 @@ func (msgs Messages) PlanValidRegisteredAndScored() string {
 
 // PlanValidRegistered says "Registered only"
 // in the language the app shows.
-func PlanValidRegistered() string { return In(i18n.Locale()).PlanValidRegistered() }
+func PlanValidRegistered() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidRegistered() })
+}
 
 // PlanValidRegistered says "Registered only"
 // in the language of msgs.
@@ -296,7 +348,9 @@ func (msgs Messages) PlanValidRegistered() string {
 
 // PlanValidScored says "Scored only"
 // in the language the app shows.
-func PlanValidScored() string { return In(i18n.Locale()).PlanValidScored() }
+func PlanValidScored() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidScored() })
+}
 
 // PlanValidScored says "Scored only"
 // in the language of msgs.
@@ -306,7 +360,9 @@ func (msgs Messages) PlanValidScored() string {
 
 // PlanBaselineSourceLabel says "Comparison baseline"
 // in the language the app shows.
-func PlanBaselineSourceLabel() string { return In(i18n.Locale()).PlanBaselineSourceLabel() }
+func PlanBaselineSourceLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBaselineSourceLabel() })
+}
 
 // PlanBaselineSourceLabel says "Comparison baseline"
 // in the language of msgs.
@@ -316,7 +372,9 @@ func (msgs Messages) PlanBaselineSourceLabel() string {
 
 // PlanBaselineZhongkao says "Zhongkao scores"
 // in the language the app shows.
-func PlanBaselineZhongkao() string { return In(i18n.Locale()).PlanBaselineZhongkao() }
+func PlanBaselineZhongkao() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBaselineZhongkao() })
+}
 
 // PlanBaselineZhongkao says "Zhongkao scores"
 // in the language of msgs.
@@ -326,7 +384,9 @@ func (msgs Messages) PlanBaselineZhongkao() string {
 
 // PlanBaselinePlacement says "Placement exam"
 // in the language the app shows.
-func PlanBaselinePlacement() string { return In(i18n.Locale()).PlanBaselinePlacement() }
+func PlanBaselinePlacement() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBaselinePlacement() })
+}
 
 // PlanBaselinePlacement says "Placement exam"
 // in the language of msgs.
@@ -336,7 +396,9 @@ func (msgs Messages) PlanBaselinePlacement() string {
 
 // PlanBaselinePreviousExam says "Previous exam"
 // in the language the app shows.
-func PlanBaselinePreviousExam() string { return In(i18n.Locale()).PlanBaselinePreviousExam() }
+func PlanBaselinePreviousExam() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBaselinePreviousExam() })
+}
 
 // PlanBaselinePreviousExam says "Previous exam"
 // in the language of msgs.
@@ -346,7 +408,9 @@ func (msgs Messages) PlanBaselinePreviousExam() string {
 
 // PlanBaselineImported says "Imported baseline"
 // in the language the app shows.
-func PlanBaselineImported() string { return In(i18n.Locale()).PlanBaselineImported() }
+func PlanBaselineImported() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBaselineImported() })
+}
 
 // PlanBaselineImported says "Imported baseline"
 // in the language of msgs.
@@ -356,7 +420,9 @@ func (msgs Messages) PlanBaselineImported() string {
 
 // PlanGradeAverageLabel says "Grade average"
 // in the language the app shows.
-func PlanGradeAverageLabel() string { return In(i18n.Locale()).PlanGradeAverageLabel() }
+func PlanGradeAverageLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanGradeAverageLabel() })
+}
 
 // PlanGradeAverageLabel says "Grade average"
 // in the language of msgs.
@@ -366,7 +432,9 @@ func (msgs Messages) PlanGradeAverageLabel() string {
 
 // PlanGradeAverageTotalRow says "Grade total row"
 // in the language the app shows.
-func PlanGradeAverageTotalRow() string { return In(i18n.Locale()).PlanGradeAverageTotalRow() }
+func PlanGradeAverageTotalRow() string {
+	return i18n.Say(func(l string) string { return In(l).PlanGradeAverageTotalRow() })
+}
 
 // PlanGradeAverageTotalRow says "Grade total row"
 // in the language of msgs.
@@ -376,7 +444,9 @@ func (msgs Messages) PlanGradeAverageTotalRow() string {
 
 // PlanGradeAverageClassRow says "Sum of class rows"
 // in the language the app shows.
-func PlanGradeAverageClassRow() string { return In(i18n.Locale()).PlanGradeAverageClassRow() }
+func PlanGradeAverageClassRow() string {
+	return i18n.Say(func(l string) string { return In(l).PlanGradeAverageClassRow() })
+}
 
 // PlanGradeAverageClassRow says "Sum of class rows"
 // in the language of msgs.
@@ -386,7 +456,9 @@ func (msgs Messages) PlanGradeAverageClassRow() string {
 
 // PlanExcludeFlagsLabel says "Exclude by flag"
 // in the language the app shows.
-func PlanExcludeFlagsLabel() string { return In(i18n.Locale()).PlanExcludeFlagsLabel() }
+func PlanExcludeFlagsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanExcludeFlagsLabel() })
+}
 
 // PlanExcludeFlagsLabel says "Exclude by flag"
 // in the language of msgs.
@@ -396,7 +468,9 @@ func (msgs Messages) PlanExcludeFlagsLabel() string {
 
 // PlanFlagAbsent says "Absent"
 // in the language the app shows.
-func PlanFlagAbsent() string { return In(i18n.Locale()).PlanFlagAbsent() }
+func PlanFlagAbsent() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFlagAbsent() })
+}
 
 // PlanFlagAbsent says "Absent"
 // in the language of msgs.
@@ -406,7 +480,9 @@ func (msgs Messages) PlanFlagAbsent() string {
 
 // PlanFlagViolation says "Violation"
 // in the language the app shows.
-func PlanFlagViolation() string { return In(i18n.Locale()).PlanFlagViolation() }
+func PlanFlagViolation() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFlagViolation() })
+}
 
 // PlanFlagViolation says "Violation"
 // in the language of msgs.
@@ -416,7 +492,9 @@ func (msgs Messages) PlanFlagViolation() string {
 
 // PlanFlagCheating says "Cheating"
 // in the language the app shows.
-func PlanFlagCheating() string { return In(i18n.Locale()).PlanFlagCheating() }
+func PlanFlagCheating() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFlagCheating() })
+}
 
 // PlanFlagCheating says "Cheating"
 // in the language of msgs.
@@ -426,7 +504,9 @@ func (msgs Messages) PlanFlagCheating() string {
 
 // PlanFlagInvalid says "Invalid score"
 // in the language the app shows.
-func PlanFlagInvalid() string { return In(i18n.Locale()).PlanFlagInvalid() }
+func PlanFlagInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFlagInvalid() })
+}
 
 // PlanFlagInvalid says "Invalid score"
 // in the language of msgs.
@@ -436,7 +516,9 @@ func (msgs Messages) PlanFlagInvalid() string {
 
 // PlanFlagNotSelected says "Not selected"
 // in the language the app shows.
-func PlanFlagNotSelected() string { return In(i18n.Locale()).PlanFlagNotSelected() }
+func PlanFlagNotSelected() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFlagNotSelected() })
+}
 
 // PlanFlagNotSelected says "Not selected"
 // in the language of msgs.
@@ -446,7 +528,9 @@ func (msgs Messages) PlanFlagNotSelected() string {
 
 // PlanExcludeStatusLabel says "Exclude by status"
 // in the language the app shows.
-func PlanExcludeStatusLabel() string { return In(i18n.Locale()).PlanExcludeStatusLabel() }
+func PlanExcludeStatusLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanExcludeStatusLabel() })
+}
 
 // PlanExcludeStatusLabel says "Exclude by status"
 // in the language of msgs.
@@ -456,7 +540,9 @@ func (msgs Messages) PlanExcludeStatusLabel() string {
 
 // PlanStatusTransferred says "Transferred"
 // in the language the app shows.
-func PlanStatusTransferred() string { return In(i18n.Locale()).PlanStatusTransferred() }
+func PlanStatusTransferred() string {
+	return i18n.Say(func(l string) string { return In(l).PlanStatusTransferred() })
+}
 
 // PlanStatusTransferred says "Transferred"
 // in the language of msgs.
@@ -466,7 +552,9 @@ func (msgs Messages) PlanStatusTransferred() string {
 
 // PlanStatusSuspended says "Suspended"
 // in the language the app shows.
-func PlanStatusSuspended() string { return In(i18n.Locale()).PlanStatusSuspended() }
+func PlanStatusSuspended() string {
+	return i18n.Say(func(l string) string { return In(l).PlanStatusSuspended() })
+}
 
 // PlanStatusSuspended says "Suspended"
 // in the language of msgs.
@@ -476,7 +564,9 @@ func (msgs Messages) PlanStatusSuspended() string {
 
 // PlanStatusBorrowed says "Borrowed"
 // in the language the app shows.
-func PlanStatusBorrowed() string { return In(i18n.Locale()).PlanStatusBorrowed() }
+func PlanStatusBorrowed() string {
+	return i18n.Say(func(l string) string { return In(l).PlanStatusBorrowed() })
+}
 
 // PlanStatusBorrowed says "Borrowed"
 // in the language of msgs.
@@ -486,7 +576,9 @@ func (msgs Messages) PlanStatusBorrowed() string {
 
 // PlanStatusLeftSchool says "Left school"
 // in the language the app shows.
-func PlanStatusLeftSchool() string { return In(i18n.Locale()).PlanStatusLeftSchool() }
+func PlanStatusLeftSchool() string {
+	return i18n.Say(func(l string) string { return In(l).PlanStatusLeftSchool() })
+}
 
 // PlanStatusLeftSchool says "Left school"
 // in the language of msgs.
@@ -496,7 +588,9 @@ func (msgs Messages) PlanStatusLeftSchool() string {
 
 // PlanSectionWalking says "Walking groups"
 // in the language the app shows.
-func PlanSectionWalking() string { return In(i18n.Locale()).PlanSectionWalking() }
+func PlanSectionWalking() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionWalking() })
+}
 
 // PlanSectionWalking says "Walking groups"
 // in the language of msgs.
@@ -506,7 +600,9 @@ func (msgs Messages) PlanSectionWalking() string {
 
 // PlanWalkingCountInLabel says "Students counted in"
 // in the language the app shows.
-func PlanWalkingCountInLabel() string { return In(i18n.Locale()).PlanWalkingCountInLabel() }
+func PlanWalkingCountInLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanWalkingCountInLabel() })
+}
 
 // PlanWalkingCountInLabel says "Students counted in"
 // in the language of msgs.
@@ -516,7 +612,9 @@ func (msgs Messages) PlanWalkingCountInLabel() string {
 
 // PlanWalkingTeachingGroup says "Teaching group"
 // in the language the app shows.
-func PlanWalkingTeachingGroup() string { return In(i18n.Locale()).PlanWalkingTeachingGroup() }
+func PlanWalkingTeachingGroup() string {
+	return i18n.Say(func(l string) string { return In(l).PlanWalkingTeachingGroup() })
+}
 
 // PlanWalkingTeachingGroup says "Teaching group"
 // in the language of msgs.
@@ -526,7 +624,9 @@ func (msgs Messages) PlanWalkingTeachingGroup() string {
 
 // PlanWalkingAdminClass says "Admin class"
 // in the language the app shows.
-func PlanWalkingAdminClass() string { return In(i18n.Locale()).PlanWalkingAdminClass() }
+func PlanWalkingAdminClass() string {
+	return i18n.Say(func(l string) string { return In(l).PlanWalkingAdminClass() })
+}
 
 // PlanWalkingAdminClass says "Admin class"
 // in the language of msgs.
@@ -536,7 +636,9 @@ func (msgs Messages) PlanWalkingAdminClass() string {
 
 // PlanWalkingDoubleCount says "Count in both admin and teaching class"
 // in the language the app shows.
-func PlanWalkingDoubleCount() string { return In(i18n.Locale()).PlanWalkingDoubleCount() }
+func PlanWalkingDoubleCount() string {
+	return i18n.Say(func(l string) string { return In(l).PlanWalkingDoubleCount() })
+}
 
 // PlanWalkingDoubleCount says "Count in both admin and teaching class"
 // in the language of msgs.
@@ -546,7 +648,9 @@ func (msgs Messages) PlanWalkingDoubleCount() string {
 
 // PlanJapaneseEnglishLabel says "Japanese students in English"
 // in the language the app shows.
-func PlanJapaneseEnglishLabel() string { return In(i18n.Locale()).PlanJapaneseEnglishLabel() }
+func PlanJapaneseEnglishLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanJapaneseEnglishLabel() })
+}
 
 // PlanJapaneseEnglishLabel says "Japanese students in English"
 // in the language of msgs.
@@ -556,7 +660,9 @@ func (msgs Messages) PlanJapaneseEnglishLabel() string {
 
 // PlanJapaneseExclude says "Exclude"
 // in the language the app shows.
-func PlanJapaneseExclude() string { return In(i18n.Locale()).PlanJapaneseExclude() }
+func PlanJapaneseExclude() string {
+	return i18n.Say(func(l string) string { return In(l).PlanJapaneseExclude() })
+}
 
 // PlanJapaneseExclude says "Exclude"
 // in the language of msgs.
@@ -566,7 +672,9 @@ func (msgs Messages) PlanJapaneseExclude() string {
 
 // PlanJapaneseInclude says "Included"
 // in the language the app shows.
-func PlanJapaneseInclude() string { return In(i18n.Locale()).PlanJapaneseInclude() }
+func PlanJapaneseInclude() string {
+	return i18n.Say(func(l string) string { return In(l).PlanJapaneseInclude() })
+}
 
 // PlanJapaneseInclude says "Included"
 // in the language of msgs.
@@ -576,7 +684,9 @@ func (msgs Messages) PlanJapaneseInclude() string {
 
 // PlanJapaneseTotalLabel says "Japanese total score"
 // in the language the app shows.
-func PlanJapaneseTotalLabel() string { return In(i18n.Locale()).PlanJapaneseTotalLabel() }
+func PlanJapaneseTotalLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanJapaneseTotalLabel() })
+}
 
 // PlanJapaneseTotalLabel says "Japanese total score"
 // in the language of msgs.
@@ -586,7 +696,9 @@ func (msgs Messages) PlanJapaneseTotalLabel() string {
 
 // PlanJapaneseRankLabel says "Japanese ranking group"
 // in the language the app shows.
-func PlanJapaneseRankLabel() string { return In(i18n.Locale()).PlanJapaneseRankLabel() }
+func PlanJapaneseRankLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanJapaneseRankLabel() })
+}
 
 // PlanJapaneseRankLabel says "Japanese ranking group"
 // in the language of msgs.
@@ -596,7 +708,9 @@ func (msgs Messages) PlanJapaneseRankLabel() string {
 
 // PlanArtSportsRankLabel says "Arts and sports ranking group"
 // in the language the app shows.
-func PlanArtSportsRankLabel() string { return In(i18n.Locale()).PlanArtSportsRankLabel() }
+func PlanArtSportsRankLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanArtSportsRankLabel() })
+}
 
 // PlanArtSportsRankLabel says "Arts and sports ranking group"
 // in the language of msgs.
@@ -606,7 +720,9 @@ func (msgs Messages) PlanArtSportsRankLabel() string {
 
 // PlanRankTeachingGroup says "Teaching group"
 // in the language the app shows.
-func PlanRankTeachingGroup() string { return In(i18n.Locale()).PlanRankTeachingGroup() }
+func PlanRankTeachingGroup() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankTeachingGroup() })
+}
 
 // PlanRankTeachingGroup says "Teaching group"
 // in the language of msgs.
@@ -616,7 +732,9 @@ func (msgs Messages) PlanRankTeachingGroup() string {
 
 // PlanRankSeparate says "Separate group"
 // in the language the app shows.
-func PlanRankSeparate() string { return In(i18n.Locale()).PlanRankSeparate() }
+func PlanRankSeparate() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankSeparate() })
+}
 
 // PlanRankSeparate says "Separate group"
 // in the language of msgs.
@@ -626,7 +744,9 @@ func (msgs Messages) PlanRankSeparate() string {
 
 // PlanSectionIndicators says "Indicators"
 // in the language the app shows.
-func PlanSectionIndicators() string { return In(i18n.Locale()).PlanSectionIndicators() }
+func PlanSectionIndicators() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionIndicators() })
+}
 
 // PlanSectionIndicators says "Indicators"
 // in the language of msgs.
@@ -636,7 +756,9 @@ func (msgs Messages) PlanSectionIndicators() string {
 
 // PlanSectionIndicatorsHint says "Each formula produces a ratio; the points scale it to its share of 100."
 // in the language the app shows.
-func PlanSectionIndicatorsHint() string { return In(i18n.Locale()).PlanSectionIndicatorsHint() }
+func PlanSectionIndicatorsHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionIndicatorsHint() })
+}
 
 // PlanSectionIndicatorsHint says "Each formula produces a ratio; the points scale it to its share of 100."
 // in the language of msgs.
@@ -646,7 +768,9 @@ func (msgs Messages) PlanSectionIndicatorsHint() string {
 
 // PlanIndicatorImprovement says "Average improvement"
 // in the language the app shows.
-func PlanIndicatorImprovement() string { return In(i18n.Locale()).PlanIndicatorImprovement() }
+func PlanIndicatorImprovement() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIndicatorImprovement() })
+}
 
 // PlanIndicatorImprovement says "Average improvement"
 // in the language of msgs.
@@ -656,7 +780,9 @@ func (msgs Messages) PlanIndicatorImprovement() string {
 
 // PlanIndicatorPass says "Subject pass rate"
 // in the language the app shows.
-func PlanIndicatorPass() string { return In(i18n.Locale()).PlanIndicatorPass() }
+func PlanIndicatorPass() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIndicatorPass() })
+}
 
 // PlanIndicatorPass says "Subject pass rate"
 // in the language of msgs.
@@ -666,7 +792,9 @@ func (msgs Messages) PlanIndicatorPass() string {
 
 // PlanIndicatorCompletion says "Class completion"
 // in the language the app shows.
-func PlanIndicatorCompletion() string { return In(i18n.Locale()).PlanIndicatorCompletion() }
+func PlanIndicatorCompletion() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIndicatorCompletion() })
+}
 
 // PlanIndicatorCompletion says "Class completion"
 // in the language of msgs.
@@ -676,7 +804,9 @@ func (msgs Messages) PlanIndicatorCompletion() string {
 
 // PlanPointsLabel says "Points"
 // in the language the app shows.
-func PlanPointsLabel() string { return In(i18n.Locale()).PlanPointsLabel() }
+func PlanPointsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPointsLabel() })
+}
 
 // PlanPointsLabel says "Points"
 // in the language of msgs.
@@ -686,7 +816,9 @@ func (msgs Messages) PlanPointsLabel() string {
 
 // PlanFormulaLabel says "Formula"
 // in the language the app shows.
-func PlanFormulaLabel() string { return In(i18n.Locale()).PlanFormulaLabel() }
+func PlanFormulaLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaLabel() })
+}
 
 // PlanFormulaLabel says "Formula"
 // in the language of msgs.
@@ -696,7 +828,9 @@ func (msgs Messages) PlanFormulaLabel() string {
 
 // PlanCapLabel says "Limit the score"
 // in the language the app shows.
-func PlanCapLabel() string { return In(i18n.Locale()).PlanCapLabel() }
+func PlanCapLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCapLabel() })
+}
 
 // PlanCapLabel says "Limit the score"
 // in the language of msgs.
@@ -706,7 +840,9 @@ func (msgs Messages) PlanCapLabel() string {
 
 // PlanCapMinLabel says "Lowest"
 // in the language the app shows.
-func PlanCapMinLabel() string { return In(i18n.Locale()).PlanCapMinLabel() }
+func PlanCapMinLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCapMinLabel() })
+}
 
 // PlanCapMinLabel says "Lowest"
 // in the language of msgs.
@@ -716,7 +852,9 @@ func (msgs Messages) PlanCapMinLabel() string {
 
 // PlanCapMaxLabel says "Highest"
 // in the language the app shows.
-func PlanCapMaxLabel() string { return In(i18n.Locale()).PlanCapMaxLabel() }
+func PlanCapMaxLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCapMaxLabel() })
+}
 
 // PlanCapMaxLabel says "Highest"
 // in the language of msgs.
@@ -726,7 +864,9 @@ func (msgs Messages) PlanCapMaxLabel() string {
 
 // PlanMergeTitle says "Merged groups"
 // in the language the app shows.
-func PlanMergeTitle() string { return In(i18n.Locale()).PlanMergeTitle() }
+func PlanMergeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeTitle() })
+}
 
 // PlanMergeTitle says "Merged groups"
 // in the language of msgs.
@@ -736,7 +876,9 @@ func (msgs Messages) PlanMergeTitle() string {
 
 // PlanMergeNumerator says "Numerator"
 // in the language the app shows.
-func PlanMergeNumerator() string { return In(i18n.Locale()).PlanMergeNumerator() }
+func PlanMergeNumerator() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeNumerator() })
+}
 
 // PlanMergeNumerator says "Numerator"
 // in the language of msgs.
@@ -746,7 +888,9 @@ func (msgs Messages) PlanMergeNumerator() string {
 
 // PlanMergeSumMembers says "Sum of members"
 // in the language the app shows.
-func PlanMergeSumMembers() string { return In(i18n.Locale()).PlanMergeSumMembers() }
+func PlanMergeSumMembers() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeSumMembers() })
+}
 
 // PlanMergeSumMembers says "Sum of members"
 // in the language of msgs.
@@ -756,7 +900,9 @@ func (msgs Messages) PlanMergeSumMembers() string {
 
 // PlanMergeDenominator says "Denominator"
 // in the language the app shows.
-func PlanMergeDenominator() string { return In(i18n.Locale()).PlanMergeDenominator() }
+func PlanMergeDenominator() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeDenominator() })
+}
 
 // PlanMergeDenominator says "Denominator"
 // in the language of msgs.
@@ -766,7 +912,9 @@ func (msgs Messages) PlanMergeDenominator() string {
 
 // PlanMergeGroupTarget says "Group target"
 // in the language the app shows.
-func PlanMergeGroupTarget() string { return In(i18n.Locale()).PlanMergeGroupTarget() }
+func PlanMergeGroupTarget() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeGroupTarget() })
+}
 
 // PlanMergeGroupTarget says "Group target"
 // in the language of msgs.
@@ -776,7 +924,9 @@ func (msgs Messages) PlanMergeGroupTarget() string {
 
 // PlanMergeSumMemberTargets says "Sum of member targets"
 // in the language the app shows.
-func PlanMergeSumMemberTargets() string { return In(i18n.Locale()).PlanMergeSumMemberTargets() }
+func PlanMergeSumMemberTargets() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeSumMemberTargets() })
+}
 
 // PlanMergeSumMemberTargets says "Sum of member targets"
 // in the language of msgs.
@@ -786,7 +936,9 @@ func (msgs Messages) PlanMergeSumMemberTargets() string {
 
 // PlanMergeLeadClassTarget says "Lead class target"
 // in the language the app shows.
-func PlanMergeLeadClassTarget() string { return In(i18n.Locale()).PlanMergeLeadClassTarget() }
+func PlanMergeLeadClassTarget() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClassTarget() })
+}
 
 // PlanMergeLeadClassTarget says "Lead class target"
 // in the language of msgs.
@@ -796,7 +948,9 @@ func (msgs Messages) PlanMergeLeadClassTarget() string {
 
 // PlanMergeResultRow says "Result row"
 // in the language the app shows.
-func PlanMergeResultRow() string { return In(i18n.Locale()).PlanMergeResultRow() }
+func PlanMergeResultRow() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeResultRow() })
+}
 
 // PlanMergeResultRow says "Result row"
 // in the language of msgs.
@@ -806,7 +960,9 @@ func (msgs Messages) PlanMergeResultRow() string {
 
 // PlanMergeLeadClass says "Lead class"
 // in the language the app shows.
-func PlanMergeLeadClass() string { return In(i18n.Locale()).PlanMergeLeadClass() }
+func PlanMergeLeadClass() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClass() })
+}
 
 // PlanMergeLeadClass says "Lead class"
 // in the language of msgs.
@@ -816,7 +972,9 @@ func (msgs Messages) PlanMergeLeadClass() string {
 
 // PlanMergeEachMember says "Every member"
 // in the language the app shows.
-func PlanMergeEachMember() string { return In(i18n.Locale()).PlanMergeEachMember() }
+func PlanMergeEachMember() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeEachMember() })
+}
 
 // PlanMergeEachMember says "Every member"
 // in the language of msgs.
@@ -826,7 +984,9 @@ func (msgs Messages) PlanMergeEachMember() string {
 
 // PlanMergeNewRow says "A new row"
 // in the language the app shows.
-func PlanMergeNewRow() string { return In(i18n.Locale()).PlanMergeNewRow() }
+func PlanMergeNewRow() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeNewRow() })
+}
 
 // PlanMergeNewRow says "A new row"
 // in the language of msgs.
@@ -836,7 +996,9 @@ func (msgs Messages) PlanMergeNewRow() string {
 
 // PlanMergeLeadClassField says "Lead class chosen by"
 // in the language the app shows.
-func PlanMergeLeadClassField() string { return In(i18n.Locale()).PlanMergeLeadClassField() }
+func PlanMergeLeadClassField() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClassField() })
+}
 
 // PlanMergeLeadClassField says "Lead class chosen by"
 // in the language of msgs.
@@ -846,7 +1008,9 @@ func (msgs Messages) PlanMergeLeadClassField() string {
 
 // PlanMergeLeadDesignated says "The class set on the group"
 // in the language the app shows.
-func PlanMergeLeadDesignated() string { return In(i18n.Locale()).PlanMergeLeadDesignated() }
+func PlanMergeLeadDesignated() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadDesignated() })
+}
 
 // PlanMergeLeadDesignated says "The class set on the group"
 // in the language of msgs.
@@ -856,7 +1020,9 @@ func (msgs Messages) PlanMergeLeadDesignated() string {
 
 // PlanMergeLeadLargest says "Largest target"
 // in the language the app shows.
-func PlanMergeLeadLargest() string { return In(i18n.Locale()).PlanMergeLeadLargest() }
+func PlanMergeLeadLargest() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadLargest() })
+}
 
 // PlanMergeLeadLargest says "Largest target"
 // in the language of msgs.
@@ -866,7 +1032,9 @@ func (msgs Messages) PlanMergeLeadLargest() string {
 
 // PlanMergeLeadFirst says "First by name"
 // in the language the app shows.
-func PlanMergeLeadFirst() string { return In(i18n.Locale()).PlanMergeLeadFirst() }
+func PlanMergeLeadFirst() string {
+	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadFirst() })
+}
 
 // PlanMergeLeadFirst says "First by name"
 // in the language of msgs.
@@ -876,7 +1044,9 @@ func (msgs Messages) PlanMergeLeadFirst() string {
 
 // PlanSectionTiers says "Target tiers"
 // in the language the app shows.
-func PlanSectionTiers() string { return In(i18n.Locale()).PlanSectionTiers() }
+func PlanSectionTiers() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionTiers() })
+}
 
 // PlanSectionTiers says "Target tiers"
 // in the language of msgs.
@@ -886,7 +1056,9 @@ func (msgs Messages) PlanSectionTiers() string {
 
 // PlanSectionTiersHint says "Each tier weighs its own completion. Higher weights count more."
 // in the language the app shows.
-func PlanSectionTiersHint() string { return In(i18n.Locale()).PlanSectionTiersHint() }
+func PlanSectionTiersHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionTiersHint() })
+}
 
 // PlanSectionTiersHint says "Each tier weighs its own completion. Higher weights count more."
 // in the language of msgs.
@@ -896,7 +1068,9 @@ func (msgs Messages) PlanSectionTiersHint() string {
 
 // PlanTierLabel says "Tier"
 // in the language the app shows.
-func PlanTierLabel() string { return In(i18n.Locale()).PlanTierLabel() }
+func PlanTierLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTierLabel() })
+}
 
 // PlanTierLabel says "Tier"
 // in the language of msgs.
@@ -906,7 +1080,9 @@ func (msgs Messages) PlanTierLabel() string {
 
 // PlanTierWeightLabel says "Weight"
 // in the language the app shows.
-func PlanTierWeightLabel() string { return In(i18n.Locale()).PlanTierWeightLabel() }
+func PlanTierWeightLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTierWeightLabel() })
+}
 
 // PlanTierWeightLabel says "Weight"
 // in the language of msgs.
@@ -916,7 +1092,9 @@ func (msgs Messages) PlanTierWeightLabel() string {
 
 // PlanAddTier says "Add tier"
 // in the language the app shows.
-func PlanAddTier() string { return In(i18n.Locale()).PlanAddTier() }
+func PlanAddTier() string {
+	return i18n.Say(func(l string) string { return In(l).PlanAddTier() })
+}
 
 // PlanAddTier says "Add tier"
 // in the language of msgs.
@@ -926,7 +1104,9 @@ func (msgs Messages) PlanAddTier() string {
 
 // PlanRemoveRow says "Remove"
 // in the language the app shows.
-func PlanRemoveRow() string { return In(i18n.Locale()).PlanRemoveRow() }
+func PlanRemoveRow() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRemoveRow() })
+}
 
 // PlanRemoveRow says "Remove"
 // in the language of msgs.
@@ -936,7 +1116,9 @@ func (msgs Messages) PlanRemoveRow() string {
 
 // PlanSectionRanking says "Ranking and tiers"
 // in the language the app shows.
-func PlanSectionRanking() string { return In(i18n.Locale()).PlanSectionRanking() }
+func PlanSectionRanking() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionRanking() })
+}
 
 // PlanSectionRanking says "Ranking and tiers"
 // in the language of msgs.
@@ -946,7 +1128,9 @@ func (msgs Messages) PlanSectionRanking() string {
 
 // PlanRankingGroupLabel says "Rank within"
 // in the language the app shows.
-func PlanRankingGroupLabel() string { return In(i18n.Locale()).PlanRankingGroupLabel() }
+func PlanRankingGroupLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankingGroupLabel() })
+}
 
 // PlanRankingGroupLabel says "Rank within"
 // in the language of msgs.
@@ -956,7 +1140,9 @@ func (msgs Messages) PlanRankingGroupLabel() string {
 
 // PlanRankingGradeSubject says "Grade and subject"
 // in the language the app shows.
-func PlanRankingGradeSubject() string { return In(i18n.Locale()).PlanRankingGradeSubject() }
+func PlanRankingGradeSubject() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankingGradeSubject() })
+}
 
 // PlanRankingGradeSubject says "Grade and subject"
 // in the language of msgs.
@@ -966,7 +1152,9 @@ func (msgs Messages) PlanRankingGradeSubject() string {
 
 // PlanRankingGrade says "Grade"
 // in the language the app shows.
-func PlanRankingGrade() string { return In(i18n.Locale()).PlanRankingGrade() }
+func PlanRankingGrade() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankingGrade() })
+}
 
 // PlanRankingGrade says "Grade"
 // in the language of msgs.
@@ -976,7 +1164,9 @@ func (msgs Messages) PlanRankingGrade() string {
 
 // PlanRankingSchool says "Whole school"
 // in the language the app shows.
-func PlanRankingSchool() string { return In(i18n.Locale()).PlanRankingSchool() }
+func PlanRankingSchool() string {
+	return i18n.Say(func(l string) string { return In(l).PlanRankingSchool() })
+}
 
 // PlanRankingSchool says "Whole school"
 // in the language of msgs.
@@ -986,7 +1176,9 @@ func (msgs Messages) PlanRankingSchool() string {
 
 // PlanTieModeLabel says "Ties"
 // in the language the app shows.
-func PlanTieModeLabel() string { return In(i18n.Locale()).PlanTieModeLabel() }
+func PlanTieModeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTieModeLabel() })
+}
 
 // PlanTieModeLabel says "Ties"
 // in the language of msgs.
@@ -996,7 +1188,9 @@ func (msgs Messages) PlanTieModeLabel() string {
 
 // PlanTieCompetition says "Skip the next place"
 // in the language the app shows.
-func PlanTieCompetition() string { return In(i18n.Locale()).PlanTieCompetition() }
+func PlanTieCompetition() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTieCompetition() })
+}
 
 // PlanTieCompetition says "Skip the next place"
 // in the language of msgs.
@@ -1006,7 +1200,9 @@ func (msgs Messages) PlanTieCompetition() string {
 
 // PlanTieDense says "Share the next place"
 // in the language the app shows.
-func PlanTieDense() string { return In(i18n.Locale()).PlanTieDense() }
+func PlanTieDense() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTieDense() })
+}
 
 // PlanTieDense says "Share the next place"
 // in the language of msgs.
@@ -1016,7 +1212,9 @@ func (msgs Messages) PlanTieDense() string {
 
 // PlanTieOrdinal says "Each gets its own place"
 // in the language the app shows.
-func PlanTieOrdinal() string { return In(i18n.Locale()).PlanTieOrdinal() }
+func PlanTieOrdinal() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTieOrdinal() })
+}
 
 // PlanTieOrdinal says "Each gets its own place"
 // in the language of msgs.
@@ -1026,7 +1224,9 @@ func (msgs Messages) PlanTieOrdinal() string {
 
 // PlanBoundaryModeLabel says "Tier boundaries"
 // in the language the app shows.
-func PlanBoundaryModeLabel() string { return In(i18n.Locale()).PlanBoundaryModeLabel() }
+func PlanBoundaryModeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryModeLabel() })
+}
 
 // PlanBoundaryModeLabel says "Tier boundaries"
 // in the language of msgs.
@@ -1036,7 +1236,9 @@ func (msgs Messages) PlanBoundaryModeLabel() string {
 
 // PlanBoundaryRatio says "By ratio"
 // in the language the app shows.
-func PlanBoundaryRatio() string { return In(i18n.Locale()).PlanBoundaryRatio() }
+func PlanBoundaryRatio() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryRatio() })
+}
 
 // PlanBoundaryRatio says "By ratio"
 // in the language of msgs.
@@ -1046,7 +1248,9 @@ func (msgs Messages) PlanBoundaryRatio() string {
 
 // PlanBoundaryManual says "Manual"
 // in the language the app shows.
-func PlanBoundaryManual() string { return In(i18n.Locale()).PlanBoundaryManual() }
+func PlanBoundaryManual() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryManual() })
+}
 
 // PlanBoundaryManual says "Manual"
 // in the language of msgs.
@@ -1056,7 +1260,9 @@ func (msgs Messages) PlanBoundaryManual() string {
 
 // PlanOverridesLabel says "Subject exceptions"
 // in the language the app shows.
-func PlanOverridesLabel() string { return In(i18n.Locale()).PlanOverridesLabel() }
+func PlanOverridesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanOverridesLabel() })
+}
 
 // PlanOverridesLabel says "Subject exceptions"
 // in the language of msgs.
@@ -1066,7 +1272,9 @@ func (msgs Messages) PlanOverridesLabel() string {
 
 // PlanOverrideSubject says "Subject"
 // in the language the app shows.
-func PlanOverrideSubject() string { return In(i18n.Locale()).PlanOverrideSubject() }
+func PlanOverrideSubject() string {
+	return i18n.Say(func(l string) string { return In(l).PlanOverrideSubject() })
+}
 
 // PlanOverrideSubject says "Subject"
 // in the language of msgs.
@@ -1076,7 +1284,9 @@ func (msgs Messages) PlanOverrideSubject() string {
 
 // PlanOverrideCount says "Count"
 // in the language the app shows.
-func PlanOverrideCount() string { return In(i18n.Locale()).PlanOverrideCount() }
+func PlanOverrideCount() string {
+	return i18n.Say(func(l string) string { return In(l).PlanOverrideCount() })
+}
 
 // PlanOverrideCount says "Count"
 // in the language of msgs.
@@ -1086,7 +1296,9 @@ func (msgs Messages) PlanOverrideCount() string {
 
 // PlanOverrideFirst says "Tier 1 ends"
 // in the language the app shows.
-func PlanOverrideFirst() string { return In(i18n.Locale()).PlanOverrideFirst() }
+func PlanOverrideFirst() string {
+	return i18n.Say(func(l string) string { return In(l).PlanOverrideFirst() })
+}
 
 // PlanOverrideFirst says "Tier 1 ends"
 // in the language of msgs.
@@ -1096,7 +1308,9 @@ func (msgs Messages) PlanOverrideFirst() string {
 
 // PlanOverrideSecond says "Tier 2 ends"
 // in the language the app shows.
-func PlanOverrideSecond() string { return In(i18n.Locale()).PlanOverrideSecond() }
+func PlanOverrideSecond() string {
+	return i18n.Say(func(l string) string { return In(l).PlanOverrideSecond() })
+}
 
 // PlanOverrideSecond says "Tier 2 ends"
 // in the language of msgs.
@@ -1106,7 +1320,9 @@ func (msgs Messages) PlanOverrideSecond() string {
 
 // PlanAddOverride says "Add exception"
 // in the language the app shows.
-func PlanAddOverride() string { return In(i18n.Locale()).PlanAddOverride() }
+func PlanAddOverride() string {
+	return i18n.Say(func(l string) string { return In(l).PlanAddOverride() })
+}
 
 // PlanAddOverride says "Add exception"
 // in the language of msgs.
@@ -1116,7 +1332,9 @@ func (msgs Messages) PlanAddOverride() string {
 
 // PlanManualLabel says "Manual ranges"
 // in the language the app shows.
-func PlanManualLabel() string { return In(i18n.Locale()).PlanManualLabel() }
+func PlanManualLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanManualLabel() })
+}
 
 // PlanManualLabel says "Manual ranges"
 // in the language of msgs.
@@ -1126,7 +1344,9 @@ func (msgs Messages) PlanManualLabel() string {
 
 // PlanAddManual says "Add range"
 // in the language the app shows.
-func PlanAddManual() string { return In(i18n.Locale()).PlanAddManual() }
+func PlanAddManual() string {
+	return i18n.Say(func(l string) string { return In(l).PlanAddManual() })
+}
 
 // PlanAddManual says "Add range"
 // in the language of msgs.
@@ -1136,7 +1356,9 @@ func (msgs Messages) PlanAddManual() string {
 
 // PlanTierPointsHint says "Tier points"
 // in the language the app shows.
-func PlanTierPointsHint() string { return In(i18n.Locale()).PlanTierPointsHint() }
+func PlanTierPointsHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTierPointsHint() })
+}
 
 // PlanTierPointsHint says "Tier points"
 // in the language of msgs.
@@ -1146,7 +1368,9 @@ func (msgs Messages) PlanTierPointsHint() string {
 
 // PlanTierPointsItem says "Tier %d"
 // in the language the app shows.
-func PlanTierPointsItem() string { return In(i18n.Locale()).PlanTierPointsItem() }
+func PlanTierPointsItem() string {
+	return i18n.Say(func(l string) string { return In(l).PlanTierPointsItem() })
+}
 
 // PlanTierPointsItem says "Tier %d"
 // in the language of msgs.
@@ -1156,7 +1380,9 @@ func (msgs Messages) PlanTierPointsItem() string {
 
 // PlanSectionPersonal says "Teacher scores"
 // in the language the app shows.
-func PlanSectionPersonal() string { return In(i18n.Locale()).PlanSectionPersonal() }
+func PlanSectionPersonal() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionPersonal() })
+}
 
 // PlanSectionPersonal says "Teacher scores"
 // in the language of msgs.
@@ -1166,7 +1392,9 @@ func (msgs Messages) PlanSectionPersonal() string {
 
 // PlanPersonalModeLabel says "A teacher's score"
 // in the language the app shows.
-func PlanPersonalModeLabel() string { return In(i18n.Locale()).PlanPersonalModeLabel() }
+func PlanPersonalModeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalModeLabel() })
+}
 
 // PlanPersonalModeLabel says "A teacher's score"
 // in the language of msgs.
@@ -1176,7 +1404,9 @@ func (msgs Messages) PlanPersonalModeLabel() string {
 
 // PlanPersonalTopTwo says "Average of the best two groups"
 // in the language the app shows.
-func PlanPersonalTopTwo() string { return In(i18n.Locale()).PlanPersonalTopTwo() }
+func PlanPersonalTopTwo() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalTopTwo() })
+}
 
 // PlanPersonalTopTwo says "Average of the best two groups"
 // in the language of msgs.
@@ -1186,7 +1416,9 @@ func (msgs Messages) PlanPersonalTopTwo() string {
 
 // PlanPersonalWeighted says "Weighted by group size"
 // in the language the app shows.
-func PlanPersonalWeighted() string { return In(i18n.Locale()).PlanPersonalWeighted() }
+func PlanPersonalWeighted() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalWeighted() })
+}
 
 // PlanPersonalWeighted says "Weighted by group size"
 // in the language of msgs.
@@ -1196,7 +1428,9 @@ func (msgs Messages) PlanPersonalWeighted() string {
 
 // PlanPersonalAverageAll says "Average of all groups"
 // in the language the app shows.
-func PlanPersonalAverageAll() string { return In(i18n.Locale()).PlanPersonalAverageAll() }
+func PlanPersonalAverageAll() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalAverageAll() })
+}
 
 // PlanPersonalAverageAll says "Average of all groups"
 // in the language of msgs.
@@ -1206,7 +1440,9 @@ func (msgs Messages) PlanPersonalAverageAll() string {
 
 // PlanPersonalTopOne says "Best group"
 // in the language the app shows.
-func PlanPersonalTopOne() string { return In(i18n.Locale()).PlanPersonalTopOne() }
+func PlanPersonalTopOne() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalTopOne() })
+}
 
 // PlanPersonalTopOne says "Best group"
 // in the language of msgs.
@@ -1216,7 +1452,9 @@ func (msgs Messages) PlanPersonalTopOne() string {
 
 // PlanPersonalLowestOne says "Lowest group"
 // in the language the app shows.
-func PlanPersonalLowestOne() string { return In(i18n.Locale()).PlanPersonalLowestOne() }
+func PlanPersonalLowestOne() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalLowestOne() })
+}
 
 // PlanPersonalLowestOne says "Lowest group"
 // in the language of msgs.
@@ -1226,7 +1464,9 @@ func (msgs Messages) PlanPersonalLowestOne() string {
 
 // PlanPersonalScopeLabel says "Recorded by"
 // in the language the app shows.
-func PlanPersonalScopeLabel() string { return In(i18n.Locale()).PlanPersonalScopeLabel() }
+func PlanPersonalScopeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalScopeLabel() })
+}
 
 // PlanPersonalScopeLabel says "Recorded by"
 // in the language of msgs.
@@ -1236,7 +1476,9 @@ func (msgs Messages) PlanPersonalScopeLabel() string {
 
 // PlanPersonalScopePerGrade says "Grade"
 // in the language the app shows.
-func PlanPersonalScopePerGrade() string { return In(i18n.Locale()).PlanPersonalScopePerGrade() }
+func PlanPersonalScopePerGrade() string {
+	return i18n.Say(func(l string) string { return In(l).PlanPersonalScopePerGrade() })
+}
 
 // PlanPersonalScopePerGrade says "Grade"
 // in the language of msgs.
@@ -1246,7 +1488,9 @@ func (msgs Messages) PlanPersonalScopePerGrade() string {
 
 // PlanSectionPrograms says "Special rules"
 // in the language the app shows.
-func PlanSectionPrograms() string { return In(i18n.Locale()).PlanSectionPrograms() }
+func PlanSectionPrograms() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionPrograms() })
+}
 
 // PlanSectionPrograms says "Special rules"
 // in the language of msgs.
@@ -1256,7 +1500,9 @@ func (msgs Messages) PlanSectionPrograms() string {
 
 // PlanSectionProgramsHint says "A rule replaces an indicator formula when the exam matches it."
 // in the language the app shows.
-func PlanSectionProgramsHint() string { return In(i18n.Locale()).PlanSectionProgramsHint() }
+func PlanSectionProgramsHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionProgramsHint() })
+}
 
 // PlanSectionProgramsHint says "A rule replaces an indicator formula when the exam matches it."
 // in the language of msgs.
@@ -1266,7 +1512,9 @@ func (msgs Messages) PlanSectionProgramsHint() string {
 
 // PlanProgramTitle says "Rule"
 // in the language the app shows.
-func PlanProgramTitle() string { return In(i18n.Locale()).PlanProgramTitle() }
+func PlanProgramTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramTitle() })
+}
 
 // PlanProgramTitle says "Rule"
 // in the language of msgs.
@@ -1276,7 +1524,9 @@ func (msgs Messages) PlanProgramTitle() string {
 
 // PlanProgramExamType says "Exam type"
 // in the language the app shows.
-func PlanProgramExamType() string { return In(i18n.Locale()).PlanProgramExamType() }
+func PlanProgramExamType() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramExamType() })
+}
 
 // PlanProgramExamType says "Exam type"
 // in the language of msgs.
@@ -1286,7 +1536,9 @@ func (msgs Messages) PlanProgramExamType() string {
 
 // PlanProgramGrade says "Grade level"
 // in the language the app shows.
-func PlanProgramGrade() string { return In(i18n.Locale()).PlanProgramGrade() }
+func PlanProgramGrade() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramGrade() })
+}
 
 // PlanProgramGrade says "Grade level"
 // in the language of msgs.
@@ -1296,7 +1548,9 @@ func (msgs Messages) PlanProgramGrade() string {
 
 // PlanProgramCohort says "Cohort"
 // in the language the app shows.
-func PlanProgramCohort() string { return In(i18n.Locale()).PlanProgramCohort() }
+func PlanProgramCohort() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramCohort() })
+}
 
 // PlanProgramCohort says "Cohort"
 // in the language of msgs.
@@ -1306,7 +1560,9 @@ func (msgs Messages) PlanProgramCohort() string {
 
 // PlanProgramAny says "Any"
 // in the language the app shows.
-func PlanProgramAny() string { return In(i18n.Locale()).PlanProgramAny() }
+func PlanProgramAny() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramAny() })
+}
 
 // PlanProgramAny says "Any"
 // in the language of msgs.
@@ -1316,7 +1572,9 @@ func (msgs Messages) PlanProgramAny() string {
 
 // PlanProgramOverrides says "Replaced formulas"
 // in the language the app shows.
-func PlanProgramOverrides() string { return In(i18n.Locale()).PlanProgramOverrides() }
+func PlanProgramOverrides() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramOverrides() })
+}
 
 // PlanProgramOverrides says "Replaced formulas"
 // in the language of msgs.
@@ -1326,7 +1584,9 @@ func (msgs Messages) PlanProgramOverrides() string {
 
 // PlanAddProgram says "Add rule"
 // in the language the app shows.
-func PlanAddProgram() string { return In(i18n.Locale()).PlanAddProgram() }
+func PlanAddProgram() string {
+	return i18n.Say(func(l string) string { return In(l).PlanAddProgram() })
+}
 
 // PlanAddProgram says "Add rule"
 // in the language of msgs.
@@ -1336,7 +1596,9 @@ func (msgs Messages) PlanAddProgram() string {
 
 // PlanSectionValidation says "Checks and zero targets"
 // in the language the app shows.
-func PlanSectionValidation() string { return In(i18n.Locale()).PlanSectionValidation() }
+func PlanSectionValidation() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSectionValidation() })
+}
 
 // PlanSectionValidation says "Checks and zero targets"
 // in the language of msgs.
@@ -1346,7 +1608,9 @@ func (msgs Messages) PlanSectionValidation() string {
 
 // PlanValidationBlockingLabel says "Stop the import"
 // in the language the app shows.
-func PlanValidationBlockingLabel() string { return In(i18n.Locale()).PlanValidationBlockingLabel() }
+func PlanValidationBlockingLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidationBlockingLabel() })
+}
 
 // PlanValidationBlockingLabel says "Stop the import"
 // in the language of msgs.
@@ -1356,7 +1620,9 @@ func (msgs Messages) PlanValidationBlockingLabel() string {
 
 // PlanValidationWarningLabel says "Warn only"
 // in the language the app shows.
-func PlanValidationWarningLabel() string { return In(i18n.Locale()).PlanValidationWarningLabel() }
+func PlanValidationWarningLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanValidationWarningLabel() })
+}
 
 // PlanValidationWarningLabel says "Warn only"
 // in the language of msgs.
@@ -1366,7 +1632,9 @@ func (msgs Messages) PlanValidationWarningLabel() string {
 
 // PlanIssueMissingColumn says "Missing column"
 // in the language the app shows.
-func PlanIssueMissingColumn() string { return In(i18n.Locale()).PlanIssueMissingColumn() }
+func PlanIssueMissingColumn() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIssueMissingColumn() })
+}
 
 // PlanIssueMissingColumn says "Missing column"
 // in the language of msgs.
@@ -1376,7 +1644,9 @@ func (msgs Messages) PlanIssueMissingColumn() string {
 
 // PlanIssueDuplicateStudent says "Duplicate student"
 // in the language the app shows.
-func PlanIssueDuplicateStudent() string { return In(i18n.Locale()).PlanIssueDuplicateStudent() }
+func PlanIssueDuplicateStudent() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIssueDuplicateStudent() })
+}
 
 // PlanIssueDuplicateStudent says "Duplicate student"
 // in the language of msgs.
@@ -1386,7 +1656,9 @@ func (msgs Messages) PlanIssueDuplicateStudent() string {
 
 // PlanIssueZeroTarget says "Zero target"
 // in the language the app shows.
-func PlanIssueZeroTarget() string { return In(i18n.Locale()).PlanIssueZeroTarget() }
+func PlanIssueZeroTarget() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIssueZeroTarget() })
+}
 
 // PlanIssueZeroTarget says "Zero target"
 // in the language of msgs.
@@ -1396,7 +1668,9 @@ func (msgs Messages) PlanIssueZeroTarget() string {
 
 // PlanIssueCountMismatch says "Count mismatch"
 // in the language the app shows.
-func PlanIssueCountMismatch() string { return In(i18n.Locale()).PlanIssueCountMismatch() }
+func PlanIssueCountMismatch() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIssueCountMismatch() })
+}
 
 // PlanIssueCountMismatch says "Count mismatch"
 // in the language of msgs.
@@ -1406,7 +1680,9 @@ func (msgs Messages) PlanIssueCountMismatch() string {
 
 // PlanIssueMissingScore says "Missing score"
 // in the language the app shows.
-func PlanIssueMissingScore() string { return In(i18n.Locale()).PlanIssueMissingScore() }
+func PlanIssueMissingScore() string {
+	return i18n.Say(func(l string) string { return In(l).PlanIssueMissingScore() })
+}
 
 // PlanIssueMissingScore says "Missing score"
 // in the language of msgs.
@@ -1416,7 +1692,9 @@ func (msgs Messages) PlanIssueMissingScore() string {
 
 // PlanZeroTargetActionLabel says "When a target is zero"
 // in the language the app shows.
-func PlanZeroTargetActionLabel() string { return In(i18n.Locale()).PlanZeroTargetActionLabel() }
+func PlanZeroTargetActionLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroTargetActionLabel() })
+}
 
 // PlanZeroTargetActionLabel says "When a target is zero"
 // in the language of msgs.
@@ -1426,7 +1704,9 @@ func (msgs Messages) PlanZeroTargetActionLabel() string {
 
 // PlanZeroPausePrompt says "Pause and ask to fill it"
 // in the language the app shows.
-func PlanZeroPausePrompt() string { return In(i18n.Locale()).PlanZeroPausePrompt() }
+func PlanZeroPausePrompt() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroPausePrompt() })
+}
 
 // PlanZeroPausePrompt says "Pause and ask to fill it"
 // in the language of msgs.
@@ -1436,7 +1716,9 @@ func (msgs Messages) PlanZeroPausePrompt() string {
 
 // PlanZeroPauseExclude says "Pause and leave the class out"
 // in the language the app shows.
-func PlanZeroPauseExclude() string { return In(i18n.Locale()).PlanZeroPauseExclude() }
+func PlanZeroPauseExclude() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroPauseExclude() })
+}
 
 // PlanZeroPauseExclude says "Pause and leave the class out"
 // in the language of msgs.
@@ -1446,7 +1728,9 @@ func (msgs Messages) PlanZeroPauseExclude() string {
 
 // PlanZeroAllowSkip says "Allow excluding a class"
 // in the language the app shows.
-func PlanZeroAllowSkip() string { return In(i18n.Locale()).PlanZeroAllowSkip() }
+func PlanZeroAllowSkip() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroAllowSkip() })
+}
 
 // PlanZeroAllowSkip says "Allow excluding a class"
 // in the language of msgs.
@@ -1456,7 +1740,9 @@ func (msgs Messages) PlanZeroAllowSkip() string {
 
 // PlanZeroRecompute says "Recalculate after filling"
 // in the language the app shows.
-func PlanZeroRecompute() string { return In(i18n.Locale()).PlanZeroRecompute() }
+func PlanZeroRecompute() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroRecompute() })
+}
 
 // PlanZeroRecompute says "Recalculate after filling"
 // in the language of msgs.
@@ -1466,7 +1752,9 @@ func (msgs Messages) PlanZeroRecompute() string {
 
 // PlanZeroAudit says "Keep a record of the choice"
 // in the language the app shows.
-func PlanZeroAudit() string { return In(i18n.Locale()).PlanZeroAudit() }
+func PlanZeroAudit() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroAudit() })
+}
 
 // PlanZeroAudit says "Keep a record of the choice"
 // in the language of msgs.
@@ -1476,7 +1764,9 @@ func (msgs Messages) PlanZeroAudit() string {
 
 // PlanZeroRecheck says "Check again before export"
 // in the language the app shows.
-func PlanZeroRecheck() string { return In(i18n.Locale()).PlanZeroRecheck() }
+func PlanZeroRecheck() string {
+	return i18n.Say(func(l string) string { return In(l).PlanZeroRecheck() })
+}
 
 // PlanZeroRecheck says "Check again before export"
 // in the language of msgs.
@@ -1486,7 +1776,9 @@ func (msgs Messages) PlanZeroRecheck() string {
 
 // PlanKindSystem says "Built-in"
 // in the language the app shows.
-func PlanKindSystem() string { return In(i18n.Locale()).PlanKindSystem() }
+func PlanKindSystem() string {
+	return i18n.Say(func(l string) string { return In(l).PlanKindSystem() })
+}
 
 // PlanKindSystem says "Built-in"
 // in the language of msgs.
@@ -1496,7 +1788,9 @@ func (msgs Messages) PlanKindSystem() string {
 
 // PlanKindUser says "Derived"
 // in the language the app shows.
-func PlanKindUser() string { return In(i18n.Locale()).PlanKindUser() }
+func PlanKindUser() string {
+	return i18n.Say(func(l string) string { return In(l).PlanKindUser() })
+}
 
 // PlanKindUser says "Derived"
 // in the language of msgs.
@@ -1506,7 +1800,9 @@ func (msgs Messages) PlanKindUser() string {
 
 // PlanEmpty says "No assessment plans yet."
 // in the language the app shows.
-func PlanEmpty() string { return In(i18n.Locale()).PlanEmpty() }
+func PlanEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).PlanEmpty() })
+}
 
 // PlanEmpty says "No assessment plans yet."
 // in the language of msgs.
@@ -1516,7 +1812,9 @@ func (msgs Messages) PlanEmpty() string {
 
 // PlanEmptyHint says "Built-in rules appear here after the local database is initialized."
 // in the language the app shows.
-func PlanEmptyHint() string { return In(i18n.Locale()).PlanEmptyHint() }
+func PlanEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanEmptyHint() })
+}
 
 // PlanEmptyHint says "Built-in rules appear here after the local database is initialized."
 // in the language of msgs.
@@ -1526,7 +1824,9 @@ func (msgs Messages) PlanEmptyHint() string {
 
 // PlanSelectHint says "Select a plan first."
 // in the language the app shows.
-func PlanSelectHint() string { return In(i18n.Locale()).PlanSelectHint() }
+func PlanSelectHint() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSelectHint() })
+}
 
 // PlanSelectHint says "Select a plan first."
 // in the language of msgs.
@@ -1536,7 +1836,9 @@ func (msgs Messages) PlanSelectHint() string {
 
 // PlanLoadError says "Could not open the local database"
 // in the language the app shows.
-func PlanLoadError() string { return In(i18n.Locale()).PlanLoadError() }
+func PlanLoadError() string {
+	return i18n.Say(func(l string) string { return In(l).PlanLoadError() })
+}
 
 // PlanLoadError says "Could not open the local database"
 // in the language of msgs.
@@ -1546,7 +1848,9 @@ func (msgs Messages) PlanLoadError() string {
 
 // PlanUpdate says "Update this plan"
 // in the language the app shows.
-func PlanUpdate() string { return In(i18n.Locale()).PlanUpdate() }
+func PlanUpdate() string {
+	return i18n.Say(func(l string) string { return In(l).PlanUpdate() })
+}
 
 // PlanUpdate says "Update this plan"
 // in the language of msgs.
@@ -1556,7 +1860,9 @@ func (msgs Messages) PlanUpdate() string {
 
 // PlanSaveAsNew says "Save as new plan"
 // in the language the app shows.
-func PlanSaveAsNew() string { return In(i18n.Locale()).PlanSaveAsNew() }
+func PlanSaveAsNew() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveAsNew() })
+}
 
 // PlanSaveAsNew says "Save as new plan"
 // in the language of msgs.
@@ -1566,7 +1872,9 @@ func (msgs Messages) PlanSaveAsNew() string {
 
 // PlanCancel says "Cancel"
 // in the language the app shows.
-func PlanCancel() string { return In(i18n.Locale()).PlanCancel() }
+func PlanCancel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCancel() })
+}
 
 // PlanCancel says "Cancel"
 // in the language of msgs.
@@ -1576,7 +1884,9 @@ func (msgs Messages) PlanCancel() string {
 
 // PlanNameLabel says "Plan name"
 // in the language the app shows.
-func PlanNameLabel() string { return In(i18n.Locale()).PlanNameLabel() }
+func PlanNameLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanNameLabel() })
+}
 
 // PlanNameLabel says "Plan name"
 // in the language of msgs.
@@ -1586,7 +1896,9 @@ func (msgs Messages) PlanNameLabel() string {
 
 // PlanNameRequired says "Enter a plan name."
 // in the language the app shows.
-func PlanNameRequired() string { return In(i18n.Locale()).PlanNameRequired() }
+func PlanNameRequired() string {
+	return i18n.Say(func(l string) string { return In(l).PlanNameRequired() })
+}
 
 // PlanNameRequired says "Enter a plan name."
 // in the language of msgs.
@@ -1596,7 +1908,9 @@ func (msgs Messages) PlanNameRequired() string {
 
 // PlanNameTaken says "A plan with this name already exists. Change the name before saving as a new plan."
 // in the language the app shows.
-func PlanNameTaken() string { return In(i18n.Locale()).PlanNameTaken() }
+func PlanNameTaken() string {
+	return i18n.Say(func(l string) string { return In(l).PlanNameTaken() })
+}
 
 // PlanNameTaken says "A plan with this name already exists. Change the name before saving as a new plan."
 // in the language of msgs.
@@ -1606,7 +1920,9 @@ func (msgs Messages) PlanNameTaken() string {
 
 // SemesterSpring says "Spring"
 // in the language the app shows.
-func SemesterSpring() string { return In(i18n.Locale()).SemesterSpring() }
+func SemesterSpring() string {
+	return i18n.Say(func(l string) string { return In(l).SemesterSpring() })
+}
 
 // SemesterSpring says "Spring"
 // in the language of msgs.
@@ -1616,7 +1932,9 @@ func (msgs Messages) SemesterSpring() string {
 
 // SemesterAutumn says "Autumn"
 // in the language the app shows.
-func SemesterAutumn() string { return In(i18n.Locale()).SemesterAutumn() }
+func SemesterAutumn() string {
+	return i18n.Say(func(l string) string { return In(l).SemesterAutumn() })
+}
 
 // SemesterAutumn says "Autumn"
 // in the language of msgs.
@@ -1626,7 +1944,9 @@ func (msgs Messages) SemesterAutumn() string {
 
 // ExamMidterm says "Midterm"
 // in the language the app shows.
-func ExamMidterm() string { return In(i18n.Locale()).ExamMidterm() }
+func ExamMidterm() string {
+	return i18n.Say(func(l string) string { return In(l).ExamMidterm() })
+}
 
 // ExamMidterm says "Midterm"
 // in the language of msgs.
@@ -1636,7 +1956,9 @@ func (msgs Messages) ExamMidterm() string {
 
 // ExamFinal says "Final"
 // in the language the app shows.
-func ExamFinal() string { return In(i18n.Locale()).ExamFinal() }
+func ExamFinal() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFinal() })
+}
 
 // ExamFinal says "Final"
 // in the language of msgs.
@@ -1646,7 +1968,9 @@ func (msgs Messages) ExamFinal() string {
 
 // ExamGaokao says "Gaokao"
 // in the language the app shows.
-func ExamGaokao() string { return In(i18n.Locale()).ExamGaokao() }
+func ExamGaokao() string {
+	return i18n.Say(func(l string) string { return In(l).ExamGaokao() })
+}
 
 // ExamGaokao says "Gaokao"
 // in the language of msgs.
@@ -1656,7 +1980,9 @@ func (msgs Messages) ExamGaokao() string {
 
 // GradeG1 says "Grade 10"
 // in the language the app shows.
-func GradeG1() string { return In(i18n.Locale()).GradeG1() }
+func GradeG1() string {
+	return i18n.Say(func(l string) string { return In(l).GradeG1() })
+}
 
 // GradeG1 says "Grade 10"
 // in the language of msgs.
@@ -1666,7 +1992,9 @@ func (msgs Messages) GradeG1() string {
 
 // GradeG2 says "Grade 11"
 // in the language the app shows.
-func GradeG2() string { return In(i18n.Locale()).GradeG2() }
+func GradeG2() string {
+	return i18n.Say(func(l string) string { return In(l).GradeG2() })
+}
 
 // GradeG2 says "Grade 11"
 // in the language of msgs.
@@ -1676,7 +2004,9 @@ func (msgs Messages) GradeG2() string {
 
 // GradeG3 says "Grade 12"
 // in the language the app shows.
-func GradeG3() string { return In(i18n.Locale()).GradeG3() }
+func GradeG3() string {
+	return i18n.Say(func(l string) string { return In(l).GradeG3() })
+}
 
 // GradeG3 says "Grade 12"
 // in the language of msgs.
@@ -1686,7 +2016,9 @@ func (msgs Messages) GradeG3() string {
 
 // BatchWorking says "Working..."
 // in the language the app shows.
-func BatchWorking() string { return In(i18n.Locale()).BatchWorking() }
+func BatchWorking() string {
+	return i18n.Say(func(l string) string { return In(l).BatchWorking() })
+}
 
 // BatchWorking says "Working..."
 // in the language of msgs.
@@ -1696,7 +2028,9 @@ func (msgs Messages) BatchWorking() string {
 
 // BatchSelectVersion says "Select a published plan version first."
 // in the language the app shows.
-func BatchSelectVersion() string { return In(i18n.Locale()).BatchSelectVersion() }
+func BatchSelectVersion() string {
+	return i18n.Say(func(l string) string { return In(l).BatchSelectVersion() })
+}
 
 // BatchSelectVersion says "Select a published plan version first."
 // in the language of msgs.
@@ -1706,7 +2040,9 @@ func (msgs Messages) BatchSelectVersion() string {
 
 // BatchExported says "Exported to %s"
 // in the language the app shows.
-func BatchExported() string { return In(i18n.Locale()).BatchExported() }
+func BatchExported() string {
+	return i18n.Say(func(l string) string { return In(l).BatchExported() })
+}
 
 // BatchExported says "Exported to %s"
 // in the language of msgs.
@@ -1716,7 +2052,9 @@ func (msgs Messages) BatchExported() string {
 
 // ColumnClass says "Class"
 // in the language the app shows.
-func ColumnClass() string { return In(i18n.Locale()).ColumnClass() }
+func ColumnClass() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnClass() })
+}
 
 // ColumnClass says "Class"
 // in the language of msgs.
@@ -1726,7 +2064,9 @@ func (msgs Messages) ColumnClass() string {
 
 // ColumnSubject says "Subject"
 // in the language the app shows.
-func ColumnSubject() string { return In(i18n.Locale()).ColumnSubject() }
+func ColumnSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnSubject() })
+}
 
 // ColumnSubject says "Subject"
 // in the language of msgs.
@@ -1736,7 +2076,9 @@ func (msgs Messages) ColumnSubject() string {
 
 // ColumnStatGroup says "Stat group"
 // in the language the app shows.
-func ColumnStatGroup() string { return In(i18n.Locale()).ColumnStatGroup() }
+func ColumnStatGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnStatGroup() })
+}
 
 // ColumnStatGroup says "Stat group"
 // in the language of msgs.
@@ -1746,7 +2088,9 @@ func (msgs Messages) ColumnStatGroup() string {
 
 // ColumnTeachers says "Teachers"
 // in the language the app shows.
-func ColumnTeachers() string { return In(i18n.Locale()).ColumnTeachers() }
+func ColumnTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnTeachers() })
+}
 
 // ColumnTeachers says "Teachers"
 // in the language of msgs.
@@ -1756,7 +2100,9 @@ func (msgs Messages) ColumnTeachers() string {
 
 // ColumnTotal says "Score"
 // in the language the app shows.
-func ColumnTotal() string { return In(i18n.Locale()).ColumnTotal() }
+func ColumnTotal() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnTotal() })
+}
 
 // ColumnTotal says "Score"
 // in the language of msgs.
@@ -1766,7 +2112,9 @@ func (msgs Messages) ColumnTotal() string {
 
 // ColumnRank says "Rank"
 // in the language the app shows.
-func ColumnRank() string { return In(i18n.Locale()).ColumnRank() }
+func ColumnRank() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnRank() })
+}
 
 // ColumnRank says "Rank"
 // in the language of msgs.
@@ -1776,7 +2124,9 @@ func (msgs Messages) ColumnRank() string {
 
 // ColumnTier says "Tier"
 // in the language the app shows.
-func ColumnTier() string { return In(i18n.Locale()).ColumnTier() }
+func ColumnTier() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnTier() })
+}
 
 // ColumnTier says "Tier"
 // in the language of msgs.
@@ -1786,7 +2136,9 @@ func (msgs Messages) ColumnTier() string {
 
 // ColumnPoints says "Points"
 // in the language the app shows.
-func ColumnPoints() string { return In(i18n.Locale()).ColumnPoints() }
+func ColumnPoints() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnPoints() })
+}
 
 // ColumnPoints says "Points"
 // in the language of msgs.
@@ -1796,7 +2148,9 @@ func (msgs Messages) ColumnPoints() string {
 
 // SubjectChinese says "Chinese"
 // in the language the app shows.
-func SubjectChinese() string { return In(i18n.Locale()).SubjectChinese() }
+func SubjectChinese() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectChinese() })
+}
 
 // SubjectChinese says "Chinese"
 // in the language of msgs.
@@ -1806,7 +2160,9 @@ func (msgs Messages) SubjectChinese() string {
 
 // SubjectMath says "Math"
 // in the language the app shows.
-func SubjectMath() string { return In(i18n.Locale()).SubjectMath() }
+func SubjectMath() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectMath() })
+}
 
 // SubjectMath says "Math"
 // in the language of msgs.
@@ -1816,7 +2172,9 @@ func (msgs Messages) SubjectMath() string {
 
 // SubjectEnglish says "English"
 // in the language the app shows.
-func SubjectEnglish() string { return In(i18n.Locale()).SubjectEnglish() }
+func SubjectEnglish() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectEnglish() })
+}
 
 // SubjectEnglish says "English"
 // in the language of msgs.
@@ -1826,7 +2184,9 @@ func (msgs Messages) SubjectEnglish() string {
 
 // SubjectPhysics says "Physics"
 // in the language the app shows.
-func SubjectPhysics() string { return In(i18n.Locale()).SubjectPhysics() }
+func SubjectPhysics() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectPhysics() })
+}
 
 // SubjectPhysics says "Physics"
 // in the language of msgs.
@@ -1836,7 +2196,9 @@ func (msgs Messages) SubjectPhysics() string {
 
 // SubjectChemistry says "Chemistry"
 // in the language the app shows.
-func SubjectChemistry() string { return In(i18n.Locale()).SubjectChemistry() }
+func SubjectChemistry() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectChemistry() })
+}
 
 // SubjectChemistry says "Chemistry"
 // in the language of msgs.
@@ -1846,7 +2208,9 @@ func (msgs Messages) SubjectChemistry() string {
 
 // SubjectBiology says "Biology"
 // in the language the app shows.
-func SubjectBiology() string { return In(i18n.Locale()).SubjectBiology() }
+func SubjectBiology() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectBiology() })
+}
 
 // SubjectBiology says "Biology"
 // in the language of msgs.
@@ -1856,7 +2220,9 @@ func (msgs Messages) SubjectBiology() string {
 
 // SubjectHistory says "History"
 // in the language the app shows.
-func SubjectHistory() string { return In(i18n.Locale()).SubjectHistory() }
+func SubjectHistory() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectHistory() })
+}
 
 // SubjectHistory says "History"
 // in the language of msgs.
@@ -1866,7 +2232,9 @@ func (msgs Messages) SubjectHistory() string {
 
 // SubjectGeography says "Geography"
 // in the language the app shows.
-func SubjectGeography() string { return In(i18n.Locale()).SubjectGeography() }
+func SubjectGeography() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectGeography() })
+}
 
 // SubjectGeography says "Geography"
 // in the language of msgs.
@@ -1876,7 +2244,9 @@ func (msgs Messages) SubjectGeography() string {
 
 // SubjectPolitics says "Politics"
 // in the language the app shows.
-func SubjectPolitics() string { return In(i18n.Locale()).SubjectPolitics() }
+func SubjectPolitics() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectPolitics() })
+}
 
 // SubjectPolitics says "Politics"
 // in the language of msgs.
@@ -1886,7 +2256,9 @@ func (msgs Messages) SubjectPolitics() string {
 
 // SubjectJapanese says "Japanese"
 // in the language the app shows.
-func SubjectJapanese() string { return In(i18n.Locale()).SubjectJapanese() }
+func SubjectJapanese() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectJapanese() })
+}
 
 // SubjectJapanese says "Japanese"
 // in the language of msgs.
@@ -1896,7 +2268,9 @@ func (msgs Messages) SubjectJapanese() string {
 
 // SubjectMusic says "Music"
 // in the language the app shows.
-func SubjectMusic() string { return In(i18n.Locale()).SubjectMusic() }
+func SubjectMusic() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectMusic() })
+}
 
 // SubjectMusic says "Music"
 // in the language of msgs.
@@ -1906,7 +2280,9 @@ func (msgs Messages) SubjectMusic() string {
 
 // SubjectPE says "PE"
 // in the language the app shows.
-func SubjectPE() string { return In(i18n.Locale()).SubjectPE() }
+func SubjectPE() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectPE() })
+}
 
 // SubjectPE says "PE"
 // in the language of msgs.
@@ -1916,7 +2292,9 @@ func (msgs Messages) SubjectPE() string {
 
 // SubjectArt says "Art"
 // in the language the app shows.
-func SubjectArt() string { return In(i18n.Locale()).SubjectArt() }
+func SubjectArt() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectArt() })
+}
 
 // SubjectArt says "Art"
 // in the language of msgs.
@@ -1926,7 +2304,9 @@ func (msgs Messages) SubjectArt() string {
 
 // SubjectIT says "IT"
 // in the language the app shows.
-func SubjectIT() string { return In(i18n.Locale()).SubjectIT() }
+func SubjectIT() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectIT() })
+}
 
 // SubjectIT says "IT"
 // in the language of msgs.
@@ -1936,7 +2316,9 @@ func (msgs Messages) SubjectIT() string {
 
 // SubjectTech says "General Tech"
 // in the language the app shows.
-func SubjectTech() string { return In(i18n.Locale()).SubjectTech() }
+func SubjectTech() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectTech() })
+}
 
 // SubjectTech says "General Tech"
 // in the language of msgs.
@@ -1946,7 +2328,9 @@ func (msgs Messages) SubjectTech() string {
 
 // SubjectNonAssessedBadge says "Non-assessed"
 // in the language the app shows.
-func SubjectNonAssessedBadge() string { return In(i18n.Locale()).SubjectNonAssessedBadge() }
+func SubjectNonAssessedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectNonAssessedBadge() })
+}
 
 // SubjectNonAssessedBadge says "Non-assessed"
 // in the language of msgs.
@@ -1956,7 +2340,9 @@ func (msgs Messages) SubjectNonAssessedBadge() string {
 
 // TierQingbei says "Qingbei"
 // in the language the app shows.
-func TierQingbei() string { return In(i18n.Locale()).TierQingbei() }
+func TierQingbei() string {
+	return i18n.Say(func(l string) string { return In(l).TierQingbei() })
+}
 
 // TierQingbei says "Qingbei"
 // in the language of msgs.
@@ -1966,7 +2352,9 @@ func (msgs Messages) TierQingbei() string {
 
 // TierC9 says "C9"
 // in the language the app shows.
-func TierC9() string { return In(i18n.Locale()).TierC9() }
+func TierC9() string {
+	return i18n.Say(func(l string) string { return In(l).TierC9() })
+}
 
 // TierC9 says "C9"
 // in the language of msgs.
@@ -1976,7 +2364,9 @@ func (msgs Messages) TierC9() string {
 
 // TierProject985 says "985"
 // in the language the app shows.
-func TierProject985() string { return In(i18n.Locale()).TierProject985() }
+func TierProject985() string {
+	return i18n.Say(func(l string) string { return In(l).TierProject985() })
+}
 
 // TierProject985 says "985"
 // in the language of msgs.
@@ -1986,7 +2376,9 @@ func (msgs Messages) TierProject985() string {
 
 // TierProject211 says "211"
 // in the language the app shows.
-func TierProject211() string { return In(i18n.Locale()).TierProject211() }
+func TierProject211() string {
+	return i18n.Say(func(l string) string { return In(l).TierProject211() })
+}
 
 // TierProject211 says "211"
 // in the language of msgs.
@@ -1996,7 +2388,9 @@ func (msgs Messages) TierProject211() string {
 
 // TierSpecialControl says "Special control"
 // in the language the app shows.
-func TierSpecialControl() string { return In(i18n.Locale()).TierSpecialControl() }
+func TierSpecialControl() string {
+	return i18n.Say(func(l string) string { return In(l).TierSpecialControl() })
+}
 
 // TierSpecialControl says "Special control"
 // in the language of msgs.
@@ -2006,7 +2400,9 @@ func (msgs Messages) TierSpecialControl() string {
 
 // TierUndergraduate says "Undergraduate"
 // in the language the app shows.
-func TierUndergraduate() string { return In(i18n.Locale()).TierUndergraduate() }
+func TierUndergraduate() string {
+	return i18n.Say(func(l string) string { return In(l).TierUndergraduate() })
+}
 
 // TierUndergraduate says "Undergraduate"
 // in the language of msgs.
@@ -2016,7 +2412,9 @@ func (msgs Messages) TierUndergraduate() string {
 
 // LevelFirst says "Tier 1"
 // in the language the app shows.
-func LevelFirst() string { return In(i18n.Locale()).LevelFirst() }
+func LevelFirst() string {
+	return i18n.Say(func(l string) string { return In(l).LevelFirst() })
+}
 
 // LevelFirst says "Tier 1"
 // in the language of msgs.
@@ -2026,7 +2424,9 @@ func (msgs Messages) LevelFirst() string {
 
 // LevelSecond says "Tier 2"
 // in the language the app shows.
-func LevelSecond() string { return In(i18n.Locale()).LevelSecond() }
+func LevelSecond() string {
+	return i18n.Say(func(l string) string { return In(l).LevelSecond() })
+}
 
 // LevelSecond says "Tier 2"
 // in the language of msgs.
@@ -2036,7 +2436,9 @@ func (msgs Messages) LevelSecond() string {
 
 // LevelThird says "Tier 3"
 // in the language the app shows.
-func LevelThird() string { return In(i18n.Locale()).LevelThird() }
+func LevelThird() string {
+	return i18n.Say(func(l string) string { return In(l).LevelThird() })
+}
 
 // LevelThird says "Tier 3"
 // in the language of msgs.
@@ -2046,7 +2448,9 @@ func (msgs Messages) LevelThird() string {
 
 // LevelOther says "Tier %d"
 // in the language the app shows.
-func LevelOther() string { return In(i18n.Locale()).LevelOther() }
+func LevelOther() string {
+	return i18n.Say(func(l string) string { return In(l).LevelOther() })
+}
 
 // LevelOther says "Tier %d"
 // in the language of msgs.
@@ -2056,7 +2460,9 @@ func (msgs Messages) LevelOther() string {
 
 // ZeroTitle says "Fill missing targets"
 // in the language the app shows.
-func ZeroTitle() string { return In(i18n.Locale()).ZeroTitle() }
+func ZeroTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroTitle() })
+}
 
 // ZeroTitle says "Fill missing targets"
 // in the language of msgs.
@@ -2066,7 +2472,9 @@ func (msgs Messages) ZeroTitle() string {
 
 // ZeroIntro says "These classes have missing or zero targets. Fill each tier, or exclude the class from completion."
 // in the language the app shows.
-func ZeroIntro() string { return In(i18n.Locale()).ZeroIntro() }
+func ZeroIntro() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroIntro() })
+}
 
 // ZeroIntro says "These classes have missing or zero targets. Fill each tier, or exclude the class from completion."
 // in the language of msgs.
@@ -2076,7 +2484,9 @@ func (msgs Messages) ZeroIntro() string {
 
 // ZeroExplicitZero says "All six tiers are zero."
 // in the language the app shows.
-func ZeroExplicitZero() string { return In(i18n.Locale()).ZeroExplicitZero() }
+func ZeroExplicitZero() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroExplicitZero() })
+}
 
 // ZeroExplicitZero says "All six tiers are zero."
 // in the language of msgs.
@@ -2086,7 +2496,9 @@ func (msgs Messages) ZeroExplicitZero() string {
 
 // ZeroReason says "Reason"
 // in the language the app shows.
-func ZeroReason() string { return In(i18n.Locale()).ZeroReason() }
+func ZeroReason() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroReason() })
+}
 
 // ZeroReason says "Reason"
 // in the language of msgs.
@@ -2096,7 +2508,9 @@ func (msgs Messages) ZeroReason() string {
 
 // ZeroReasonRequired says "Enter a reason."
 // in the language the app shows.
-func ZeroReasonRequired() string { return In(i18n.Locale()).ZeroReasonRequired() }
+func ZeroReasonRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroReasonRequired() })
+}
 
 // ZeroReasonRequired says "Enter a reason."
 // in the language of msgs.
@@ -2106,7 +2520,9 @@ func (msgs Messages) ZeroReasonRequired() string {
 
 // ZeroDefaultReason says "Fill missing targets"
 // in the language the app shows.
-func ZeroDefaultReason() string { return In(i18n.Locale()).ZeroDefaultReason() }
+func ZeroDefaultReason() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroDefaultReason() })
+}
 
 // ZeroDefaultReason says "Fill missing targets"
 // in the language of msgs.
@@ -2116,7 +2532,9 @@ func (msgs Messages) ZeroDefaultReason() string {
 
 // ZeroFill says "Fill and recalculate"
 // in the language the app shows.
-func ZeroFill() string { return In(i18n.Locale()).ZeroFill() }
+func ZeroFill() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroFill() })
+}
 
 // ZeroFill says "Fill and recalculate"
 // in the language of msgs.
@@ -2126,7 +2544,9 @@ func (msgs Messages) ZeroFill() string {
 
 // ZeroExclude says "Do not participate"
 // in the language the app shows.
-func ZeroExclude() string { return In(i18n.Locale()).ZeroExclude() }
+func ZeroExclude() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroExclude() })
+}
 
 // ZeroExclude says "Do not participate"
 // in the language of msgs.
@@ -2136,7 +2556,9 @@ func (msgs Messages) ZeroExclude() string {
 
 // ZeroClose says "Cancel"
 // in the language the app shows.
-func ZeroClose() string { return In(i18n.Locale()).ZeroClose() }
+func ZeroClose() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroClose() })
+}
 
 // ZeroClose says "Cancel"
 // in the language of msgs.
@@ -2146,7 +2568,9 @@ func (msgs Messages) ZeroClose() string {
 
 // NavOverview says "Overview"
 // in the language the app shows.
-func NavOverview() string { return In(i18n.Locale()).NavOverview() }
+func NavOverview() string {
+	return i18n.Say(func(l string) string { return In(l).NavOverview() })
+}
 
 // NavOverview says "Overview"
 // in the language of msgs.
@@ -2156,7 +2580,9 @@ func (msgs Messages) NavOverview() string {
 
 // NavCohorts says "Cohorts"
 // in the language the app shows.
-func NavCohorts() string { return In(i18n.Locale()).NavCohorts() }
+func NavCohorts() string {
+	return i18n.Say(func(l string) string { return In(l).NavCohorts() })
+}
 
 // NavCohorts says "Cohorts"
 // in the language of msgs.
@@ -2166,7 +2592,9 @@ func (msgs Messages) NavCohorts() string {
 
 // NavTeachers says "Teachers"
 // in the language the app shows.
-func NavTeachers() string { return In(i18n.Locale()).NavTeachers() }
+func NavTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).NavTeachers() })
+}
 
 // NavTeachers says "Teachers"
 // in the language of msgs.
@@ -2176,7 +2604,9 @@ func (msgs Messages) NavTeachers() string {
 
 // NavStudents says "Students"
 // in the language the app shows.
-func NavStudents() string { return In(i18n.Locale()).NavStudents() }
+func NavStudents() string {
+	return i18n.Say(func(l string) string { return In(l).NavStudents() })
+}
 
 // NavStudents says "Students"
 // in the language of msgs.
@@ -2186,7 +2616,9 @@ func (msgs Messages) NavStudents() string {
 
 // NavFaculty says "Teachers and assignments"
 // in the language the app shows.
-func NavFaculty() string { return In(i18n.Locale()).NavFaculty() }
+func NavFaculty() string {
+	return i18n.Say(func(l string) string { return In(l).NavFaculty() })
+}
 
 // NavFaculty says "Teachers and assignments"
 // in the language of msgs.
@@ -2196,7 +2628,9 @@ func (msgs Messages) NavFaculty() string {
 
 // NavGroups says "Teaching groups and merged groups"
 // in the language the app shows.
-func NavGroups() string { return In(i18n.Locale()).NavGroups() }
+func NavGroups() string {
+	return i18n.Say(func(l string) string { return In(l).NavGroups() })
+}
 
 // NavGroups says "Teaching groups and merged groups"
 // in the language of msgs.
@@ -2206,7 +2640,9 @@ func (msgs Messages) NavGroups() string {
 
 // NavBaseline says "Entry scores and targets"
 // in the language the app shows.
-func NavBaseline() string { return In(i18n.Locale()).NavBaseline() }
+func NavBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).NavBaseline() })
+}
 
 // NavBaseline says "Entry scores and targets"
 // in the language of msgs.
@@ -2216,7 +2652,9 @@ func (msgs Messages) NavBaseline() string {
 
 // NavExams says "Exams"
 // in the language the app shows.
-func NavExams() string { return In(i18n.Locale()).NavExams() }
+func NavExams() string {
+	return i18n.Say(func(l string) string { return In(l).NavExams() })
+}
 
 // NavExams says "Exams"
 // in the language of msgs.
@@ -2226,7 +2664,9 @@ func (msgs Messages) NavExams() string {
 
 // NavQuality says "Data quality"
 // in the language the app shows.
-func NavQuality() string { return In(i18n.Locale()).NavQuality() }
+func NavQuality() string {
+	return i18n.Say(func(l string) string { return In(l).NavQuality() })
+}
 
 // NavQuality says "Data quality"
 // in the language of msgs.
@@ -2236,7 +2676,9 @@ func (msgs Messages) NavQuality() string {
 
 // NavImports says "Import records"
 // in the language the app shows.
-func NavImports() string { return In(i18n.Locale()).NavImports() }
+func NavImports() string {
+	return i18n.Say(func(l string) string { return In(l).NavImports() })
+}
 
 // NavImports says "Import records"
 // in the language of msgs.
@@ -2246,7 +2688,9 @@ func (msgs Messages) NavImports() string {
 
 // NavResults says "Results"
 // in the language the app shows.
-func NavResults() string { return In(i18n.Locale()).NavResults() }
+func NavResults() string {
+	return i18n.Say(func(l string) string { return In(l).NavResults() })
+}
 
 // NavResults says "Results"
 // in the language of msgs.
@@ -2256,7 +2700,9 @@ func (msgs Messages) NavResults() string {
 
 // NavAnalysis says "Analysis"
 // in the language the app shows.
-func NavAnalysis() string { return In(i18n.Locale()).NavAnalysis() }
+func NavAnalysis() string {
+	return i18n.Say(func(l string) string { return In(l).NavAnalysis() })
+}
 
 // NavAnalysis says "Analysis"
 // in the language of msgs.
@@ -2266,7 +2712,9 @@ func (msgs Messages) NavAnalysis() string {
 
 // NavPlans says "Assessment plans"
 // in the language the app shows.
-func NavPlans() string { return In(i18n.Locale()).NavPlans() }
+func NavPlans() string {
+	return i18n.Say(func(l string) string { return In(l).NavPlans() })
+}
 
 // NavPlans says "Assessment plans"
 // in the language of msgs.
@@ -2276,7 +2724,9 @@ func (msgs Messages) NavPlans() string {
 
 // NavSettings says "Settings"
 // in the language the app shows.
-func NavSettings() string { return In(i18n.Locale()).NavSettings() }
+func NavSettings() string {
+	return i18n.Say(func(l string) string { return In(l).NavSettings() })
+}
 
 // NavSettings says "Settings"
 // in the language of msgs.
@@ -2286,7 +2736,9 @@ func (msgs Messages) NavSettings() string {
 
 // NavHelp says "Help"
 // in the language the app shows.
-func NavHelp() string { return In(i18n.Locale()).NavHelp() }
+func NavHelp() string {
+	return i18n.Say(func(l string) string { return In(l).NavHelp() })
+}
 
 // NavHelp says "Help"
 // in the language of msgs.
@@ -2296,7 +2748,9 @@ func (msgs Messages) NavHelp() string {
 
 // CohortName says "%d cohort"
 // in the language the app shows.
-func CohortName() string { return In(i18n.Locale()).CohortName() }
+func CohortName() string {
+	return i18n.Say(func(l string) string { return In(l).CohortName() })
+}
 
 // CohortName says "%d cohort"
 // in the language of msgs.
@@ -2306,7 +2760,9 @@ func (msgs Messages) CohortName() string {
 
 // ClassOfName says "Class of %d"
 // in the language the app shows.
-func ClassOfName() string { return In(i18n.Locale()).ClassOfName() }
+func ClassOfName() string {
+	return i18n.Say(func(l string) string { return In(l).ClassOfName() })
+}
 
 // ClassOfName says "Class of %d"
 // in the language of msgs.
@@ -2316,7 +2772,9 @@ func (msgs Messages) ClassOfName() string {
 
 // AcademicYearValue says "%d-%d academic year"
 // in the language the app shows.
-func AcademicYearValue() string { return In(i18n.Locale()).AcademicYearValue() }
+func AcademicYearValue() string {
+	return i18n.Say(func(l string) string { return In(l).AcademicYearValue() })
+}
 
 // AcademicYearValue says "%d-%d academic year"
 // in the language of msgs.
@@ -2326,7 +2784,9 @@ func (msgs Messages) AcademicYearValue() string {
 
 // StageG1 says "Grade 10"
 // in the language the app shows.
-func StageG1() string { return In(i18n.Locale()).StageG1() }
+func StageG1() string {
+	return i18n.Say(func(l string) string { return In(l).StageG1() })
+}
 
 // StageG1 says "Grade 10"
 // in the language of msgs.
@@ -2336,7 +2796,9 @@ func (msgs Messages) StageG1() string {
 
 // StageG2 says "Grade 11"
 // in the language the app shows.
-func StageG2() string { return In(i18n.Locale()).StageG2() }
+func StageG2() string {
+	return i18n.Say(func(l string) string { return In(l).StageG2() })
+}
 
 // StageG2 says "Grade 11"
 // in the language of msgs.
@@ -2346,7 +2808,9 @@ func (msgs Messages) StageG2() string {
 
 // StageG3 says "Grade 12"
 // in the language the app shows.
-func StageG3() string { return In(i18n.Locale()).StageG3() }
+func StageG3() string {
+	return i18n.Say(func(l string) string { return In(l).StageG3() })
+}
 
 // StageG3 says "Grade 12"
 // in the language of msgs.
@@ -2356,7 +2820,9 @@ func (msgs Messages) StageG3() string {
 
 // StageGraduated says "Graduated"
 // in the language the app shows.
-func StageGraduated() string { return In(i18n.Locale()).StageGraduated() }
+func StageGraduated() string {
+	return i18n.Say(func(l string) string { return In(l).StageGraduated() })
+}
 
 // StageGraduated says "Graduated"
 // in the language of msgs.
@@ -2366,7 +2832,9 @@ func (msgs Messages) StageGraduated() string {
 
 // StageUpcoming says "Not enrolled"
 // in the language the app shows.
-func StageUpcoming() string { return In(i18n.Locale()).StageUpcoming() }
+func StageUpcoming() string {
+	return i18n.Say(func(l string) string { return In(l).StageUpcoming() })
+}
 
 // StageUpcoming says "Not enrolled"
 // in the language of msgs.
@@ -2376,7 +2844,9 @@ func (msgs Messages) StageUpcoming() string {
 
 // StageOption says "%s (%s)"
 // in the language the app shows.
-func StageOption() string { return In(i18n.Locale()).StageOption() }
+func StageOption() string {
+	return i18n.Say(func(l string) string { return In(l).StageOption() })
+}
 
 // StageOption says "%s (%s)"
 // in the language of msgs.
@@ -2386,7 +2856,9 @@ func (msgs Messages) StageOption() string {
 
 // CohortExists says "The %d cohort already exists."
 // in the language the app shows.
-func CohortExists() string { return In(i18n.Locale()).CohortExists() }
+func CohortExists() string {
+	return i18n.Say(func(l string) string { return In(l).CohortExists() })
+}
 
 // CohortExists says "The %d cohort already exists."
 // in the language of msgs.
@@ -2396,7 +2868,9 @@ func (msgs Messages) CohortExists() string {
 
 // CohortYearRange says "Enter a year between %d and %d."
 // in the language the app shows.
-func CohortYearRange() string { return In(i18n.Locale()).CohortYearRange() }
+func CohortYearRange() string {
+	return i18n.Say(func(l string) string { return In(l).CohortYearRange() })
+}
 
 // CohortYearRange says "Enter a year between %d and %d."
 // in the language of msgs.
@@ -2406,7 +2880,9 @@ func (msgs Messages) CohortYearRange() string {
 
 // CohortCreate says "Create cohort"
 // in the language the app shows.
-func CohortCreate() string { return In(i18n.Locale()).CohortCreate() }
+func CohortCreate() string {
+	return i18n.Say(func(l string) string { return In(l).CohortCreate() })
+}
 
 // CohortCreate says "Create cohort"
 // in the language of msgs.
@@ -2416,7 +2892,9 @@ func (msgs Messages) CohortCreate() string {
 
 // OverviewTitle says "Overview"
 // in the language the app shows.
-func OverviewTitle() string { return In(i18n.Locale()).OverviewTitle() }
+func OverviewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewTitle() })
+}
 
 // OverviewTitle says "Overview"
 // in the language of msgs.
@@ -2426,7 +2904,9 @@ func (msgs Messages) OverviewTitle() string {
 
 // NewCohort says "New cohort"
 // in the language the app shows.
-func NewCohort() string { return In(i18n.Locale()).NewCohort() }
+func NewCohort() string {
+	return i18n.Say(func(l string) string { return In(l).NewCohort() })
+}
 
 // NewCohort says "New cohort"
 // in the language of msgs.
@@ -2436,7 +2916,9 @@ func (msgs Messages) NewCohort() string {
 
 // ReadinessProgress says "%s of %s data items ready"
 // in the language the app shows.
-func ReadinessProgress() string { return In(i18n.Locale()).ReadinessProgress() }
+func ReadinessProgress() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessProgress() })
+}
 
 // ReadinessProgress says "%s of %s data items ready"
 // in the language of msgs.
@@ -2446,7 +2928,9 @@ func (msgs Messages) ReadinessProgress() string {
 
 // ReadinessTitle says "Readiness"
 // in the language the app shows.
-func ReadinessTitle() string { return In(i18n.Locale()).ReadinessTitle() }
+func ReadinessTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessTitle() })
+}
 
 // ReadinessTitle says "Readiness"
 // in the language of msgs.
@@ -2456,7 +2940,9 @@ func (msgs Messages) ReadinessTitle() string {
 
 // ReadinessClasses says "Classes"
 // in the language the app shows.
-func ReadinessClasses() string { return In(i18n.Locale()).ReadinessClasses() }
+func ReadinessClasses() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessClasses() })
+}
 
 // ReadinessClasses says "Classes"
 // in the language of msgs.
@@ -2466,7 +2952,9 @@ func (msgs Messages) ReadinessClasses() string {
 
 // ReadinessStudents says "Students"
 // in the language the app shows.
-func ReadinessStudents() string { return In(i18n.Locale()).ReadinessStudents() }
+func ReadinessStudents() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessStudents() })
+}
 
 // ReadinessStudents says "Students"
 // in the language of msgs.
@@ -2476,7 +2964,9 @@ func (msgs Messages) ReadinessStudents() string {
 
 // ReadinessTeachers says "Teachers"
 // in the language the app shows.
-func ReadinessTeachers() string { return In(i18n.Locale()).ReadinessTeachers() }
+func ReadinessTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessTeachers() })
+}
 
 // ReadinessTeachers says "Teachers"
 // in the language of msgs.
@@ -2486,7 +2976,9 @@ func (msgs Messages) ReadinessTeachers() string {
 
 // ReadinessAssignments says "Teaching assignments"
 // in the language the app shows.
-func ReadinessAssignments() string { return In(i18n.Locale()).ReadinessAssignments() }
+func ReadinessAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessAssignments() })
+}
 
 // ReadinessAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -2496,7 +2988,9 @@ func (msgs Messages) ReadinessAssignments() string {
 
 // ReadinessBaseline says "Entry scores"
 // in the language the app shows.
-func ReadinessBaseline() string { return In(i18n.Locale()).ReadinessBaseline() }
+func ReadinessBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessBaseline() })
+}
 
 // ReadinessBaseline says "Entry scores"
 // in the language of msgs.
@@ -2506,7 +3000,9 @@ func (msgs Messages) ReadinessBaseline() string {
 
 // ReadinessReady says "Ready"
 // in the language the app shows.
-func ReadinessReady() string { return In(i18n.Locale()).ReadinessReady() }
+func ReadinessReady() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessReady() })
+}
 
 // ReadinessReady says "Ready"
 // in the language of msgs.
@@ -2516,7 +3012,9 @@ func (msgs Messages) ReadinessReady() string {
 
 // ReadinessMissing says "Not imported"
 // in the language the app shows.
-func ReadinessMissing() string { return In(i18n.Locale()).ReadinessMissing() }
+func ReadinessMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessMissing() })
+}
 
 // ReadinessMissing says "Not imported"
 // in the language of msgs.
@@ -2526,7 +3024,9 @@ func (msgs Messages) ReadinessMissing() string {
 
 // OverviewNoExams says "No exams yet. Create an exam once the basics are ready."
 // in the language the app shows.
-func OverviewNoExams() string { return In(i18n.Locale()).OverviewNoExams() }
+func OverviewNoExams() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewNoExams() })
+}
 
 // OverviewNoExams says "No exams yet. Create an exam once the basics are ready."
 // in the language of msgs.
@@ -2536,7 +3036,9 @@ func (msgs Messages) OverviewNoExams() string {
 
 // NewCohortTitle says "New cohort"
 // in the language the app shows.
-func NewCohortTitle() string { return In(i18n.Locale()).NewCohortTitle() }
+func NewCohortTitle() string {
+	return i18n.Say(func(l string) string { return In(l).NewCohortTitle() })
+}
 
 // NewCohortTitle says "New cohort"
 // in the language of msgs.
@@ -2546,7 +3048,9 @@ func (msgs Messages) NewCohortTitle() string {
 
 // NewCohortSubtitle says "Enter the enrollment year. Tally shows the current grade level and graduating class."
 // in the language the app shows.
-func NewCohortSubtitle() string { return In(i18n.Locale()).NewCohortSubtitle() }
+func NewCohortSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).NewCohortSubtitle() })
+}
 
 // NewCohortSubtitle says "Enter the enrollment year. Tally shows the current grade level and graduating class."
 // in the language of msgs.
@@ -2556,7 +3060,9 @@ func (msgs Messages) NewCohortSubtitle() string {
 
 // EnrollmentYear says "Enrollment year"
 // in the language the app shows.
-func EnrollmentYear() string { return In(i18n.Locale()).EnrollmentYear() }
+func EnrollmentYear() string {
+	return i18n.Say(func(l string) string { return In(l).EnrollmentYear() })
+}
 
 // EnrollmentYear says "Enrollment year"
 // in the language of msgs.
@@ -2566,7 +3072,9 @@ func (msgs Messages) EnrollmentYear() string {
 
 // CohortPreview says "%d cohort, %s, Class of %d"
 // in the language the app shows.
-func CohortPreview() string { return In(i18n.Locale()).CohortPreview() }
+func CohortPreview() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPreview() })
+}
 
 // CohortPreview says "%d cohort, %s, Class of %d"
 // in the language of msgs.
@@ -2576,7 +3084,9 @@ func (msgs Messages) CohortPreview() string {
 
 // CohortContext says "%s, %s, %s"
 // in the language the app shows.
-func CohortContext() string { return In(i18n.Locale()).CohortContext() }
+func CohortContext() string {
+	return i18n.Say(func(l string) string { return In(l).CohortContext() })
+}
 
 // CohortContext says "%s, %s, %s"
 // in the language of msgs.
@@ -2586,7 +3096,9 @@ func (msgs Messages) CohortContext() string {
 
 // CohortActive says "Active"
 // in the language the app shows.
-func CohortActive() string { return In(i18n.Locale()).CohortActive() }
+func CohortActive() string {
+	return i18n.Say(func(l string) string { return In(l).CohortActive() })
+}
 
 // CohortActive says "Active"
 // in the language of msgs.
@@ -2596,7 +3108,9 @@ func (msgs Messages) CohortActive() string {
 
 // CohortClasses says "Classes"
 // in the language the app shows.
-func CohortClasses() string { return In(i18n.Locale()).CohortClasses() }
+func CohortClasses() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClasses() })
+}
 
 // CohortClasses says "Classes"
 // in the language of msgs.
@@ -2606,7 +3120,9 @@ func (msgs Messages) CohortClasses() string {
 
 // CohortNoClasses says "No classes yet. Import a student list to create classes."
 // in the language the app shows.
-func CohortNoClasses() string { return In(i18n.Locale()).CohortNoClasses() }
+func CohortNoClasses() string {
+	return i18n.Say(func(l string) string { return In(l).CohortNoClasses() })
+}
 
 // CohortNoClasses says "No classes yet. Import a student list to create classes."
 // in the language of msgs.
@@ -2616,7 +3132,9 @@ func (msgs Messages) CohortNoClasses() string {
 
 // SettingsSchool says "School and academic year"
 // in the language the app shows.
-func SettingsSchool() string { return In(i18n.Locale()).SettingsSchool() }
+func SettingsSchool() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSchool() })
+}
 
 // SettingsSchool says "School and academic year"
 // in the language of msgs.
@@ -2626,7 +3144,9 @@ func (msgs Messages) SettingsSchool() string {
 
 // SettingsAcademicYear says "Academic year"
 // in the language the app shows.
-func SettingsAcademicYear() string { return In(i18n.Locale()).SettingsAcademicYear() }
+func SettingsAcademicYear() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAcademicYear() })
+}
 
 // SettingsAcademicYear says "Academic year"
 // in the language of msgs.
@@ -2636,7 +3156,9 @@ func (msgs Messages) SettingsAcademicYear() string {
 
 // SettingsAcademicYearHint says "Switches automatically on September 1 by default."
 // in the language the app shows.
-func SettingsAcademicYearHint() string { return In(i18n.Locale()).SettingsAcademicYearHint() }
+func SettingsAcademicYearHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAcademicYearHint() })
+}
 
 // SettingsAcademicYearHint says "Switches automatically on September 1 by default."
 // in the language of msgs.
@@ -2646,7 +3168,9 @@ func (msgs Messages) SettingsAcademicYearHint() string {
 
 // SettingsData says "Data"
 // in the language the app shows.
-func SettingsData() string { return In(i18n.Locale()).SettingsData() }
+func SettingsData() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsData() })
+}
 
 // SettingsData says "Data"
 // in the language of msgs.
@@ -2656,7 +3180,9 @@ func (msgs Messages) SettingsData() string {
 
 // SettingsDataDir says "Data folder"
 // in the language the app shows.
-func SettingsDataDir() string { return In(i18n.Locale()).SettingsDataDir() }
+func SettingsDataDir() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDataDir() })
+}
 
 // SettingsDataDir says "Data folder"
 // in the language of msgs.
@@ -2666,7 +3192,9 @@ func (msgs Messages) SettingsDataDir() string {
 
 // SettingsAppearance says "Language and appearance"
 // in the language the app shows.
-func SettingsAppearance() string { return In(i18n.Locale()).SettingsAppearance() }
+func SettingsAppearance() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAppearance() })
+}
 
 // SettingsAppearance says "Language and appearance"
 // in the language of msgs.
@@ -2676,7 +3204,9 @@ func (msgs Messages) SettingsAppearance() string {
 
 // AppearanceTitle says "Appearance"
 // in the language the app shows.
-func AppearanceTitle() string { return In(i18n.Locale()).AppearanceTitle() }
+func AppearanceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceTitle() })
+}
 
 // AppearanceTitle says "Appearance"
 // in the language of msgs.
@@ -2686,7 +3216,9 @@ func (msgs Messages) AppearanceTitle() string {
 
 // AppearanceSystem says "System"
 // in the language the app shows.
-func AppearanceSystem() string { return In(i18n.Locale()).AppearanceSystem() }
+func AppearanceSystem() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceSystem() })
+}
 
 // AppearanceSystem says "System"
 // in the language of msgs.
@@ -2696,7 +3228,9 @@ func (msgs Messages) AppearanceSystem() string {
 
 // AppearanceLight says "Light"
 // in the language the app shows.
-func AppearanceLight() string { return In(i18n.Locale()).AppearanceLight() }
+func AppearanceLight() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceLight() })
+}
 
 // AppearanceLight says "Light"
 // in the language of msgs.
@@ -2706,7 +3240,9 @@ func (msgs Messages) AppearanceLight() string {
 
 // AppearanceDark says "Dark"
 // in the language the app shows.
-func AppearanceDark() string { return In(i18n.Locale()).AppearanceDark() }
+func AppearanceDark() string {
+	return i18n.Say(func(l string) string { return In(l).AppearanceDark() })
+}
 
 // AppearanceDark says "Dark"
 // in the language of msgs.
@@ -2716,7 +3252,9 @@ func (msgs Messages) AppearanceDark() string {
 
 // HelpSubtitle says "Import guide, terms and the order of preparation."
 // in the language the app shows.
-func HelpSubtitle() string { return In(i18n.Locale()).HelpSubtitle() }
+func HelpSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).HelpSubtitle() })
+}
 
 // HelpSubtitle says "Import guide, terms and the order of preparation."
 // in the language of msgs.
@@ -2726,7 +3264,9 @@ func (msgs Messages) HelpSubtitle() string {
 
 // HelpImportGuide says "Import guide"
 // in the language the app shows.
-func HelpImportGuide() string { return In(i18n.Locale()).HelpImportGuide() }
+func HelpImportGuide() string {
+	return i18n.Say(func(l string) string { return In(l).HelpImportGuide() })
+}
 
 // HelpImportGuide says "Import guide"
 // in the language of msgs.
@@ -2736,7 +3276,9 @@ func (msgs Messages) HelpImportGuide() string {
 
 // HelpImportGuideHint says "Recommended onboarding: 1) Full-school teaching roster, 2) Students & entry scores. Column names follow the file you …"
 // in the language the app shows.
-func HelpImportGuideHint() string { return In(i18n.Locale()).HelpImportGuideHint() }
+func HelpImportGuideHint() string {
+	return i18n.Say(func(l string) string { return In(l).HelpImportGuideHint() })
+}
 
 // HelpImportGuideHint says "Recommended onboarding: 1) Full-school teaching roster, 2) Students & entry scores. Column names follow the file you …"
 // in the language of msgs.
@@ -2746,7 +3288,9 @@ func (msgs Messages) HelpImportGuideHint() string {
 
 // HelpStudents says "Students & entry scores"
 // in the language the app shows.
-func HelpStudents() string { return In(i18n.Locale()).HelpStudents() }
+func HelpStudents() string {
+	return i18n.Say(func(l string) string { return In(l).HelpStudents() })
+}
 
 // HelpStudents says "Students & entry scores"
 // in the language of msgs.
@@ -2756,7 +3300,9 @@ func (msgs Messages) HelpStudents() string {
 
 // HelpStudentsRequirement says "Required columns: name, class (student ID is optional). Entry subject scores and total score automatically compute cl…"
 // in the language the app shows.
-func HelpStudentsRequirement() string { return In(i18n.Locale()).HelpStudentsRequirement() }
+func HelpStudentsRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpStudentsRequirement() })
+}
 
 // HelpStudentsRequirement says "Required columns: name, class (student ID is optional). Entry subject scores and total score automatically compute cl…"
 // in the language of msgs.
@@ -2766,7 +3312,9 @@ func (msgs Messages) HelpStudentsRequirement() string {
 
 // HelpAssignments says "Teaching assignments"
 // in the language the app shows.
-func HelpAssignments() string { return In(i18n.Locale()).HelpAssignments() }
+func HelpAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).HelpAssignments() })
+}
 
 // HelpAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -2776,7 +3324,9 @@ func (msgs Messages) HelpAssignments() string {
 
 // HelpAssignmentsRequirement says "Import a full-school teaching roster (grade, class, head teacher, subject teachers) to initialize classes, faculty, a…"
 // in the language the app shows.
-func HelpAssignmentsRequirement() string { return In(i18n.Locale()).HelpAssignmentsRequirement() }
+func HelpAssignmentsRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpAssignmentsRequirement() })
+}
 
 // HelpAssignmentsRequirement says "Import a full-school teaching roster (grade, class, head teacher, subject teachers) to initialize classes, faculty, a…"
 // in the language of msgs.
@@ -2786,7 +3336,9 @@ func (msgs Messages) HelpAssignmentsRequirement() string {
 
 // HelpBaseline says "Class baselines (optional override)"
 // in the language the app shows.
-func HelpBaseline() string { return In(i18n.Locale()).HelpBaseline() }
+func HelpBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).HelpBaseline() })
+}
 
 // HelpBaseline says "Class baselines (optional override)"
 // in the language of msgs.
@@ -2796,7 +3348,9 @@ func (msgs Messages) HelpBaseline() string {
 
 // HelpBaselineRequirement says "Auto-computed from student entry scores. Only import a standalone baseline table when overriding specific classes or …"
 // in the language the app shows.
-func HelpBaselineRequirement() string { return In(i18n.Locale()).HelpBaselineRequirement() }
+func HelpBaselineRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpBaselineRequirement() })
+}
 
 // HelpBaselineRequirement says "Auto-computed from student entry scores. Only import a standalone baseline table when overriding specific classes or …"
 // in the language of msgs.
@@ -2806,7 +3360,9 @@ func (msgs Messages) HelpBaselineRequirement() string {
 
 // HelpScores says "Score sheet"
 // in the language the app shows.
-func HelpScores() string { return In(i18n.Locale()).HelpScores() }
+func HelpScores() string {
+	return i18n.Say(func(l string) string { return In(l).HelpScores() })
+}
 
 // HelpScores says "Score sheet"
 // in the language of msgs.
@@ -2816,7 +3372,9 @@ func (msgs Messages) HelpScores() string {
 
 // HelpScoresRequirement says "Columns: exam number or student ID, each subject score, absence or violation marks."
 // in the language the app shows.
-func HelpScoresRequirement() string { return In(i18n.Locale()).HelpScoresRequirement() }
+func HelpScoresRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpScoresRequirement() })
+}
 
 // HelpScoresRequirement says "Columns: exam number or student ID, each subject score, absence or violation marks."
 // in the language of msgs.
@@ -2826,7 +3384,9 @@ func (msgs Messages) HelpScoresRequirement() string {
 
 // HelpCutoffs says "Cutoff scores"
 // in the language the app shows.
-func HelpCutoffs() string { return In(i18n.Locale()).HelpCutoffs() }
+func HelpCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).HelpCutoffs() })
+}
 
 // HelpCutoffs says "Cutoff scores"
 // in the language of msgs.
@@ -2836,7 +3396,9 @@ func (msgs Messages) HelpCutoffs() string {
 
 // HelpCutoffsRequirement says "Columns: subject, track, undergraduate cutoff. Total cutoffs include the tier."
 // in the language the app shows.
-func HelpCutoffsRequirement() string { return In(i18n.Locale()).HelpCutoffsRequirement() }
+func HelpCutoffsRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpCutoffsRequirement() })
+}
 
 // HelpCutoffsRequirement says "Columns: subject, track, undergraduate cutoff. Total cutoffs include the tier."
 // in the language of msgs.
@@ -2846,7 +3408,9 @@ func (msgs Messages) HelpCutoffsRequirement() string {
 
 // HelpTargets says "Targets"
 // in the language the app shows.
-func HelpTargets() string { return In(i18n.Locale()).HelpTargets() }
+func HelpTargets() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTargets() })
+}
 
 // HelpTargets says "Targets"
 // in the language of msgs.
@@ -2856,7 +3420,9 @@ func (msgs Messages) HelpTargets() string {
 
 // HelpTargetsRequirement says "Columns: class, tier, target count. Merged group targets include the group name."
 // in the language the app shows.
-func HelpTargetsRequirement() string { return In(i18n.Locale()).HelpTargetsRequirement() }
+func HelpTargetsRequirement() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTargetsRequirement() })
+}
 
 // HelpTargetsRequirement says "Columns: class, tier, target count. Merged group targets include the group name."
 // in the language of msgs.
@@ -2866,7 +3432,9 @@ func (msgs Messages) HelpTargetsRequirement() string {
 
 // HelpGlossary says "Glossary"
 // in the language the app shows.
-func HelpGlossary() string { return In(i18n.Locale()).HelpGlossary() }
+func HelpGlossary() string {
+	return i18n.Say(func(l string) string { return In(l).HelpGlossary() })
+}
 
 // HelpGlossary says "Glossary"
 // in the language of msgs.
@@ -2876,7 +3444,9 @@ func (msgs Messages) HelpGlossary() string {
 
 // HelpTermCohort says "Cohort"
 // in the language the app shows.
-func HelpTermCohort() string { return In(i18n.Locale()).HelpTermCohort() }
+func HelpTermCohort() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermCohort() })
+}
 
 // HelpTermCohort says "Cohort"
 // in the language of msgs.
@@ -2886,7 +3456,9 @@ func (msgs Messages) HelpTermCohort() string {
 
 // HelpTermCohortBody says "Students who enrolled in the same year, for example the 2026 cohort."
 // in the language the app shows.
-func HelpTermCohortBody() string { return In(i18n.Locale()).HelpTermCohortBody() }
+func HelpTermCohortBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermCohortBody() })
+}
 
 // HelpTermCohortBody says "Students who enrolled in the same year, for example the 2026 cohort."
 // in the language of msgs.
@@ -2896,7 +3468,9 @@ func (msgs Messages) HelpTermCohortBody() string {
 
 // HelpTermClassOf says "Graduating class"
 // in the language the app shows.
-func HelpTermClassOf() string { return In(i18n.Locale()).HelpTermClassOf() }
+func HelpTermClassOf() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermClassOf() })
+}
 
 // HelpTermClassOf says "Graduating class"
 // in the language of msgs.
@@ -2906,7 +3480,9 @@ func (msgs Messages) HelpTermClassOf() string {
 
 // HelpTermClassOfBody says "Students who graduate in the same year, for example the Class of 2029."
 // in the language the app shows.
-func HelpTermClassOfBody() string { return In(i18n.Locale()).HelpTermClassOfBody() }
+func HelpTermClassOfBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermClassOfBody() })
+}
 
 // HelpTermClassOfBody says "Students who graduate in the same year, for example the Class of 2029."
 // in the language of msgs.
@@ -2916,7 +3492,9 @@ func (msgs Messages) HelpTermClassOfBody() string {
 
 // HelpTermStage says "Grade level"
 // in the language the app shows.
-func HelpTermStage() string { return In(i18n.Locale()).HelpTermStage() }
+func HelpTermStage() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermStage() })
+}
 
 // HelpTermStage says "Grade level"
 // in the language of msgs.
@@ -2926,7 +3504,9 @@ func (msgs Messages) HelpTermStage() string {
 
 // HelpTermStageBody says "Grade 10, 11 or 12, derived from the cohort and the current academic year."
 // in the language the app shows.
-func HelpTermStageBody() string { return In(i18n.Locale()).HelpTermStageBody() }
+func HelpTermStageBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermStageBody() })
+}
 
 // HelpTermStageBody says "Grade 10, 11 or 12, derived from the cohort and the current academic year."
 // in the language of msgs.
@@ -2936,7 +3516,9 @@ func (msgs Messages) HelpTermStageBody() string {
 
 // HelpTermYear says "Academic year"
 // in the language the app shows.
-func HelpTermYear() string { return In(i18n.Locale()).HelpTermYear() }
+func HelpTermYear() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermYear() })
+}
 
 // HelpTermYear says "Academic year"
 // in the language of msgs.
@@ -2946,7 +3528,9 @@ func (msgs Messages) HelpTermYear() string {
 
 // HelpTermYearBody says "September to August, for example the 2026-2027 academic year."
 // in the language the app shows.
-func HelpTermYearBody() string { return In(i18n.Locale()).HelpTermYearBody() }
+func HelpTermYearBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermYearBody() })
+}
 
 // HelpTermYearBody says "September to August, for example the 2026-2027 academic year."
 // in the language of msgs.
@@ -2956,7 +3540,9 @@ func (msgs Messages) HelpTermYearBody() string {
 
 // HelpTermBaseline says "Entry scores (baseline)"
 // in the language the app shows.
-func HelpTermBaseline() string { return In(i18n.Locale()).HelpTermBaseline() }
+func HelpTermBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermBaseline() })
+}
 
 // HelpTermBaseline says "Entry scores (baseline)"
 // in the language of msgs.
@@ -2966,7 +3552,9 @@ func (msgs Messages) HelpTermBaseline() string {
 
 // HelpTermBaselineBody says "The comparison baseline formed by enrollment scores. The current rule uses the zhongkao scores."
 // in the language the app shows.
-func HelpTermBaselineBody() string { return In(i18n.Locale()).HelpTermBaselineBody() }
+func HelpTermBaselineBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermBaselineBody() })
+}
 
 // HelpTermBaselineBody says "The comparison baseline formed by enrollment scores. The current rule uses the zhongkao scores."
 // in the language of msgs.
@@ -2976,7 +3564,9 @@ func (msgs Messages) HelpTermBaselineBody() string {
 
 // HelpTermMerged says "Merged group"
 // in the language the app shows.
-func HelpTermMerged() string { return In(i18n.Locale()).HelpTermMerged() }
+func HelpTermMerged() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermMerged() })
+}
 
 // HelpTermMerged says "Merged group"
 // in the language of msgs.
@@ -2986,7 +3576,9 @@ func (msgs Messages) HelpTermMerged() string {
 
 // HelpTermMergedBody says "Used when walking-class teaching groups are merged for the pass rate."
 // in the language the app shows.
-func HelpTermMergedBody() string { return In(i18n.Locale()).HelpTermMergedBody() }
+func HelpTermMergedBody() string {
+	return i18n.Say(func(l string) string { return In(l).HelpTermMergedBody() })
+}
 
 // HelpTermMergedBody says "Used when walking-class teaching groups are merged for the pass rate."
 // in the language of msgs.
@@ -2996,7 +3588,9 @@ func (msgs Messages) HelpTermMergedBody() string {
 
 // StudentsPageSubtitle says ""
 // in the language the app shows.
-func StudentsPageSubtitle() string { return In(i18n.Locale()).StudentsPageSubtitle() }
+func StudentsPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentsPageSubtitle() })
+}
 
 // StudentsPageSubtitle says ""
 // in the language of msgs.
@@ -3006,7 +3600,9 @@ func (msgs Messages) StudentsPageSubtitle() string {
 
 // StudentsEmpty says "No students yet"
 // in the language the app shows.
-func StudentsEmpty() string { return In(i18n.Locale()).StudentsEmpty() }
+func StudentsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).StudentsEmpty() })
+}
 
 // StudentsEmpty says "No students yet"
 // in the language of msgs.
@@ -3016,7 +3612,9 @@ func (msgs Messages) StudentsEmpty() string {
 
 // StudentsEmptyHint says "Import a student list to see it here."
 // in the language the app shows.
-func StudentsEmptyHint() string { return In(i18n.Locale()).StudentsEmptyHint() }
+func StudentsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).StudentsEmptyHint() })
+}
 
 // StudentsEmptyHint says "Import a student list to see it here."
 // in the language of msgs.
@@ -3026,7 +3624,9 @@ func (msgs Messages) StudentsEmptyHint() string {
 
 // FacultyPageSubtitle says ""
 // in the language the app shows.
-func FacultyPageSubtitle() string { return In(i18n.Locale()).FacultyPageSubtitle() }
+func FacultyPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyPageSubtitle() })
+}
 
 // FacultyPageSubtitle says ""
 // in the language of msgs.
@@ -3036,7 +3636,9 @@ func (msgs Messages) FacultyPageSubtitle() string {
 
 // FacultyEmpty says "No teachers yet"
 // in the language the app shows.
-func FacultyEmpty() string { return In(i18n.Locale()).FacultyEmpty() }
+func FacultyEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyEmpty() })
+}
 
 // FacultyEmpty says "No teachers yet"
 // in the language of msgs.
@@ -3046,7 +3648,9 @@ func (msgs Messages) FacultyEmpty() string {
 
 // FacultyEmptyHint says "Import teaching assignments to see them here."
 // in the language the app shows.
-func FacultyEmptyHint() string { return In(i18n.Locale()).FacultyEmptyHint() }
+func FacultyEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyEmptyHint() })
+}
 
 // FacultyEmptyHint says "Import teaching assignments to see them here."
 // in the language of msgs.
@@ -3056,7 +3660,9 @@ func (msgs Messages) FacultyEmptyHint() string {
 
 // GroupsPageSubtitle says ""
 // in the language the app shows.
-func GroupsPageSubtitle() string { return In(i18n.Locale()).GroupsPageSubtitle() }
+func GroupsPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).GroupsPageSubtitle() })
+}
 
 // GroupsPageSubtitle says ""
 // in the language of msgs.
@@ -3066,7 +3672,9 @@ func (msgs Messages) GroupsPageSubtitle() string {
 
 // GroupsEmpty says "No teaching groups yet"
 // in the language the app shows.
-func GroupsEmpty() string { return In(i18n.Locale()).GroupsEmpty() }
+func GroupsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).GroupsEmpty() })
+}
 
 // GroupsEmpty says "No teaching groups yet"
 // in the language of msgs.
@@ -3076,7 +3684,9 @@ func (msgs Messages) GroupsEmpty() string {
 
 // GroupsEmptyHint says "Import teaching assignments to see them here."
 // in the language the app shows.
-func GroupsEmptyHint() string { return In(i18n.Locale()).GroupsEmptyHint() }
+func GroupsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).GroupsEmptyHint() })
+}
 
 // GroupsEmptyHint says "Import teaching assignments to see them here."
 // in the language of msgs.
@@ -3086,7 +3696,9 @@ func (msgs Messages) GroupsEmptyHint() string {
 
 // BaselinePageSubtitle says ""
 // in the language the app shows.
-func BaselinePageSubtitle() string { return In(i18n.Locale()).BaselinePageSubtitle() }
+func BaselinePageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).BaselinePageSubtitle() })
+}
 
 // BaselinePageSubtitle says ""
 // in the language of msgs.
@@ -3096,7 +3708,9 @@ func (msgs Messages) BaselinePageSubtitle() string {
 
 // BaselineEmpty says "No entry scores yet"
 // in the language the app shows.
-func BaselineEmpty() string { return In(i18n.Locale()).BaselineEmpty() }
+func BaselineEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineEmpty() })
+}
 
 // BaselineEmpty says "No entry scores yet"
 // in the language of msgs.
@@ -3106,7 +3720,9 @@ func (msgs Messages) BaselineEmpty() string {
 
 // BaselineEmptyHint says "Import zhongkao scores to see them here."
 // in the language the app shows.
-func BaselineEmptyHint() string { return In(i18n.Locale()).BaselineEmptyHint() }
+func BaselineEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineEmptyHint() })
+}
 
 // BaselineEmptyHint says "Import zhongkao scores to see them here."
 // in the language of msgs.
@@ -3116,7 +3732,9 @@ func (msgs Messages) BaselineEmptyHint() string {
 
 // ExamsPageSubtitle says ""
 // in the language the app shows.
-func ExamsPageSubtitle() string { return In(i18n.Locale()).ExamsPageSubtitle() }
+func ExamsPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamsPageSubtitle() })
+}
 
 // ExamsPageSubtitle says ""
 // in the language of msgs.
@@ -3126,7 +3744,9 @@ func (msgs Messages) ExamsPageSubtitle() string {
 
 // ExamsEmpty says "No exams yet"
 // in the language the app shows.
-func ExamsEmpty() string { return In(i18n.Locale()).ExamsEmpty() }
+func ExamsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamsEmpty() })
+}
 
 // ExamsEmpty says "No exams yet"
 // in the language of msgs.
@@ -3136,7 +3756,9 @@ func (msgs Messages) ExamsEmpty() string {
 
 // ExamsEmptyHint says "Create an exam, then import its roster, scores, cutoffs and targets."
 // in the language the app shows.
-func ExamsEmptyHint() string { return In(i18n.Locale()).ExamsEmptyHint() }
+func ExamsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamsEmptyHint() })
+}
 
 // ExamsEmptyHint says "Create an exam, then import its roster, scores, cutoffs and targets."
 // in the language of msgs.
@@ -3146,7 +3768,9 @@ func (msgs Messages) ExamsEmptyHint() string {
 
 // QualityPageSubtitle says ""
 // in the language the app shows.
-func QualityPageSubtitle() string { return In(i18n.Locale()).QualityPageSubtitle() }
+func QualityPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).QualityPageSubtitle() })
+}
 
 // QualityPageSubtitle says ""
 // in the language of msgs.
@@ -3156,7 +3780,9 @@ func (msgs Messages) QualityPageSubtitle() string {
 
 // ImportsEmpty says "No import records yet."
 // in the language the app shows.
-func ImportsEmpty() string { return In(i18n.Locale()).ImportsEmpty() }
+func ImportsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ImportsEmpty() })
+}
 
 // ImportsEmpty says "No import records yet."
 // in the language of msgs.
@@ -3166,7 +3792,9 @@ func (msgs Messages) ImportsEmpty() string {
 
 // AnalysisPageSubtitle says "Compare classes, subjects and teachers in this assessment."
 // in the language the app shows.
-func AnalysisPageSubtitle() string { return In(i18n.Locale()).AnalysisPageSubtitle() }
+func AnalysisPageSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisPageSubtitle() })
+}
 
 // AnalysisPageSubtitle says "Compare classes, subjects and teachers in this assessment."
 // in the language of msgs.
@@ -3176,7 +3804,9 @@ func (msgs Messages) AnalysisPageSubtitle() string {
 
 // AnalysisGroupCount says "Groups"
 // in the language the app shows.
-func AnalysisGroupCount() string { return In(i18n.Locale()).AnalysisGroupCount() }
+func AnalysisGroupCount() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisGroupCount() })
+}
 
 // AnalysisGroupCount says "Groups"
 // in the language of msgs.
@@ -3186,7 +3816,9 @@ func (msgs Messages) AnalysisGroupCount() string {
 
 // AnalysisAverageScore says "Average teaching score"
 // in the language the app shows.
-func AnalysisAverageScore() string { return In(i18n.Locale()).AnalysisAverageScore() }
+func AnalysisAverageScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAverageScore() })
+}
 
 // AnalysisAverageScore says "Average teaching score"
 // in the language of msgs.
@@ -3196,7 +3828,9 @@ func (msgs Messages) AnalysisAverageScore() string {
 
 // AnalysisAverageClass says "Average class score"
 // in the language the app shows.
-func AnalysisAverageClass() string { return In(i18n.Locale()).AnalysisAverageClass() }
+func AnalysisAverageClass() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAverageClass() })
+}
 
 // AnalysisAverageClass says "Average class score"
 // in the language of msgs.
@@ -3206,7 +3840,9 @@ func (msgs Messages) AnalysisAverageClass() string {
 
 // AnalysisAverageImprovement says "Average gain over entry"
 // in the language the app shows.
-func AnalysisAverageImprovement() string { return In(i18n.Locale()).AnalysisAverageImprovement() }
+func AnalysisAverageImprovement() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAverageImprovement() })
+}
 
 // AnalysisAverageImprovement says "Average gain over entry"
 // in the language of msgs.
@@ -3216,7 +3852,9 @@ func (msgs Messages) AnalysisAverageImprovement() string {
 
 // AnalysisPassTotal says "Students above cutoff"
 // in the language the app shows.
-func AnalysisPassTotal() string { return In(i18n.Locale()).AnalysisPassTotal() }
+func AnalysisPassTotal() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisPassTotal() })
+}
 
 // AnalysisPassTotal says "Students above cutoff"
 // in the language of msgs.
@@ -3226,7 +3864,9 @@ func (msgs Messages) AnalysisPassTotal() string {
 
 // AnalysisByClass says "By class"
 // in the language the app shows.
-func AnalysisByClass() string { return In(i18n.Locale()).AnalysisByClass() }
+func AnalysisByClass() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisByClass() })
+}
 
 // AnalysisByClass says "By class"
 // in the language of msgs.
@@ -3236,7 +3876,9 @@ func (msgs Messages) AnalysisByClass() string {
 
 // AnalysisTabTeacherTrend says "Teacher trends"
 // in the language the app shows.
-func AnalysisTabTeacherTrend() string { return In(i18n.Locale()).AnalysisTabTeacherTrend() }
+func AnalysisTabTeacherTrend() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTabTeacherTrend() })
+}
 
 // AnalysisTabTeacherTrend says "Teacher trends"
 // in the language of msgs.
@@ -3246,7 +3888,9 @@ func (msgs Messages) AnalysisTabTeacherTrend() string {
 
 // AnalysisTabClassTrend says "Class trends"
 // in the language the app shows.
-func AnalysisTabClassTrend() string { return In(i18n.Locale()).AnalysisTabClassTrend() }
+func AnalysisTabClassTrend() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTabClassTrend() })
+}
 
 // AnalysisTabClassTrend says "Class trends"
 // in the language of msgs.
@@ -3256,7 +3900,9 @@ func (msgs Messages) AnalysisTabClassTrend() string {
 
 // AnalysisTabSubjectComparison says "Subject view"
 // in the language the app shows.
-func AnalysisTabSubjectComparison() string { return In(i18n.Locale()).AnalysisTabSubjectComparison() }
+func AnalysisTabSubjectComparison() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTabSubjectComparison() })
+}
 
 // AnalysisTabSubjectComparison says "Subject view"
 // in the language of msgs.
@@ -3266,7 +3912,9 @@ func (msgs Messages) AnalysisTabSubjectComparison() string {
 
 // AnalysisTabStudentTrack says "Student tracking"
 // in the language the app shows.
-func AnalysisTabStudentTrack() string { return In(i18n.Locale()).AnalysisTabStudentTrack() }
+func AnalysisTabStudentTrack() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTabStudentTrack() })
+}
 
 // AnalysisTabStudentTrack says "Student tracking"
 // in the language of msgs.
@@ -3277,7 +3925,7 @@ func (msgs Messages) AnalysisTabStudentTrack() string {
 // AnalysisTabAssessmentComparison says "Compare exams"
 // in the language the app shows.
 func AnalysisTabAssessmentComparison() string {
-	return In(i18n.Locale()).AnalysisTabAssessmentComparison()
+	return i18n.Say(func(l string) string { return In(l).AnalysisTabAssessmentComparison() })
 }
 
 // AnalysisTabAssessmentComparison says "Compare exams"
@@ -3288,7 +3936,9 @@ func (msgs Messages) AnalysisTabAssessmentComparison() string {
 
 // AnalysisFilterSubject says "Subject"
 // in the language the app shows.
-func AnalysisFilterSubject() string { return In(i18n.Locale()).AnalysisFilterSubject() }
+func AnalysisFilterSubject() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisFilterSubject() })
+}
 
 // AnalysisFilterSubject says "Subject"
 // in the language of msgs.
@@ -3298,7 +3948,9 @@ func (msgs Messages) AnalysisFilterSubject() string {
 
 // AnalysisFilterTeacher says "Teacher"
 // in the language the app shows.
-func AnalysisFilterTeacher() string { return In(i18n.Locale()).AnalysisFilterTeacher() }
+func AnalysisFilterTeacher() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisFilterTeacher() })
+}
 
 // AnalysisFilterTeacher says "Teacher"
 // in the language of msgs.
@@ -3308,7 +3960,9 @@ func (msgs Messages) AnalysisFilterTeacher() string {
 
 // AnalysisFilterClass says "Class"
 // in the language the app shows.
-func AnalysisFilterClass() string { return In(i18n.Locale()).AnalysisFilterClass() }
+func AnalysisFilterClass() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisFilterClass() })
+}
 
 // AnalysisFilterClass says "Class"
 // in the language of msgs.
@@ -3318,7 +3972,9 @@ func (msgs Messages) AnalysisFilterClass() string {
 
 // AnalysisFilterStudent says "Student"
 // in the language the app shows.
-func AnalysisFilterStudent() string { return In(i18n.Locale()).AnalysisFilterStudent() }
+func AnalysisFilterStudent() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisFilterStudent() })
+}
 
 // AnalysisFilterStudent says "Student"
 // in the language of msgs.
@@ -3328,7 +3984,9 @@ func (msgs Messages) AnalysisFilterStudent() string {
 
 // AnalysisAllSubjects says "All subjects"
 // in the language the app shows.
-func AnalysisAllSubjects() string { return In(i18n.Locale()).AnalysisAllSubjects() }
+func AnalysisAllSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAllSubjects() })
+}
 
 // AnalysisAllSubjects says "All subjects"
 // in the language of msgs.
@@ -3338,7 +3996,9 @@ func (msgs Messages) AnalysisAllSubjects() string {
 
 // AnalysisSelectExamHint says "Select exams to compare"
 // in the language the app shows.
-func AnalysisSelectExamHint() string { return In(i18n.Locale()).AnalysisSelectExamHint() }
+func AnalysisSelectExamHint() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSelectExamHint() })
+}
 
 // AnalysisSelectExamHint says "Select exams to compare"
 // in the language of msgs.
@@ -3348,7 +4008,9 @@ func (msgs Messages) AnalysisSelectExamHint() string {
 
 // AnalysisPlanDifferent says "Assessment plans differ across exams; overall composite scores cannot be compared directly."
 // in the language the app shows.
-func AnalysisPlanDifferent() string { return In(i18n.Locale()).AnalysisPlanDifferent() }
+func AnalysisPlanDifferent() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisPlanDifferent() })
+}
 
 // AnalysisPlanDifferent says "Assessment plans differ across exams; overall composite scores cannot be compared directly."
 // in the language of msgs.
@@ -3358,7 +4020,9 @@ func (msgs Messages) AnalysisPlanDifferent() string {
 
 // AnalysisNeedMoreExams says "At least two exams are required to show trend comparisons."
 // in the language the app shows.
-func AnalysisNeedMoreExams() string { return In(i18n.Locale()).AnalysisNeedMoreExams() }
+func AnalysisNeedMoreExams() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisNeedMoreExams() })
+}
 
 // AnalysisNeedMoreExams says "At least two exams are required to show trend comparisons."
 // in the language of msgs.
@@ -3368,7 +4032,9 @@ func (msgs Messages) AnalysisNeedMoreExams() string {
 
 // AnalysisSelectTargetHint says "Select a target to view detailed trends and history."
 // in the language the app shows.
-func AnalysisSelectTargetHint() string { return In(i18n.Locale()).AnalysisSelectTargetHint() }
+func AnalysisSelectTargetHint() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSelectTargetHint() })
+}
 
 // AnalysisSelectTargetHint says "Select a target to view detailed trends and history."
 // in the language of msgs.
@@ -3378,7 +4044,9 @@ func (msgs Messages) AnalysisSelectTargetHint() string {
 
 // AnalysisNoStudentData says "No exam score records found for this student."
 // in the language the app shows.
-func AnalysisNoStudentData() string { return In(i18n.Locale()).AnalysisNoStudentData() }
+func AnalysisNoStudentData() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisNoStudentData() })
+}
 
 // AnalysisNoStudentData says "No exam score records found for this student."
 // in the language of msgs.
@@ -3388,7 +4056,9 @@ func (msgs Messages) AnalysisNoStudentData() string {
 
 // AnalysisSavedViews says "Saved views"
 // in the language the app shows.
-func AnalysisSavedViews() string { return In(i18n.Locale()).AnalysisSavedViews() }
+func AnalysisSavedViews() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSavedViews() })
+}
 
 // AnalysisSavedViews says "Saved views"
 // in the language of msgs.
@@ -3398,7 +4068,9 @@ func (msgs Messages) AnalysisSavedViews() string {
 
 // AnalysisSaveCurrentView says "Save view"
 // in the language the app shows.
-func AnalysisSaveCurrentView() string { return In(i18n.Locale()).AnalysisSaveCurrentView() }
+func AnalysisSaveCurrentView() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSaveCurrentView() })
+}
 
 // AnalysisSaveCurrentView says "Save view"
 // in the language of msgs.
@@ -3408,7 +4080,9 @@ func (msgs Messages) AnalysisSaveCurrentView() string {
 
 // AnalysisSaveViewPrompt says "Enter a name for this view"
 // in the language the app shows.
-func AnalysisSaveViewPrompt() string { return In(i18n.Locale()).AnalysisSaveViewPrompt() }
+func AnalysisSaveViewPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSaveViewPrompt() })
+}
 
 // AnalysisSaveViewPrompt says "Enter a name for this view"
 // in the language of msgs.
@@ -3418,7 +4092,9 @@ func (msgs Messages) AnalysisSaveViewPrompt() string {
 
 // AnalysisSaveViewBtn says "Save"
 // in the language the app shows.
-func AnalysisSaveViewBtn() string { return In(i18n.Locale()).AnalysisSaveViewBtn() }
+func AnalysisSaveViewBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSaveViewBtn() })
+}
 
 // AnalysisSaveViewBtn says "Save"
 // in the language of msgs.
@@ -3428,7 +4104,9 @@ func (msgs Messages) AnalysisSaveViewBtn() string {
 
 // AnalysisCancelBtn says "Cancel"
 // in the language the app shows.
-func AnalysisCancelBtn() string { return In(i18n.Locale()).AnalysisCancelBtn() }
+func AnalysisCancelBtn() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisCancelBtn() })
+}
 
 // AnalysisCancelBtn says "Cancel"
 // in the language of msgs.
@@ -3438,7 +4116,9 @@ func (msgs Messages) AnalysisCancelBtn() string {
 
 // AnalysisViewSaved says "View saved"
 // in the language the app shows.
-func AnalysisViewSaved() string { return In(i18n.Locale()).AnalysisViewSaved() }
+func AnalysisViewSaved() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisViewSaved() })
+}
 
 // AnalysisViewSaved says "View saved"
 // in the language of msgs.
@@ -3448,7 +4128,9 @@ func (msgs Messages) AnalysisViewSaved() string {
 
 // AnalysisDeleteView says "Delete view"
 // in the language the app shows.
-func AnalysisDeleteView() string { return In(i18n.Locale()).AnalysisDeleteView() }
+func AnalysisDeleteView() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisDeleteView() })
+}
 
 // AnalysisDeleteView says "Delete view"
 // in the language of msgs.
@@ -3458,7 +4140,9 @@ func (msgs Messages) AnalysisDeleteView() string {
 
 // AnalysisDeleteViewTitle says "Delete “%s”?"
 // in the language the app shows.
-func AnalysisDeleteViewTitle() string { return In(i18n.Locale()).AnalysisDeleteViewTitle() }
+func AnalysisDeleteViewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisDeleteViewTitle() })
+}
 
 // AnalysisDeleteViewTitle says "Delete “%s”?"
 // in the language of msgs.
@@ -3468,7 +4152,9 @@ func (msgs Messages) AnalysisDeleteViewTitle() string {
 
 // AnalysisDeleteViewConfirm says "Delete “%s”"
 // in the language the app shows.
-func AnalysisDeleteViewConfirm() string { return In(i18n.Locale()).AnalysisDeleteViewConfirm() }
+func AnalysisDeleteViewConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisDeleteViewConfirm() })
+}
 
 // AnalysisDeleteViewConfirm says "Delete “%s”"
 // in the language of msgs.
@@ -3478,7 +4164,9 @@ func (msgs Messages) AnalysisDeleteViewConfirm() string {
 
 // AnalysisDeleteViewBody says "The saved view is removed. The underlying analysis data is not changed."
 // in the language the app shows.
-func AnalysisDeleteViewBody() string { return In(i18n.Locale()).AnalysisDeleteViewBody() }
+func AnalysisDeleteViewBody() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisDeleteViewBody() })
+}
 
 // AnalysisDeleteViewBody says "The saved view is removed. The underlying analysis data is not changed."
 // in the language of msgs.
@@ -3488,7 +4176,9 @@ func (msgs Messages) AnalysisDeleteViewBody() string {
 
 // AnalysisDefaultView says "Default view"
 // in the language the app shows.
-func AnalysisDefaultView() string { return In(i18n.Locale()).AnalysisDefaultView() }
+func AnalysisDefaultView() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisDefaultView() })
+}
 
 // AnalysisDefaultView says "Default view"
 // in the language of msgs.
@@ -3498,7 +4188,9 @@ func (msgs Messages) AnalysisDefaultView() string {
 
 // AnalysisExport says "Export analysis"
 // in the language the app shows.
-func AnalysisExport() string { return In(i18n.Locale()).AnalysisExport() }
+func AnalysisExport() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExport() })
+}
 
 // AnalysisExport says "Export analysis"
 // in the language of msgs.
@@ -3508,7 +4200,9 @@ func (msgs Messages) AnalysisExport() string {
 
 // AnalysisExportSuccess says "Analysis exported to %s"
 // in the language the app shows.
-func AnalysisExportSuccess() string { return In(i18n.Locale()).AnalysisExportSuccess() }
+func AnalysisExportSuccess() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportSuccess() })
+}
 
 // AnalysisExportSuccess says "Analysis exported to %s"
 // in the language of msgs.
@@ -3518,7 +4212,9 @@ func (msgs Messages) AnalysisExportSuccess() string {
 
 // AnalysisRank says "Rank"
 // in the language the app shows.
-func AnalysisRank() string { return In(i18n.Locale()).AnalysisRank() }
+func AnalysisRank() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisRank() })
+}
 
 // AnalysisRank says "Rank"
 // in the language of msgs.
@@ -3528,7 +4224,9 @@ func (msgs Messages) AnalysisRank() string {
 
 // AnalysisTier says "Tier"
 // in the language the app shows.
-func AnalysisTier() string { return In(i18n.Locale()).AnalysisTier() }
+func AnalysisTier() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTier() })
+}
 
 // AnalysisTier says "Tier"
 // in the language of msgs.
@@ -3538,7 +4236,9 @@ func (msgs Messages) AnalysisTier() string {
 
 // AnalysisClassAvg says "Class avg"
 // in the language the app shows.
-func AnalysisClassAvg() string { return In(i18n.Locale()).AnalysisClassAvg() }
+func AnalysisClassAvg() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisClassAvg() })
+}
 
 // AnalysisClassAvg says "Class avg"
 // in the language of msgs.
@@ -3548,7 +4248,9 @@ func (msgs Messages) AnalysisClassAvg() string {
 
 // AnalysisBaselineRatio says "Baseline ratio"
 // in the language the app shows.
-func AnalysisBaselineRatio() string { return In(i18n.Locale()).AnalysisBaselineRatio() }
+func AnalysisBaselineRatio() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisBaselineRatio() })
+}
 
 // AnalysisBaselineRatio says "Baseline ratio"
 // in the language of msgs.
@@ -3558,7 +4260,9 @@ func (msgs Messages) AnalysisBaselineRatio() string {
 
 // AnalysisImprovementScore says "Improvement score"
 // in the language the app shows.
-func AnalysisImprovementScore() string { return In(i18n.Locale()).AnalysisImprovementScore() }
+func AnalysisImprovementScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisImprovementScore() })
+}
 
 // AnalysisImprovementScore says "Improvement score"
 // in the language of msgs.
@@ -3568,7 +4272,9 @@ func (msgs Messages) AnalysisImprovementScore() string {
 
 // AnalysisPassScore says "Pass score"
 // in the language the app shows.
-func AnalysisPassScore() string { return In(i18n.Locale()).AnalysisPassScore() }
+func AnalysisPassScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisPassScore() })
+}
 
 // AnalysisPassScore says "Pass score"
 // in the language of msgs.
@@ -3578,7 +4284,9 @@ func (msgs Messages) AnalysisPassScore() string {
 
 // AnalysisCompletionScore says "Completion score"
 // in the language the app shows.
-func AnalysisCompletionScore() string { return In(i18n.Locale()).AnalysisCompletionScore() }
+func AnalysisCompletionScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisCompletionScore() })
+}
 
 // AnalysisCompletionScore says "Completion score"
 // in the language of msgs.
@@ -3588,7 +4296,9 @@ func (msgs Messages) AnalysisCompletionScore() string {
 
 // AnalysisStudentScore says "Student score"
 // in the language the app shows.
-func AnalysisStudentScore() string { return In(i18n.Locale()).AnalysisStudentScore() }
+func AnalysisStudentScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisStudentScore() })
+}
 
 // AnalysisStudentScore says "Student score"
 // in the language of msgs.
@@ -3598,7 +4308,9 @@ func (msgs Messages) AnalysisStudentScore() string {
 
 // AnalysisGradeRank says "Grade rank"
 // in the language the app shows.
-func AnalysisGradeRank() string { return In(i18n.Locale()).AnalysisGradeRank() }
+func AnalysisGradeRank() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisGradeRank() })
+}
 
 // AnalysisGradeRank says "Grade rank"
 // in the language of msgs.
@@ -3608,7 +4320,9 @@ func (msgs Messages) AnalysisGradeRank() string {
 
 // AnalysisTotalStudents says "Total students"
 // in the language the app shows.
-func AnalysisTotalStudents() string { return In(i18n.Locale()).AnalysisTotalStudents() }
+func AnalysisTotalStudents() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisTotalStudents() })
+}
 
 // AnalysisTotalStudents says "Total students"
 // in the language of msgs.
@@ -3618,7 +4332,9 @@ func (msgs Messages) AnalysisTotalStudents() string {
 
 // AnalysisHistoryDetails says "Exam history"
 // in the language the app shows.
-func AnalysisHistoryDetails() string { return In(i18n.Locale()).AnalysisHistoryDetails() }
+func AnalysisHistoryDetails() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisHistoryDetails() })
+}
 
 // AnalysisHistoryDetails says "Exam history"
 // in the language of msgs.
@@ -3628,7 +4344,9 @@ func (msgs Messages) AnalysisHistoryDetails() string {
 
 // AnalysisRankings says "Rankings"
 // in the language the app shows.
-func AnalysisRankings() string { return In(i18n.Locale()).AnalysisRankings() }
+func AnalysisRankings() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisRankings() })
+}
 
 // AnalysisRankings says "Rankings"
 // in the language of msgs.
@@ -3638,7 +4356,9 @@ func (msgs Messages) AnalysisRankings() string {
 
 // AnalysisLatestScore says "Latest score"
 // in the language the app shows.
-func AnalysisLatestScore() string { return In(i18n.Locale()).AnalysisLatestScore() }
+func AnalysisLatestScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisLatestScore() })
+}
 
 // AnalysisLatestScore says "Latest score"
 // in the language of msgs.
@@ -3648,7 +4368,9 @@ func (msgs Messages) AnalysisLatestScore() string {
 
 // AnalysisAvgScore says "Average score"
 // in the language the app shows.
-func AnalysisAvgScore() string { return In(i18n.Locale()).AnalysisAvgScore() }
+func AnalysisAvgScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAvgScore() })
+}
 
 // AnalysisAvgScore says "Average score"
 // in the language of msgs.
@@ -3658,7 +4380,9 @@ func (msgs Messages) AnalysisAvgScore() string {
 
 // AnalysisExamsCount says "Exams"
 // in the language the app shows.
-func AnalysisExamsCount() string { return In(i18n.Locale()).AnalysisExamsCount() }
+func AnalysisExamsCount() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExamsCount() })
+}
 
 // AnalysisExamsCount says "Exams"
 // in the language of msgs.
@@ -3668,7 +4392,9 @@ func (msgs Messages) AnalysisExamsCount() string {
 
 // ResultsSubtitle says "Review the result rows and export the workbook."
 // in the language the app shows.
-func ResultsSubtitle() string { return In(i18n.Locale()).ResultsSubtitle() }
+func ResultsSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ResultsSubtitle() })
+}
 
 // ResultsSubtitle says "Review the result rows and export the workbook."
 // in the language of msgs.
@@ -3678,7 +4404,9 @@ func (msgs Messages) ResultsSubtitle() string {
 
 // ResultsEmpty says "No results yet. Start a calculation in Assessments."
 // in the language the app shows.
-func ResultsEmpty() string { return In(i18n.Locale()).ResultsEmpty() }
+func ResultsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ResultsEmpty() })
+}
 
 // ResultsEmpty says "No results yet. Start a calculation in Assessments."
 // in the language of msgs.
@@ -3688,7 +4416,9 @@ func (msgs Messages) ResultsEmpty() string {
 
 // ColumnStudentNo says "Student no."
 // in the language the app shows.
-func ColumnStudentNo() string { return In(i18n.Locale()).ColumnStudentNo() }
+func ColumnStudentNo() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnStudentNo() })
+}
 
 // ColumnStudentNo says "Student no."
 // in the language of msgs.
@@ -3698,7 +4428,9 @@ func (msgs Messages) ColumnStudentNo() string {
 
 // ColumnName says "Name"
 // in the language the app shows.
-func ColumnName() string { return In(i18n.Locale()).ColumnName() }
+func ColumnName() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnName() })
+}
 
 // ColumnName says "Name"
 // in the language of msgs.
@@ -3708,7 +4440,9 @@ func (msgs Messages) ColumnName() string {
 
 // ColumnTrack says "Track"
 // in the language the app shows.
-func ColumnTrack() string { return In(i18n.Locale()).ColumnTrack() }
+func ColumnTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnTrack() })
+}
 
 // ColumnTrack says "Track"
 // in the language of msgs.
@@ -3718,7 +4452,9 @@ func (msgs Messages) ColumnTrack() string {
 
 // ColumnStatus says "Status"
 // in the language the app shows.
-func ColumnStatus() string { return In(i18n.Locale()).ColumnStatus() }
+func ColumnStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnStatus() })
+}
 
 // ColumnStatus says "Status"
 // in the language of msgs.
@@ -3728,7 +4464,9 @@ func (msgs Messages) ColumnStatus() string {
 
 // ColumnStudentTotal says "Total"
 // in the language the app shows.
-func ColumnStudentTotal() string { return In(i18n.Locale()).ColumnStudentTotal() }
+func ColumnStudentTotal() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnStudentTotal() })
+}
 
 // ColumnStudentTotal says "Total"
 // in the language of msgs.
@@ -3738,7 +4476,9 @@ func (msgs Messages) ColumnStudentTotal() string {
 
 // ColumnSource says "Source"
 // in the language the app shows.
-func ColumnSource() string { return In(i18n.Locale()).ColumnSource() }
+func ColumnSource() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnSource() })
+}
 
 // ColumnSource says "Source"
 // in the language of msgs.
@@ -3748,7 +4488,9 @@ func (msgs Messages) ColumnSource() string {
 
 // ClassHeadTeacher says "Head teacher"
 // in the language the app shows.
-func ClassHeadTeacher() string { return In(i18n.Locale()).ClassHeadTeacher() }
+func ClassHeadTeacher() string {
+	return i18n.Say(func(l string) string { return In(l).ClassHeadTeacher() })
+}
 
 // ClassHeadTeacher says "Head teacher"
 // in the language of msgs.
@@ -3758,7 +4500,9 @@ func (msgs Messages) ClassHeadTeacher() string {
 
 // DataSearchStudents says "Search by student number or name"
 // in the language the app shows.
-func DataSearchStudents() string { return In(i18n.Locale()).DataSearchStudents() }
+func DataSearchStudents() string {
+	return i18n.Say(func(l string) string { return In(l).DataSearchStudents() })
+}
 
 // DataSearchStudents says "Search by student number or name"
 // in the language of msgs.
@@ -3768,7 +4512,9 @@ func (msgs Messages) DataSearchStudents() string {
 
 // DataSearchFaculty says "Search name or teacher no."
 // in the language the app shows.
-func DataSearchFaculty() string { return In(i18n.Locale()).DataSearchFaculty() }
+func DataSearchFaculty() string {
+	return i18n.Say(func(l string) string { return In(l).DataSearchFaculty() })
+}
 
 // DataSearchFaculty says "Search name or teacher no."
 // in the language of msgs.
@@ -3778,7 +4524,9 @@ func (msgs Messages) DataSearchFaculty() string {
 
 // DataSearchGroups says "Search group or subject"
 // in the language the app shows.
-func DataSearchGroups() string { return In(i18n.Locale()).DataSearchGroups() }
+func DataSearchGroups() string {
+	return i18n.Say(func(l string) string { return In(l).DataSearchGroups() })
+}
 
 // DataSearchGroups says "Search group or subject"
 // in the language of msgs.
@@ -3788,7 +4536,9 @@ func (msgs Messages) DataSearchGroups() string {
 
 // DataSearchBaseline says "Search by class, subject or entry set"
 // in the language the app shows.
-func DataSearchBaseline() string { return In(i18n.Locale()).DataSearchBaseline() }
+func DataSearchBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).DataSearchBaseline() })
+}
 
 // DataSearchBaseline says "Search by class, subject or entry set"
 // in the language of msgs.
@@ -3798,7 +4548,9 @@ func (msgs Messages) DataSearchBaseline() string {
 
 // DataSearchImports says "Search by file, path or sheet"
 // in the language the app shows.
-func DataSearchImports() string { return In(i18n.Locale()).DataSearchImports() }
+func DataSearchImports() string {
+	return i18n.Say(func(l string) string { return In(l).DataSearchImports() })
+}
 
 // DataSearchImports says "Search by file, path or sheet"
 // in the language of msgs.
@@ -3808,7 +4560,9 @@ func (msgs Messages) DataSearchImports() string {
 
 // DataFilterClass says "Class"
 // in the language the app shows.
-func DataFilterClass() string { return In(i18n.Locale()).DataFilterClass() }
+func DataFilterClass() string {
+	return i18n.Say(func(l string) string { return In(l).DataFilterClass() })
+}
 
 // DataFilterClass says "Class"
 // in the language of msgs.
@@ -3818,7 +4572,9 @@ func (msgs Messages) DataFilterClass() string {
 
 // DataFilterSubject says "Subject"
 // in the language the app shows.
-func DataFilterSubject() string { return In(i18n.Locale()).DataFilterSubject() }
+func DataFilterSubject() string {
+	return i18n.Say(func(l string) string { return In(l).DataFilterSubject() })
+}
 
 // DataFilterSubject says "Subject"
 // in the language of msgs.
@@ -3828,7 +4584,9 @@ func (msgs Messages) DataFilterSubject() string {
 
 // DataFilterTrack says "Track"
 // in the language the app shows.
-func DataFilterTrack() string { return In(i18n.Locale()).DataFilterTrack() }
+func DataFilterTrack() string {
+	return i18n.Say(func(l string) string { return In(l).DataFilterTrack() })
+}
 
 // DataFilterTrack says "Track"
 // in the language of msgs.
@@ -3838,7 +4596,9 @@ func (msgs Messages) DataFilterTrack() string {
 
 // DataFilterStatus says "Status"
 // in the language the app shows.
-func DataFilterStatus() string { return In(i18n.Locale()).DataFilterStatus() }
+func DataFilterStatus() string {
+	return i18n.Say(func(l string) string { return In(l).DataFilterStatus() })
+}
 
 // DataFilterStatus says "Status"
 // in the language of msgs.
@@ -3848,7 +4608,9 @@ func (msgs Messages) DataFilterStatus() string {
 
 // DataAllClasses says "All classes"
 // in the language the app shows.
-func DataAllClasses() string { return In(i18n.Locale()).DataAllClasses() }
+func DataAllClasses() string {
+	return i18n.Say(func(l string) string { return In(l).DataAllClasses() })
+}
 
 // DataAllClasses says "All classes"
 // in the language of msgs.
@@ -3858,7 +4620,9 @@ func (msgs Messages) DataAllClasses() string {
 
 // DataAllTracks says "All tracks"
 // in the language the app shows.
-func DataAllTracks() string { return In(i18n.Locale()).DataAllTracks() }
+func DataAllTracks() string {
+	return i18n.Say(func(l string) string { return In(l).DataAllTracks() })
+}
 
 // DataAllTracks says "All tracks"
 // in the language of msgs.
@@ -3868,7 +4632,9 @@ func (msgs Messages) DataAllTracks() string {
 
 // DataAllStatuses says "All statuses"
 // in the language the app shows.
-func DataAllStatuses() string { return In(i18n.Locale()).DataAllStatuses() }
+func DataAllStatuses() string {
+	return i18n.Say(func(l string) string { return In(l).DataAllStatuses() })
+}
 
 // DataAllStatuses says "All statuses"
 // in the language of msgs.
@@ -3878,7 +4644,9 @@ func (msgs Messages) DataAllStatuses() string {
 
 // DataAllSubjects says "All subjects"
 // in the language the app shows.
-func DataAllSubjects() string { return In(i18n.Locale()).DataAllSubjects() }
+func DataAllSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).DataAllSubjects() })
+}
 
 // DataAllSubjects says "All subjects"
 // in the language of msgs.
@@ -3888,7 +4656,9 @@ func (msgs Messages) DataAllSubjects() string {
 
 // DataStudentCount says "%s students"
 // in the language the app shows.
-func DataStudentCount() string { return In(i18n.Locale()).DataStudentCount() }
+func DataStudentCount() string {
+	return i18n.Say(func(l string) string { return In(l).DataStudentCount() })
+}
 
 // DataStudentCount says "%s students"
 // in the language of msgs.
@@ -3898,7 +4668,9 @@ func (msgs Messages) DataStudentCount() string {
 
 // DataRecordCount says "%s records"
 // in the language the app shows.
-func DataRecordCount() string { return In(i18n.Locale()).DataRecordCount() }
+func DataRecordCount() string {
+	return i18n.Say(func(l string) string { return In(l).DataRecordCount() })
+}
 
 // DataRecordCount says "%s records"
 // in the language of msgs.
@@ -3908,7 +4680,9 @@ func (msgs Messages) DataRecordCount() string {
 
 // DataNoStage says "This cohort has no editable stage"
 // in the language the app shows.
-func DataNoStage() string { return In(i18n.Locale()).DataNoStage() }
+func DataNoStage() string {
+	return i18n.Say(func(l string) string { return In(l).DataNoStage() })
+}
 
 // DataNoStage says "This cohort has no editable stage"
 // in the language of msgs.
@@ -3918,7 +4692,9 @@ func (msgs Messages) DataNoStage() string {
 
 // DataNoStageHint says "Choose a stage from the overview, or switch to an academic year with an active stage."
 // in the language the app shows.
-func DataNoStageHint() string { return In(i18n.Locale()).DataNoStageHint() }
+func DataNoStageHint() string {
+	return i18n.Say(func(l string) string { return In(l).DataNoStageHint() })
+}
 
 // DataNoStageHint says "Choose a stage from the overview, or switch to an academic year with an active stage."
 // in the language of msgs.
@@ -3928,7 +4704,9 @@ func (msgs Messages) DataNoStageHint() string {
 
 // ImportStudents says "Import students & entry scores"
 // in the language the app shows.
-func ImportStudents() string { return In(i18n.Locale()).ImportStudents() }
+func ImportStudents() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStudents() })
+}
 
 // ImportStudents says "Import students & entry scores"
 // in the language of msgs.
@@ -3938,7 +4716,9 @@ func (msgs Messages) ImportStudents() string {
 
 // ImportStudentsTitle says "Import students & entry scores"
 // in the language the app shows.
-func ImportStudentsTitle() string { return In(i18n.Locale()).ImportStudentsTitle() }
+func ImportStudentsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStudentsTitle() })
+}
 
 // ImportStudentsTitle says "Import students & entry scores"
 // in the language of msgs.
@@ -3948,7 +4728,9 @@ func (msgs Messages) ImportStudentsTitle() string {
 
 // ImportStudentsDone says "Imported %d students in %d classes."
 // in the language the app shows.
-func ImportStudentsDone() string { return In(i18n.Locale()).ImportStudentsDone() }
+func ImportStudentsDone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStudentsDone() })
+}
 
 // ImportStudentsDone says "Imported %d students in %d classes."
 // in the language of msgs.
@@ -3958,7 +4740,9 @@ func (msgs Messages) ImportStudentsDone() string {
 
 // ImportAssignments says "Import assignments"
 // in the language the app shows.
-func ImportAssignments() string { return In(i18n.Locale()).ImportAssignments() }
+func ImportAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).ImportAssignments() })
+}
 
 // ImportAssignments says "Import assignments"
 // in the language of msgs.
@@ -3968,7 +4752,9 @@ func (msgs Messages) ImportAssignments() string {
 
 // ImportAssignmentsTitle says "Import teaching assignments"
 // in the language the app shows.
-func ImportAssignmentsTitle() string { return In(i18n.Locale()).ImportAssignmentsTitle() }
+func ImportAssignmentsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportAssignmentsTitle() })
+}
 
 // ImportAssignmentsTitle says "Import teaching assignments"
 // in the language of msgs.
@@ -3978,7 +4764,9 @@ func (msgs Messages) ImportAssignmentsTitle() string {
 
 // ImportAssignmentsDone says "Imported %d teachers, %d teaching groups and %d assignments."
 // in the language the app shows.
-func ImportAssignmentsDone() string { return In(i18n.Locale()).ImportAssignmentsDone() }
+func ImportAssignmentsDone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportAssignmentsDone() })
+}
 
 // ImportAssignmentsDone says "Imported %d teachers, %d teaching groups and %d assignments."
 // in the language of msgs.
@@ -3988,7 +4776,9 @@ func (msgs Messages) ImportAssignmentsDone() string {
 
 // ImportBaselines says "Import baseline table (override)"
 // in the language the app shows.
-func ImportBaselines() string { return In(i18n.Locale()).ImportBaselines() }
+func ImportBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselines() })
+}
 
 // ImportBaselines says "Import baseline table (override)"
 // in the language of msgs.
@@ -3998,7 +4788,9 @@ func (msgs Messages) ImportBaselines() string {
 
 // ImportBaselinesTitle says "Import baseline table (override)"
 // in the language the app shows.
-func ImportBaselinesTitle() string { return In(i18n.Locale()).ImportBaselinesTitle() }
+func ImportBaselinesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselinesTitle() })
+}
 
 // ImportBaselinesTitle says "Import baseline table (override)"
 // in the language of msgs.
@@ -4008,7 +4800,9 @@ func (msgs Messages) ImportBaselinesTitle() string {
 
 // ImportBaselinesDone says "Imported %d entry score rows."
 // in the language the app shows.
-func ImportBaselinesDone() string { return In(i18n.Locale()).ImportBaselinesDone() }
+func ImportBaselinesDone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselinesDone() })
+}
 
 // ImportBaselinesDone says "Imported %d entry score rows."
 // in the language of msgs.
@@ -4018,7 +4812,9 @@ func (msgs Messages) ImportBaselinesDone() string {
 
 // ImportNoStage says "Choose a cohort and a stage before importing."
 // in the language the app shows.
-func ImportNoStage() string { return In(i18n.Locale()).ImportNoStage() }
+func ImportNoStage() string {
+	return i18n.Say(func(l string) string { return In(l).ImportNoStage() })
+}
 
 // ImportNoStage says "Choose a cohort and a stage before importing."
 // in the language of msgs.
@@ -4028,7 +4824,9 @@ func (msgs Messages) ImportNoStage() string {
 
 // ImportBusy says "Importing…"
 // in the language the app shows.
-func ImportBusy() string { return In(i18n.Locale()).ImportBusy() }
+func ImportBusy() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBusy() })
+}
 
 // ImportBusy says "Importing…"
 // in the language of msgs.
@@ -4038,7 +4836,9 @@ func (msgs Messages) ImportBusy() string {
 
 // ImportRunMeta says "%s, %s rows"
 // in the language the app shows.
-func ImportRunMeta() string { return In(i18n.Locale()).ImportRunMeta() }
+func ImportRunMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ImportRunMeta() })
+}
 
 // ImportRunMeta says "%s, %s rows"
 // in the language of msgs.
@@ -4048,7 +4848,9 @@ func (msgs Messages) ImportRunMeta() string {
 
 // ImportWarningCount says "%s warnings"
 // in the language the app shows.
-func ImportWarningCount() string { return In(i18n.Locale()).ImportWarningCount() }
+func ImportWarningCount() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWarningCount() })
+}
 
 // ImportWarningCount says "%s warnings"
 // in the language of msgs.
@@ -4058,7 +4860,9 @@ func (msgs Messages) ImportWarningCount() string {
 
 // ImportSourcePath says "Source file"
 // in the language the app shows.
-func ImportSourcePath() string { return In(i18n.Locale()).ImportSourcePath() }
+func ImportSourcePath() string {
+	return i18n.Say(func(l string) string { return In(l).ImportSourcePath() })
+}
 
 // ImportSourcePath says "Source file"
 // in the language of msgs.
@@ -4068,7 +4872,9 @@ func (msgs Messages) ImportSourcePath() string {
 
 // ImportSheetRow says "%s, %s, %d rows"
 // in the language the app shows.
-func ImportSheetRow() string { return In(i18n.Locale()).ImportSheetRow() }
+func ImportSheetRow() string {
+	return i18n.Say(func(l string) string { return In(l).ImportSheetRow() })
+}
 
 // ImportSheetRow says "%s, %s, %d rows"
 // in the language of msgs.
@@ -4078,7 +4884,9 @@ func (msgs Messages) ImportSheetRow() string {
 
 // StudentDetailTitle says "Student"
 // in the language the app shows.
-func StudentDetailTitle() string { return In(i18n.Locale()).StudentDetailTitle() }
+func StudentDetailTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentDetailTitle() })
+}
 
 // StudentDetailTitle says "Student"
 // in the language of msgs.
@@ -4088,7 +4896,9 @@ func (msgs Messages) StudentDetailTitle() string {
 
 // StudentTeachingGroups says "Teaching groups"
 // in the language the app shows.
-func StudentTeachingGroups() string { return In(i18n.Locale()).StudentTeachingGroups() }
+func StudentTeachingGroups() string {
+	return i18n.Say(func(l string) string { return In(l).StudentTeachingGroups() })
+}
 
 // StudentTeachingGroups says "Teaching groups"
 // in the language of msgs.
@@ -4098,7 +4908,9 @@ func (msgs Messages) StudentTeachingGroups() string {
 
 // StudentNoGroups says "No teaching groups yet."
 // in the language the app shows.
-func StudentNoGroups() string { return In(i18n.Locale()).StudentNoGroups() }
+func StudentNoGroups() string {
+	return i18n.Say(func(l string) string { return In(l).StudentNoGroups() })
+}
 
 // StudentNoGroups says "No teaching groups yet."
 // in the language of msgs.
@@ -4108,7 +4920,9 @@ func (msgs Messages) StudentNoGroups() string {
 
 // StudentSource says "Source"
 // in the language the app shows.
-func StudentSource() string { return In(i18n.Locale()).StudentSource() }
+func StudentSource() string {
+	return i18n.Say(func(l string) string { return In(l).StudentSource() })
+}
 
 // StudentSource says "Source"
 // in the language of msgs.
@@ -4118,7 +4932,9 @@ func (msgs Messages) StudentSource() string {
 
 // StudentSourceManual says "Manual entry"
 // in the language the app shows.
-func StudentSourceManual() string { return In(i18n.Locale()).StudentSourceManual() }
+func StudentSourceManual() string {
+	return i18n.Say(func(l string) string { return In(l).StudentSourceManual() })
+}
 
 // StudentSourceManual says "Manual entry"
 // in the language of msgs.
@@ -4128,7 +4944,9 @@ func (msgs Messages) StudentSourceManual() string {
 
 // StudentSourceRun says "Import record %d"
 // in the language the app shows.
-func StudentSourceRun() string { return In(i18n.Locale()).StudentSourceRun() }
+func StudentSourceRun() string {
+	return i18n.Say(func(l string) string { return In(l).StudentSourceRun() })
+}
 
 // StudentSourceRun says "Import record %d"
 // in the language of msgs.
@@ -4138,7 +4956,9 @@ func (msgs Messages) StudentSourceRun() string {
 
 // StudentSourceSheet says "%s, row %d"
 // in the language the app shows.
-func StudentSourceSheet() string { return In(i18n.Locale()).StudentSourceSheet() }
+func StudentSourceSheet() string {
+	return i18n.Say(func(l string) string { return In(l).StudentSourceSheet() })
+}
 
 // StudentSourceSheet says "%s, row %d"
 // in the language of msgs.
@@ -4148,7 +4968,9 @@ func (msgs Messages) StudentSourceSheet() string {
 
 // StudentCloseDetail says "Close"
 // in the language the app shows.
-func StudentCloseDetail() string { return In(i18n.Locale()).StudentCloseDetail() }
+func StudentCloseDetail() string {
+	return i18n.Say(func(l string) string { return In(l).StudentCloseDetail() })
+}
 
 // StudentCloseDetail says "Close"
 // in the language of msgs.
@@ -4158,7 +4980,9 @@ func (msgs Messages) StudentCloseDetail() string {
 
 // StudentStatusActive says "Active"
 // in the language the app shows.
-func StudentStatusActive() string { return In(i18n.Locale()).StudentStatusActive() }
+func StudentStatusActive() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusActive() })
+}
 
 // StudentStatusActive says "Active"
 // in the language of msgs.
@@ -4168,7 +4992,9 @@ func (msgs Messages) StudentStatusActive() string {
 
 // StudentStatusTransferred says "Transferred"
 // in the language the app shows.
-func StudentStatusTransferred() string { return In(i18n.Locale()).StudentStatusTransferred() }
+func StudentStatusTransferred() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusTransferred() })
+}
 
 // StudentStatusTransferred says "Transferred"
 // in the language of msgs.
@@ -4178,7 +5004,9 @@ func (msgs Messages) StudentStatusTransferred() string {
 
 // StudentStatusSuspended says "Suspended"
 // in the language the app shows.
-func StudentStatusSuspended() string { return In(i18n.Locale()).StudentStatusSuspended() }
+func StudentStatusSuspended() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusSuspended() })
+}
 
 // StudentStatusSuspended says "Suspended"
 // in the language of msgs.
@@ -4188,7 +5016,9 @@ func (msgs Messages) StudentStatusSuspended() string {
 
 // StudentStatusBorrowed says "Borrowed"
 // in the language the app shows.
-func StudentStatusBorrowed() string { return In(i18n.Locale()).StudentStatusBorrowed() }
+func StudentStatusBorrowed() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusBorrowed() })
+}
 
 // StudentStatusBorrowed says "Borrowed"
 // in the language of msgs.
@@ -4198,7 +5028,9 @@ func (msgs Messages) StudentStatusBorrowed() string {
 
 // StudentStatusLeft says "Left school"
 // in the language the app shows.
-func StudentStatusLeft() string { return In(i18n.Locale()).StudentStatusLeft() }
+func StudentStatusLeft() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusLeft() })
+}
 
 // StudentStatusLeft says "Left school"
 // in the language of msgs.
@@ -4208,7 +5040,9 @@ func (msgs Messages) StudentStatusLeft() string {
 
 // TrackPhysics says "Physics"
 // in the language the app shows.
-func TrackPhysics() string { return In(i18n.Locale()).TrackPhysics() }
+func TrackPhysics() string {
+	return i18n.Say(func(l string) string { return In(l).TrackPhysics() })
+}
 
 // TrackPhysics says "Physics"
 // in the language of msgs.
@@ -4218,7 +5052,9 @@ func (msgs Messages) TrackPhysics() string {
 
 // TrackHistory says "History"
 // in the language the app shows.
-func TrackHistory() string { return In(i18n.Locale()).TrackHistory() }
+func TrackHistory() string {
+	return i18n.Say(func(l string) string { return In(l).TrackHistory() })
+}
 
 // TrackHistory says "History"
 // in the language of msgs.
@@ -4228,7 +5064,9 @@ func (msgs Messages) TrackHistory() string {
 
 // FacultyTabTeachers says "Teachers"
 // in the language the app shows.
-func FacultyTabTeachers() string { return In(i18n.Locale()).FacultyTabTeachers() }
+func FacultyTabTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyTabTeachers() })
+}
 
 // FacultyTabTeachers says "Teachers"
 // in the language of msgs.
@@ -4238,7 +5076,9 @@ func (msgs Messages) FacultyTabTeachers() string {
 
 // FacultyTabAssignments says "Teaching assignments"
 // in the language the app shows.
-func FacultyTabAssignments() string { return In(i18n.Locale()).FacultyTabAssignments() }
+func FacultyTabAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyTabAssignments() })
+}
 
 // FacultyTabAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -4248,7 +5088,9 @@ func (msgs Messages) FacultyTabAssignments() string {
 
 // FacultyViewLabel says "Teacher view"
 // in the language the app shows.
-func FacultyViewLabel() string { return In(i18n.Locale()).FacultyViewLabel() }
+func FacultyViewLabel() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyViewLabel() })
+}
 
 // FacultyViewLabel says "Teacher view"
 // in the language of msgs.
@@ -4258,7 +5100,9 @@ func (msgs Messages) FacultyViewLabel() string {
 
 // FacultyAssignmentsTitle says "Teaching assignments"
 // in the language the app shows.
-func FacultyAssignmentsTitle() string { return In(i18n.Locale()).FacultyAssignmentsTitle() }
+func FacultyAssignmentsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FacultyAssignmentsTitle() })
+}
 
 // FacultyAssignmentsTitle says "Teaching assignments"
 // in the language of msgs.
@@ -4268,7 +5112,9 @@ func (msgs Messages) FacultyAssignmentsTitle() string {
 
 // TeacherNo says "Teacher no."
 // in the language the app shows.
-func TeacherNo() string { return In(i18n.Locale()).TeacherNo() }
+func TeacherNo() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherNo() })
+}
 
 // TeacherNo says "Teacher no."
 // in the language of msgs.
@@ -4278,7 +5124,9 @@ func (msgs Messages) TeacherNo() string {
 
 // TeacherSubject says "Subject"
 // in the language the app shows.
-func TeacherSubject() string { return In(i18n.Locale()).TeacherSubject() }
+func TeacherSubject() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherSubject() })
+}
 
 // TeacherSubject says "Subject"
 // in the language of msgs.
@@ -4288,7 +5136,9 @@ func (msgs Messages) TeacherSubject() string {
 
 // TeacherGroups says "Groups"
 // in the language the app shows.
-func TeacherGroups() string { return In(i18n.Locale()).TeacherGroups() }
+func TeacherGroups() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherGroups() })
+}
 
 // TeacherGroups says "Groups"
 // in the language of msgs.
@@ -4298,7 +5148,9 @@ func (msgs Messages) TeacherGroups() string {
 
 // TeacherAssignments says "Assignments"
 // in the language the app shows.
-func TeacherAssignments() string { return In(i18n.Locale()).TeacherAssignments() }
+func TeacherAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherAssignments() })
+}
 
 // TeacherAssignments says "Assignments"
 // in the language of msgs.
@@ -4308,7 +5160,9 @@ func (msgs Messages) TeacherAssignments() string {
 
 // GroupSubject says "Subject"
 // in the language the app shows.
-func GroupSubject() string { return In(i18n.Locale()).GroupSubject() }
+func GroupSubject() string {
+	return i18n.Say(func(l string) string { return In(l).GroupSubject() })
+}
 
 // GroupSubject says "Subject"
 // in the language of msgs.
@@ -4318,7 +5172,9 @@ func (msgs Messages) GroupSubject() string {
 
 // GroupName says "Teaching group"
 // in the language the app shows.
-func GroupName() string { return In(i18n.Locale()).GroupName() }
+func GroupName() string {
+	return i18n.Say(func(l string) string { return In(l).GroupName() })
+}
 
 // GroupName says "Teaching group"
 // in the language of msgs.
@@ -4328,7 +5184,9 @@ func (msgs Messages) GroupName() string {
 
 // GroupClasses says "Classes"
 // in the language the app shows.
-func GroupClasses() string { return In(i18n.Locale()).GroupClasses() }
+func GroupClasses() string {
+	return i18n.Say(func(l string) string { return In(l).GroupClasses() })
+}
 
 // GroupClasses says "Classes"
 // in the language of msgs.
@@ -4338,7 +5196,9 @@ func (msgs Messages) GroupClasses() string {
 
 // GroupTeachers says "Teachers"
 // in the language the app shows.
-func GroupTeachers() string { return In(i18n.Locale()).GroupTeachers() }
+func GroupTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).GroupTeachers() })
+}
 
 // GroupTeachers says "Teachers"
 // in the language of msgs.
@@ -4348,7 +5208,9 @@ func (msgs Messages) GroupTeachers() string {
 
 // GroupStudents says "Students"
 // in the language the app shows.
-func GroupStudents() string { return In(i18n.Locale()).GroupStudents() }
+func GroupStudents() string {
+	return i18n.Say(func(l string) string { return In(l).GroupStudents() })
+}
 
 // GroupStudents says "Students"
 // in the language of msgs.
@@ -4358,7 +5220,9 @@ func (msgs Messages) GroupStudents() string {
 
 // GroupsCount says "%s teaching groups"
 // in the language the app shows.
-func GroupsCount() string { return In(i18n.Locale()).GroupsCount() }
+func GroupsCount() string {
+	return i18n.Say(func(l string) string { return In(l).GroupsCount() })
+}
 
 // GroupsCount says "%s teaching groups"
 // in the language of msgs.
@@ -4368,7 +5232,9 @@ func (msgs Messages) GroupsCount() string {
 
 // BaselineSubject says "Subject"
 // in the language the app shows.
-func BaselineSubject() string { return In(i18n.Locale()).BaselineSubject() }
+func BaselineSubject() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineSubject() })
+}
 
 // BaselineSubject says "Subject"
 // in the language of msgs.
@@ -4378,7 +5244,9 @@ func (msgs Messages) BaselineSubject() string {
 
 // BaselineAverage says "Average"
 // in the language the app shows.
-func BaselineAverage() string { return In(i18n.Locale()).BaselineAverage() }
+func BaselineAverage() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineAverage() })
+}
 
 // BaselineAverage says "Average"
 // in the language of msgs.
@@ -4388,7 +5256,9 @@ func (msgs Messages) BaselineAverage() string {
 
 // BaselineCount says "Students"
 // in the language the app shows.
-func BaselineCount() string { return In(i18n.Locale()).BaselineCount() }
+func BaselineCount() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineCount() })
+}
 
 // BaselineCount says "Students"
 // in the language of msgs.
@@ -4398,7 +5268,9 @@ func (msgs Messages) BaselineCount() string {
 
 // BaselineRatio says "Baseline ratio"
 // in the language the app shows.
-func BaselineRatio() string { return In(i18n.Locale()).BaselineRatio() }
+func BaselineRatio() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineRatio() })
+}
 
 // BaselineRatio says "Baseline ratio"
 // in the language of msgs.
@@ -4408,7 +5280,9 @@ func (msgs Messages) BaselineRatio() string {
 
 // BaselineSet says "Entry set"
 // in the language the app shows.
-func BaselineSet() string { return In(i18n.Locale()).BaselineSet() }
+func BaselineSet() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineSet() })
+}
 
 // BaselineSet says "Entry set"
 // in the language of msgs.
@@ -4418,7 +5292,9 @@ func (msgs Messages) BaselineSet() string {
 
 // SettingsSubjects says "Subjects"
 // in the language the app shows.
-func SettingsSubjects() string { return In(i18n.Locale()).SettingsSubjects() }
+func SettingsSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSubjects() })
+}
 
 // SettingsSubjects says "Subjects"
 // in the language of msgs.
@@ -4428,7 +5304,9 @@ func (msgs Messages) SettingsSubjects() string {
 
 // SettingsSubjectsHint says "Names, full marks and availability apply to new exams."
 // in the language the app shows.
-func SettingsSubjectsHint() string { return In(i18n.Locale()).SettingsSubjectsHint() }
+func SettingsSubjectsHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSubjectsHint() })
+}
 
 // SettingsSubjectsHint says "Names, full marks and availability apply to new exams."
 // in the language of msgs.
@@ -4438,7 +5316,9 @@ func (msgs Messages) SettingsSubjectsHint() string {
 
 // SettingsTracks says "Tracks"
 // in the language the app shows.
-func SettingsTracks() string { return In(i18n.Locale()).SettingsTracks() }
+func SettingsTracks() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTracks() })
+}
 
 // SettingsTracks says "Tracks"
 // in the language of msgs.
@@ -4448,7 +5328,9 @@ func (msgs Messages) SettingsTracks() string {
 
 // SettingsTracksHint says "Tracks classify students for cutoff scores."
 // in the language the app shows.
-func SettingsTracksHint() string { return In(i18n.Locale()).SettingsTracksHint() }
+func SettingsTracksHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTracksHint() })
+}
 
 // SettingsTracksHint says "Tracks classify students for cutoff scores."
 // in the language of msgs.
@@ -4458,7 +5340,9 @@ func (msgs Messages) SettingsTracksHint() string {
 
 // SettingsSaveSchool says "Save school settings"
 // in the language the app shows.
-func SettingsSaveSchool() string { return In(i18n.Locale()).SettingsSaveSchool() }
+func SettingsSaveSchool() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSaveSchool() })
+}
 
 // SettingsSaveSchool says "Save school settings"
 // in the language of msgs.
@@ -4468,7 +5352,9 @@ func (msgs Messages) SettingsSaveSchool() string {
 
 // SettingsSaveSubjectFailed says "Subject %d could not be saved: %v"
 // in the language the app shows.
-func SettingsSaveSubjectFailed() string { return In(i18n.Locale()).SettingsSaveSubjectFailed() }
+func SettingsSaveSubjectFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSaveSubjectFailed() })
+}
 
 // SettingsSaveSubjectFailed says "Subject %d could not be saved: %v"
 // in the language of msgs.
@@ -4478,7 +5364,9 @@ func (msgs Messages) SettingsSaveSubjectFailed() string {
 
 // SettingsSaveTrackFailed says "Track %d could not be saved: %v"
 // in the language the app shows.
-func SettingsSaveTrackFailed() string { return In(i18n.Locale()).SettingsSaveTrackFailed() }
+func SettingsSaveTrackFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSaveTrackFailed() })
+}
 
 // SettingsSaveTrackFailed says "Track %d could not be saved: %v"
 // in the language of msgs.
@@ -4488,7 +5376,9 @@ func (msgs Messages) SettingsSaveTrackFailed() string {
 
 // SubjectName says "Subject name"
 // in the language the app shows.
-func SubjectName() string { return In(i18n.Locale()).SubjectName() }
+func SubjectName() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectName() })
+}
 
 // SubjectName says "Subject name"
 // in the language of msgs.
@@ -4498,7 +5388,9 @@ func (msgs Messages) SubjectName() string {
 
 // SubjectFullMark says "Full mark"
 // in the language the app shows.
-func SubjectFullMark() string { return In(i18n.Locale()).SubjectFullMark() }
+func SubjectFullMark() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectFullMark() })
+}
 
 // SubjectFullMark says "Full mark"
 // in the language of msgs.
@@ -4508,7 +5400,9 @@ func (msgs Messages) SubjectFullMark() string {
 
 // SubjectEnabled says "Enabled"
 // in the language the app shows.
-func SubjectEnabled() string { return In(i18n.Locale()).SubjectEnabled() }
+func SubjectEnabled() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectEnabled() })
+}
 
 // SubjectEnabled says "Enabled"
 // in the language of msgs.
@@ -4518,7 +5412,9 @@ func (msgs Messages) SubjectEnabled() string {
 
 // TrackName says "Track name"
 // in the language the app shows.
-func TrackName() string { return In(i18n.Locale()).TrackName() }
+func TrackName() string {
+	return i18n.Say(func(l string) string { return In(l).TrackName() })
+}
 
 // TrackName says "Track name"
 // in the language of msgs.
@@ -4528,7 +5424,9 @@ func (msgs Messages) TrackName() string {
 
 // TrackEnabled says "Enabled"
 // in the language the app shows.
-func TrackEnabled() string { return In(i18n.Locale()).TrackEnabled() }
+func TrackEnabled() string {
+	return i18n.Say(func(l string) string { return In(l).TrackEnabled() })
+}
 
 // TrackEnabled says "Enabled"
 // in the language of msgs.
@@ -4538,7 +5436,9 @@ func (msgs Messages) TrackEnabled() string {
 
 // SettingsBackups says "Backups"
 // in the language the app shows.
-func SettingsBackups() string { return In(i18n.Locale()).SettingsBackups() }
+func SettingsBackups() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackups() })
+}
 
 // SettingsBackups says "Backups"
 // in the language of msgs.
@@ -4548,7 +5448,9 @@ func (msgs Messages) SettingsBackups() string {
 
 // SettingsBackupNow says "Back up"
 // in the language the app shows.
-func SettingsBackupNow() string { return In(i18n.Locale()).SettingsBackupNow() }
+func SettingsBackupNow() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackupNow() })
+}
 
 // SettingsBackupNow says "Back up"
 // in the language of msgs.
@@ -4558,7 +5460,9 @@ func (msgs Messages) SettingsBackupNow() string {
 
 // SettingsBackupsEmpty says "No backups yet."
 // in the language the app shows.
-func SettingsBackupsEmpty() string { return In(i18n.Locale()).SettingsBackupsEmpty() }
+func SettingsBackupsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackupsEmpty() })
+}
 
 // SettingsBackupsEmpty says "No backups yet."
 // in the language of msgs.
@@ -4568,7 +5472,9 @@ func (msgs Messages) SettingsBackupsEmpty() string {
 
 // SettingsBackupSize says "%.1f MB"
 // in the language the app shows.
-func SettingsBackupSize() string { return In(i18n.Locale()).SettingsBackupSize() }
+func SettingsBackupSize() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackupSize() })
+}
 
 // SettingsBackupSize says "%.1f MB"
 // in the language of msgs.
@@ -4578,7 +5484,9 @@ func (msgs Messages) SettingsBackupSize() string {
 
 // SettingsRestore says "Restore"
 // in the language the app shows.
-func SettingsRestore() string { return In(i18n.Locale()).SettingsRestore() }
+func SettingsRestore() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRestore() })
+}
 
 // SettingsRestore says "Restore"
 // in the language of msgs.
@@ -4588,7 +5496,9 @@ func (msgs Messages) SettingsRestore() string {
 
 // SettingsRestoreTitle says "Restore this backup?"
 // in the language the app shows.
-func SettingsRestoreTitle() string { return In(i18n.Locale()).SettingsRestoreTitle() }
+func SettingsRestoreTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRestoreTitle() })
+}
 
 // SettingsRestoreTitle says "Restore this backup?"
 // in the language of msgs.
@@ -4598,7 +5508,9 @@ func (msgs Messages) SettingsRestoreTitle() string {
 
 // SettingsRestoreConfirm says "Restore backup %s? The current database is backed up first."
 // in the language the app shows.
-func SettingsRestoreConfirm() string { return In(i18n.Locale()).SettingsRestoreConfirm() }
+func SettingsRestoreConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRestoreConfirm() })
+}
 
 // SettingsRestoreConfirm says "Restore backup %s? The current database is backed up first."
 // in the language of msgs.
@@ -4608,7 +5520,9 @@ func (msgs Messages) SettingsRestoreConfirm() string {
 
 // Back says "Back"
 // in the language the app shows.
-func Back() string { return In(i18n.Locale()).Back() }
+func Back() string {
+	return i18n.Say(func(l string) string { return In(l).Back() })
+}
 
 // Back says "Back"
 // in the language of msgs.
@@ -4618,7 +5532,9 @@ func (msgs Messages) Back() string {
 
 // Next says "Next"
 // in the language the app shows.
-func Next() string { return In(i18n.Locale()).Next() }
+func Next() string {
+	return i18n.Say(func(l string) string { return In(l).Next() })
+}
 
 // Next says "Next"
 // in the language of msgs.
@@ -4628,7 +5544,9 @@ func (msgs Messages) Next() string {
 
 // Close says "Close"
 // in the language the app shows.
-func Close() string { return In(i18n.Locale()).Close() }
+func Close() string {
+	return i18n.Say(func(l string) string { return In(l).Close() })
+}
 
 // Close says "Close"
 // in the language of msgs.
@@ -4638,7 +5556,9 @@ func (msgs Messages) Close() string {
 
 // ListSeparator says ", "
 // in the language the app shows.
-func ListSeparator() string { return In(i18n.Locale()).ListSeparator() }
+func ListSeparator() string {
+	return i18n.Say(func(l string) string { return In(l).ListSeparator() })
+}
 
 // ListSeparator says ", "
 // in the language of msgs.
@@ -4648,7 +5568,9 @@ func (msgs Messages) ListSeparator() string {
 
 // LabelQualifier says "%s (%s)"
 // in the language the app shows.
-func LabelQualifier() string { return In(i18n.Locale()).LabelQualifier() }
+func LabelQualifier() string {
+	return i18n.Say(func(l string) string { return In(l).LabelQualifier() })
+}
 
 // LabelQualifier says "%s (%s)"
 // in the language of msgs.
@@ -4658,7 +5580,9 @@ func (msgs Messages) LabelQualifier() string {
 
 // ImportClasses says "Import classes"
 // in the language the app shows.
-func ImportClasses() string { return In(i18n.Locale()).ImportClasses() }
+func ImportClasses() string {
+	return i18n.Say(func(l string) string { return In(l).ImportClasses() })
+}
 
 // ImportClasses says "Import classes"
 // in the language of msgs.
@@ -4668,7 +5592,9 @@ func (msgs Messages) ImportClasses() string {
 
 // ImportTeachers says "Import teachers"
 // in the language the app shows.
-func ImportTeachers() string { return In(i18n.Locale()).ImportTeachers() }
+func ImportTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).ImportTeachers() })
+}
 
 // ImportTeachers says "Import teachers"
 // in the language of msgs.
@@ -4678,7 +5604,9 @@ func (msgs Messages) ImportTeachers() string {
 
 // ImportWizardTitle says "Guided import"
 // in the language the app shows.
-func ImportWizardTitle() string { return In(i18n.Locale()).ImportWizardTitle() }
+func ImportWizardTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardTitle() })
+}
 
 // ImportWizardTitle says "Guided import"
 // in the language of msgs.
@@ -4688,7 +5616,9 @@ func (msgs Messages) ImportWizardTitle() string {
 
 // ImportWizardChooseFile says "Choose a workbook"
 // in the language the app shows.
-func ImportWizardChooseFile() string { return In(i18n.Locale()).ImportWizardChooseFile() }
+func ImportWizardChooseFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardChooseFile() })
+}
 
 // ImportWizardChooseFile says "Choose a workbook"
 // in the language of msgs.
@@ -4698,7 +5628,9 @@ func (msgs Messages) ImportWizardChooseFile() string {
 
 // ImportWizardSelectedFile says "Selected file: %s"
 // in the language the app shows.
-func ImportWizardSelectedFile() string { return In(i18n.Locale()).ImportWizardSelectedFile() }
+func ImportWizardSelectedFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSelectedFile() })
+}
 
 // ImportWizardSelectedFile says "Selected file: %s"
 // in the language of msgs.
@@ -4708,7 +5640,9 @@ func (msgs Messages) ImportWizardSelectedFile() string {
 
 // ImportWizardDownloadTemplate says "Download template"
 // in the language the app shows.
-func ImportWizardDownloadTemplate() string { return In(i18n.Locale()).ImportWizardDownloadTemplate() }
+func ImportWizardDownloadTemplate() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardDownloadTemplate() })
+}
 
 // ImportWizardDownloadTemplate says "Download template"
 // in the language of msgs.
@@ -4718,7 +5652,9 @@ func (msgs Messages) ImportWizardDownloadTemplate() string {
 
 // ImportWizardSheetHint says "Select the worksheet for this data type. Columns match automatically."
 // in the language the app shows.
-func ImportWizardSheetHint() string { return In(i18n.Locale()).ImportWizardSheetHint() }
+func ImportWizardSheetHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSheetHint() })
+}
 
 // ImportWizardSheetHint says "Select the worksheet for this data type. Columns match automatically."
 // in the language of msgs.
@@ -4728,7 +5664,9 @@ func (msgs Messages) ImportWizardSheetHint() string {
 
 // ImportWizardSheetLabel says "Worksheet"
 // in the language the app shows.
-func ImportWizardSheetLabel() string { return In(i18n.Locale()).ImportWizardSheetLabel() }
+func ImportWizardSheetLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSheetLabel() })
+}
 
 // ImportWizardSheetLabel says "Worksheet"
 // in the language of msgs.
@@ -4738,7 +5676,9 @@ func (msgs Messages) ImportWizardSheetLabel() string {
 
 // ImportWizardSheetRows says "%s rows, %s columns"
 // in the language the app shows.
-func ImportWizardSheetRows() string { return In(i18n.Locale()).ImportWizardSheetRows() }
+func ImportWizardSheetRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSheetRows() })
+}
 
 // ImportWizardSheetRows says "%s rows, %s columns"
 // in the language of msgs.
@@ -4748,7 +5688,9 @@ func (msgs Messages) ImportWizardSheetRows() string {
 
 // ImportWizardSheetMissing says "This worksheet is no longer available."
 // in the language the app shows.
-func ImportWizardSheetMissing() string { return In(i18n.Locale()).ImportWizardSheetMissing() }
+func ImportWizardSheetMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSheetMissing() })
+}
 
 // ImportWizardSheetMissing says "This worksheet is no longer available."
 // in the language of msgs.
@@ -4758,7 +5700,9 @@ func (msgs Messages) ImportWizardSheetMissing() string {
 
 // ImportWizardUnmapped says "Skip"
 // in the language the app shows.
-func ImportWizardUnmapped() string { return In(i18n.Locale()).ImportWizardUnmapped() }
+func ImportWizardUnmapped() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardUnmapped() })
+}
 
 // ImportWizardUnmapped says "Skip"
 // in the language of msgs.
@@ -4768,7 +5712,9 @@ func (msgs Messages) ImportWizardUnmapped() string {
 
 // ImportWizardMissingColumns says "%s required columns are not mapped."
 // in the language the app shows.
-func ImportWizardMissingColumns() string { return In(i18n.Locale()).ImportWizardMissingColumns() }
+func ImportWizardMissingColumns() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardMissingColumns() })
+}
 
 // ImportWizardMissingColumns says "%s required columns are not mapped."
 // in the language of msgs.
@@ -4778,7 +5724,9 @@ func (msgs Messages) ImportWizardMissingColumns() string {
 
 // ImportWizardCheck says "Validate data"
 // in the language the app shows.
-func ImportWizardCheck() string { return In(i18n.Locale()).ImportWizardCheck() }
+func ImportWizardCheck() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardCheck() })
+}
 
 // ImportWizardCheck says "Validate data"
 // in the language of msgs.
@@ -4788,7 +5736,9 @@ func (msgs Messages) ImportWizardCheck() string {
 
 // ImportWizardNew says "New %s"
 // in the language the app shows.
-func ImportWizardNew() string { return In(i18n.Locale()).ImportWizardNew() }
+func ImportWizardNew() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardNew() })
+}
 
 // ImportWizardNew says "New %s"
 // in the language of msgs.
@@ -4798,7 +5748,9 @@ func (msgs Messages) ImportWizardNew() string {
 
 // ImportWizardUpdate says "Update %s"
 // in the language the app shows.
-func ImportWizardUpdate() string { return In(i18n.Locale()).ImportWizardUpdate() }
+func ImportWizardUpdate() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardUpdate() })
+}
 
 // ImportWizardUpdate says "Update %s"
 // in the language of msgs.
@@ -4808,7 +5760,9 @@ func (msgs Messages) ImportWizardUpdate() string {
 
 // ImportWizardSkip says "Skip %s"
 // in the language the app shows.
-func ImportWizardSkip() string { return In(i18n.Locale()).ImportWizardSkip() }
+func ImportWizardSkip() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSkip() })
+}
 
 // ImportWizardSkip says "Skip %s"
 // in the language of msgs.
@@ -4818,7 +5772,9 @@ func (msgs Messages) ImportWizardSkip() string {
 
 // ImportWizardBlocking says "Errors: %s"
 // in the language the app shows.
-func ImportWizardBlocking() string { return In(i18n.Locale()).ImportWizardBlocking() }
+func ImportWizardBlocking() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardBlocking() })
+}
 
 // ImportWizardBlocking says "Errors: %s"
 // in the language of msgs.
@@ -4828,7 +5784,9 @@ func (msgs Messages) ImportWizardBlocking() string {
 
 // ImportWizardWarnings says "Warnings %s"
 // in the language the app shows.
-func ImportWizardWarnings() string { return In(i18n.Locale()).ImportWizardWarnings() }
+func ImportWizardWarnings() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardWarnings() })
+}
 
 // ImportWizardWarnings says "Warnings %s"
 // in the language of msgs.
@@ -4838,7 +5796,9 @@ func (msgs Messages) ImportWizardWarnings() string {
 
 // ImportWizardNoIssues says "No problems were found."
 // in the language the app shows.
-func ImportWizardNoIssues() string { return In(i18n.Locale()).ImportWizardNoIssues() }
+func ImportWizardNoIssues() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardNoIssues() })
+}
 
 // ImportWizardNoIssues says "No problems were found."
 // in the language of msgs.
@@ -4848,7 +5808,9 @@ func (msgs Messages) ImportWizardNoIssues() string {
 
 // ImportWizardBackToMapping says "Back to columns"
 // in the language the app shows.
-func ImportWizardBackToMapping() string { return In(i18n.Locale()).ImportWizardBackToMapping() }
+func ImportWizardBackToMapping() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardBackToMapping() })
+}
 
 // ImportWizardBackToMapping says "Back to columns"
 // in the language of msgs.
@@ -4858,7 +5820,9 @@ func (msgs Messages) ImportWizardBackToMapping() string {
 
 // ImportWizardImportRows says "Import %s records"
 // in the language the app shows.
-func ImportWizardImportRows() string { return In(i18n.Locale()).ImportWizardImportRows() }
+func ImportWizardImportRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardImportRows() })
+}
 
 // ImportWizardImportRows says "Import %s records"
 // in the language of msgs.
@@ -4868,7 +5832,9 @@ func (msgs Messages) ImportWizardImportRows() string {
 
 // ImportWizardFinished says "Import finished"
 // in the language the app shows.
-func ImportWizardFinished() string { return In(i18n.Locale()).ImportWizardFinished() }
+func ImportWizardFinished() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardFinished() })
+}
 
 // ImportWizardFinished says "Import finished"
 // in the language of msgs.
@@ -4878,7 +5844,9 @@ func (msgs Messages) ImportWizardFinished() string {
 
 // ImportWizardViewData says "View data"
 // in the language the app shows.
-func ImportWizardViewData() string { return In(i18n.Locale()).ImportWizardViewData() }
+func ImportWizardViewData() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardViewData() })
+}
 
 // ImportWizardViewData says "View data"
 // in the language of msgs.
@@ -4888,7 +5856,9 @@ func (msgs Messages) ImportWizardViewData() string {
 
 // ImportWizardNextKind says "Continue with %s"
 // in the language the app shows.
-func ImportWizardNextKind() string { return In(i18n.Locale()).ImportWizardNextKind() }
+func ImportWizardNextKind() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardNextKind() })
+}
 
 // ImportWizardNextKind says "Continue with %s"
 // in the language of msgs.
@@ -4898,7 +5868,9 @@ func (msgs Messages) ImportWizardNextKind() string {
 
 // ImportWizardDone says "Done"
 // in the language the app shows.
-func ImportWizardDone() string { return In(i18n.Locale()).ImportWizardDone() }
+func ImportWizardDone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardDone() })
+}
 
 // ImportWizardDone says "Done"
 // in the language of msgs.
@@ -4908,7 +5880,9 @@ func (msgs Messages) ImportWizardDone() string {
 
 // ImportWizardAlreadyImported says "This file has already been imported for this data item."
 // in the language the app shows.
-func ImportWizardAlreadyImported() string { return In(i18n.Locale()).ImportWizardAlreadyImported() }
+func ImportWizardAlreadyImported() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardAlreadyImported() })
+}
 
 // ImportWizardAlreadyImported says "This file has already been imported for this data item."
 // in the language of msgs.
@@ -4918,7 +5892,9 @@ func (msgs Messages) ImportWizardAlreadyImported() string {
 
 // ImportWizardRequiredColumns says "Required columns: %s"
 // in the language the app shows.
-func ImportWizardRequiredColumns() string { return In(i18n.Locale()).ImportWizardRequiredColumns() }
+func ImportWizardRequiredColumns() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardRequiredColumns() })
+}
 
 // ImportWizardRequiredColumns says "Required columns: %s"
 // in the language of msgs.
@@ -4928,7 +5904,9 @@ func (msgs Messages) ImportWizardRequiredColumns() string {
 
 // ImportWizardConfirmWarnings says "I have reviewed the warnings (%s)."
 // in the language the app shows.
-func ImportWizardConfirmWarnings() string { return In(i18n.Locale()).ImportWizardConfirmWarnings() }
+func ImportWizardConfirmWarnings() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardConfirmWarnings() })
+}
 
 // ImportWizardConfirmWarnings says "I have reviewed the warnings (%s)."
 // in the language of msgs.
@@ -4938,7 +5916,9 @@ func (msgs Messages) ImportWizardConfirmWarnings() string {
 
 // ImportWizardZeroScores says "%d single-subject zero scores are treated as not taken; the total score is kept."
 // in the language the app shows.
-func ImportWizardZeroScores() string { return In(i18n.Locale()).ImportWizardZeroScores() }
+func ImportWizardZeroScores() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardZeroScores() })
+}
 
 // ImportWizardZeroScores says "%d single-subject zero scores are treated as not taken; the total score is kept."
 // in the language of msgs.
@@ -4948,7 +5928,9 @@ func (msgs Messages) ImportWizardZeroScores() string {
 
 // ImportWizardRosterSkipped says "Skipped %d rows for students not in the roster."
 // in the language the app shows.
-func ImportWizardRosterSkipped() string { return In(i18n.Locale()).ImportWizardRosterSkipped() }
+func ImportWizardRosterSkipped() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardRosterSkipped() })
+}
 
 // ImportWizardRosterSkipped says "Skipped %d rows for students not in the roster."
 // in the language of msgs.
@@ -4958,7 +5940,9 @@ func (msgs Messages) ImportWizardRosterSkipped() string {
 
 // ImportWizardAddToRoster says "Add %s students to the roster"
 // in the language the app shows.
-func ImportWizardAddToRoster() string { return In(i18n.Locale()).ImportWizardAddToRoster() }
+func ImportWizardAddToRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardAddToRoster() })
+}
 
 // ImportWizardAddToRoster says "Add %s students to the roster"
 // in the language of msgs.
@@ -4968,7 +5952,9 @@ func (msgs Messages) ImportWizardAddToRoster() string {
 
 // ImportWizardSkipRows says "Skip these %s rows"
 // in the language the app shows.
-func ImportWizardSkipRows() string { return In(i18n.Locale()).ImportWizardSkipRows() }
+func ImportWizardSkipRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardSkipRows() })
+}
 
 // ImportWizardSkipRows says "Skip these %s rows"
 // in the language of msgs.
@@ -4978,7 +5964,9 @@ func (msgs Messages) ImportWizardSkipRows() string {
 
 // ImportWizardExportIssues says "Export issues"
 // in the language the app shows.
-func ImportWizardExportIssues() string { return In(i18n.Locale()).ImportWizardExportIssues() }
+func ImportWizardExportIssues() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardExportIssues() })
+}
 
 // ImportWizardExportIssues says "Export issues"
 // in the language of msgs.
@@ -4988,7 +5976,9 @@ func (msgs Messages) ImportWizardExportIssues() string {
 
 // ImportWizardAutoColumns says "Columns are matched automatically."
 // in the language the app shows.
-func ImportWizardAutoColumns() string { return In(i18n.Locale()).ImportWizardAutoColumns() }
+func ImportWizardAutoColumns() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardAutoColumns() })
+}
 
 // ImportWizardAutoColumns says "Columns are matched automatically."
 // in the language of msgs.
@@ -4998,7 +5988,9 @@ func (msgs Messages) ImportWizardAutoColumns() string {
 
 // ImportStepItem says "Data item"
 // in the language the app shows.
-func ImportStepItem() string { return In(i18n.Locale()).ImportStepItem() }
+func ImportStepItem() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepItem() })
+}
 
 // ImportStepItem says "Data item"
 // in the language of msgs.
@@ -5008,7 +6000,9 @@ func (msgs Messages) ImportStepItem() string {
 
 // ImportStepFile says "File"
 // in the language the app shows.
-func ImportStepFile() string { return In(i18n.Locale()).ImportStepFile() }
+func ImportStepFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepFile() })
+}
 
 // ImportStepFile says "File"
 // in the language of msgs.
@@ -5018,7 +6012,9 @@ func (msgs Messages) ImportStepFile() string {
 
 // ImportStepSheet says "Worksheet"
 // in the language the app shows.
-func ImportStepSheet() string { return In(i18n.Locale()).ImportStepSheet() }
+func ImportStepSheet() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepSheet() })
+}
 
 // ImportStepSheet says "Worksheet"
 // in the language of msgs.
@@ -5028,7 +6024,9 @@ func (msgs Messages) ImportStepSheet() string {
 
 // ImportStepMapping says "Columns"
 // in the language the app shows.
-func ImportStepMapping() string { return In(i18n.Locale()).ImportStepMapping() }
+func ImportStepMapping() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepMapping() })
+}
 
 // ImportStepMapping says "Columns"
 // in the language of msgs.
@@ -5038,7 +6036,9 @@ func (msgs Messages) ImportStepMapping() string {
 
 // ImportStepValidate says "Validate"
 // in the language the app shows.
-func ImportStepValidate() string { return In(i18n.Locale()).ImportStepValidate() }
+func ImportStepValidate() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepValidate() })
+}
 
 // ImportStepValidate says "Validate"
 // in the language of msgs.
@@ -5048,7 +6048,9 @@ func (msgs Messages) ImportStepValidate() string {
 
 // ImportStepResult says "Result"
 // in the language the app shows.
-func ImportStepResult() string { return In(i18n.Locale()).ImportStepResult() }
+func ImportStepResult() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStepResult() })
+}
 
 // ImportStepResult says "Result"
 // in the language of msgs.
@@ -5058,7 +6060,9 @@ func (msgs Messages) ImportStepResult() string {
 
 // ImportKindClasses says "Classes"
 // in the language the app shows.
-func ImportKindClasses() string { return In(i18n.Locale()).ImportKindClasses() }
+func ImportKindClasses() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindClasses() })
+}
 
 // ImportKindClasses says "Classes"
 // in the language of msgs.
@@ -5068,7 +6072,9 @@ func (msgs Messages) ImportKindClasses() string {
 
 // ImportKindStudents says "Students & Entry Scores"
 // in the language the app shows.
-func ImportKindStudents() string { return In(i18n.Locale()).ImportKindStudents() }
+func ImportKindStudents() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindStudents() })
+}
 
 // ImportKindStudents says "Students & Entry Scores"
 // in the language of msgs.
@@ -5078,7 +6084,9 @@ func (msgs Messages) ImportKindStudents() string {
 
 // ImportKindTeachers says "Teachers"
 // in the language the app shows.
-func ImportKindTeachers() string { return In(i18n.Locale()).ImportKindTeachers() }
+func ImportKindTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindTeachers() })
+}
 
 // ImportKindTeachers says "Teachers"
 // in the language of msgs.
@@ -5088,7 +6096,9 @@ func (msgs Messages) ImportKindTeachers() string {
 
 // ImportKindAssignments says "Teaching assignments"
 // in the language the app shows.
-func ImportKindAssignments() string { return In(i18n.Locale()).ImportKindAssignments() }
+func ImportKindAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindAssignments() })
+}
 
 // ImportKindAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -5098,7 +6108,9 @@ func (msgs Messages) ImportKindAssignments() string {
 
 // ImportKindBaselines says "Baseline Table (Override)"
 // in the language the app shows.
-func ImportKindBaselines() string { return In(i18n.Locale()).ImportKindBaselines() }
+func ImportKindBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindBaselines() })
+}
 
 // ImportKindBaselines says "Baseline Table (Override)"
 // in the language of msgs.
@@ -5108,7 +6120,9 @@ func (msgs Messages) ImportKindBaselines() string {
 
 // ImportKindClassesPurpose says "Create the administrative classes for this cohort and stage."
 // in the language the app shows.
-func ImportKindClassesPurpose() string { return In(i18n.Locale()).ImportKindClassesPurpose() }
+func ImportKindClassesPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindClassesPurpose() })
+}
 
 // ImportKindClassesPurpose says "Create the administrative classes for this cohort and stage."
 // in the language of msgs.
@@ -5118,7 +6132,9 @@ func (msgs Messages) ImportKindClassesPurpose() string {
 
 // ImportKindStudentsPurpose says "Import student rosters, electives, and Zhongkao scores (no student ID required), and auto-compute class baselines."
 // in the language the app shows.
-func ImportKindStudentsPurpose() string { return In(i18n.Locale()).ImportKindStudentsPurpose() }
+func ImportKindStudentsPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindStudentsPurpose() })
+}
 
 // ImportKindStudentsPurpose says "Import student rosters, electives, and Zhongkao scores (no student ID required), and auto-compute class baselines."
 // in the language of msgs.
@@ -5128,7 +6144,9 @@ func (msgs Messages) ImportKindStudentsPurpose() string {
 
 // ImportKindTeachersPurpose says "Teacher identities connect assignments and personal scores."
 // in the language the app shows.
-func ImportKindTeachersPurpose() string { return In(i18n.Locale()).ImportKindTeachersPurpose() }
+func ImportKindTeachersPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindTeachersPurpose() })
+}
 
 // ImportKindTeachersPurpose says "Teacher identities connect assignments and personal scores."
 // in the language of msgs.
@@ -5138,7 +6156,9 @@ func (msgs Messages) ImportKindTeachersPurpose() string {
 
 // ImportKindAssignmentsPurpose says "Assignments decide which teacher teaches each class and subject."
 // in the language the app shows.
-func ImportKindAssignmentsPurpose() string { return In(i18n.Locale()).ImportKindAssignmentsPurpose() }
+func ImportKindAssignmentsPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindAssignmentsPurpose() })
+}
 
 // ImportKindAssignmentsPurpose says "Assignments decide which teacher teaches each class and subject."
 // in the language of msgs.
@@ -5148,7 +6168,9 @@ func (msgs Messages) ImportKindAssignmentsPurpose() string {
 
 // ImportKindBaselinesPurpose says "Only needed when overriding auto-computed baselines or when student Zhongkao score details are unavailable."
 // in the language the app shows.
-func ImportKindBaselinesPurpose() string { return In(i18n.Locale()).ImportKindBaselinesPurpose() }
+func ImportKindBaselinesPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindBaselinesPurpose() })
+}
 
 // ImportKindBaselinesPurpose says "Only needed when overriding auto-computed baselines or when student Zhongkao score details are unavailable."
 // in the language of msgs.
@@ -5158,7 +6180,9 @@ func (msgs Messages) ImportKindBaselinesPurpose() string {
 
 // ImportFieldClassName says "Class"
 // in the language the app shows.
-func ImportFieldClassName() string { return In(i18n.Locale()).ImportFieldClassName() }
+func ImportFieldClassName() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldClassName() })
+}
 
 // ImportFieldClassName says "Class"
 // in the language of msgs.
@@ -5168,7 +6192,9 @@ func (msgs Messages) ImportFieldClassName() string {
 
 // ImportFieldStudentNo says "Student number"
 // in the language the app shows.
-func ImportFieldStudentNo() string { return In(i18n.Locale()).ImportFieldStudentNo() }
+func ImportFieldStudentNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldStudentNo() })
+}
 
 // ImportFieldStudentNo says "Student number"
 // in the language of msgs.
@@ -5178,7 +6204,9 @@ func (msgs Messages) ImportFieldStudentNo() string {
 
 // ImportFieldName says "Name"
 // in the language the app shows.
-func ImportFieldName() string { return In(i18n.Locale()).ImportFieldName() }
+func ImportFieldName() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldName() })
+}
 
 // ImportFieldName says "Name"
 // in the language of msgs.
@@ -5188,7 +6216,9 @@ func (msgs Messages) ImportFieldName() string {
 
 // ImportFieldTrack says "Track"
 // in the language the app shows.
-func ImportFieldTrack() string { return In(i18n.Locale()).ImportFieldTrack() }
+func ImportFieldTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldTrack() })
+}
 
 // ImportFieldTrack says "Track"
 // in the language of msgs.
@@ -5198,7 +6228,9 @@ func (msgs Messages) ImportFieldTrack() string {
 
 // ImportFieldElective says "Subject combination"
 // in the language the app shows.
-func ImportFieldElective() string { return In(i18n.Locale()).ImportFieldElective() }
+func ImportFieldElective() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldElective() })
+}
 
 // ImportFieldElective says "Subject combination"
 // in the language of msgs.
@@ -5208,7 +6240,9 @@ func (msgs Messages) ImportFieldElective() string {
 
 // ImportFieldStatus says "Status"
 // in the language the app shows.
-func ImportFieldStatus() string { return In(i18n.Locale()).ImportFieldStatus() }
+func ImportFieldStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldStatus() })
+}
 
 // ImportFieldStatus says "Status"
 // in the language of msgs.
@@ -5218,7 +6252,9 @@ func (msgs Messages) ImportFieldStatus() string {
 
 // ImportFieldTotalScore says "Entry total"
 // in the language the app shows.
-func ImportFieldTotalScore() string { return In(i18n.Locale()).ImportFieldTotalScore() }
+func ImportFieldTotalScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldTotalScore() })
+}
 
 // ImportFieldTotalScore says "Entry total"
 // in the language of msgs.
@@ -5228,7 +6264,9 @@ func (msgs Messages) ImportFieldTotalScore() string {
 
 // ImportFieldWalking says "Walking class"
 // in the language the app shows.
-func ImportFieldWalking() string { return In(i18n.Locale()).ImportFieldWalking() }
+func ImportFieldWalking() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldWalking() })
+}
 
 // ImportFieldWalking says "Walking class"
 // in the language of msgs.
@@ -5238,7 +6276,9 @@ func (msgs Messages) ImportFieldWalking() string {
 
 // ImportFieldJapanese says "Japanese"
 // in the language the app shows.
-func ImportFieldJapanese() string { return In(i18n.Locale()).ImportFieldJapanese() }
+func ImportFieldJapanese() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldJapanese() })
+}
 
 // ImportFieldJapanese says "Japanese"
 // in the language of msgs.
@@ -5248,7 +6288,9 @@ func (msgs Messages) ImportFieldJapanese() string {
 
 // ImportFieldTeacherName says "Teacher"
 // in the language the app shows.
-func ImportFieldTeacherName() string { return In(i18n.Locale()).ImportFieldTeacherName() }
+func ImportFieldTeacherName() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldTeacherName() })
+}
 
 // ImportFieldTeacherName says "Teacher"
 // in the language of msgs.
@@ -5258,7 +6300,9 @@ func (msgs Messages) ImportFieldTeacherName() string {
 
 // ImportFieldTeacherNo says "Teacher number"
 // in the language the app shows.
-func ImportFieldTeacherNo() string { return In(i18n.Locale()).ImportFieldTeacherNo() }
+func ImportFieldTeacherNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldTeacherNo() })
+}
 
 // ImportFieldTeacherNo says "Teacher number"
 // in the language of msgs.
@@ -5268,7 +6312,9 @@ func (msgs Messages) ImportFieldTeacherNo() string {
 
 // ImportFieldSubject says "Subject"
 // in the language the app shows.
-func ImportFieldSubject() string { return In(i18n.Locale()).ImportFieldSubject() }
+func ImportFieldSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldSubject() })
+}
 
 // ImportFieldSubject says "Subject"
 // in the language of msgs.
@@ -5278,7 +6324,9 @@ func (msgs Messages) ImportFieldSubject() string {
 
 // ImportFieldRatio says "%s ratio"
 // in the language the app shows.
-func ImportFieldRatio() string { return In(i18n.Locale()).ImportFieldRatio() }
+func ImportFieldRatio() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldRatio() })
+}
 
 // ImportFieldRatio says "%s ratio"
 // in the language of msgs.
@@ -5288,7 +6336,9 @@ func (msgs Messages) ImportFieldRatio() string {
 
 // ImportFieldRatioGeneric says "Ratio"
 // in the language the app shows.
-func ImportFieldRatioGeneric() string { return In(i18n.Locale()).ImportFieldRatioGeneric() }
+func ImportFieldRatioGeneric() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldRatioGeneric() })
+}
 
 // ImportFieldRatioGeneric says "Ratio"
 // in the language of msgs.
@@ -5298,7 +6348,9 @@ func (msgs Messages) ImportFieldRatioGeneric() string {
 
 // ImportIssueMissingField says "%s is required."
 // in the language the app shows.
-func ImportIssueMissingField() string { return In(i18n.Locale()).ImportIssueMissingField() }
+func ImportIssueMissingField() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueMissingField() })
+}
 
 // ImportIssueMissingField says "%s is required."
 // in the language of msgs.
@@ -5308,7 +6360,9 @@ func (msgs Messages) ImportIssueMissingField() string {
 
 // ImportIssueDuplicateClass says "Class %s appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateClass() string { return In(i18n.Locale()).ImportIssueDuplicateClass() }
+func ImportIssueDuplicateClass() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateClass() })
+}
 
 // ImportIssueDuplicateClass says "Class %s appears more than once."
 // in the language of msgs.
@@ -5318,7 +6372,9 @@ func (msgs Messages) ImportIssueDuplicateClass() string {
 
 // ImportIssueDuplicateStudent says "Student number %s appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateStudent() string { return In(i18n.Locale()).ImportIssueDuplicateStudent() }
+func ImportIssueDuplicateStudent() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateStudent() })
+}
 
 // ImportIssueDuplicateStudent says "Student number %s appears more than once."
 // in the language of msgs.
@@ -5328,7 +6384,9 @@ func (msgs Messages) ImportIssueDuplicateStudent() string {
 
 // ImportIssueUnknownStatus says "%s is not a recognized status and is treated as active."
 // in the language the app shows.
-func ImportIssueUnknownStatus() string { return In(i18n.Locale()).ImportIssueUnknownStatus() }
+func ImportIssueUnknownStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownStatus() })
+}
 
 // ImportIssueUnknownStatus says "%s is not a recognized status and is treated as active."
 // in the language of msgs.
@@ -5338,7 +6396,9 @@ func (msgs Messages) ImportIssueUnknownStatus() string {
 
 // ImportIssueInvalidNumber says "%s is not a number."
 // in the language the app shows.
-func ImportIssueInvalidNumber() string { return In(i18n.Locale()).ImportIssueInvalidNumber() }
+func ImportIssueInvalidNumber() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueInvalidNumber() })
+}
 
 // ImportIssueInvalidNumber says "%s is not a number."
 // in the language of msgs.
@@ -5348,7 +6408,9 @@ func (msgs Messages) ImportIssueInvalidNumber() string {
 
 // ImportIssueNoRows says "No usable rows were found."
 // in the language the app shows.
-func ImportIssueNoRows() string { return In(i18n.Locale()).ImportIssueNoRows() }
+func ImportIssueNoRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueNoRows() })
+}
 
 // ImportIssueNoRows says "No usable rows were found."
 // in the language of msgs.
@@ -5358,7 +6420,9 @@ func (msgs Messages) ImportIssueNoRows() string {
 
 // ImportIssueDuplicateTeacherNo says "Teacher number %s appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateTeacherNo() string { return In(i18n.Locale()).ImportIssueDuplicateTeacherNo() }
+func ImportIssueDuplicateTeacherNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateTeacherNo() })
+}
 
 // ImportIssueDuplicateTeacherNo says "Teacher number %s appears more than once."
 // in the language of msgs.
@@ -5369,7 +6433,7 @@ func (msgs Messages) ImportIssueDuplicateTeacherNo() string {
 // ImportIssueTeacherNameConflict says "%s teaches %s more than once with different teacher numbers."
 // in the language the app shows.
 func ImportIssueTeacherNameConflict() string {
-	return In(i18n.Locale()).ImportIssueTeacherNameConflict()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueTeacherNameConflict() })
 }
 
 // ImportIssueTeacherNameConflict says "%s teaches %s more than once with different teacher numbers."
@@ -5380,7 +6444,9 @@ func (msgs Messages) ImportIssueTeacherNameConflict() string {
 
 // ImportIssueTeacherNoConflict says "Teacher number %s already belongs to %s."
 // in the language the app shows.
-func ImportIssueTeacherNoConflict() string { return In(i18n.Locale()).ImportIssueTeacherNoConflict() }
+func ImportIssueTeacherNoConflict() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueTeacherNoConflict() })
+}
 
 // ImportIssueTeacherNoConflict says "Teacher number %s already belongs to %s."
 // in the language of msgs.
@@ -5390,7 +6456,9 @@ func (msgs Messages) ImportIssueTeacherNoConflict() string {
 
 // ImportIssueTeacherIdentity says "Teacher %s needs a teacher number or a subject."
 // in the language the app shows.
-func ImportIssueTeacherIdentity() string { return In(i18n.Locale()).ImportIssueTeacherIdentity() }
+func ImportIssueTeacherIdentity() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueTeacherIdentity() })
+}
 
 // ImportIssueTeacherIdentity says "Teacher %s needs a teacher number or a subject."
 // in the language of msgs.
@@ -5400,7 +6468,9 @@ func (msgs Messages) ImportIssueTeacherIdentity() string {
 
 // ImportIssueUnknownSubject says "Subject %s does not exist."
 // in the language the app shows.
-func ImportIssueUnknownSubject() string { return In(i18n.Locale()).ImportIssueUnknownSubject() }
+func ImportIssueUnknownSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownSubject() })
+}
 
 // ImportIssueUnknownSubject says "Subject %s does not exist."
 // in the language of msgs.
@@ -5411,7 +6481,7 @@ func (msgs Messages) ImportIssueUnknownSubject() string {
 // ImportIssueDuplicateAssignment says "%s, %s, %s appears more than once."
 // in the language the app shows.
 func ImportIssueDuplicateAssignment() string {
-	return In(i18n.Locale()).ImportIssueDuplicateAssignment()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateAssignment() })
 }
 
 // ImportIssueDuplicateAssignment says "%s, %s, %s appears more than once."
@@ -5422,7 +6492,9 @@ func (msgs Messages) ImportIssueDuplicateAssignment() string {
 
 // ImportIssueClassesCreated says "Creates %s new classes."
 // in the language the app shows.
-func ImportIssueClassesCreated() string { return In(i18n.Locale()).ImportIssueClassesCreated() }
+func ImportIssueClassesCreated() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueClassesCreated() })
+}
 
 // ImportIssueClassesCreated says "Creates %s new classes."
 // in the language of msgs.
@@ -5432,7 +6504,9 @@ func (msgs Messages) ImportIssueClassesCreated() string {
 
 // ImportIssueUnknownClass says "Class %s does not exist in this stage."
 // in the language the app shows.
-func ImportIssueUnknownClass() string { return In(i18n.Locale()).ImportIssueUnknownClass() }
+func ImportIssueUnknownClass() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownClass() })
+}
 
 // ImportIssueUnknownClass says "Class %s does not exist in this stage."
 // in the language of msgs.
@@ -5442,7 +6516,9 @@ func (msgs Messages) ImportIssueUnknownClass() string {
 
 // ImportIssueScoreOutOfRange says "%s's %s score is above the full mark of %s."
 // in the language the app shows.
-func ImportIssueScoreOutOfRange() string { return In(i18n.Locale()).ImportIssueScoreOutOfRange() }
+func ImportIssueScoreOutOfRange() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueScoreOutOfRange() })
+}
 
 // ImportIssueScoreOutOfRange says "%s's %s score is above the full mark of %s."
 // in the language of msgs.
@@ -5452,7 +6528,9 @@ func (msgs Messages) ImportIssueScoreOutOfRange() string {
 
 // ImportIssueRatioNotPositive says "The baseline ratio must be greater than zero."
 // in the language the app shows.
-func ImportIssueRatioNotPositive() string { return In(i18n.Locale()).ImportIssueRatioNotPositive() }
+func ImportIssueRatioNotPositive() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueRatioNotPositive() })
+}
 
 // ImportIssueRatioNotPositive says "The baseline ratio must be greater than zero."
 // in the language of msgs.
@@ -5462,7 +6540,9 @@ func (msgs Messages) ImportIssueRatioNotPositive() string {
 
 // ImportIssueDuplicateBaseline says "%s's %s has more than one entry score."
 // in the language the app shows.
-func ImportIssueDuplicateBaseline() string { return In(i18n.Locale()).ImportIssueDuplicateBaseline() }
+func ImportIssueDuplicateBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateBaseline() })
+}
 
 // ImportIssueDuplicateBaseline says "%s's %s has more than one entry score."
 // in the language of msgs.
@@ -5472,7 +6552,9 @@ func (msgs Messages) ImportIssueDuplicateBaseline() string {
 
 // ImportIssueLocation says "Row %d, %s"
 // in the language the app shows.
-func ImportIssueLocation() string { return In(i18n.Locale()).ImportIssueLocation() }
+func ImportIssueLocation() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueLocation() })
+}
 
 // ImportIssueLocation says "Row %d, %s"
 // in the language of msgs.
@@ -5482,7 +6564,9 @@ func (msgs Messages) ImportIssueLocation() string {
 
 // ImportResultClasses says "Imported %s classes. This stage now has %s classes."
 // in the language the app shows.
-func ImportResultClasses() string { return In(i18n.Locale()).ImportResultClasses() }
+func ImportResultClasses() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultClasses() })
+}
 
 // ImportResultClasses says "Imported %s classes. This stage now has %s classes."
 // in the language of msgs.
@@ -5492,7 +6576,9 @@ func (msgs Messages) ImportResultClasses() string {
 
 // ImportResultStudents says "Imported %s students in %s classes."
 // in the language the app shows.
-func ImportResultStudents() string { return In(i18n.Locale()).ImportResultStudents() }
+func ImportResultStudents() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultStudents() })
+}
 
 // ImportResultStudents says "Imported %s students in %s classes."
 // in the language of msgs.
@@ -5502,7 +6588,9 @@ func (msgs Messages) ImportResultStudents() string {
 
 // ImportResultTeachers says "Imported %s teachers. This stage now has %s teachers."
 // in the language the app shows.
-func ImportResultTeachers() string { return In(i18n.Locale()).ImportResultTeachers() }
+func ImportResultTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultTeachers() })
+}
 
 // ImportResultTeachers says "Imported %s teachers. This stage now has %s teachers."
 // in the language of msgs.
@@ -5512,7 +6600,9 @@ func (msgs Messages) ImportResultTeachers() string {
 
 // ImportResultAssignments says "Imported %s assignments. This stage now has %s teaching groups and %s assignments."
 // in the language the app shows.
-func ImportResultAssignments() string { return In(i18n.Locale()).ImportResultAssignments() }
+func ImportResultAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultAssignments() })
+}
 
 // ImportResultAssignments says "Imported %s assignments. This stage now has %s teaching groups and %s assignments."
 // in the language of msgs.
@@ -5522,7 +6612,9 @@ func (msgs Messages) ImportResultAssignments() string {
 
 // ImportResultBaselines says "Imported %s entry score rows. This stage now has %s rows."
 // in the language the app shows.
-func ImportResultBaselines() string { return In(i18n.Locale()).ImportResultBaselines() }
+func ImportResultBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultBaselines() })
+}
 
 // ImportResultBaselines says "Imported %s entry score rows. This stage now has %s rows."
 // in the language of msgs.
@@ -5532,7 +6624,9 @@ func (msgs Messages) ImportResultBaselines() string {
 
 // ImportViewDetail says "Details"
 // in the language the app shows.
-func ImportViewDetail() string { return In(i18n.Locale()).ImportViewDetail() }
+func ImportViewDetail() string {
+	return i18n.Say(func(l string) string { return In(l).ImportViewDetail() })
+}
 
 // ImportViewDetail says "Details"
 // in the language of msgs.
@@ -5542,7 +6636,9 @@ func (msgs Messages) ImportViewDetail() string {
 
 // ImportDetailTitle says "Import record"
 // in the language the app shows.
-func ImportDetailTitle() string { return In(i18n.Locale()).ImportDetailTitle() }
+func ImportDetailTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDetailTitle() })
+}
 
 // ImportDetailTitle says "Import record"
 // in the language of msgs.
@@ -5552,7 +6648,9 @@ func (msgs Messages) ImportDetailTitle() string {
 
 // ImportDetailKind says "Data item"
 // in the language the app shows.
-func ImportDetailKind() string { return In(i18n.Locale()).ImportDetailKind() }
+func ImportDetailKind() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDetailKind() })
+}
 
 // ImportDetailKind says "Data item"
 // in the language of msgs.
@@ -5562,7 +6660,9 @@ func (msgs Messages) ImportDetailKind() string {
 
 // ImportDetailFile says "File"
 // in the language the app shows.
-func ImportDetailFile() string { return In(i18n.Locale()).ImportDetailFile() }
+func ImportDetailFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDetailFile() })
+}
 
 // ImportDetailFile says "File"
 // in the language of msgs.
@@ -5572,7 +6672,9 @@ func (msgs Messages) ImportDetailFile() string {
 
 // ImportDetailStatus says "Status"
 // in the language the app shows.
-func ImportDetailStatus() string { return In(i18n.Locale()).ImportDetailStatus() }
+func ImportDetailStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDetailStatus() })
+}
 
 // ImportDetailStatus says "Status"
 // in the language of msgs.
@@ -5582,7 +6684,9 @@ func (msgs Messages) ImportDetailStatus() string {
 
 // ImportDetailRows says "Rows"
 // in the language the app shows.
-func ImportDetailRows() string { return In(i18n.Locale()).ImportDetailRows() }
+func ImportDetailRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDetailRows() })
+}
 
 // ImportDetailRows says "Rows"
 // in the language of msgs.
@@ -5592,7 +6696,9 @@ func (msgs Messages) ImportDetailRows() string {
 
 // ImportStatusImported says "Imported"
 // in the language the app shows.
-func ImportStatusImported() string { return In(i18n.Locale()).ImportStatusImported() }
+func ImportStatusImported() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStatusImported() })
+}
 
 // ImportStatusImported says "Imported"
 // in the language of msgs.
@@ -5602,7 +6708,9 @@ func (msgs Messages) ImportStatusImported() string {
 
 // ImportStatusUndone says "Undone"
 // in the language the app shows.
-func ImportStatusUndone() string { return In(i18n.Locale()).ImportStatusUndone() }
+func ImportStatusUndone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportStatusUndone() })
+}
 
 // ImportStatusUndone says "Undone"
 // in the language of msgs.
@@ -5612,7 +6720,9 @@ func (msgs Messages) ImportStatusUndone() string {
 
 // ImportUndo says "Undo this import"
 // in the language the app shows.
-func ImportUndo() string { return In(i18n.Locale()).ImportUndo() }
+func ImportUndo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportUndo() })
+}
 
 // ImportUndo says "Undo this import"
 // in the language of msgs.
@@ -5622,7 +6732,9 @@ func (msgs Messages) ImportUndo() string {
 
 // ImportUndoNotImported says "This import has already been undone."
 // in the language the app shows.
-func ImportUndoNotImported() string { return In(i18n.Locale()).ImportUndoNotImported() }
+func ImportUndoNotImported() string {
+	return i18n.Say(func(l string) string { return In(l).ImportUndoNotImported() })
+}
 
 // ImportUndoNotImported says "This import has already been undone."
 // in the language of msgs.
@@ -5632,7 +6744,9 @@ func (msgs Messages) ImportUndoNotImported() string {
 
 // ImportUndoBlocked says "A newer import exists in this stage. Undo the newer import first."
 // in the language the app shows.
-func ImportUndoBlocked() string { return In(i18n.Locale()).ImportUndoBlocked() }
+func ImportUndoBlocked() string {
+	return i18n.Say(func(l string) string { return In(l).ImportUndoBlocked() })
+}
 
 // ImportUndoBlocked says "A newer import exists in this stage. Undo the newer import first."
 // in the language of msgs.
@@ -5642,7 +6756,9 @@ func (msgs Messages) ImportUndoBlocked() string {
 
 // ImportUndoNoChanges says "This import predates change tracking and cannot be undone."
 // in the language the app shows.
-func ImportUndoNoChanges() string { return In(i18n.Locale()).ImportUndoNoChanges() }
+func ImportUndoNoChanges() string {
+	return i18n.Say(func(l string) string { return In(l).ImportUndoNoChanges() })
+}
 
 // ImportUndoNoChanges says "This import predates change tracking and cannot be undone."
 // in the language of msgs.
@@ -5652,7 +6768,9 @@ func (msgs Messages) ImportUndoNoChanges() string {
 
 // ImportUndoDone says "The import was undone."
 // in the language the app shows.
-func ImportUndoDone() string { return In(i18n.Locale()).ImportUndoDone() }
+func ImportUndoDone() string {
+	return i18n.Say(func(l string) string { return In(l).ImportUndoDone() })
+}
 
 // ImportUndoDone says "The import was undone."
 // in the language of msgs.
@@ -5662,7 +6780,9 @@ func (msgs Messages) ImportUndoDone() string {
 
 // StageAdvanceTitle says "Entered %s"
 // in the language the app shows.
-func StageAdvanceTitle() string { return In(i18n.Locale()).StageAdvanceTitle() }
+func StageAdvanceTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StageAdvanceTitle() })
+}
 
 // StageAdvanceTitle says "Entered %s"
 // in the language of msgs.
@@ -5672,7 +6792,9 @@ func (msgs Messages) StageAdvanceTitle() string {
 
 // StageAdvanceBody says "This cohort moved to %s. Copied %d classes, %d teaching groups and %d assignments for review."
 // in the language the app shows.
-func StageAdvanceBody() string { return In(i18n.Locale()).StageAdvanceBody() }
+func StageAdvanceBody() string {
+	return i18n.Say(func(l string) string { return In(l).StageAdvanceBody() })
+}
 
 // StageAdvanceBody says "This cohort moved to %s. Copied %d classes, %d teaching groups and %d assignments for review."
 // in the language of msgs.
@@ -5682,7 +6804,9 @@ func (msgs Messages) StageAdvanceBody() string {
 
 // StageReviewConfirm says "Confirm review"
 // in the language the app shows.
-func StageReviewConfirm() string { return In(i18n.Locale()).StageReviewConfirm() }
+func StageReviewConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewConfirm() })
+}
 
 // StageReviewConfirm says "Confirm review"
 // in the language of msgs.
@@ -5692,7 +6816,9 @@ func (msgs Messages) StageReviewConfirm() string {
 
 // StageReviewLater says "Review later"
 // in the language the app shows.
-func StageReviewLater() string { return In(i18n.Locale()).StageReviewLater() }
+func StageReviewLater() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewLater() })
+}
 
 // StageReviewLater says "Review later"
 // in the language of msgs.
@@ -5702,7 +6828,9 @@ func (msgs Messages) StageReviewLater() string {
 
 // StageReviewView says "View changes"
 // in the language the app shows.
-func StageReviewView() string { return In(i18n.Locale()).StageReviewView() }
+func StageReviewView() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewView() })
+}
 
 // StageReviewView says "View changes"
 // in the language of msgs.
@@ -5712,7 +6840,9 @@ func (msgs Messages) StageReviewView() string {
 
 // StageReviewTitle says "Copied from %s"
 // in the language the app shows.
-func StageReviewTitle() string { return In(i18n.Locale()).StageReviewTitle() }
+func StageReviewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewTitle() })
+}
 
 // StageReviewTitle says "Copied from %s"
 // in the language of msgs.
@@ -5722,7 +6852,9 @@ func (msgs Messages) StageReviewTitle() string {
 
 // StageReviewBody says "Review the copied structure before you continue. Entry scores, exams and results stay with their original records."
 // in the language the app shows.
-func StageReviewBody() string { return In(i18n.Locale()).StageReviewBody() }
+func StageReviewBody() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewBody() })
+}
 
 // StageReviewBody says "Review the copied structure before you continue. Entry scores, exams and results stay with their original records."
 // in the language of msgs.
@@ -5732,7 +6864,9 @@ func (msgs Messages) StageReviewBody() string {
 
 // StageReviewTeachingGroups says "Teaching groups"
 // in the language the app shows.
-func StageReviewTeachingGroups() string { return In(i18n.Locale()).StageReviewTeachingGroups() }
+func StageReviewTeachingGroups() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewTeachingGroups() })
+}
 
 // StageReviewTeachingGroups says "Teaching groups"
 // in the language of msgs.
@@ -5742,7 +6876,9 @@ func (msgs Messages) StageReviewTeachingGroups() string {
 
 // StageReviewOpenPrep says "Open preparation list"
 // in the language the app shows.
-func StageReviewOpenPrep() string { return In(i18n.Locale()).StageReviewOpenPrep() }
+func StageReviewOpenPrep() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewOpenPrep() })
+}
 
 // StageReviewOpenPrep says "Open preparation list"
 // in the language of msgs.
@@ -5752,7 +6888,9 @@ func (msgs Messages) StageReviewOpenPrep() string {
 
 // StageReadOnly says "This is a historical stage. Its data is read-only."
 // in the language the app shows.
-func StageReadOnly() string { return In(i18n.Locale()).StageReadOnly() }
+func StageReadOnly() string {
+	return i18n.Say(func(l string) string { return In(l).StageReadOnly() })
+}
 
 // StageReadOnly says "This is a historical stage. Its data is read-only."
 // in the language of msgs.
@@ -5762,7 +6900,9 @@ func (msgs Messages) StageReadOnly() string {
 
 // PrepTitle says "Prepare cohort data"
 // in the language the app shows.
-func PrepTitle() string { return In(i18n.Locale()).PrepTitle() }
+func PrepTitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrepTitle() })
+}
 
 // PrepTitle says "Prepare cohort data"
 // in the language of msgs.
@@ -5772,7 +6912,9 @@ func (msgs Messages) PrepTitle() string {
 
 // PrepSubtitle says "Complete these items in order. Each item has its own import and source record."
 // in the language the app shows.
-func PrepSubtitle() string { return In(i18n.Locale()).PrepSubtitle() }
+func PrepSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).PrepSubtitle() })
+}
 
 // PrepSubtitle says "Complete these items in order. Each item has its own import and source record."
 // in the language of msgs.
@@ -5782,7 +6924,9 @@ func (msgs Messages) PrepSubtitle() string {
 
 // PrepClasses says "Class structure"
 // in the language the app shows.
-func PrepClasses() string { return In(i18n.Locale()).PrepClasses() }
+func PrepClasses() string {
+	return i18n.Say(func(l string) string { return In(l).PrepClasses() })
+}
 
 // PrepClasses says "Class structure"
 // in the language of msgs.
@@ -5792,7 +6936,9 @@ func (msgs Messages) PrepClasses() string {
 
 // PrepClassesBody says "Classes hold students, class targets and completion scores. A single full-school teaching roster can fill classes, he…"
 // in the language the app shows.
-func PrepClassesBody() string { return In(i18n.Locale()).PrepClassesBody() }
+func PrepClassesBody() string {
+	return i18n.Say(func(l string) string { return In(l).PrepClassesBody() })
+}
 
 // PrepClassesBody says "Classes hold students, class targets and completion scores. A single full-school teaching roster can fill classes, he…"
 // in the language of msgs.
@@ -5802,7 +6948,9 @@ func (msgs Messages) PrepClassesBody() string {
 
 // PrepStudents says "Students & entry scores"
 // in the language the app shows.
-func PrepStudents() string { return In(i18n.Locale()).PrepStudents() }
+func PrepStudents() string {
+	return i18n.Say(func(l string) string { return In(l).PrepStudents() })
+}
 
 // PrepStudents says "Students & entry scores"
 // in the language of msgs.
@@ -5812,7 +6960,9 @@ func (msgs Messages) PrepStudents() string {
 
 // PrepStudentsBody says "Import student rosters, electives, and Zhongkao scores in one file (no student ID required); class baselines are auto…"
 // in the language the app shows.
-func PrepStudentsBody() string { return In(i18n.Locale()).PrepStudentsBody() }
+func PrepStudentsBody() string {
+	return i18n.Say(func(l string) string { return In(l).PrepStudentsBody() })
+}
 
 // PrepStudentsBody says "Import student rosters, electives, and Zhongkao scores in one file (no student ID required); class baselines are auto…"
 // in the language of msgs.
@@ -5822,7 +6972,9 @@ func (msgs Messages) PrepStudentsBody() string {
 
 // PrepAssignments says "Teaching assignments"
 // in the language the app shows.
-func PrepAssignments() string { return In(i18n.Locale()).PrepAssignments() }
+func PrepAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).PrepAssignments() })
+}
 
 // PrepAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -5832,7 +6984,9 @@ func (msgs Messages) PrepAssignments() string {
 
 // PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject. One full-school teaching roster fills classes, head …"
 // in the language the app shows.
-func PrepAssignmentsBody() string { return In(i18n.Locale()).PrepAssignmentsBody() }
+func PrepAssignmentsBody() string {
+	return i18n.Say(func(l string) string { return In(l).PrepAssignmentsBody() })
+}
 
 // PrepAssignmentsBody says "Assignments decide which teacher teaches each class and subject. One full-school teaching roster fills classes, head …"
 // in the language of msgs.
@@ -5842,7 +6996,9 @@ func (msgs Messages) PrepAssignmentsBody() string {
 
 // PrepBaselines says "Baseline table (optional override)"
 // in the language the app shows.
-func PrepBaselines() string { return In(i18n.Locale()).PrepBaselines() }
+func PrepBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).PrepBaselines() })
+}
 
 // PrepBaselines says "Baseline table (optional override)"
 // in the language of msgs.
@@ -5852,7 +7008,9 @@ func (msgs Messages) PrepBaselines() string {
 
 // PrepBaselinesBody says "Auto-computed from student Zhongkao scores. Import only to override values or when score details are missing."
 // in the language the app shows.
-func PrepBaselinesBody() string { return In(i18n.Locale()).PrepBaselinesBody() }
+func PrepBaselinesBody() string {
+	return i18n.Say(func(l string) string { return In(l).PrepBaselinesBody() })
+}
 
 // PrepBaselinesBody says "Auto-computed from student Zhongkao scores. Import only to override values or when score details are missing."
 // in the language of msgs.
@@ -5862,7 +7020,9 @@ func (msgs Messages) PrepBaselinesBody() string {
 
 // PrepImport says "Import"
 // in the language the app shows.
-func PrepImport() string { return In(i18n.Locale()).PrepImport() }
+func PrepImport() string {
+	return i18n.Say(func(l string) string { return In(l).PrepImport() })
+}
 
 // PrepImport says "Import"
 // in the language of msgs.
@@ -5872,7 +7032,9 @@ func (msgs Messages) PrepImport() string {
 
 // PrepView says "View"
 // in the language the app shows.
-func PrepView() string { return In(i18n.Locale()).PrepView() }
+func PrepView() string {
+	return i18n.Say(func(l string) string { return In(l).PrepView() })
+}
 
 // PrepView says "View"
 // in the language of msgs.
@@ -5882,7 +7044,9 @@ func (msgs Messages) PrepView() string {
 
 // View says "View"
 // in the language the app shows.
-func View() string { return In(i18n.Locale()).View() }
+func View() string {
+	return i18n.Say(func(l string) string { return In(l).View() })
+}
 
 // View says "View"
 // in the language of msgs.
@@ -5892,7 +7056,9 @@ func (msgs Messages) View() string {
 
 // Edit says "Edit"
 // in the language the app shows.
-func Edit() string { return In(i18n.Locale()).Edit() }
+func Edit() string {
+	return i18n.Say(func(l string) string { return In(l).Edit() })
+}
 
 // Edit says "Edit"
 // in the language of msgs.
@@ -5902,7 +7068,9 @@ func (msgs Messages) Edit() string {
 
 // Delete says "Delete"
 // in the language the app shows.
-func Delete() string { return In(i18n.Locale()).Delete() }
+func Delete() string {
+	return i18n.Say(func(l string) string { return In(l).Delete() })
+}
 
 // Delete says "Delete"
 // in the language of msgs.
@@ -5912,7 +7080,9 @@ func (msgs Messages) Delete() string {
 
 // Save says "Save"
 // in the language the app shows.
-func Save() string { return In(i18n.Locale()).Save() }
+func Save() string {
+	return i18n.Say(func(l string) string { return In(l).Save() })
+}
 
 // Save says "Save"
 // in the language of msgs.
@@ -5922,7 +7092,9 @@ func (msgs Messages) Save() string {
 
 // ExamNew says "New exam"
 // in the language the app shows.
-func ExamNew() string { return In(i18n.Locale()).ExamNew() }
+func ExamNew() string {
+	return i18n.Say(func(l string) string { return In(l).ExamNew() })
+}
 
 // ExamNew says "New exam"
 // in the language of msgs.
@@ -5932,7 +7104,9 @@ func (msgs Messages) ExamNew() string {
 
 // ExamNewTitle says "New exam"
 // in the language the app shows.
-func ExamNewTitle() string { return In(i18n.Locale()).ExamNewTitle() }
+func ExamNewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamNewTitle() })
+}
 
 // ExamNewTitle says "New exam"
 // in the language of msgs.
@@ -5942,7 +7116,9 @@ func (msgs Messages) ExamNewTitle() string {
 
 // ExamNewSubtitle says "Choose the term, exam type, date and cohorts. Each cohort gets its own assessment."
 // in the language the app shows.
-func ExamNewSubtitle() string { return In(i18n.Locale()).ExamNewSubtitle() }
+func ExamNewSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamNewSubtitle() })
+}
 
 // ExamNewSubtitle says "Choose the term, exam type, date and cohorts. Each cohort gets its own assessment."
 // in the language of msgs.
@@ -5952,7 +7128,9 @@ func (msgs Messages) ExamNewSubtitle() string {
 
 // ExamCreate says "Create exam"
 // in the language the app shows.
-func ExamCreate() string { return In(i18n.Locale()).ExamCreate() }
+func ExamCreate() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCreate() })
+}
 
 // ExamCreate says "Create exam"
 // in the language of msgs.
@@ -5962,7 +7140,9 @@ func (msgs Messages) ExamCreate() string {
 
 // ExamCreated says "Exam created."
 // in the language the app shows.
-func ExamCreated() string { return In(i18n.Locale()).ExamCreated() }
+func ExamCreated() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCreated() })
+}
 
 // ExamCreated says "Exam created."
 // in the language of msgs.
@@ -5972,7 +7152,9 @@ func (msgs Messages) ExamCreated() string {
 
 // ExamName says "Exam name"
 // in the language the app shows.
-func ExamName() string { return In(i18n.Locale()).ExamName() }
+func ExamName() string {
+	return i18n.Say(func(l string) string { return In(l).ExamName() })
+}
 
 // ExamName says "Exam name"
 // in the language of msgs.
@@ -5982,7 +7164,9 @@ func (msgs Messages) ExamName() string {
 
 // ExamNameRequired says "Enter an exam name."
 // in the language the app shows.
-func ExamNameRequired() string { return In(i18n.Locale()).ExamNameRequired() }
+func ExamNameRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ExamNameRequired() })
+}
 
 // ExamNameRequired says "Enter an exam name."
 // in the language of msgs.
@@ -5992,7 +7176,9 @@ func (msgs Messages) ExamNameRequired() string {
 
 // ExamDate says "Exam date"
 // in the language the app shows.
-func ExamDate() string { return In(i18n.Locale()).ExamDate() }
+func ExamDate() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDate() })
+}
 
 // ExamDate says "Exam date"
 // in the language of msgs.
@@ -6002,7 +7188,9 @@ func (msgs Messages) ExamDate() string {
 
 // ExamDateHint says "Date shown on the exam record."
 // in the language the app shows.
-func ExamDateHint() string { return In(i18n.Locale()).ExamDateHint() }
+func ExamDateHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDateHint() })
+}
 
 // ExamDateHint says "Date shown on the exam record."
 // in the language of msgs.
@@ -6012,7 +7200,9 @@ func (msgs Messages) ExamDateHint() string {
 
 // ExamDateRequired says "Choose an exam date."
 // in the language the app shows.
-func ExamDateRequired() string { return In(i18n.Locale()).ExamDateRequired() }
+func ExamDateRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDateRequired() })
+}
 
 // ExamDateRequired says "Choose an exam date."
 // in the language of msgs.
@@ -6022,7 +7212,9 @@ func (msgs Messages) ExamDateRequired() string {
 
 // ExamTerm says "Term"
 // in the language the app shows.
-func ExamTerm() string { return In(i18n.Locale()).ExamTerm() }
+func ExamTerm() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTerm() })
+}
 
 // ExamTerm says "Term"
 // in the language of msgs.
@@ -6032,7 +7224,9 @@ func (msgs Messages) ExamTerm() string {
 
 // ExamTermFirst says "First semester"
 // in the language the app shows.
-func ExamTermFirst() string { return In(i18n.Locale()).ExamTermFirst() }
+func ExamTermFirst() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTermFirst() })
+}
 
 // ExamTermFirst says "First semester"
 // in the language of msgs.
@@ -6042,7 +7236,9 @@ func (msgs Messages) ExamTermFirst() string {
 
 // ExamTermSecond says "Second semester"
 // in the language the app shows.
-func ExamTermSecond() string { return In(i18n.Locale()).ExamTermSecond() }
+func ExamTermSecond() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTermSecond() })
+}
 
 // ExamTermSecond says "Second semester"
 // in the language of msgs.
@@ -6052,7 +7248,9 @@ func (msgs Messages) ExamTermSecond() string {
 
 // ExamType says "Exam type"
 // in the language the app shows.
-func ExamType() string { return In(i18n.Locale()).ExamType() }
+func ExamType() string {
+	return i18n.Say(func(l string) string { return In(l).ExamType() })
+}
 
 // ExamType says "Exam type"
 // in the language of msgs.
@@ -6062,7 +7260,9 @@ func (msgs Messages) ExamType() string {
 
 // ExamTypeMidterm says "Midterm"
 // in the language the app shows.
-func ExamTypeMidterm() string { return In(i18n.Locale()).ExamTypeMidterm() }
+func ExamTypeMidterm() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTypeMidterm() })
+}
 
 // ExamTypeMidterm says "Midterm"
 // in the language of msgs.
@@ -6072,7 +7272,9 @@ func (msgs Messages) ExamTypeMidterm() string {
 
 // ExamTypeFinal says "Final"
 // in the language the app shows.
-func ExamTypeFinal() string { return In(i18n.Locale()).ExamTypeFinal() }
+func ExamTypeFinal() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTypeFinal() })
+}
 
 // ExamTypeFinal says "Final"
 // in the language of msgs.
@@ -6082,7 +7284,9 @@ func (msgs Messages) ExamTypeFinal() string {
 
 // ExamTypeGaokao says "Gaokao"
 // in the language the app shows.
-func ExamTypeGaokao() string { return In(i18n.Locale()).ExamTypeGaokao() }
+func ExamTypeGaokao() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTypeGaokao() })
+}
 
 // ExamTypeGaokao says "Gaokao"
 // in the language of msgs.
@@ -6092,7 +7296,9 @@ func (msgs Messages) ExamTypeGaokao() string {
 
 // ExamCohorts says "Cohorts"
 // in the language the app shows.
-func ExamCohorts() string { return In(i18n.Locale()).ExamCohorts() }
+func ExamCohorts() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCohorts() })
+}
 
 // ExamCohorts says "Cohorts"
 // in the language of msgs.
@@ -6102,7 +7308,9 @@ func (msgs Messages) ExamCohorts() string {
 
 // ExamCohortRequired says "Choose at least one cohort."
 // in the language the app shows.
-func ExamCohortRequired() string { return In(i18n.Locale()).ExamCohortRequired() }
+func ExamCohortRequired() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCohortRequired() })
+}
 
 // ExamCohortRequired says "Choose at least one cohort."
 // in the language of msgs.
@@ -6112,7 +7320,9 @@ func (msgs Messages) ExamCohortRequired() string {
 
 // ExamCohortSelect says "Cohort"
 // in the language the app shows.
-func ExamCohortSelect() string { return In(i18n.Locale()).ExamCohortSelect() }
+func ExamCohortSelect() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCohortSelect() })
+}
 
 // ExamCohortSelect says "Cohort"
 // in the language of msgs.
@@ -6122,7 +7332,9 @@ func (msgs Messages) ExamCohortSelect() string {
 
 // ExamCohortCount says "%s cohorts"
 // in the language the app shows.
-func ExamCohortCount() string { return In(i18n.Locale()).ExamCohortCount() }
+func ExamCohortCount() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCohortCount() })
+}
 
 // ExamCohortCount says "%s cohorts"
 // in the language of msgs.
@@ -6132,7 +7344,9 @@ func (msgs Messages) ExamCohortCount() string {
 
 // ExamListMeta says "%s, %s, %s"
 // in the language the app shows.
-func ExamListMeta() string { return In(i18n.Locale()).ExamListMeta() }
+func ExamListMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListMeta() })
+}
 
 // ExamListMeta says "%s, %s, %s"
 // in the language of msgs.
@@ -6142,7 +7356,9 @@ func (msgs Messages) ExamListMeta() string {
 
 // ExamDetailMeta says "%s, %s, %s"
 // in the language the app shows.
-func ExamDetailMeta() string { return In(i18n.Locale()).ExamDetailMeta() }
+func ExamDetailMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDetailMeta() })
+}
 
 // ExamDetailMeta says "%s, %s, %s"
 // in the language of msgs.
@@ -6152,7 +7368,9 @@ func (msgs Messages) ExamDetailMeta() string {
 
 // ExamViewLabel says "Exam data view"
 // in the language the app shows.
-func ExamViewLabel() string { return In(i18n.Locale()).ExamViewLabel() }
+func ExamViewLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ExamViewLabel() })
+}
 
 // ExamViewLabel says "Exam data view"
 // in the language of msgs.
@@ -6162,7 +7380,9 @@ func (msgs Messages) ExamViewLabel() string {
 
 // ExamTabRoster says "Roster"
 // in the language the app shows.
-func ExamTabRoster() string { return In(i18n.Locale()).ExamTabRoster() }
+func ExamTabRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabRoster() })
+}
 
 // ExamTabRoster says "Roster"
 // in the language of msgs.
@@ -6172,7 +7392,9 @@ func (msgs Messages) ExamTabRoster() string {
 
 // ExamTabScores says "Scores"
 // in the language the app shows.
-func ExamTabScores() string { return In(i18n.Locale()).ExamTabScores() }
+func ExamTabScores() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabScores() })
+}
 
 // ExamTabScores says "Scores"
 // in the language of msgs.
@@ -6182,7 +7404,9 @@ func (msgs Messages) ExamTabScores() string {
 
 // ExamTabCutoffs says "Cutoffs"
 // in the language the app shows.
-func ExamTabCutoffs() string { return In(i18n.Locale()).ExamTabCutoffs() }
+func ExamTabCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabCutoffs() })
+}
 
 // ExamTabCutoffs says "Cutoffs"
 // in the language of msgs.
@@ -6192,7 +7416,9 @@ func (msgs Messages) ExamTabCutoffs() string {
 
 // ExamTabTargets says "Targets"
 // in the language the app shows.
-func ExamTabTargets() string { return In(i18n.Locale()).ExamTabTargets() }
+func ExamTabTargets() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabTargets() })
+}
 
 // ExamTabTargets says "Targets"
 // in the language of msgs.
@@ -6202,7 +7428,9 @@ func (msgs Messages) ExamTabTargets() string {
 
 // ExamTabGroups says "Merged groups"
 // in the language the app shows.
-func ExamTabGroups() string { return In(i18n.Locale()).ExamTabGroups() }
+func ExamTabGroups() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabGroups() })
+}
 
 // ExamTabGroups says "Merged groups"
 // in the language of msgs.
@@ -6212,7 +7440,9 @@ func (msgs Messages) ExamTabGroups() string {
 
 // ExamTabQuality says "Data quality"
 // in the language the app shows.
-func ExamTabQuality() string { return In(i18n.Locale()).ExamTabQuality() }
+func ExamTabQuality() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTabQuality() })
+}
 
 // ExamTabQuality says "Data quality"
 // in the language of msgs.
@@ -6222,7 +7452,9 @@ func (msgs Messages) ExamTabQuality() string {
 
 // ExamStatusDraft says "Draft"
 // in the language the app shows.
-func ExamStatusDraft() string { return In(i18n.Locale()).ExamStatusDraft() }
+func ExamStatusDraft() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatusDraft() })
+}
 
 // ExamStatusDraft says "Draft"
 // in the language of msgs.
@@ -6232,7 +7464,9 @@ func (msgs Messages) ExamStatusDraft() string {
 
 // ExamStatusImported says "Imported"
 // in the language the app shows.
-func ExamStatusImported() string { return In(i18n.Locale()).ExamStatusImported() }
+func ExamStatusImported() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatusImported() })
+}
 
 // ExamStatusImported says "Imported"
 // in the language of msgs.
@@ -6242,7 +7476,9 @@ func (msgs Messages) ExamStatusImported() string {
 
 // ExamStatusAssessed says "Assessed"
 // in the language the app shows.
-func ExamStatusAssessed() string { return In(i18n.Locale()).ExamStatusAssessed() }
+func ExamStatusAssessed() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatusAssessed() })
+}
 
 // ExamStatusAssessed says "Assessed"
 // in the language of msgs.
@@ -6252,7 +7488,9 @@ func (msgs Messages) ExamStatusAssessed() string {
 
 // ExamStatusArchived says "Archived"
 // in the language the app shows.
-func ExamStatusArchived() string { return In(i18n.Locale()).ExamStatusArchived() }
+func ExamStatusArchived() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatusArchived() })
+}
 
 // ExamStatusArchived says "Archived"
 // in the language of msgs.
@@ -6262,7 +7500,9 @@ func (msgs Messages) ExamStatusArchived() string {
 
 // ExamPrepOpen says "Exam preparation"
 // in the language the app shows.
-func ExamPrepOpen() string { return In(i18n.Locale()).ExamPrepOpen() }
+func ExamPrepOpen() string {
+	return i18n.Say(func(l string) string { return In(l).ExamPrepOpen() })
+}
 
 // ExamPrepOpen says "Exam preparation"
 // in the language of msgs.
@@ -6272,7 +7512,9 @@ func (msgs Messages) ExamPrepOpen() string {
 
 // ExamPrepTitle says "Prepare this exam"
 // in the language the app shows.
-func ExamPrepTitle() string { return In(i18n.Locale()).ExamPrepTitle() }
+func ExamPrepTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamPrepTitle() })
+}
 
 // ExamPrepTitle says "Prepare this exam"
 // in the language of msgs.
@@ -6282,7 +7524,9 @@ func (msgs Messages) ExamPrepTitle() string {
 
 // ExamPrepSubtitle says "Complete the roster, scores, cutoffs and targets before calculation."
 // in the language the app shows.
-func ExamPrepSubtitle() string { return In(i18n.Locale()).ExamPrepSubtitle() }
+func ExamPrepSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamPrepSubtitle() })
+}
 
 // ExamPrepSubtitle says "Complete the roster, scores, cutoffs and targets before calculation."
 // in the language of msgs.
@@ -6292,7 +7536,9 @@ func (msgs Messages) ExamPrepSubtitle() string {
 
 // ExamPrepNoExam says "Select an exam first."
 // in the language the app shows.
-func ExamPrepNoExam() string { return In(i18n.Locale()).ExamPrepNoExam() }
+func ExamPrepNoExam() string {
+	return i18n.Say(func(l string) string { return In(l).ExamPrepNoExam() })
+}
 
 // ExamPrepNoExam says "Select an exam first."
 // in the language of msgs.
@@ -6302,7 +7548,9 @@ func (msgs Messages) ExamPrepNoExam() string {
 
 // ExamPrepNoExamHint says "Open an exam to see its preparation checklist."
 // in the language the app shows.
-func ExamPrepNoExamHint() string { return In(i18n.Locale()).ExamPrepNoExamHint() }
+func ExamPrepNoExamHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamPrepNoExamHint() })
+}
 
 // ExamPrepNoExamHint says "Open an exam to see its preparation checklist."
 // in the language of msgs.
@@ -6312,7 +7560,9 @@ func (msgs Messages) ExamPrepNoExamHint() string {
 
 // ExamKindRoster says "Roster"
 // in the language the app shows.
-func ExamKindRoster() string { return In(i18n.Locale()).ExamKindRoster() }
+func ExamKindRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindRoster() })
+}
 
 // ExamKindRoster says "Roster"
 // in the language of msgs.
@@ -6322,7 +7572,9 @@ func (msgs Messages) ExamKindRoster() string {
 
 // ExamKindRosterPurpose says "The roster decides who takes the exam, their class and track."
 // in the language the app shows.
-func ExamKindRosterPurpose() string { return In(i18n.Locale()).ExamKindRosterPurpose() }
+func ExamKindRosterPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindRosterPurpose() })
+}
 
 // ExamKindRosterPurpose says "The roster decides who takes the exam, their class and track."
 // in the language of msgs.
@@ -6332,7 +7584,9 @@ func (msgs Messages) ExamKindRosterPurpose() string {
 
 // ExamKindScores says "Scores"
 // in the language the app shows.
-func ExamKindScores() string { return In(i18n.Locale()).ExamKindScores() }
+func ExamKindScores() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindScores() })
+}
 
 // ExamKindScores says "Scores"
 // in the language of msgs.
@@ -6342,7 +7596,9 @@ func (msgs Messages) ExamKindScores() string {
 
 // ExamKindScoresPurpose says "Scores provide the averages, pass counts and completion data."
 // in the language the app shows.
-func ExamKindScoresPurpose() string { return In(i18n.Locale()).ExamKindScoresPurpose() }
+func ExamKindScoresPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindScoresPurpose() })
+}
 
 // ExamKindScoresPurpose says "Scores provide the averages, pass counts and completion data."
 // in the language of msgs.
@@ -6352,7 +7608,9 @@ func (msgs Messages) ExamKindScoresPurpose() string {
 
 // ExamKindCutoffs says "Cutoffs"
 // in the language the app shows.
-func ExamKindCutoffs() string { return In(i18n.Locale()).ExamKindCutoffs() }
+func ExamKindCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindCutoffs() })
+}
 
 // ExamKindCutoffs says "Cutoffs"
 // in the language of msgs.
@@ -6362,7 +7620,9 @@ func (msgs Messages) ExamKindCutoffs() string {
 
 // ExamKindCutoffsPurpose says "Cutoffs decide the subject pass counts for this exam."
 // in the language the app shows.
-func ExamKindCutoffsPurpose() string { return In(i18n.Locale()).ExamKindCutoffsPurpose() }
+func ExamKindCutoffsPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindCutoffsPurpose() })
+}
 
 // ExamKindCutoffsPurpose says "Cutoffs decide the subject pass counts for this exam."
 // in the language of msgs.
@@ -6372,7 +7632,9 @@ func (msgs Messages) ExamKindCutoffsPurpose() string {
 
 // ExamKindTargets says "Targets"
 // in the language the app shows.
-func ExamKindTargets() string { return In(i18n.Locale()).ExamKindTargets() }
+func ExamKindTargets() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindTargets() })
+}
 
 // ExamKindTargets says "Targets"
 // in the language of msgs.
@@ -6382,7 +7644,9 @@ func (msgs Messages) ExamKindTargets() string {
 
 // ExamKindTargetsPurpose says "Targets provide the denominators for completion and pass rates."
 // in the language the app shows.
-func ExamKindTargetsPurpose() string { return In(i18n.Locale()).ExamKindTargetsPurpose() }
+func ExamKindTargetsPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindTargetsPurpose() })
+}
 
 // ExamKindTargetsPurpose says "Targets provide the denominators for completion and pass rates."
 // in the language of msgs.
@@ -6392,7 +7656,9 @@ func (msgs Messages) ExamKindTargetsPurpose() string {
 
 // ExamSearchRoster says "Search name, ID, or exam no."
 // in the language the app shows.
-func ExamSearchRoster() string { return In(i18n.Locale()).ExamSearchRoster() }
+func ExamSearchRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamSearchRoster() })
+}
 
 // ExamSearchRoster says "Search name, ID, or exam no."
 // in the language of msgs.
@@ -6402,7 +7668,9 @@ func (msgs Messages) ExamSearchRoster() string {
 
 // ExamSearchScores says "Search name or ID"
 // in the language the app shows.
-func ExamSearchScores() string { return In(i18n.Locale()).ExamSearchScores() }
+func ExamSearchScores() string {
+	return i18n.Say(func(l string) string { return In(l).ExamSearchScores() })
+}
 
 // ExamSearchScores says "Search name or ID"
 // in the language of msgs.
@@ -6412,7 +7680,9 @@ func (msgs Messages) ExamSearchScores() string {
 
 // ExamDefaultTrack says "Default track"
 // in the language the app shows.
-func ExamDefaultTrack() string { return In(i18n.Locale()).ExamDefaultTrack() }
+func ExamDefaultTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDefaultTrack() })
+}
 
 // ExamDefaultTrack says "Default track"
 // in the language of msgs.
@@ -6422,7 +7692,9 @@ func (msgs Messages) ExamDefaultTrack() string {
 
 // ExamGenerateRoster says "Generate roster"
 // in the language the app shows.
-func ExamGenerateRoster() string { return In(i18n.Locale()).ExamGenerateRoster() }
+func ExamGenerateRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamGenerateRoster() })
+}
 
 // ExamGenerateRoster says "Generate roster"
 // in the language of msgs.
@@ -6432,7 +7704,9 @@ func (msgs Messages) ExamGenerateRoster() string {
 
 // ExamRosterGenerated says "Roster generated: %d students added."
 // in the language the app shows.
-func ExamRosterGenerated() string { return In(i18n.Locale()).ExamRosterGenerated() }
+func ExamRosterGenerated() string {
+	return i18n.Say(func(l string) string { return In(l).ExamRosterGenerated() })
+}
 
 // ExamRosterGenerated says "Roster generated: %d students added."
 // in the language of msgs.
@@ -6442,7 +7716,9 @@ func (msgs Messages) ExamRosterGenerated() string {
 
 // ExamRosterEmpty says "No roster yet."
 // in the language the app shows.
-func ExamRosterEmpty() string { return In(i18n.Locale()).ExamRosterEmpty() }
+func ExamRosterEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamRosterEmpty() })
+}
 
 // ExamRosterEmpty says "No roster yet."
 // in the language of msgs.
@@ -6452,7 +7728,9 @@ func (msgs Messages) ExamRosterEmpty() string {
 
 // ExamRosterEmptyHint says "Generate a roster from the cohort or import a roster file."
 // in the language the app shows.
-func ExamRosterEmptyHint() string { return In(i18n.Locale()).ExamRosterEmptyHint() }
+func ExamRosterEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamRosterEmptyHint() })
+}
 
 // ExamRosterEmptyHint says "Generate a roster from the cohort or import a roster file."
 // in the language of msgs.
@@ -6462,7 +7740,9 @@ func (msgs Messages) ExamRosterEmptyHint() string {
 
 // ExamImportRoster says "Import roster"
 // in the language the app shows.
-func ExamImportRoster() string { return In(i18n.Locale()).ExamImportRoster() }
+func ExamImportRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamImportRoster() })
+}
 
 // ExamImportRoster says "Import roster"
 // in the language of msgs.
@@ -6472,7 +7752,9 @@ func (msgs Messages) ExamImportRoster() string {
 
 // ExamScoresEmpty says "No scores yet."
 // in the language the app shows.
-func ExamScoresEmpty() string { return In(i18n.Locale()).ExamScoresEmpty() }
+func ExamScoresEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoresEmpty() })
+}
 
 // ExamScoresEmpty says "No scores yet."
 // in the language of msgs.
@@ -6482,7 +7764,9 @@ func (msgs Messages) ExamScoresEmpty() string {
 
 // ExamScoresEmptyHint says "Import a score sheet after the roster is ready."
 // in the language the app shows.
-func ExamScoresEmptyHint() string { return In(i18n.Locale()).ExamScoresEmptyHint() }
+func ExamScoresEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoresEmptyHint() })
+}
 
 // ExamScoresEmptyHint says "Import a score sheet after the roster is ready."
 // in the language of msgs.
@@ -6492,7 +7776,9 @@ func (msgs Messages) ExamScoresEmptyHint() string {
 
 // ExamImportScores says "Import scores"
 // in the language the app shows.
-func ExamImportScores() string { return In(i18n.Locale()).ExamImportScores() }
+func ExamImportScores() string {
+	return i18n.Say(func(l string) string { return In(l).ExamImportScores() })
+}
 
 // ExamImportScores says "Import scores"
 // in the language of msgs.
@@ -6502,7 +7788,9 @@ func (msgs Messages) ExamImportScores() string {
 
 // ExamAverage says "Average %.1f"
 // in the language the app shows.
-func ExamAverage() string { return In(i18n.Locale()).ExamAverage() }
+func ExamAverage() string {
+	return i18n.Say(func(l string) string { return In(l).ExamAverage() })
+}
 
 // ExamAverage says "Average %.1f"
 // in the language of msgs.
@@ -6512,7 +7800,9 @@ func (msgs Messages) ExamAverage() string {
 
 // ExamScoreMeta says "%s recorded, %s missing"
 // in the language the app shows.
-func ExamScoreMeta() string { return In(i18n.Locale()).ExamScoreMeta() }
+func ExamScoreMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreMeta() })
+}
 
 // ExamScoreMeta says "%s recorded, %s missing"
 // in the language of msgs.
@@ -6522,7 +7812,9 @@ func (msgs Messages) ExamScoreMeta() string {
 
 // ExamScoreDistribution says "Score distribution: %s"
 // in the language the app shows.
-func ExamScoreDistribution() string { return In(i18n.Locale()).ExamScoreDistribution() }
+func ExamScoreDistribution() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreDistribution() })
+}
 
 // ExamScoreDistribution says "Score distribution: %s"
 // in the language of msgs.
@@ -6532,7 +7824,9 @@ func (msgs Messages) ExamScoreDistribution() string {
 
 // ExamClassComparison says "Class averages"
 // in the language the app shows.
-func ExamClassComparison() string { return In(i18n.Locale()).ExamClassComparison() }
+func ExamClassComparison() string {
+	return i18n.Say(func(l string) string { return In(l).ExamClassComparison() })
+}
 
 // ExamClassComparison says "Class averages"
 // in the language of msgs.
@@ -6542,7 +7836,9 @@ func (msgs Messages) ExamClassComparison() string {
 
 // ExamClassAverageLine says "%s average %s (%s students)"
 // in the language the app shows.
-func ExamClassAverageLine() string { return In(i18n.Locale()).ExamClassAverageLine() }
+func ExamClassAverageLine() string {
+	return i18n.Say(func(l string) string { return In(l).ExamClassAverageLine() })
+}
 
 // ExamClassAverageLine says "%s average %s (%s students)"
 // in the language of msgs.
@@ -6552,7 +7848,9 @@ func (msgs Messages) ExamClassAverageLine() string {
 
 // ExamScore says "Score"
 // in the language the app shows.
-func ExamScore() string { return In(i18n.Locale()).ExamScore() }
+func ExamScore() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScore() })
+}
 
 // ExamScore says "Score"
 // in the language of msgs.
@@ -6562,7 +7860,9 @@ func (msgs Messages) ExamScore() string {
 
 // ExamFlag says "Mark"
 // in the language the app shows.
-func ExamFlag() string { return In(i18n.Locale()).ExamFlag() }
+func ExamFlag() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlag() })
+}
 
 // ExamFlag says "Mark"
 // in the language of msgs.
@@ -6572,7 +7872,9 @@ func (msgs Messages) ExamFlag() string {
 
 // ExamFlagNone says "No mark"
 // in the language the app shows.
-func ExamFlagNone() string { return In(i18n.Locale()).ExamFlagNone() }
+func ExamFlagNone() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlagNone() })
+}
 
 // ExamFlagNone says "No mark"
 // in the language of msgs.
@@ -6582,7 +7884,9 @@ func (msgs Messages) ExamFlagNone() string {
 
 // ExamFlagAbsent says "Absent"
 // in the language the app shows.
-func ExamFlagAbsent() string { return In(i18n.Locale()).ExamFlagAbsent() }
+func ExamFlagAbsent() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlagAbsent() })
+}
 
 // ExamFlagAbsent says "Absent"
 // in the language of msgs.
@@ -6592,7 +7896,9 @@ func (msgs Messages) ExamFlagAbsent() string {
 
 // ExamFlagViolation says "Violation"
 // in the language the app shows.
-func ExamFlagViolation() string { return In(i18n.Locale()).ExamFlagViolation() }
+func ExamFlagViolation() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlagViolation() })
+}
 
 // ExamFlagViolation says "Violation"
 // in the language of msgs.
@@ -6602,7 +7908,9 @@ func (msgs Messages) ExamFlagViolation() string {
 
 // ExamFlagCheating says "Cheating"
 // in the language the app shows.
-func ExamFlagCheating() string { return In(i18n.Locale()).ExamFlagCheating() }
+func ExamFlagCheating() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlagCheating() })
+}
 
 // ExamFlagCheating says "Cheating"
 // in the language of msgs.
@@ -6612,7 +7920,9 @@ func (msgs Messages) ExamFlagCheating() string {
 
 // ExamFlagInvalid says "Invalid"
 // in the language the app shows.
-func ExamFlagInvalid() string { return In(i18n.Locale()).ExamFlagInvalid() }
+func ExamFlagInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFlagInvalid() })
+}
 
 // ExamFlagInvalid says "Invalid"
 // in the language of msgs.
@@ -6622,7 +7932,9 @@ func (msgs Messages) ExamFlagInvalid() string {
 
 // ExamSubjectCutoffs says "Subject cutoffs"
 // in the language the app shows.
-func ExamSubjectCutoffs() string { return In(i18n.Locale()).ExamSubjectCutoffs() }
+func ExamSubjectCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ExamSubjectCutoffs() })
+}
 
 // ExamSubjectCutoffs says "Subject cutoffs"
 // in the language of msgs.
@@ -6632,7 +7944,9 @@ func (msgs Messages) ExamSubjectCutoffs() string {
 
 // ExamTierCutoffs says "Total score cutoffs"
 // in the language the app shows.
-func ExamTierCutoffs() string { return In(i18n.Locale()).ExamTierCutoffs() }
+func ExamTierCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTierCutoffs() })
+}
 
 // ExamTierCutoffs says "Total score cutoffs"
 // in the language of msgs.
@@ -6642,7 +7956,9 @@ func (msgs Messages) ExamTierCutoffs() string {
 
 // ExamCutoffsEmpty says "No cutoff scores yet."
 // in the language the app shows.
-func ExamCutoffsEmpty() string { return In(i18n.Locale()).ExamCutoffsEmpty() }
+func ExamCutoffsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffsEmpty() })
+}
 
 // ExamCutoffsEmpty says "No cutoff scores yet."
 // in the language of msgs.
@@ -6652,7 +7968,9 @@ func (msgs Messages) ExamCutoffsEmpty() string {
 
 // ExamCutoffImpact says "Cutoff impact"
 // in the language the app shows.
-func ExamCutoffImpact() string { return In(i18n.Locale()).ExamCutoffImpact() }
+func ExamCutoffImpact() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffImpact() })
+}
 
 // ExamCutoffImpact says "Cutoff impact"
 // in the language of msgs.
@@ -6662,7 +7980,9 @@ func (msgs Messages) ExamCutoffImpact() string {
 
 // ExamCutoffImpactRate says "%s of %s passed (%s)"
 // in the language the app shows.
-func ExamCutoffImpactRate() string { return In(i18n.Locale()).ExamCutoffImpactRate() }
+func ExamCutoffImpactRate() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffImpactRate() })
+}
 
 // ExamCutoffImpactRate says "%s of %s passed (%s)"
 // in the language of msgs.
@@ -6672,7 +7992,9 @@ func (msgs Messages) ExamCutoffImpactRate() string {
 
 // ExamImportCutoffs says "Import cutoffs"
 // in the language the app shows.
-func ExamImportCutoffs() string { return In(i18n.Locale()).ExamImportCutoffs() }
+func ExamImportCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ExamImportCutoffs() })
+}
 
 // ExamImportCutoffs says "Import cutoffs"
 // in the language of msgs.
@@ -6682,7 +8004,9 @@ func (msgs Messages) ExamImportCutoffs() string {
 
 // ExamTargetsHint says "Enter the target count for each class and tier. Zero targets are flagged before calculation."
 // in the language the app shows.
-func ExamTargetsHint() string { return In(i18n.Locale()).ExamTargetsHint() }
+func ExamTargetsHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsHint() })
+}
 
 // ExamTargetsHint says "Enter the target count for each class and tier. Zero targets are flagged before calculation."
 // in the language of msgs.
@@ -6692,7 +8016,9 @@ func (msgs Messages) ExamTargetsHint() string {
 
 // ExamTargetsEmpty says "No class targets yet."
 // in the language the app shows.
-func ExamTargetsEmpty() string { return In(i18n.Locale()).ExamTargetsEmpty() }
+func ExamTargetsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsEmpty() })
+}
 
 // ExamTargetsEmpty says "No class targets yet."
 // in the language of msgs.
@@ -6702,7 +8028,9 @@ func (msgs Messages) ExamTargetsEmpty() string {
 
 // ExamTargetsEmptyHint says "Import a target sheet or enter targets by class."
 // in the language the app shows.
-func ExamTargetsEmptyHint() string { return In(i18n.Locale()).ExamTargetsEmptyHint() }
+func ExamTargetsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsEmptyHint() })
+}
 
 // ExamTargetsEmptyHint says "Import a target sheet or enter targets by class."
 // in the language of msgs.
@@ -6712,7 +8040,9 @@ func (msgs Messages) ExamTargetsEmptyHint() string {
 
 // ExamTargetsSaved says "Class targets saved."
 // in the language the app shows.
-func ExamTargetsSaved() string { return In(i18n.Locale()).ExamTargetsSaved() }
+func ExamTargetsSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsSaved() })
+}
 
 // ExamTargetsSaved says "Class targets saved."
 // in the language of msgs.
@@ -6722,7 +8052,9 @@ func (msgs Messages) ExamTargetsSaved() string {
 
 // ExamImportTargets says "Import targets"
 // in the language the app shows.
-func ExamImportTargets() string { return In(i18n.Locale()).ExamImportTargets() }
+func ExamImportTargets() string {
+	return i18n.Say(func(l string) string { return In(l).ExamImportTargets() })
+}
 
 // ExamImportTargets says "Import targets"
 // in the language of msgs.
@@ -6732,7 +8064,9 @@ func (msgs Messages) ExamImportTargets() string {
 
 // ExamSaveTargets says "Save targets"
 // in the language the app shows.
-func ExamSaveTargets() string { return In(i18n.Locale()).ExamSaveTargets() }
+func ExamSaveTargets() string {
+	return i18n.Say(func(l string) string { return In(l).ExamSaveTargets() })
+}
 
 // ExamSaveTargets says "Save targets"
 // in the language of msgs.
@@ -6742,7 +8076,9 @@ func (msgs Messages) ExamSaveTargets() string {
 
 // ExamTargetMissing says "No target"
 // in the language the app shows.
-func ExamTargetMissing() string { return In(i18n.Locale()).ExamTargetMissing() }
+func ExamTargetMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetMissing() })
+}
 
 // ExamTargetMissing says "No target"
 // in the language of msgs.
@@ -6752,7 +8088,9 @@ func (msgs Messages) ExamTargetMissing() string {
 
 // ExamNewStatGroup says "New merged group"
 // in the language the app shows.
-func ExamNewStatGroup() string { return In(i18n.Locale()).ExamNewStatGroup() }
+func ExamNewStatGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ExamNewStatGroup() })
+}
 
 // ExamNewStatGroup says "New merged group"
 // in the language of msgs.
@@ -6762,7 +8100,9 @@ func (msgs Messages) ExamNewStatGroup() string {
 
 // ExamGroupsEmpty says "No merged groups yet."
 // in the language the app shows.
-func ExamGroupsEmpty() string { return In(i18n.Locale()).ExamGroupsEmpty() }
+func ExamGroupsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamGroupsEmpty() })
+}
 
 // ExamGroupsEmpty says "No merged groups yet."
 // in the language of msgs.
@@ -6772,7 +8112,9 @@ func (msgs Messages) ExamGroupsEmpty() string {
 
 // ExamGroupsEmptyHint says "Create a merged group when teaching groups are combined for a pass rate."
 // in the language the app shows.
-func ExamGroupsEmptyHint() string { return In(i18n.Locale()).ExamGroupsEmptyHint() }
+func ExamGroupsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamGroupsEmptyHint() })
+}
 
 // ExamGroupsEmptyHint says "Create a merged group when teaching groups are combined for a pass rate."
 // in the language of msgs.
@@ -6782,7 +8124,9 @@ func (msgs Messages) ExamGroupsEmptyHint() string {
 
 // ExamStatGroupTitle says "Merged group"
 // in the language the app shows.
-func ExamStatGroupTitle() string { return In(i18n.Locale()).ExamStatGroupTitle() }
+func ExamStatGroupTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupTitle() })
+}
 
 // ExamStatGroupTitle says "Merged group"
 // in the language of msgs.
@@ -6792,7 +8136,9 @@ func (msgs Messages) ExamStatGroupTitle() string {
 
 // ExamStatGroupSubject says "Subject"
 // in the language the app shows.
-func ExamStatGroupSubject() string { return In(i18n.Locale()).ExamStatGroupSubject() }
+func ExamStatGroupSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupSubject() })
+}
 
 // ExamStatGroupSubject says "Subject"
 // in the language of msgs.
@@ -6802,7 +8148,9 @@ func (msgs Messages) ExamStatGroupSubject() string {
 
 // ExamStatGroupName says "Group name"
 // in the language the app shows.
-func ExamStatGroupName() string { return In(i18n.Locale()).ExamStatGroupName() }
+func ExamStatGroupName() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupName() })
+}
 
 // ExamStatGroupName says "Group name"
 // in the language of msgs.
@@ -6812,7 +8160,9 @@ func (msgs Messages) ExamStatGroupName() string {
 
 // ExamStatGroupLead says "Lead class"
 // in the language the app shows.
-func ExamStatGroupLead() string { return In(i18n.Locale()).ExamStatGroupLead() }
+func ExamStatGroupLead() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupLead() })
+}
 
 // ExamStatGroupLead says "Lead class"
 // in the language of msgs.
@@ -6822,7 +8172,9 @@ func (msgs Messages) ExamStatGroupLead() string {
 
 // ExamStatGroupTarget says "Target count"
 // in the language the app shows.
-func ExamStatGroupTarget() string { return In(i18n.Locale()).ExamStatGroupTarget() }
+func ExamStatGroupTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupTarget() })
+}
 
 // ExamStatGroupTarget says "Target count"
 // in the language of msgs.
@@ -6832,7 +8184,9 @@ func (msgs Messages) ExamStatGroupTarget() string {
 
 // ExamStatGroupMembers says "Teaching groups"
 // in the language the app shows.
-func ExamStatGroupMembers() string { return In(i18n.Locale()).ExamStatGroupMembers() }
+func ExamStatGroupMembers() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupMembers() })
+}
 
 // ExamStatGroupMembers says "Teaching groups"
 // in the language of msgs.
@@ -6842,7 +8196,9 @@ func (msgs Messages) ExamStatGroupMembers() string {
 
 // ExamStatGroupMeta says "%s (target %s)"
 // in the language the app shows.
-func ExamStatGroupMeta() string { return In(i18n.Locale()).ExamStatGroupMeta() }
+func ExamStatGroupMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupMeta() })
+}
 
 // ExamStatGroupMeta says "%s (target %s)"
 // in the language of msgs.
@@ -6852,7 +8208,9 @@ func (msgs Messages) ExamStatGroupMeta() string {
 
 // ExamStatGroupSaved says "Merged group saved."
 // in the language the app shows.
-func ExamStatGroupSaved() string { return In(i18n.Locale()).ExamStatGroupSaved() }
+func ExamStatGroupSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupSaved() })
+}
 
 // ExamStatGroupSaved says "Merged group saved."
 // in the language of msgs.
@@ -6862,7 +8220,9 @@ func (msgs Messages) ExamStatGroupSaved() string {
 
 // ExamStatGroupDeleted says "Merged group deleted."
 // in the language the app shows.
-func ExamStatGroupDeleted() string { return In(i18n.Locale()).ExamStatGroupDeleted() }
+func ExamStatGroupDeleted() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleted() })
+}
 
 // ExamStatGroupDeleted says "Merged group deleted."
 // in the language of msgs.
@@ -6872,7 +8232,9 @@ func (msgs Messages) ExamStatGroupDeleted() string {
 
 // ExamStatGroupDeleteTitle says "Delete “%s”?"
 // in the language the app shows.
-func ExamStatGroupDeleteTitle() string { return In(i18n.Locale()).ExamStatGroupDeleteTitle() }
+func ExamStatGroupDeleteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleteTitle() })
+}
 
 // ExamStatGroupDeleteTitle says "Delete “%s”?"
 // in the language of msgs.
@@ -6882,7 +8244,9 @@ func (msgs Messages) ExamStatGroupDeleteTitle() string {
 
 // ExamStatGroupDeleteBody says "The merged group and its members are removed from this assessment. Existing results stay unchanged."
 // in the language the app shows.
-func ExamStatGroupDeleteBody() string { return In(i18n.Locale()).ExamStatGroupDeleteBody() }
+func ExamStatGroupDeleteBody() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleteBody() })
+}
 
 // ExamStatGroupDeleteBody says "The merged group and its members are removed from this assessment. Existing results stay unchanged."
 // in the language of msgs.
@@ -6892,7 +8256,9 @@ func (msgs Messages) ExamStatGroupDeleteBody() string {
 
 // ExamQualityBlocking says "Blocking"
 // in the language the app shows.
-func ExamQualityBlocking() string { return In(i18n.Locale()).ExamQualityBlocking() }
+func ExamQualityBlocking() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityBlocking() })
+}
 
 // ExamQualityBlocking says "Blocking"
 // in the language of msgs.
@@ -6902,7 +8268,9 @@ func (msgs Messages) ExamQualityBlocking() string {
 
 // ExamQualityWarnings says "Warnings"
 // in the language the app shows.
-func ExamQualityWarnings() string { return In(i18n.Locale()).ExamQualityWarnings() }
+func ExamQualityWarnings() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityWarnings() })
+}
 
 // ExamQualityWarnings says "Warnings"
 // in the language of msgs.
@@ -6912,7 +8280,9 @@ func (msgs Messages) ExamQualityWarnings() string {
 
 // ExamQualityAll says "All"
 // in the language the app shows.
-func ExamQualityAll() string { return In(i18n.Locale()).ExamQualityAll() }
+func ExamQualityAll() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityAll() })
+}
 
 // ExamQualityAll says "All"
 // in the language of msgs.
@@ -6922,7 +8292,9 @@ func (msgs Messages) ExamQualityAll() string {
 
 // ExamQualitySeverity says "Severity"
 // in the language the app shows.
-func ExamQualitySeverity() string { return In(i18n.Locale()).ExamQualitySeverity() }
+func ExamQualitySeverity() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualitySeverity() })
+}
 
 // ExamQualitySeverity says "Severity"
 // in the language of msgs.
@@ -6932,7 +8304,9 @@ func (msgs Messages) ExamQualitySeverity() string {
 
 // ExamQualityDataItem says "Data item"
 // in the language the app shows.
-func ExamQualityDataItem() string { return In(i18n.Locale()).ExamQualityDataItem() }
+func ExamQualityDataItem() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityDataItem() })
+}
 
 // ExamQualityDataItem says "Data item"
 // in the language of msgs.
@@ -6942,7 +8316,9 @@ func (msgs Messages) ExamQualityDataItem() string {
 
 // ExamQualityAllItems says "All data items"
 // in the language the app shows.
-func ExamQualityAllItems() string { return In(i18n.Locale()).ExamQualityAllItems() }
+func ExamQualityAllItems() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityAllItems() })
+}
 
 // ExamQualityAllItems says "All data items"
 // in the language of msgs.
@@ -6952,7 +8328,9 @@ func (msgs Messages) ExamQualityAllItems() string {
 
 // ExamQualityImport says "Import record"
 // in the language the app shows.
-func ExamQualityImport() string { return In(i18n.Locale()).ExamQualityImport() }
+func ExamQualityImport() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityImport() })
+}
 
 // ExamQualityImport says "Import record"
 // in the language of msgs.
@@ -6962,7 +8340,9 @@ func (msgs Messages) ExamQualityImport() string {
 
 // ExamQualityAllImports says "All import records"
 // in the language the app shows.
-func ExamQualityAllImports() string { return In(i18n.Locale()).ExamQualityAllImports() }
+func ExamQualityAllImports() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityAllImports() })
+}
 
 // ExamQualityAllImports says "All import records"
 // in the language of msgs.
@@ -6972,7 +8352,9 @@ func (msgs Messages) ExamQualityAllImports() string {
 
 // ExamQualityRow says "Row %d"
 // in the language the app shows.
-func ExamQualityRow() string { return In(i18n.Locale()).ExamQualityRow() }
+func ExamQualityRow() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityRow() })
+}
 
 // ExamQualityRow says "Row %d"
 // in the language of msgs.
@@ -6982,7 +8364,9 @@ func (msgs Messages) ExamQualityRow() string {
 
 // ExamQualityCohortMeta says "%s, %s"
 // in the language the app shows.
-func ExamQualityCohortMeta() string { return In(i18n.Locale()).ExamQualityCohortMeta() }
+func ExamQualityCohortMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityCohortMeta() })
+}
 
 // ExamQualityCohortMeta says "%s, %s"
 // in the language of msgs.
@@ -6992,7 +8376,9 @@ func (msgs Messages) ExamQualityCohortMeta() string {
 
 // ExamQualityBlockingCount says "Blocking %d"
 // in the language the app shows.
-func ExamQualityBlockingCount() string { return In(i18n.Locale()).ExamQualityBlockingCount() }
+func ExamQualityBlockingCount() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityBlockingCount() })
+}
 
 // ExamQualityBlockingCount says "Blocking %d"
 // in the language of msgs.
@@ -7002,7 +8388,9 @@ func (msgs Messages) ExamQualityBlockingCount() string {
 
 // ExamQualityWarningCount says "Warnings %d"
 // in the language the app shows.
-func ExamQualityWarningCount() string { return In(i18n.Locale()).ExamQualityWarningCount() }
+func ExamQualityWarningCount() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityWarningCount() })
+}
 
 // ExamQualityWarningCount says "Warnings %d"
 // in the language of msgs.
@@ -7012,7 +8400,9 @@ func (msgs Messages) ExamQualityWarningCount() string {
 
 // ExamQualityEmpty says "No data quality issues."
 // in the language the app shows.
-func ExamQualityEmpty() string { return In(i18n.Locale()).ExamQualityEmpty() }
+func ExamQualityEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityEmpty() })
+}
 
 // ExamQualityEmpty says "No data quality issues."
 // in the language of msgs.
@@ -7022,7 +8412,9 @@ func (msgs Messages) ExamQualityEmpty() string {
 
 // ExamQualityEmptyHint says "Roster, scores, cutoffs and targets match the current rules."
 // in the language the app shows.
-func ExamQualityEmptyHint() string { return In(i18n.Locale()).ExamQualityEmptyHint() }
+func ExamQualityEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamQualityEmptyHint() })
+}
 
 // ExamQualityEmptyHint says "Roster, scores, cutoffs and targets match the current rules."
 // in the language of msgs.
@@ -7032,7 +8424,9 @@ func (msgs Messages) ExamQualityEmptyHint() string {
 
 // ExamRevalidate says "Revalidate"
 // in the language the app shows.
-func ExamRevalidate() string { return In(i18n.Locale()).ExamRevalidate() }
+func ExamRevalidate() string {
+	return i18n.Say(func(l string) string { return In(l).ExamRevalidate() })
+}
 
 // ExamRevalidate says "Revalidate"
 // in the language of msgs.
@@ -7042,7 +8436,9 @@ func (msgs Messages) ExamRevalidate() string {
 
 // ExamIssueNoRoster says "No roster yet."
 // in the language the app shows.
-func ExamIssueNoRoster() string { return In(i18n.Locale()).ExamIssueNoRoster() }
+func ExamIssueNoRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueNoRoster() })
+}
 
 // ExamIssueNoRoster says "No roster yet."
 // in the language of msgs.
@@ -7052,7 +8448,9 @@ func (msgs Messages) ExamIssueNoRoster() string {
 
 // ExamIssueMissingTrack says "%s (%s) has no track."
 // in the language the app shows.
-func ExamIssueMissingTrack() string { return In(i18n.Locale()).ExamIssueMissingTrack() }
+func ExamIssueMissingTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueMissingTrack() })
+}
 
 // ExamIssueMissingTrack says "%s (%s) has no track."
 // in the language of msgs.
@@ -7062,7 +8460,9 @@ func (msgs Messages) ExamIssueMissingTrack() string {
 
 // ExamIssueMissingScores says "%s (%s) has no scores."
 // in the language the app shows.
-func ExamIssueMissingScores() string { return In(i18n.Locale()).ExamIssueMissingScores() }
+func ExamIssueMissingScores() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueMissingScores() })
+}
 
 // ExamIssueMissingScores says "%s (%s) has no scores."
 // in the language of msgs.
@@ -7072,7 +8472,9 @@ func (msgs Messages) ExamIssueMissingScores() string {
 
 // ExamIssueScoreOutOfRange says "%s (%s): %s score %s is above the full mark %s."
 // in the language the app shows.
-func ExamIssueScoreOutOfRange() string { return In(i18n.Locale()).ExamIssueScoreOutOfRange() }
+func ExamIssueScoreOutOfRange() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueScoreOutOfRange() })
+}
 
 // ExamIssueScoreOutOfRange says "%s (%s): %s score %s is above the full mark %s."
 // in the language of msgs.
@@ -7082,7 +8484,9 @@ func (msgs Messages) ExamIssueScoreOutOfRange() string {
 
 // ExamIssueScoreWithoutRoster says "%s scores have no roster match."
 // in the language the app shows.
-func ExamIssueScoreWithoutRoster() string { return In(i18n.Locale()).ExamIssueScoreWithoutRoster() }
+func ExamIssueScoreWithoutRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueScoreWithoutRoster() })
+}
 
 // ExamIssueScoreWithoutRoster says "%s scores have no roster match."
 // in the language of msgs.
@@ -7092,7 +8496,9 @@ func (msgs Messages) ExamIssueScoreWithoutRoster() string {
 
 // ExamIssueZeroClassTarget says "%s's %s target is zero."
 // in the language the app shows.
-func ExamIssueZeroClassTarget() string { return In(i18n.Locale()).ExamIssueZeroClassTarget() }
+func ExamIssueZeroClassTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueZeroClassTarget() })
+}
 
 // ExamIssueZeroClassTarget says "%s's %s target is zero."
 // in the language of msgs.
@@ -7102,7 +8508,9 @@ func (msgs Messages) ExamIssueZeroClassTarget() string {
 
 // ExamIssueEmptyStatGroup says "%s has no teaching groups."
 // in the language the app shows.
-func ExamIssueEmptyStatGroup() string { return In(i18n.Locale()).ExamIssueEmptyStatGroup() }
+func ExamIssueEmptyStatGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueEmptyStatGroup() })
+}
 
 // ExamIssueEmptyStatGroup says "%s has no teaching groups."
 // in the language of msgs.
@@ -7112,7 +8520,9 @@ func (msgs Messages) ExamIssueEmptyStatGroup() string {
 
 // ExamIssueZeroStatGroupTarget says "%s target is zero."
 // in the language the app shows.
-func ExamIssueZeroStatGroupTarget() string { return In(i18n.Locale()).ExamIssueZeroStatGroupTarget() }
+func ExamIssueZeroStatGroupTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueZeroStatGroupTarget() })
+}
 
 // ExamIssueZeroStatGroupTarget says "%s target is zero."
 // in the language of msgs.
@@ -7122,7 +8532,9 @@ func (msgs Messages) ExamIssueZeroStatGroupTarget() string {
 
 // ExamIssueMissingCutoff says "No cutoff for %s."
 // in the language the app shows.
-func ExamIssueMissingCutoff() string { return In(i18n.Locale()).ExamIssueMissingCutoff() }
+func ExamIssueMissingCutoff() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueMissingCutoff() })
+}
 
 // ExamIssueMissingCutoff says "No cutoff for %s."
 // in the language of msgs.
@@ -7132,7 +8544,9 @@ func (msgs Messages) ExamIssueMissingCutoff() string {
 
 // TierSingleSubject says "Single subject"
 // in the language the app shows.
-func TierSingleSubject() string { return In(i18n.Locale()).TierSingleSubject() }
+func TierSingleSubject() string {
+	return i18n.Say(func(l string) string { return In(l).TierSingleSubject() })
+}
 
 // TierSingleSubject says "Single subject"
 // in the language of msgs.
@@ -7142,7 +8556,9 @@ func (msgs Messages) TierSingleSubject() string {
 
 // ImportFieldExamNo says "Exam number"
 // in the language the app shows.
-func ImportFieldExamNo() string { return In(i18n.Locale()).ImportFieldExamNo() }
+func ImportFieldExamNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldExamNo() })
+}
 
 // ImportFieldExamNo says "Exam number"
 // in the language of msgs.
@@ -7152,7 +8568,9 @@ func (msgs Messages) ImportFieldExamNo() string {
 
 // ImportFieldCandidateNo says "Candidate number"
 // in the language the app shows.
-func ImportFieldCandidateNo() string { return In(i18n.Locale()).ImportFieldCandidateNo() }
+func ImportFieldCandidateNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCandidateNo() })
+}
 
 // ImportFieldCandidateNo says "Candidate number"
 // in the language of msgs.
@@ -7162,7 +8580,9 @@ func (msgs Messages) ImportFieldCandidateNo() string {
 
 // ImportFieldCutoffSubject says "Cutoff subject"
 // in the language the app shows.
-func ImportFieldCutoffSubject() string { return In(i18n.Locale()).ImportFieldCutoffSubject() }
+func ImportFieldCutoffSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCutoffSubject() })
+}
 
 // ImportFieldCutoffSubject says "Cutoff subject"
 // in the language of msgs.
@@ -7172,7 +8592,9 @@ func (msgs Messages) ImportFieldCutoffSubject() string {
 
 // ImportFieldCutoffTrack says "Cutoff track"
 // in the language the app shows.
-func ImportFieldCutoffTrack() string { return In(i18n.Locale()).ImportFieldCutoffTrack() }
+func ImportFieldCutoffTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCutoffTrack() })
+}
 
 // ImportFieldCutoffTrack says "Cutoff track"
 // in the language of msgs.
@@ -7182,7 +8604,9 @@ func (msgs Messages) ImportFieldCutoffTrack() string {
 
 // ImportFieldCutoffTier says "Cutoff tier"
 // in the language the app shows.
-func ImportFieldCutoffTier() string { return In(i18n.Locale()).ImportFieldCutoffTier() }
+func ImportFieldCutoffTier() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCutoffTier() })
+}
 
 // ImportFieldCutoffTier says "Cutoff tier"
 // in the language of msgs.
@@ -7192,7 +8616,9 @@ func (msgs Messages) ImportFieldCutoffTier() string {
 
 // ImportFieldCutoffValue says "Cutoff score"
 // in the language the app shows.
-func ImportFieldCutoffValue() string { return In(i18n.Locale()).ImportFieldCutoffValue() }
+func ImportFieldCutoffValue() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCutoffValue() })
+}
 
 // ImportFieldCutoffValue says "Cutoff score"
 // in the language of msgs.
@@ -7202,7 +8628,9 @@ func (msgs Messages) ImportFieldCutoffValue() string {
 
 // ImportIssueDuplicateExamNo says "Exam number %s appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateExamNo() string { return In(i18n.Locale()).ImportIssueDuplicateExamNo() }
+func ImportIssueDuplicateExamNo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateExamNo() })
+}
 
 // ImportIssueDuplicateExamNo says "Exam number %s appears more than once."
 // in the language of msgs.
@@ -7212,7 +8640,9 @@ func (msgs Messages) ImportIssueDuplicateExamNo() string {
 
 // ImportIssueUnknownStudent says "Student number %s does not exist in this cohort."
 // in the language the app shows.
-func ImportIssueUnknownStudent() string { return In(i18n.Locale()).ImportIssueUnknownStudent() }
+func ImportIssueUnknownStudent() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownStudent() })
+}
 
 // ImportIssueUnknownStudent says "Student number %s does not exist in this cohort."
 // in the language of msgs.
@@ -7222,7 +8652,9 @@ func (msgs Messages) ImportIssueUnknownStudent() string {
 
 // ImportIssueMissingTrack says "Student %s has no track."
 // in the language the app shows.
-func ImportIssueMissingTrack() string { return In(i18n.Locale()).ImportIssueMissingTrack() }
+func ImportIssueMissingTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueMissingTrack() })
+}
 
 // ImportIssueMissingTrack says "Student %s has no track."
 // in the language of msgs.
@@ -7232,7 +8664,9 @@ func (msgs Messages) ImportIssueMissingTrack() string {
 
 // ImportIssueUnknownRoster says "Student %s is not in the roster."
 // in the language the app shows.
-func ImportIssueUnknownRoster() string { return In(i18n.Locale()).ImportIssueUnknownRoster() }
+func ImportIssueUnknownRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownRoster() })
+}
 
 // ImportIssueUnknownRoster says "Student %s is not in the roster."
 // in the language of msgs.
@@ -7242,7 +8676,9 @@ func (msgs Messages) ImportIssueUnknownRoster() string {
 
 // ImportIssueClassAliasInferred says "Class code %s was automatically matched to %s from the student roster."
 // in the language the app shows.
-func ImportIssueClassAliasInferred() string { return In(i18n.Locale()).ImportIssueClassAliasInferred() }
+func ImportIssueClassAliasInferred() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueClassAliasInferred() })
+}
 
 // ImportIssueClassAliasInferred says "Class code %s was automatically matched to %s from the student roster."
 // in the language of msgs.
@@ -7252,7 +8688,9 @@ func (msgs Messages) ImportIssueClassAliasInferred() string {
 
 // ImportIssueNoScores says "Student %s has no scores or absence mark."
 // in the language the app shows.
-func ImportIssueNoScores() string { return In(i18n.Locale()).ImportIssueNoScores() }
+func ImportIssueNoScores() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueNoScores() })
+}
 
 // ImportIssueNoScores says "Student %s has no scores or absence mark."
 // in the language of msgs.
@@ -7262,7 +8700,9 @@ func (msgs Messages) ImportIssueNoScores() string {
 
 // ImportIssueUnknownExamSubject says "Subject %s is not part of this exam."
 // in the language the app shows.
-func ImportIssueUnknownExamSubject() string { return In(i18n.Locale()).ImportIssueUnknownExamSubject() }
+func ImportIssueUnknownExamSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownExamSubject() })
+}
 
 // ImportIssueUnknownExamSubject says "Subject %s is not part of this exam."
 // in the language of msgs.
@@ -7272,7 +8712,9 @@ func (msgs Messages) ImportIssueUnknownExamSubject() string {
 
 // ImportIssueUnknownTrack says "Track %s does not exist."
 // in the language the app shows.
-func ImportIssueUnknownTrack() string { return In(i18n.Locale()).ImportIssueUnknownTrack() }
+func ImportIssueUnknownTrack() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownTrack() })
+}
 
 // ImportIssueUnknownTrack says "Track %s does not exist."
 // in the language of msgs.
@@ -7282,7 +8724,9 @@ func (msgs Messages) ImportIssueUnknownTrack() string {
 
 // ImportIssueCutoffNotPositive says "%s (%s) cutoff must be greater than zero."
 // in the language the app shows.
-func ImportIssueCutoffNotPositive() string { return In(i18n.Locale()).ImportIssueCutoffNotPositive() }
+func ImportIssueCutoffNotPositive() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueCutoffNotPositive() })
+}
 
 // ImportIssueCutoffNotPositive says "%s (%s) cutoff must be greater than zero."
 // in the language of msgs.
@@ -7292,7 +8736,9 @@ func (msgs Messages) ImportIssueCutoffNotPositive() string {
 
 // ImportIssueDuplicateCutoff says "%s (%s) appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateCutoff() string { return In(i18n.Locale()).ImportIssueDuplicateCutoff() }
+func ImportIssueDuplicateCutoff() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateCutoff() })
+}
 
 // ImportIssueDuplicateCutoff says "%s (%s) appears more than once."
 // in the language of msgs.
@@ -7302,7 +8748,9 @@ func (msgs Messages) ImportIssueDuplicateCutoff() string {
 
 // ImportIssueCutoffZero says "The %s %s cutoff is zero, so it was not imported."
 // in the language the app shows.
-func ImportIssueCutoffZero() string { return In(i18n.Locale()).ImportIssueCutoffZero() }
+func ImportIssueCutoffZero() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueCutoffZero() })
+}
 
 // ImportIssueCutoffZero says "The %s %s cutoff is zero, so it was not imported."
 // in the language of msgs.
@@ -7313,7 +8761,7 @@ func (msgs Messages) ImportIssueCutoffZero() string {
 // ImportIssueCutoffSubjectSkipped says "%s is not in the subject setup, so this line was not imported."
 // in the language the app shows.
 func ImportIssueCutoffSubjectSkipped() string {
-	return In(i18n.Locale()).ImportIssueCutoffSubjectSkipped()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueCutoffSubjectSkipped() })
 }
 
 // ImportIssueCutoffSubjectSkipped says "%s is not in the subject setup, so this line was not imported."
@@ -7324,7 +8772,9 @@ func (msgs Messages) ImportIssueCutoffSubjectSkipped() string {
 
 // ImportIssueUnknownTier says "Tier %s does not exist."
 // in the language the app shows.
-func ImportIssueUnknownTier() string { return In(i18n.Locale()).ImportIssueUnknownTier() }
+func ImportIssueUnknownTier() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownTier() })
+}
 
 // ImportIssueUnknownTier says "Tier %s does not exist."
 // in the language of msgs.
@@ -7334,7 +8784,9 @@ func (msgs Messages) ImportIssueUnknownTier() string {
 
 // ImportIssueNegativeTarget says "%s's %s target cannot be negative."
 // in the language the app shows.
-func ImportIssueNegativeTarget() string { return In(i18n.Locale()).ImportIssueNegativeTarget() }
+func ImportIssueNegativeTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueNegativeTarget() })
+}
 
 // ImportIssueNegativeTarget says "%s's %s target cannot be negative."
 // in the language of msgs.
@@ -7344,7 +8796,9 @@ func (msgs Messages) ImportIssueNegativeTarget() string {
 
 // ImportIssueDuplicateTarget says "%s target appears more than once."
 // in the language the app shows.
-func ImportIssueDuplicateTarget() string { return In(i18n.Locale()).ImportIssueDuplicateTarget() }
+func ImportIssueDuplicateTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateTarget() })
+}
 
 // ImportIssueDuplicateTarget says "%s target appears more than once."
 // in the language of msgs.
@@ -7354,7 +8808,9 @@ func (msgs Messages) ImportIssueDuplicateTarget() string {
 
 // ImportIssueColItem says "Data item"
 // in the language the app shows.
-func ImportIssueColItem() string { return In(i18n.Locale()).ImportIssueColItem() }
+func ImportIssueColItem() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColItem() })
+}
 
 // ImportIssueColItem says "Data item"
 // in the language of msgs.
@@ -7364,7 +8820,9 @@ func (msgs Messages) ImportIssueColItem() string {
 
 // ImportIssueColFile says "File"
 // in the language the app shows.
-func ImportIssueColFile() string { return In(i18n.Locale()).ImportIssueColFile() }
+func ImportIssueColFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColFile() })
+}
 
 // ImportIssueColFile says "File"
 // in the language of msgs.
@@ -7374,7 +8832,9 @@ func (msgs Messages) ImportIssueColFile() string {
 
 // ImportIssueColSheet says "Worksheet"
 // in the language the app shows.
-func ImportIssueColSheet() string { return In(i18n.Locale()).ImportIssueColSheet() }
+func ImportIssueColSheet() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColSheet() })
+}
 
 // ImportIssueColSheet says "Worksheet"
 // in the language of msgs.
@@ -7384,7 +8844,9 @@ func (msgs Messages) ImportIssueColSheet() string {
 
 // ImportIssueColRow says "Row"
 // in the language the app shows.
-func ImportIssueColRow() string { return In(i18n.Locale()).ImportIssueColRow() }
+func ImportIssueColRow() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColRow() })
+}
 
 // ImportIssueColRow says "Row"
 // in the language of msgs.
@@ -7394,7 +8856,9 @@ func (msgs Messages) ImportIssueColRow() string {
 
 // ImportIssueColColumn says "Column"
 // in the language the app shows.
-func ImportIssueColColumn() string { return In(i18n.Locale()).ImportIssueColColumn() }
+func ImportIssueColColumn() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColColumn() })
+}
 
 // ImportIssueColColumn says "Column"
 // in the language of msgs.
@@ -7404,7 +8868,9 @@ func (msgs Messages) ImportIssueColColumn() string {
 
 // ImportIssueColSeverity says "Severity"
 // in the language the app shows.
-func ImportIssueColSeverity() string { return In(i18n.Locale()).ImportIssueColSeverity() }
+func ImportIssueColSeverity() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColSeverity() })
+}
 
 // ImportIssueColSeverity says "Severity"
 // in the language of msgs.
@@ -7414,7 +8880,9 @@ func (msgs Messages) ImportIssueColSeverity() string {
 
 // ImportIssueColIssue says "Issue"
 // in the language the app shows.
-func ImportIssueColIssue() string { return In(i18n.Locale()).ImportIssueColIssue() }
+func ImportIssueColIssue() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueColIssue() })
+}
 
 // ImportIssueColIssue says "Issue"
 // in the language of msgs.
@@ -7424,7 +8892,9 @@ func (msgs Messages) ImportIssueColIssue() string {
 
 // SeverityBlocking says "Blocking"
 // in the language the app shows.
-func SeverityBlocking() string { return In(i18n.Locale()).SeverityBlocking() }
+func SeverityBlocking() string {
+	return i18n.Say(func(l string) string { return In(l).SeverityBlocking() })
+}
 
 // SeverityBlocking says "Blocking"
 // in the language of msgs.
@@ -7434,7 +8904,9 @@ func (msgs Messages) SeverityBlocking() string {
 
 // SeverityWarning says "Warning"
 // in the language the app shows.
-func SeverityWarning() string { return In(i18n.Locale()).SeverityWarning() }
+func SeverityWarning() string {
+	return i18n.Say(func(l string) string { return In(l).SeverityWarning() })
+}
 
 // SeverityWarning says "Warning"
 // in the language of msgs.
@@ -7444,7 +8916,9 @@ func (msgs Messages) SeverityWarning() string {
 
 // ImportResultRoster says "Imported %s roster rows. This exam now has %s students."
 // in the language the app shows.
-func ImportResultRoster() string { return In(i18n.Locale()).ImportResultRoster() }
+func ImportResultRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultRoster() })
+}
 
 // ImportResultRoster says "Imported %s roster rows. This exam now has %s students."
 // in the language of msgs.
@@ -7454,7 +8928,9 @@ func (msgs Messages) ImportResultRoster() string {
 
 // ImportResultScores says "Imported %s score rows."
 // in the language the app shows.
-func ImportResultScores() string { return In(i18n.Locale()).ImportResultScores() }
+func ImportResultScores() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultScores() })
+}
 
 // ImportResultScores says "Imported %s score rows."
 // in the language of msgs.
@@ -7464,7 +8940,9 @@ func (msgs Messages) ImportResultScores() string {
 
 // ImportResultCutoffs says "Imported %s subject cutoffs and %s total score cutoffs."
 // in the language the app shows.
-func ImportResultCutoffs() string { return In(i18n.Locale()).ImportResultCutoffs() }
+func ImportResultCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultCutoffs() })
+}
 
 // ImportResultCutoffs says "Imported %s subject cutoffs and %s total score cutoffs."
 // in the language of msgs.
@@ -7474,7 +8952,9 @@ func (msgs Messages) ImportResultCutoffs() string {
 
 // ImportResultTargets says "Imported %s class targets."
 // in the language the app shows.
-func ImportResultTargets() string { return In(i18n.Locale()).ImportResultTargets() }
+func ImportResultTargets() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultTargets() })
+}
 
 // ImportResultTargets says "Imported %s class targets."
 // in the language of msgs.
@@ -7484,7 +8964,9 @@ func (msgs Messages) ImportResultTargets() string {
 
 // AssessmentTitle says "Assessments"
 // in the language the app shows.
-func AssessmentTitle() string { return In(i18n.Locale()).AssessmentTitle() }
+func AssessmentTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentTitle() })
+}
 
 // AssessmentTitle says "Assessments"
 // in the language of msgs.
@@ -7494,7 +8976,9 @@ func (msgs Messages) AssessmentTitle() string {
 
 // AssessmentListTitle says "Exams"
 // in the language the app shows.
-func AssessmentListTitle() string { return In(i18n.Locale()).AssessmentListTitle() }
+func AssessmentListTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentListTitle() })
+}
 
 // AssessmentListTitle says "Exams"
 // in the language of msgs.
@@ -7504,7 +8988,9 @@ func (msgs Messages) AssessmentListTitle() string {
 
 // AssessmentListMeta says "%s, %s, %s"
 // in the language the app shows.
-func AssessmentListMeta() string { return In(i18n.Locale()).AssessmentListMeta() }
+func AssessmentListMeta() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentListMeta() })
+}
 
 // AssessmentListMeta says "%s, %s, %s"
 // in the language of msgs.
@@ -7514,7 +9000,9 @@ func (msgs Messages) AssessmentListMeta() string {
 
 // AssessmentOption says "%s %s"
 // in the language the app shows.
-func AssessmentOption() string { return In(i18n.Locale()).AssessmentOption() }
+func AssessmentOption() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentOption() })
+}
 
 // AssessmentOption says "%s %s"
 // in the language of msgs.
@@ -7524,7 +9012,9 @@ func (msgs Messages) AssessmentOption() string {
 
 // AssessmentSelectHint says "Select an exam to begin."
 // in the language the app shows.
-func AssessmentSelectHint() string { return In(i18n.Locale()).AssessmentSelectHint() }
+func AssessmentSelectHint() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentSelectHint() })
+}
 
 // AssessmentSelectHint says "Select an exam to begin."
 // in the language of msgs.
@@ -7534,7 +9024,9 @@ func (msgs Messages) AssessmentSelectHint() string {
 
 // AssessmentNewExam says "New exam"
 // in the language the app shows.
-func AssessmentNewExam() string { return In(i18n.Locale()).AssessmentNewExam() }
+func AssessmentNewExam() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentNewExam() })
+}
 
 // AssessmentNewExam says "New exam"
 // in the language of msgs.
@@ -7544,7 +9036,9 @@ func (msgs Messages) AssessmentNewExam() string {
 
 // AssessmentEmpty says "No exams yet"
 // in the language the app shows.
-func AssessmentEmpty() string { return In(i18n.Locale()).AssessmentEmpty() }
+func AssessmentEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentEmpty() })
+}
 
 // AssessmentEmpty says "No exams yet"
 // in the language of msgs.
@@ -7554,7 +9048,9 @@ func (msgs Messages) AssessmentEmpty() string {
 
 // AssessmentEmptyHint says "Create an exam for a cohort, then import its roster, scores, cutoffs and targets."
 // in the language the app shows.
-func AssessmentEmptyHint() string { return In(i18n.Locale()).AssessmentEmptyHint() }
+func AssessmentEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentEmptyHint() })
+}
 
 // AssessmentEmptyHint says "Create an exam for a cohort, then import its roster, scores, cutoffs and targets."
 // in the language of msgs.
@@ -7564,7 +9060,9 @@ func (msgs Messages) AssessmentEmptyHint() string {
 
 // AssessmentDetailMeta says "%s, %s, %s"
 // in the language the app shows.
-func AssessmentDetailMeta() string { return In(i18n.Locale()).AssessmentDetailMeta() }
+func AssessmentDetailMeta() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailMeta() })
+}
 
 // AssessmentDetailMeta says "%s, %s, %s"
 // in the language of msgs.
@@ -7574,7 +9072,9 @@ func (msgs Messages) AssessmentDetailMeta() string {
 
 // AssessmentStepPrepare says "Data"
 // in the language the app shows.
-func AssessmentStepPrepare() string { return In(i18n.Locale()).AssessmentStepPrepare() }
+func AssessmentStepPrepare() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStepPrepare() })
+}
 
 // AssessmentStepPrepare says "Data"
 // in the language of msgs.
@@ -7584,7 +9084,9 @@ func (msgs Messages) AssessmentStepPrepare() string {
 
 // AssessmentStepCalculate says "Calculation"
 // in the language the app shows.
-func AssessmentStepCalculate() string { return In(i18n.Locale()).AssessmentStepCalculate() }
+func AssessmentStepCalculate() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStepCalculate() })
+}
 
 // AssessmentStepCalculate says "Calculation"
 // in the language of msgs.
@@ -7594,7 +9096,9 @@ func (msgs Messages) AssessmentStepCalculate() string {
 
 // AssessmentStepExport says "Export"
 // in the language the app shows.
-func AssessmentStepExport() string { return In(i18n.Locale()).AssessmentStepExport() }
+func AssessmentStepExport() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStepExport() })
+}
 
 // AssessmentStepExport says "Export"
 // in the language of msgs.
@@ -7604,7 +9108,9 @@ func (msgs Messages) AssessmentStepExport() string {
 
 // AssessmentChecklistTitle says "Data for this assessment"
 // in the language the app shows.
-func AssessmentChecklistTitle() string { return In(i18n.Locale()).AssessmentChecklistTitle() }
+func AssessmentChecklistTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentChecklistTitle() })
+}
 
 // AssessmentChecklistTitle says "Data for this assessment"
 // in the language of msgs.
@@ -7614,7 +9120,9 @@ func (msgs Messages) AssessmentChecklistTitle() string {
 
 // AssessmentPlanVersion says "Plan version"
 // in the language the app shows.
-func AssessmentPlanVersion() string { return In(i18n.Locale()).AssessmentPlanVersion() }
+func AssessmentPlanVersion() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentPlanVersion() })
+}
 
 // AssessmentPlanVersion says "Plan version"
 // in the language of msgs.
@@ -7624,7 +9132,9 @@ func (msgs Messages) AssessmentPlanVersion() string {
 
 // AssessmentPrepareRequired says "Before calculation, prepare: %s."
 // in the language the app shows.
-func AssessmentPrepareRequired() string { return In(i18n.Locale()).AssessmentPrepareRequired() }
+func AssessmentPrepareRequired() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentPrepareRequired() })
+}
 
 // AssessmentPrepareRequired says "Before calculation, prepare: %s."
 // in the language of msgs.
@@ -7634,7 +9144,9 @@ func (msgs Messages) AssessmentPrepareRequired() string {
 
 // AssessmentFixExam says "Open %s data"
 // in the language the app shows.
-func AssessmentFixExam() string { return In(i18n.Locale()).AssessmentFixExam() }
+func AssessmentFixExam() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentFixExam() })
+}
 
 // AssessmentFixExam says "Open %s data"
 // in the language of msgs.
@@ -7644,7 +9156,9 @@ func (msgs Messages) AssessmentFixExam() string {
 
 // AssessmentCalculate says "Calculate"
 // in the language the app shows.
-func AssessmentCalculate() string { return In(i18n.Locale()).AssessmentCalculate() }
+func AssessmentCalculate() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCalculate() })
+}
 
 // AssessmentCalculate says "Calculate"
 // in the language of msgs.
@@ -7654,7 +9168,9 @@ func (msgs Messages) AssessmentCalculate() string {
 
 // AssessmentExport says "Export results"
 // in the language the app shows.
-func AssessmentExport() string { return In(i18n.Locale()).AssessmentExport() }
+func AssessmentExport() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentExport() })
+}
 
 // AssessmentExport says "Export results"
 // in the language of msgs.
@@ -7664,7 +9180,9 @@ func (msgs Messages) AssessmentExport() string {
 
 // AssessmentNotCalculated says "Not calculated yet."
 // in the language the app shows.
-func AssessmentNotCalculated() string { return In(i18n.Locale()).AssessmentNotCalculated() }
+func AssessmentNotCalculated() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentNotCalculated() })
+}
 
 // AssessmentNotCalculated says "Not calculated yet."
 // in the language of msgs.
@@ -7674,7 +9192,9 @@ func (msgs Messages) AssessmentNotCalculated() string {
 
 // AssessmentResults says "Results"
 // in the language the app shows.
-func AssessmentResults() string { return In(i18n.Locale()).AssessmentResults() }
+func AssessmentResults() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentResults() })
+}
 
 // AssessmentResults says "Results"
 // in the language of msgs.
@@ -7684,7 +9204,9 @@ func (msgs Messages) AssessmentResults() string {
 
 // AssessmentResultsSelect says "Assessment"
 // in the language the app shows.
-func AssessmentResultsSelect() string { return In(i18n.Locale()).AssessmentResultsSelect() }
+func AssessmentResultsSelect() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentResultsSelect() })
+}
 
 // AssessmentResultsSelect says "Assessment"
 // in the language of msgs.
@@ -7694,7 +9216,9 @@ func (msgs Messages) AssessmentResultsSelect() string {
 
 // AssessmentRunMeta says "Calculated %s"
 // in the language the app shows.
-func AssessmentRunMeta() string { return In(i18n.Locale()).AssessmentRunMeta() }
+func AssessmentRunMeta() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentRunMeta() })
+}
 
 // AssessmentRunMeta says "Calculated %s"
 // in the language of msgs.
@@ -7704,7 +9228,9 @@ func (msgs Messages) AssessmentRunMeta() string {
 
 // AssessmentNoResults says "No results yet"
 // in the language the app shows.
-func AssessmentNoResults() string { return In(i18n.Locale()).AssessmentNoResults() }
+func AssessmentNoResults() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentNoResults() })
+}
 
 // AssessmentNoResults says "No results yet"
 // in the language of msgs.
@@ -7714,7 +9240,9 @@ func (msgs Messages) AssessmentNoResults() string {
 
 // AssessmentNoResultsHint says "Calculate this assessment to see its results."
 // in the language the app shows.
-func AssessmentNoResultsHint() string { return In(i18n.Locale()).AssessmentNoResultsHint() }
+func AssessmentNoResultsHint() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentNoResultsHint() })
+}
 
 // AssessmentNoResultsHint says "Calculate this assessment to see its results."
 // in the language of msgs.
@@ -7724,7 +9252,9 @@ func (msgs Messages) AssessmentNoResultsHint() string {
 
 // AssessmentOpenAssessment says "Open assessment"
 // in the language the app shows.
-func AssessmentOpenAssessment() string { return In(i18n.Locale()).AssessmentOpenAssessment() }
+func AssessmentOpenAssessment() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentOpenAssessment() })
+}
 
 // AssessmentOpenAssessment says "Open assessment"
 // in the language of msgs.
@@ -7734,7 +9264,9 @@ func (msgs Messages) AssessmentOpenAssessment() string {
 
 // AssessmentCalculated says "Calculated %d result rows and %d personal scores."
 // in the language the app shows.
-func AssessmentCalculated() string { return In(i18n.Locale()).AssessmentCalculated() }
+func AssessmentCalculated() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCalculated() })
+}
 
 // AssessmentCalculated says "Calculated %d result rows and %d personal scores."
 // in the language of msgs.
@@ -7744,7 +9276,9 @@ func (msgs Messages) AssessmentCalculated() string {
 
 // AssessmentStatusDraft says "Not calculated"
 // in the language the app shows.
-func AssessmentStatusDraft() string { return In(i18n.Locale()).AssessmentStatusDraft() }
+func AssessmentStatusDraft() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStatusDraft() })
+}
 
 // AssessmentStatusDraft says "Not calculated"
 // in the language of msgs.
@@ -7754,7 +9288,9 @@ func (msgs Messages) AssessmentStatusDraft() string {
 
 // AssessmentStatusCalculated says "Calculated"
 // in the language the app shows.
-func AssessmentStatusCalculated() string { return In(i18n.Locale()).AssessmentStatusCalculated() }
+func AssessmentStatusCalculated() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStatusCalculated() })
+}
 
 // AssessmentStatusCalculated says "Calculated"
 // in the language of msgs.
@@ -7764,7 +9300,9 @@ func (msgs Messages) AssessmentStatusCalculated() string {
 
 // ResultsEmptyHint says "Create an exam and calculate it to see results."
 // in the language the app shows.
-func ResultsEmptyHint() string { return In(i18n.Locale()).ResultsEmptyHint() }
+func ResultsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ResultsEmptyHint() })
+}
 
 // ResultsEmptyHint says "Create an exam and calculate it to see results."
 // in the language of msgs.
@@ -7774,7 +9312,9 @@ func (msgs Messages) ResultsEmptyHint() string {
 
 // AssessmentStudentCount says "%s students"
 // in the language the app shows.
-func AssessmentStudentCount() string { return In(i18n.Locale()).AssessmentStudentCount() }
+func AssessmentStudentCount() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStudentCount() })
+}
 
 // AssessmentStudentCount says "%s students"
 // in the language of msgs.
@@ -7784,7 +9324,9 @@ func (msgs Messages) AssessmentStudentCount() string {
 
 // AssessmentCountStudents says "%s students"
 // in the language the app shows.
-func AssessmentCountStudents() string { return In(i18n.Locale()).AssessmentCountStudents() }
+func AssessmentCountStudents() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCountStudents() })
+}
 
 // AssessmentCountStudents says "%s students"
 // in the language of msgs.
@@ -7794,7 +9336,9 @@ func (msgs Messages) AssessmentCountStudents() string {
 
 // AssessmentCountScores says "%s score rows"
 // in the language the app shows.
-func AssessmentCountScores() string { return In(i18n.Locale()).AssessmentCountScores() }
+func AssessmentCountScores() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCountScores() })
+}
 
 // AssessmentCountScores says "%s score rows"
 // in the language of msgs.
@@ -7804,7 +9348,9 @@ func (msgs Messages) AssessmentCountScores() string {
 
 // AssessmentCountCutoffs says "%s cutoff rows"
 // in the language the app shows.
-func AssessmentCountCutoffs() string { return In(i18n.Locale()).AssessmentCountCutoffs() }
+func AssessmentCountCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCountCutoffs() })
+}
 
 // AssessmentCountCutoffs says "%s cutoff rows"
 // in the language of msgs.
@@ -7814,7 +9360,9 @@ func (msgs Messages) AssessmentCountCutoffs() string {
 
 // AssessmentCountTargets says "%s target rows"
 // in the language the app shows.
-func AssessmentCountTargets() string { return In(i18n.Locale()).AssessmentCountTargets() }
+func AssessmentCountTargets() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCountTargets() })
+}
 
 // AssessmentCountTargets says "%s target rows"
 // in the language of msgs.
@@ -7824,7 +9372,9 @@ func (msgs Messages) AssessmentCountTargets() string {
 
 // AssessmentCountGroups says "%s merged groups"
 // in the language the app shows.
-func AssessmentCountGroups() string { return In(i18n.Locale()).AssessmentCountGroups() }
+func AssessmentCountGroups() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentCountGroups() })
+}
 
 // AssessmentCountGroups says "%s merged groups"
 // in the language of msgs.
@@ -7834,7 +9384,9 @@ func (msgs Messages) AssessmentCountGroups() string {
 
 // AssessmentTrial says "Run trial"
 // in the language the app shows.
-func AssessmentTrial() string { return In(i18n.Locale()).AssessmentTrial() }
+func AssessmentTrial() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentTrial() })
+}
 
 // AssessmentTrial says "Run trial"
 // in the language of msgs.
@@ -7844,7 +9396,9 @@ func (msgs Messages) AssessmentTrial() string {
 
 // AssessmentTrialCalculated says "Trial complete: %d class rows and %d teacher scores generated. Official results are unchanged."
 // in the language the app shows.
-func AssessmentTrialCalculated() string { return In(i18n.Locale()).AssessmentTrialCalculated() }
+func AssessmentTrialCalculated() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentTrialCalculated() })
+}
 
 // AssessmentTrialCalculated says "Trial complete: %d class rows and %d teacher scores generated. Official results are unchanged."
 // in the language of msgs.
@@ -7854,7 +9408,9 @@ func (msgs Messages) AssessmentTrialCalculated() string {
 
 // AssessmentStaleNotice says "Data has changed. Recalculate to refresh the official results."
 // in the language the app shows.
-func AssessmentStaleNotice() string { return In(i18n.Locale()).AssessmentStaleNotice() }
+func AssessmentStaleNotice() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStaleNotice() })
+}
 
 // AssessmentStaleNotice says "Data has changed. Recalculate to refresh the official results."
 // in the language of msgs.
@@ -7864,7 +9420,9 @@ func (msgs Messages) AssessmentStaleNotice() string {
 
 // AssessmentStaleItems says "Data has changed: %s. Recalculate to refresh the official results."
 // in the language the app shows.
-func AssessmentStaleItems() string { return In(i18n.Locale()).AssessmentStaleItems() }
+func AssessmentStaleItems() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStaleItems() })
+}
 
 // AssessmentStaleItems says "Data has changed: %s. Recalculate to refresh the official results."
 // in the language of msgs.
@@ -7874,7 +9432,9 @@ func (msgs Messages) AssessmentStaleItems() string {
 
 // AssessmentStatusStale says "Needs recalculation"
 // in the language the app shows.
-func AssessmentStatusStale() string { return In(i18n.Locale()).AssessmentStatusStale() }
+func AssessmentStatusStale() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentStatusStale() })
+}
 
 // AssessmentStatusStale says "Needs recalculation"
 // in the language of msgs.
@@ -7884,7 +9444,9 @@ func (msgs Messages) AssessmentStatusStale() string {
 
 // AssessmentRunSelect says "Result version"
 // in the language the app shows.
-func AssessmentRunSelect() string { return In(i18n.Locale()).AssessmentRunSelect() }
+func AssessmentRunSelect() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentRunSelect() })
+}
 
 // AssessmentRunSelect says "Result version"
 // in the language of msgs.
@@ -7894,7 +9456,9 @@ func (msgs Messages) AssessmentRunSelect() string {
 
 // AssessmentRunOfficial says "Official"
 // in the language the app shows.
-func AssessmentRunOfficial() string { return In(i18n.Locale()).AssessmentRunOfficial() }
+func AssessmentRunOfficial() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentRunOfficial() })
+}
 
 // AssessmentRunOfficial says "Official"
 // in the language of msgs.
@@ -7904,7 +9468,9 @@ func (msgs Messages) AssessmentRunOfficial() string {
 
 // AssessmentRunTrial says "Trial"
 // in the language the app shows.
-func AssessmentRunTrial() string { return In(i18n.Locale()).AssessmentRunTrial() }
+func AssessmentRunTrial() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentRunTrial() })
+}
 
 // AssessmentRunTrial says "Trial"
 // in the language of msgs.
@@ -7914,7 +9480,9 @@ func (msgs Messages) AssessmentRunTrial() string {
 
 // AssessmentOfficialResults says "Final results"
 // in the language the app shows.
-func AssessmentOfficialResults() string { return In(i18n.Locale()).AssessmentOfficialResults() }
+func AssessmentOfficialResults() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentOfficialResults() })
+}
 
 // AssessmentOfficialResults says "Final results"
 // in the language of msgs.
@@ -7924,7 +9492,9 @@ func (msgs Messages) AssessmentOfficialResults() string {
 
 // AssessmentTrialResults says "Trial results"
 // in the language the app shows.
-func AssessmentTrialResults() string { return In(i18n.Locale()).AssessmentTrialResults() }
+func AssessmentTrialResults() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentTrialResults() })
+}
 
 // AssessmentTrialResults says "Trial results"
 // in the language of msgs.
@@ -7934,7 +9504,9 @@ func (msgs Messages) AssessmentTrialResults() string {
 
 // AssessmentItemBaseline says "Entry scores"
 // in the language the app shows.
-func AssessmentItemBaseline() string { return In(i18n.Locale()).AssessmentItemBaseline() }
+func AssessmentItemBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentItemBaseline() })
+}
 
 // AssessmentItemBaseline says "Entry scores"
 // in the language of msgs.
@@ -7944,7 +9516,9 @@ func (msgs Messages) AssessmentItemBaseline() string {
 
 // AssessmentItemAssignments says "Teaching assignments"
 // in the language the app shows.
-func AssessmentItemAssignments() string { return In(i18n.Locale()).AssessmentItemAssignments() }
+func AssessmentItemAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentItemAssignments() })
+}
 
 // AssessmentItemAssignments says "Teaching assignments"
 // in the language of msgs.
@@ -7954,7 +9528,9 @@ func (msgs Messages) AssessmentItemAssignments() string {
 
 // AssessmentItemClasses says "Classes"
 // in the language the app shows.
-func AssessmentItemClasses() string { return In(i18n.Locale()).AssessmentItemClasses() }
+func AssessmentItemClasses() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentItemClasses() })
+}
 
 // AssessmentItemClasses says "Classes"
 // in the language of msgs.
@@ -7964,7 +9540,9 @@ func (msgs Messages) AssessmentItemClasses() string {
 
 // AssessmentItemExclusions says "Completion exclusions"
 // in the language the app shows.
-func AssessmentItemExclusions() string { return In(i18n.Locale()).AssessmentItemExclusions() }
+func AssessmentItemExclusions() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentItemExclusions() })
+}
 
 // AssessmentItemExclusions says "Completion exclusions"
 // in the language of msgs.
@@ -7974,7 +9552,9 @@ func (msgs Messages) AssessmentItemExclusions() string {
 
 // AssessmentDetailTitle says "Result details"
 // in the language the app shows.
-func AssessmentDetailTitle() string { return In(i18n.Locale()).AssessmentDetailTitle() }
+func AssessmentDetailTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailTitle() })
+}
 
 // AssessmentDetailTitle says "Result details"
 // in the language of msgs.
@@ -7984,7 +9564,9 @@ func (msgs Messages) AssessmentDetailTitle() string {
 
 // AssessmentDetailIndicators says "Indicator breakdown"
 // in the language the app shows.
-func AssessmentDetailIndicators() string { return In(i18n.Locale()).AssessmentDetailIndicators() }
+func AssessmentDetailIndicators() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailIndicators() })
+}
 
 // AssessmentDetailIndicators says "Indicator breakdown"
 // in the language of msgs.
@@ -7994,7 +9576,9 @@ func (msgs Messages) AssessmentDetailIndicators() string {
 
 // AssessmentDetailUncapped says "Before cap"
 // in the language the app shows.
-func AssessmentDetailUncapped() string { return In(i18n.Locale()).AssessmentDetailUncapped() }
+func AssessmentDetailUncapped() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailUncapped() })
+}
 
 // AssessmentDetailUncapped says "Before cap"
 // in the language of msgs.
@@ -8004,7 +9588,9 @@ func (msgs Messages) AssessmentDetailUncapped() string {
 
 // AssessmentDetailScore says "Score"
 // in the language the app shows.
-func AssessmentDetailScore() string { return In(i18n.Locale()).AssessmentDetailScore() }
+func AssessmentDetailScore() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailScore() })
+}
 
 // AssessmentDetailScore says "Score"
 // in the language of msgs.
@@ -8014,7 +9600,9 @@ func (msgs Messages) AssessmentDetailScore() string {
 
 // AssessmentDetailBasis says "Calculation basis"
 // in the language the app shows.
-func AssessmentDetailBasis() string { return In(i18n.Locale()).AssessmentDetailBasis() }
+func AssessmentDetailBasis() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBasis() })
+}
 
 // AssessmentDetailBasis says "Calculation basis"
 // in the language of msgs.
@@ -8024,7 +9612,9 @@ func (msgs Messages) AssessmentDetailBasis() string {
 
 // AssessmentDetailGroup says "Merged group"
 // in the language the app shows.
-func AssessmentDetailGroup() string { return In(i18n.Locale()).AssessmentDetailGroup() }
+func AssessmentDetailGroup() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailGroup() })
+}
 
 // AssessmentDetailGroup says "Merged group"
 // in the language of msgs.
@@ -8034,7 +9624,9 @@ func (msgs Messages) AssessmentDetailGroup() string {
 
 // AssessmentDetailLeadClass says "Lead class"
 // in the language the app shows.
-func AssessmentDetailLeadClass() string { return In(i18n.Locale()).AssessmentDetailLeadClass() }
+func AssessmentDetailLeadClass() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailLeadClass() })
+}
 
 // AssessmentDetailLeadClass says "Lead class"
 // in the language of msgs.
@@ -8044,7 +9636,9 @@ func (msgs Messages) AssessmentDetailLeadClass() string {
 
 // AssessmentDetailTeachers says "Teachers"
 // in the language the app shows.
-func AssessmentDetailTeachers() string { return In(i18n.Locale()).AssessmentDetailTeachers() }
+func AssessmentDetailTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailTeachers() })
+}
 
 // AssessmentDetailTeachers says "Teachers"
 // in the language of msgs.
@@ -8054,7 +9648,9 @@ func (msgs Messages) AssessmentDetailTeachers() string {
 
 // AssessmentDetailClose says "Close details"
 // in the language the app shows.
-func AssessmentDetailClose() string { return In(i18n.Locale()).AssessmentDetailClose() }
+func AssessmentDetailClose() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailClose() })
+}
 
 // AssessmentDetailClose says "Close details"
 // in the language of msgs.
@@ -8064,7 +9660,9 @@ func (msgs Messages) AssessmentDetailClose() string {
 
 // AssessmentDetailStudents says "Participating students"
 // in the language the app shows.
-func AssessmentDetailStudents() string { return In(i18n.Locale()).AssessmentDetailStudents() }
+func AssessmentDetailStudents() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailStudents() })
+}
 
 // AssessmentDetailStudents says "Participating students"
 // in the language of msgs.
@@ -8074,7 +9672,9 @@ func (msgs Messages) AssessmentDetailStudents() string {
 
 // AssessmentDetailNoCompletion says "Does not participate in completion"
 // in the language the app shows.
-func AssessmentDetailNoCompletion() string { return In(i18n.Locale()).AssessmentDetailNoCompletion() }
+func AssessmentDetailNoCompletion() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailNoCompletion() })
+}
 
 // AssessmentDetailNoCompletion says "Does not participate in completion"
 // in the language of msgs.
@@ -8084,7 +9684,9 @@ func (msgs Messages) AssessmentDetailNoCompletion() string {
 
 // AssessmentDetailClassAverage says "Class average"
 // in the language the app shows.
-func AssessmentDetailClassAverage() string { return In(i18n.Locale()).AssessmentDetailClassAverage() }
+func AssessmentDetailClassAverage() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailClassAverage() })
+}
 
 // AssessmentDetailClassAverage says "Class average"
 // in the language of msgs.
@@ -8094,7 +9696,9 @@ func (msgs Messages) AssessmentDetailClassAverage() string {
 
 // AssessmentDetailGradeAverage says "Grade average"
 // in the language the app shows.
-func AssessmentDetailGradeAverage() string { return In(i18n.Locale()).AssessmentDetailGradeAverage() }
+func AssessmentDetailGradeAverage() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailGradeAverage() })
+}
 
 // AssessmentDetailGradeAverage says "Grade average"
 // in the language of msgs.
@@ -8104,7 +9708,9 @@ func (msgs Messages) AssessmentDetailGradeAverage() string {
 
 // AssessmentDetailBaselineRatio says "Baseline ratio"
 // in the language the app shows.
-func AssessmentDetailBaselineRatio() string { return In(i18n.Locale()).AssessmentDetailBaselineRatio() }
+func AssessmentDetailBaselineRatio() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBaselineRatio() })
+}
 
 // AssessmentDetailBaselineRatio says "Baseline ratio"
 // in the language of msgs.
@@ -8114,7 +9720,9 @@ func (msgs Messages) AssessmentDetailBaselineRatio() string {
 
 // AssessmentDetailPassCount says "Students at or above the cutoff"
 // in the language the app shows.
-func AssessmentDetailPassCount() string { return In(i18n.Locale()).AssessmentDetailPassCount() }
+func AssessmentDetailPassCount() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailPassCount() })
+}
 
 // AssessmentDetailPassCount says "Students at or above the cutoff"
 // in the language of msgs.
@@ -8124,7 +9732,9 @@ func (msgs Messages) AssessmentDetailPassCount() string {
 
 // AssessmentDetailPassTarget says "Target"
 // in the language the app shows.
-func AssessmentDetailPassTarget() string { return In(i18n.Locale()).AssessmentDetailPassTarget() }
+func AssessmentDetailPassTarget() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailPassTarget() })
+}
 
 // AssessmentDetailPassTarget says "Target"
 // in the language of msgs.
@@ -8135,7 +9745,7 @@ func (msgs Messages) AssessmentDetailPassTarget() string {
 // AssessmentDetailCompletionActual says "Weighted actual"
 // in the language the app shows.
 func AssessmentDetailCompletionActual() string {
-	return In(i18n.Locale()).AssessmentDetailCompletionActual()
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailCompletionActual() })
 }
 
 // AssessmentDetailCompletionActual says "Weighted actual"
@@ -8147,7 +9757,7 @@ func (msgs Messages) AssessmentDetailCompletionActual() string {
 // AssessmentDetailCompletionBase says "Weighted base"
 // in the language the app shows.
 func AssessmentDetailCompletionBase() string {
-	return In(i18n.Locale()).AssessmentDetailCompletionBase()
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailCompletionBase() })
 }
 
 // AssessmentDetailCompletionBase says "Weighted base"
@@ -8158,7 +9768,9 @@ func (msgs Messages) AssessmentDetailCompletionBase() string {
 
 // PlanFormulaCustom says "Custom expression"
 // in the language the app shows.
-func PlanFormulaCustom() string { return In(i18n.Locale()).PlanFormulaCustom() }
+func PlanFormulaCustom() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaCustom() })
+}
 
 // PlanFormulaCustom says "Custom expression"
 // in the language of msgs.
@@ -8168,7 +9780,9 @@ func (msgs Messages) PlanFormulaCustom() string {
 
 // PlanFormulaClassGradeBaseline says "Class average ÷ grade average ÷ baseline ratio"
 // in the language the app shows.
-func PlanFormulaClassGradeBaseline() string { return In(i18n.Locale()).PlanFormulaClassGradeBaseline() }
+func PlanFormulaClassGradeBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaClassGradeBaseline() })
+}
 
 // PlanFormulaClassGradeBaseline says "Class average ÷ grade average ÷ baseline ratio"
 // in the language of msgs.
@@ -8178,7 +9792,9 @@ func (msgs Messages) PlanFormulaClassGradeBaseline() string {
 
 // PlanFormulaClassGrade says "Class average ÷ grade average"
 // in the language the app shows.
-func PlanFormulaClassGrade() string { return In(i18n.Locale()).PlanFormulaClassGrade() }
+func PlanFormulaClassGrade() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaClassGrade() })
+}
 
 // PlanFormulaClassGrade says "Class average ÷ grade average"
 // in the language of msgs.
@@ -8188,7 +9804,9 @@ func (msgs Messages) PlanFormulaClassGrade() string {
 
 // PlanFormulaClassBaseline says "Class average ÷ entry score average"
 // in the language the app shows.
-func PlanFormulaClassBaseline() string { return In(i18n.Locale()).PlanFormulaClassBaseline() }
+func PlanFormulaClassBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaClassBaseline() })
+}
 
 // PlanFormulaClassBaseline says "Class average ÷ entry score average"
 // in the language of msgs.
@@ -8198,7 +9816,9 @@ func (msgs Messages) PlanFormulaClassBaseline() string {
 
 // PlanFormulaPassTarget says "Students at or above the cutoff ÷ target"
 // in the language the app shows.
-func PlanFormulaPassTarget() string { return In(i18n.Locale()).PlanFormulaPassTarget() }
+func PlanFormulaPassTarget() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaPassTarget() })
+}
 
 // PlanFormulaPassTarget says "Students at or above the cutoff ÷ target"
 // in the language of msgs.
@@ -8208,7 +9828,9 @@ func (msgs Messages) PlanFormulaPassTarget() string {
 
 // PlanFormulaPassMembers says "Students at or above the cutoff ÷ group size"
 // in the language the app shows.
-func PlanFormulaPassMembers() string { return In(i18n.Locale()).PlanFormulaPassMembers() }
+func PlanFormulaPassMembers() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaPassMembers() })
+}
 
 // PlanFormulaPassMembers says "Students at or above the cutoff ÷ group size"
 // in the language of msgs.
@@ -8218,7 +9840,9 @@ func (msgs Messages) PlanFormulaPassMembers() string {
 
 // PlanFormulaTierWeighted says "Weighted actual ÷ weighted target base"
 // in the language the app shows.
-func PlanFormulaTierWeighted() string { return In(i18n.Locale()).PlanFormulaTierWeighted() }
+func PlanFormulaTierWeighted() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaTierWeighted() })
+}
 
 // PlanFormulaTierWeighted says "Weighted actual ÷ weighted target base"
 // in the language of msgs.
@@ -8228,7 +9852,9 @@ func (msgs Messages) PlanFormulaTierWeighted() string {
 
 // PlanBoundaryPartsLabel says "Equal parts"
 // in the language the app shows.
-func PlanBoundaryPartsLabel() string { return In(i18n.Locale()).PlanBoundaryPartsLabel() }
+func PlanBoundaryPartsLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryPartsLabel() })
+}
 
 // PlanBoundaryPartsLabel says "Equal parts"
 // in the language of msgs.
@@ -8238,7 +9864,9 @@ func (msgs Messages) PlanBoundaryPartsLabel() string {
 
 // PlanBoundaryPartsPreview says "Split the count into %d equal parts: the first boundary is the integer part of count ÷ %d, the second boundary is th…"
 // in the language the app shows.
-func PlanBoundaryPartsPreview() string { return In(i18n.Locale()).PlanBoundaryPartsPreview() }
+func PlanBoundaryPartsPreview() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryPartsPreview() })
+}
 
 // PlanBoundaryPartsPreview says "Split the count into %d equal parts: the first boundary is the integer part of count ÷ %d, the second boundary is th…"
 // in the language of msgs.
@@ -8248,7 +9876,9 @@ func (msgs Messages) PlanBoundaryPartsPreview() string {
 
 // PlanBoundaryCustomEcho says "The boundary expressions are custom. Changing the parts overwrites them."
 // in the language the app shows.
-func PlanBoundaryCustomEcho() string { return In(i18n.Locale()).PlanBoundaryCustomEcho() }
+func PlanBoundaryCustomEcho() string {
+	return i18n.Say(func(l string) string { return In(l).PlanBoundaryCustomEcho() })
+}
 
 // PlanBoundaryCustomEcho says "The boundary expressions are custom. Changing the parts overwrites them."
 // in the language of msgs.
@@ -8258,7 +9888,9 @@ func (msgs Messages) PlanBoundaryCustomEcho() string {
 
 // PlanProgramOverrideNone says "No override"
 // in the language the app shows.
-func PlanProgramOverrideNone() string { return In(i18n.Locale()).PlanProgramOverrideNone() }
+func PlanProgramOverrideNone() string {
+	return i18n.Say(func(l string) string { return In(l).PlanProgramOverrideNone() })
+}
 
 // PlanProgramOverrideNone says "No override"
 // in the language of msgs.
@@ -8268,7 +9900,9 @@ func (msgs Messages) PlanProgramOverrideNone() string {
 
 // PlanCompletionWeightedLabel says "Blend completion and undergraduate pass"
 // in the language the app shows.
-func PlanCompletionWeightedLabel() string { return In(i18n.Locale()).PlanCompletionWeightedLabel() }
+func PlanCompletionWeightedLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCompletionWeightedLabel() })
+}
 
 // PlanCompletionWeightedLabel says "Blend completion and undergraduate pass"
 // in the language of msgs.
@@ -8279,7 +9913,7 @@ func (msgs Messages) PlanCompletionWeightedLabel() string {
 // PlanCompletionWeightCompletion says "Completion weight"
 // in the language the app shows.
 func PlanCompletionWeightCompletion() string {
-	return In(i18n.Locale()).PlanCompletionWeightCompletion()
+	return i18n.Say(func(l string) string { return In(l).PlanCompletionWeightCompletion() })
 }
 
 // PlanCompletionWeightCompletion says "Completion weight"
@@ -8291,7 +9925,7 @@ func (msgs Messages) PlanCompletionWeightCompletion() string {
 // PlanCompletionWeightUndergraduate says "Undergraduate pass weight"
 // in the language the app shows.
 func PlanCompletionWeightUndergraduate() string {
-	return In(i18n.Locale()).PlanCompletionWeightUndergraduate()
+	return i18n.Say(func(l string) string { return In(l).PlanCompletionWeightUndergraduate() })
 }
 
 // PlanCompletionWeightUndergraduate says "Undergraduate pass weight"
@@ -8302,7 +9936,9 @@ func (msgs Messages) PlanCompletionWeightUndergraduate() string {
 
 // PlanCompletionWeightedPreview says "Completion × %s + undergraduate pass × %s"
 // in the language the app shows.
-func PlanCompletionWeightedPreview() string { return In(i18n.Locale()).PlanCompletionWeightedPreview() }
+func PlanCompletionWeightedPreview() string {
+	return i18n.Say(func(l string) string { return In(l).PlanCompletionWeightedPreview() })
+}
 
 // PlanCompletionWeightedPreview says "Completion × %s + undergraduate pass × %s"
 // in the language of msgs.
@@ -8312,7 +9948,9 @@ func (msgs Messages) PlanCompletionWeightedPreview() string {
 
 // AssessmentViewBySubject says "Subject rankings"
 // in the language the app shows.
-func AssessmentViewBySubject() string { return In(i18n.Locale()).AssessmentViewBySubject() }
+func AssessmentViewBySubject() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentViewBySubject() })
+}
 
 // AssessmentViewBySubject says "Subject rankings"
 // in the language of msgs.
@@ -8322,7 +9960,9 @@ func (msgs Messages) AssessmentViewBySubject() string {
 
 // AssessmentViewByClass says "Class summary"
 // in the language the app shows.
-func AssessmentViewByClass() string { return In(i18n.Locale()).AssessmentViewByClass() }
+func AssessmentViewByClass() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentViewByClass() })
+}
 
 // AssessmentViewByClass says "Class summary"
 // in the language of msgs.
@@ -8332,7 +9972,9 @@ func (msgs Messages) AssessmentViewByClass() string {
 
 // AssessmentViewByTeacher says "Teacher scores"
 // in the language the app shows.
-func AssessmentViewByTeacher() string { return In(i18n.Locale()).AssessmentViewByTeacher() }
+func AssessmentViewByTeacher() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentViewByTeacher() })
+}
 
 // AssessmentViewByTeacher says "Teacher scores"
 // in the language of msgs.
@@ -8342,7 +9984,9 @@ func (msgs Messages) AssessmentViewByTeacher() string {
 
 // AssessmentViewMode says "View mode"
 // in the language the app shows.
-func AssessmentViewMode() string { return In(i18n.Locale()).AssessmentViewMode() }
+func AssessmentViewMode() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentViewMode() })
+}
 
 // AssessmentViewMode says "View mode"
 // in the language of msgs.
@@ -8352,7 +9996,9 @@ func (msgs Messages) AssessmentViewMode() string {
 
 // AssessmentFilterAllSubjects says "All subjects"
 // in the language the app shows.
-func AssessmentFilterAllSubjects() string { return In(i18n.Locale()).AssessmentFilterAllSubjects() }
+func AssessmentFilterAllSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentFilterAllSubjects() })
+}
 
 // AssessmentFilterAllSubjects says "All subjects"
 // in the language of msgs.
@@ -8362,7 +10008,9 @@ func (msgs Messages) AssessmentFilterAllSubjects() string {
 
 // ColumnPersonalScore says "Personal score"
 // in the language the app shows.
-func ColumnPersonalScore() string { return In(i18n.Locale()).ColumnPersonalScore() }
+func ColumnPersonalScore() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnPersonalScore() })
+}
 
 // ColumnPersonalScore says "Personal score"
 // in the language of msgs.
@@ -8372,7 +10020,9 @@ func (msgs Messages) ColumnPersonalScore() string {
 
 // ColumnGroupPoints says "Assigned groups & points"
 // in the language the app shows.
-func ColumnGroupPoints() string { return In(i18n.Locale()).ColumnGroupPoints() }
+func ColumnGroupPoints() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnGroupPoints() })
+}
 
 // ColumnGroupPoints says "Assigned groups & points"
 // in the language of msgs.
@@ -8382,7 +10032,9 @@ func (msgs Messages) ColumnGroupPoints() string {
 
 // ColumnClassCompletionScore says "Completion score"
 // in the language the app shows.
-func ColumnClassCompletionScore() string { return In(i18n.Locale()).ColumnClassCompletionScore() }
+func ColumnClassCompletionScore() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnClassCompletionScore() })
+}
 
 // ColumnClassCompletionScore says "Completion score"
 // in the language of msgs.
@@ -8392,7 +10044,9 @@ func (msgs Messages) ColumnClassCompletionScore() string {
 
 // ColumnGrade says "Grade"
 // in the language the app shows.
-func ColumnGrade() string { return In(i18n.Locale()).ColumnGrade() }
+func ColumnGrade() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnGrade() })
+}
 
 // ColumnGrade says "Grade"
 // in the language of msgs.
@@ -8402,7 +10056,9 @@ func (msgs Messages) ColumnGrade() string {
 
 // ColumnTeacherName says "Teacher"
 // in the language the app shows.
-func ColumnTeacherName() string { return In(i18n.Locale()).ColumnTeacherName() }
+func ColumnTeacherName() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnTeacherName() })
+}
 
 // ColumnTeacherName says "Teacher"
 // in the language of msgs.
@@ -8412,7 +10068,9 @@ func (msgs Messages) ColumnTeacherName() string {
 
 // ColumnClassTotal says "Class total"
 // in the language the app shows.
-func ColumnClassTotal() string { return In(i18n.Locale()).ColumnClassTotal() }
+func ColumnClassTotal() string {
+	return i18n.Say(func(l string) string { return In(l).ColumnClassTotal() })
+}
 
 // ColumnClassTotal says "Class total"
 // in the language of msgs.
@@ -8422,7 +10080,9 @@ func (msgs Messages) ColumnClassTotal() string {
 
 // SettingsSync says "Cloud sync"
 // in the language the app shows.
-func SettingsSync() string { return In(i18n.Locale()).SettingsSync() }
+func SettingsSync() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSync() })
+}
 
 // SettingsSync says "Cloud sync"
 // in the language of msgs.
@@ -8432,7 +10092,9 @@ func (msgs Messages) SettingsSync() string {
 
 // SettingsSyncHint says "Configure WebDAV server to securely sync data between office and home PCs"
 // in the language the app shows.
-func SettingsSyncHint() string { return In(i18n.Locale()).SettingsSyncHint() }
+func SettingsSyncHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncHint() })
+}
 
 // SettingsSyncHint says "Configure WebDAV server to securely sync data between office and home PCs"
 // in the language of msgs.
@@ -8442,7 +10104,9 @@ func (msgs Messages) SettingsSyncHint() string {
 
 // SettingsWebDAVURL says "WebDAV server URL"
 // in the language the app shows.
-func SettingsWebDAVURL() string { return In(i18n.Locale()).SettingsWebDAVURL() }
+func SettingsWebDAVURL() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWebDAVURL() })
+}
 
 // SettingsWebDAVURL says "WebDAV server URL"
 // in the language of msgs.
@@ -8452,7 +10116,9 @@ func (msgs Messages) SettingsWebDAVURL() string {
 
 // SettingsWebDAVURLHint says "e.g. https://dav.example.com/dav/ (HTTPS or LAN HTTP only)"
 // in the language the app shows.
-func SettingsWebDAVURLHint() string { return In(i18n.Locale()).SettingsWebDAVURLHint() }
+func SettingsWebDAVURLHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWebDAVURLHint() })
+}
 
 // SettingsWebDAVURLHint says "e.g. https://dav.example.com/dav/ (HTTPS or LAN HTTP only)"
 // in the language of msgs.
@@ -8462,7 +10128,9 @@ func (msgs Messages) SettingsWebDAVURLHint() string {
 
 // SettingsWebDAVUsername says "Username"
 // in the language the app shows.
-func SettingsWebDAVUsername() string { return In(i18n.Locale()).SettingsWebDAVUsername() }
+func SettingsWebDAVUsername() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWebDAVUsername() })
+}
 
 // SettingsWebDAVUsername says "Username"
 // in the language of msgs.
@@ -8472,7 +10140,9 @@ func (msgs Messages) SettingsWebDAVUsername() string {
 
 // SettingsWebDAVPassword says "Password"
 // in the language the app shows.
-func SettingsWebDAVPassword() string { return In(i18n.Locale()).SettingsWebDAVPassword() }
+func SettingsWebDAVPassword() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWebDAVPassword() })
+}
 
 // SettingsWebDAVPassword says "Password"
 // in the language of msgs.
@@ -8482,7 +10152,9 @@ func (msgs Messages) SettingsWebDAVPassword() string {
 
 // SettingsWebDAVPasswordHint says "Saved in system keychain, never stored in plaintext"
 // in the language the app shows.
-func SettingsWebDAVPasswordHint() string { return In(i18n.Locale()).SettingsWebDAVPasswordHint() }
+func SettingsWebDAVPasswordHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsWebDAVPasswordHint() })
+}
 
 // SettingsWebDAVPasswordHint says "Saved in system keychain, never stored in plaintext"
 // in the language of msgs.
@@ -8492,7 +10164,9 @@ func (msgs Messages) SettingsWebDAVPasswordHint() string {
 
 // SettingsRemoteDir says "Remote folder"
 // in the language the app shows.
-func SettingsRemoteDir() string { return In(i18n.Locale()).SettingsRemoteDir() }
+func SettingsRemoteDir() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRemoteDir() })
+}
 
 // SettingsRemoteDir says "Remote folder"
 // in the language of msgs.
@@ -8502,7 +10176,9 @@ func (msgs Messages) SettingsRemoteDir() string {
 
 // SettingsRemoteDirHint says "Folder name on the server for synced data (default: Tally)."
 // in the language the app shows.
-func SettingsRemoteDirHint() string { return In(i18n.Locale()).SettingsRemoteDirHint() }
+func SettingsRemoteDirHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRemoteDirHint() })
+}
 
 // SettingsRemoteDirHint says "Folder name on the server for synced data (default: Tally)."
 // in the language of msgs.
@@ -8512,7 +10188,9 @@ func (msgs Messages) SettingsRemoteDirHint() string {
 
 // SettingsDeviceName says "Device name"
 // in the language the app shows.
-func SettingsDeviceName() string { return In(i18n.Locale()).SettingsDeviceName() }
+func SettingsDeviceName() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDeviceName() })
+}
 
 // SettingsDeviceName says "Device name"
 // in the language of msgs.
@@ -8522,7 +10200,9 @@ func (msgs Messages) SettingsDeviceName() string {
 
 // SettingsDeviceNameHint says "Identifies this computer, e.g. Office PC or Home PC"
 // in the language the app shows.
-func SettingsDeviceNameHint() string { return In(i18n.Locale()).SettingsDeviceNameHint() }
+func SettingsDeviceNameHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDeviceNameHint() })
+}
 
 // SettingsDeviceNameHint says "Identifies this computer, e.g. Office PC or Home PC"
 // in the language of msgs.
@@ -8532,7 +10212,9 @@ func (msgs Messages) SettingsDeviceNameHint() string {
 
 // SettingsDeviceNamePlaceholder says "Office PC"
 // in the language the app shows.
-func SettingsDeviceNamePlaceholder() string { return In(i18n.Locale()).SettingsDeviceNamePlaceholder() }
+func SettingsDeviceNamePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDeviceNamePlaceholder() })
+}
 
 // SettingsDeviceNamePlaceholder says "Office PC"
 // in the language of msgs.
@@ -8542,7 +10224,9 @@ func (msgs Messages) SettingsDeviceNamePlaceholder() string {
 
 // SettingsEncryptSync says "Encrypt synced data"
 // in the language the app shows.
-func SettingsEncryptSync() string { return In(i18n.Locale()).SettingsEncryptSync() }
+func SettingsEncryptSync() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsEncryptSync() })
+}
 
 // SettingsEncryptSync says "Encrypt synced data"
 // in the language of msgs.
@@ -8552,7 +10236,9 @@ func (msgs Messages) SettingsEncryptSync() string {
 
 // SettingsEncryptSyncHint says "Encrypts data with your sync password before uploading."
 // in the language the app shows.
-func SettingsEncryptSyncHint() string { return In(i18n.Locale()).SettingsEncryptSyncHint() }
+func SettingsEncryptSyncHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsEncryptSyncHint() })
+}
 
 // SettingsEncryptSyncHint says "Encrypts data with your sync password before uploading."
 // in the language of msgs.
@@ -8562,7 +10248,9 @@ func (msgs Messages) SettingsEncryptSyncHint() string {
 
 // SettingsSyncPassword says "Sync password"
 // in the language the app shows.
-func SettingsSyncPassword() string { return In(i18n.Locale()).SettingsSyncPassword() }
+func SettingsSyncPassword() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncPassword() })
+}
 
 // SettingsSyncPassword says "Sync password"
 // in the language of msgs.
@@ -8572,7 +10260,9 @@ func (msgs Messages) SettingsSyncPassword() string {
 
 // SettingsSyncPasswordHint says "Used to encrypt and decrypt packages; must match across all computers"
 // in the language the app shows.
-func SettingsSyncPasswordHint() string { return In(i18n.Locale()).SettingsSyncPasswordHint() }
+func SettingsSyncPasswordHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncPasswordHint() })
+}
 
 // SettingsSyncPasswordHint says "Used to encrypt and decrypt packages; must match across all computers"
 // in the language of msgs.
@@ -8582,7 +10272,9 @@ func (msgs Messages) SettingsSyncPasswordHint() string {
 
 // SettingsTestConnection says "Test connection"
 // in the language the app shows.
-func SettingsTestConnection() string { return In(i18n.Locale()).SettingsTestConnection() }
+func SettingsTestConnection() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTestConnection() })
+}
 
 // SettingsTestConnection says "Test connection"
 // in the language of msgs.
@@ -8592,7 +10284,9 @@ func (msgs Messages) SettingsTestConnection() string {
 
 // SettingsConnectionSuccess says "Connection test succeeded, remote directory ready"
 // in the language the app shows.
-func SettingsConnectionSuccess() string { return In(i18n.Locale()).SettingsConnectionSuccess() }
+func SettingsConnectionSuccess() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsConnectionSuccess() })
+}
 
 // SettingsConnectionSuccess says "Connection test succeeded, remote directory ready"
 // in the language of msgs.
@@ -8602,7 +10296,9 @@ func (msgs Messages) SettingsConnectionSuccess() string {
 
 // SettingsSyncNow says "Upload to cloud"
 // in the language the app shows.
-func SettingsSyncNow() string { return In(i18n.Locale()).SettingsSyncNow() }
+func SettingsSyncNow() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncNow() })
+}
 
 // SettingsSyncNow says "Upload to cloud"
 // in the language of msgs.
@@ -8612,7 +10308,9 @@ func (msgs Messages) SettingsSyncNow() string {
 
 // SettingsPullNow says "Download from cloud"
 // in the language the app shows.
-func SettingsPullNow() string { return In(i18n.Locale()).SettingsPullNow() }
+func SettingsPullNow() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPullNow() })
+}
 
 // SettingsPullNow says "Download from cloud"
 // in the language of msgs.
@@ -8622,7 +10320,9 @@ func (msgs Messages) SettingsPullNow() string {
 
 // SettingsSyncStatusTitle says "Sync status"
 // in the language the app shows.
-func SettingsSyncStatusTitle() string { return In(i18n.Locale()).SettingsSyncStatusTitle() }
+func SettingsSyncStatusTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncStatusTitle() })
+}
 
 // SettingsSyncStatusTitle says "Sync status"
 // in the language of msgs.
@@ -8632,7 +10332,9 @@ func (msgs Messages) SettingsSyncStatusTitle() string {
 
 // SettingsLastSyncTime says "Last sync: %s"
 // in the language the app shows.
-func SettingsLastSyncTime() string { return In(i18n.Locale()).SettingsLastSyncTime() }
+func SettingsLastSyncTime() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLastSyncTime() })
+}
 
 // SettingsLastSyncTime says "Last sync: %s"
 // in the language of msgs.
@@ -8642,7 +10344,9 @@ func (msgs Messages) SettingsLastSyncTime() string {
 
 // SettingsLastSyncDevice says "Last device: %s"
 // in the language the app shows.
-func SettingsLastSyncDevice() string { return In(i18n.Locale()).SettingsLastSyncDevice() }
+func SettingsLastSyncDevice() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLastSyncDevice() })
+}
 
 // SettingsLastSyncDevice says "Last device: %s"
 // in the language of msgs.
@@ -8652,7 +10356,9 @@ func (msgs Messages) SettingsLastSyncDevice() string {
 
 // SettingsSyncStatusUpToDate says "Data is up to date"
 // in the language the app shows.
-func SettingsSyncStatusUpToDate() string { return In(i18n.Locale()).SettingsSyncStatusUpToDate() }
+func SettingsSyncStatusUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncStatusUpToDate() })
+}
 
 // SettingsSyncStatusUpToDate says "Data is up to date"
 // in the language of msgs.
@@ -8662,7 +10368,9 @@ func (msgs Messages) SettingsSyncStatusUpToDate() string {
 
 // SettingsSyncStatusCanPush says "Local changes ready to upload"
 // in the language the app shows.
-func SettingsSyncStatusCanPush() string { return In(i18n.Locale()).SettingsSyncStatusCanPush() }
+func SettingsSyncStatusCanPush() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncStatusCanPush() })
+}
 
 // SettingsSyncStatusCanPush says "Local changes ready to upload"
 // in the language of msgs.
@@ -8672,7 +10380,9 @@ func (msgs Messages) SettingsSyncStatusCanPush() string {
 
 // SettingsSyncStatusCanPull says "Cloud updates ready to pull"
 // in the language the app shows.
-func SettingsSyncStatusCanPull() string { return In(i18n.Locale()).SettingsSyncStatusCanPull() }
+func SettingsSyncStatusCanPull() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncStatusCanPull() })
+}
 
 // SettingsSyncStatusCanPull says "Cloud updates ready to pull"
 // in the language of msgs.
@@ -8682,7 +10392,9 @@ func (msgs Messages) SettingsSyncStatusCanPull() string {
 
 // SettingsSyncStatusConflict says "Both this computer and the cloud have unsynced changes"
 // in the language the app shows.
-func SettingsSyncStatusConflict() string { return In(i18n.Locale()).SettingsSyncStatusConflict() }
+func SettingsSyncStatusConflict() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncStatusConflict() })
+}
 
 // SettingsSyncStatusConflict says "Both this computer and the cloud have unsynced changes"
 // in the language of msgs.
@@ -8692,7 +10404,9 @@ func (msgs Messages) SettingsSyncStatusConflict() string {
 
 // SettingsSyncSuccess says "Successfully synced and uploaded package to cloud"
 // in the language the app shows.
-func SettingsSyncSuccess() string { return In(i18n.Locale()).SettingsSyncSuccess() }
+func SettingsSyncSuccess() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncSuccess() })
+}
 
 // SettingsSyncSuccess says "Successfully synced and uploaded package to cloud"
 // in the language of msgs.
@@ -8702,7 +10416,9 @@ func (msgs Messages) SettingsSyncSuccess() string {
 
 // SettingsPullSuccess says "Successfully pulled and restored package from cloud"
 // in the language the app shows.
-func SettingsPullSuccess() string { return In(i18n.Locale()).SettingsPullSuccess() }
+func SettingsPullSuccess() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPullSuccess() })
+}
 
 // SettingsPullSuccess says "Successfully pulled and restored package from cloud"
 // in the language of msgs.
@@ -8713,7 +10429,7 @@ func (msgs Messages) SettingsPullSuccess() string {
 // SettingsSyncConflictModalTitle says "Cloud sync conflict"
 // in the language the app shows.
 func SettingsSyncConflictModalTitle() string {
-	return In(i18n.Locale()).SettingsSyncConflictModalTitle()
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncConflictModalTitle() })
 }
 
 // SettingsSyncConflictModalTitle says "Cloud sync conflict"
@@ -8724,7 +10440,9 @@ func (msgs Messages) SettingsSyncConflictModalTitle() string {
 
 // SettingsSyncConflictModalBody says "Both local and cloud versions have changes. If you overwrite, a local backup will be created automatically before rep…"
 // in the language the app shows.
-func SettingsSyncConflictModalBody() string { return In(i18n.Locale()).SettingsSyncConflictModalBody() }
+func SettingsSyncConflictModalBody() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncConflictModalBody() })
+}
 
 // SettingsSyncConflictModalBody says "Both local and cloud versions have changes. If you overwrite, a local backup will be created automatically before rep…"
 // in the language of msgs.
@@ -8734,7 +10452,9 @@ func (msgs Messages) SettingsSyncConflictModalBody() string {
 
 // SettingsSyncConflictOverwrite says "Overwrite with cloud"
 // in the language the app shows.
-func SettingsSyncConflictOverwrite() string { return In(i18n.Locale()).SettingsSyncConflictOverwrite() }
+func SettingsSyncConflictOverwrite() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncConflictOverwrite() })
+}
 
 // SettingsSyncConflictOverwrite says "Overwrite with cloud"
 // in the language of msgs.
@@ -8744,7 +10464,9 @@ func (msgs Messages) SettingsSyncConflictOverwrite() string {
 
 // SettingsSyncConflictCancel says "Keep local"
 // in the language the app shows.
-func SettingsSyncConflictCancel() string { return In(i18n.Locale()).SettingsSyncConflictCancel() }
+func SettingsSyncConflictCancel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncConflictCancel() })
+}
 
 // SettingsSyncConflictCancel says "Keep local"
 // in the language of msgs.
@@ -8754,7 +10476,9 @@ func (msgs Messages) SettingsSyncConflictCancel() string {
 
 // SettingsSaveSync says "Save sync settings"
 // in the language the app shows.
-func SettingsSaveSync() string { return In(i18n.Locale()).SettingsSaveSync() }
+func SettingsSaveSync() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSaveSync() })
+}
 
 // SettingsSaveSync says "Save sync settings"
 // in the language of msgs.
@@ -8764,7 +10488,9 @@ func (msgs Messages) SettingsSaveSync() string {
 
 // SettingsSyncSaved says "Sync settings saved"
 // in the language the app shows.
-func SettingsSyncSaved() string { return In(i18n.Locale()).SettingsSyncSaved() }
+func SettingsSyncSaved() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncSaved() })
+}
 
 // SettingsSyncSaved says "Sync settings saved"
 // in the language of msgs.
@@ -8774,7 +10500,9 @@ func (msgs Messages) SettingsSyncSaved() string {
 
 // SettingsInsecureHTTPWarning says "HTTP is unencrypted and suitable only for a local network. Use HTTPS over the internet."
 // in the language the app shows.
-func SettingsInsecureHTTPWarning() string { return In(i18n.Locale()).SettingsInsecureHTTPWarning() }
+func SettingsInsecureHTTPWarning() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsInsecureHTTPWarning() })
+}
 
 // SettingsInsecureHTTPWarning says "HTTP is unencrypted and suitable only for a local network. Use HTTPS over the internet."
 // in the language of msgs.
@@ -8784,7 +10512,9 @@ func (msgs Messages) SettingsInsecureHTTPWarning() string {
 
 // SettingsSyncWebDAVURLRequired says "WebDAV server URL is required"
 // in the language the app shows.
-func SettingsSyncWebDAVURLRequired() string { return In(i18n.Locale()).SettingsSyncWebDAVURLRequired() }
+func SettingsSyncWebDAVURLRequired() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncWebDAVURLRequired() })
+}
 
 // SettingsSyncWebDAVURLRequired says "WebDAV server URL is required"
 // in the language of msgs.
@@ -8795,7 +10525,7 @@ func (msgs Messages) SettingsSyncWebDAVURLRequired() string {
 // SettingsSyncCreateSnapshotFailed says "Failed to create upload snapshot: %v"
 // in the language the app shows.
 func SettingsSyncCreateSnapshotFailed() string {
-	return In(i18n.Locale()).SettingsSyncCreateSnapshotFailed()
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncCreateSnapshotFailed() })
 }
 
 // SettingsSyncCreateSnapshotFailed says "Failed to create upload snapshot: %v"
@@ -8807,7 +10537,7 @@ func (msgs Messages) SettingsSyncCreateSnapshotFailed() string {
 // SettingsSyncReadSnapshotFailed says "Failed to read snapshot data: %v"
 // in the language the app shows.
 func SettingsSyncReadSnapshotFailed() string {
-	return In(i18n.Locale()).SettingsSyncReadSnapshotFailed()
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncReadSnapshotFailed() })
 }
 
 // SettingsSyncReadSnapshotFailed says "Failed to read snapshot data: %v"
@@ -8818,7 +10548,9 @@ func (msgs Messages) SettingsSyncReadSnapshotFailed() string {
 
 // SettingsSyncOpenTempDBFailed says "Failed to open temporary database for verification: %v"
 // in the language the app shows.
-func SettingsSyncOpenTempDBFailed() string { return In(i18n.Locale()).SettingsSyncOpenTempDBFailed() }
+func SettingsSyncOpenTempDBFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncOpenTempDBFailed() })
+}
 
 // SettingsSyncOpenTempDBFailed says "Failed to open temporary database for verification: %v"
 // in the language of msgs.
@@ -8829,7 +10561,7 @@ func (msgs Messages) SettingsSyncOpenTempDBFailed() string {
 // SettingsSyncIntegrityCheckFailed says "Downloaded data failed SQLite integrity check, replacement aborted"
 // in the language the app shows.
 func SettingsSyncIntegrityCheckFailed() string {
-	return In(i18n.Locale()).SettingsSyncIntegrityCheckFailed()
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncIntegrityCheckFailed() })
 }
 
 // SettingsSyncIntegrityCheckFailed says "Downloaded data failed SQLite integrity check, replacement aborted"
@@ -8840,7 +10572,9 @@ func (msgs Messages) SettingsSyncIntegrityCheckFailed() string {
 
 // SettingsSyncBackupFailed says "Failed to backup current database: %v"
 // in the language the app shows.
-func SettingsSyncBackupFailed() string { return In(i18n.Locale()).SettingsSyncBackupFailed() }
+func SettingsSyncBackupFailed() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncBackupFailed() })
+}
 
 // SettingsSyncBackupFailed says "Failed to backup current database: %v"
 // in the language of msgs.
@@ -8850,7 +10584,9 @@ func (msgs Messages) SettingsSyncBackupFailed() string {
 
 // SettingsSyncCheckRemote says "Check remote"
 // in the language the app shows.
-func SettingsSyncCheckRemote() string { return In(i18n.Locale()).SettingsSyncCheckRemote() }
+func SettingsSyncCheckRemote() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncCheckRemote() })
+}
 
 // SettingsSyncCheckRemote says "Check remote"
 // in the language of msgs.
@@ -8860,7 +10596,9 @@ func (msgs Messages) SettingsSyncCheckRemote() string {
 
 // AnalysisScorePoints says "%s pts"
 // in the language the app shows.
-func AnalysisScorePoints() string { return In(i18n.Locale()).AnalysisScorePoints() }
+func AnalysisScorePoints() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisScorePoints() })
+}
 
 // AnalysisScorePoints says "%s pts"
 // in the language of msgs.
@@ -8870,7 +10608,9 @@ func (msgs Messages) AnalysisScorePoints() string {
 
 // AnalysisReportDefaultFileName says "Analysis-Report.xlsx"
 // in the language the app shows.
-func AnalysisReportDefaultFileName() string { return In(i18n.Locale()).AnalysisReportDefaultFileName() }
+func AnalysisReportDefaultFileName() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisReportDefaultFileName() })
+}
 
 // AnalysisReportDefaultFileName says "Analysis-Report.xlsx"
 // in the language of msgs.
@@ -8880,7 +10620,9 @@ func (msgs Messages) AnalysisReportDefaultFileName() string {
 
 // AnalysisExportTeacherTrend says "%s%s-Teacher-Trend.xlsx"
 // in the language the app shows.
-func AnalysisExportTeacherTrend() string { return In(i18n.Locale()).AnalysisExportTeacherTrend() }
+func AnalysisExportTeacherTrend() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportTeacherTrend() })
+}
 
 // AnalysisExportTeacherTrend says "%s%s-Teacher-Trend.xlsx"
 // in the language of msgs.
@@ -8890,7 +10632,9 @@ func (msgs Messages) AnalysisExportTeacherTrend() string {
 
 // AnalysisExportClassTrend says "%s%s-Trend.xlsx"
 // in the language the app shows.
-func AnalysisExportClassTrend() string { return In(i18n.Locale()).AnalysisExportClassTrend() }
+func AnalysisExportClassTrend() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportClassTrend() })
+}
 
 // AnalysisExportClassTrend says "%s%s-Trend.xlsx"
 // in the language of msgs.
@@ -8901,7 +10645,7 @@ func (msgs Messages) AnalysisExportClassTrend() string {
 // AnalysisExportSubjectComparison says "%s%s-Comparison.xlsx"
 // in the language the app shows.
 func AnalysisExportSubjectComparison() string {
-	return In(i18n.Locale()).AnalysisExportSubjectComparison()
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportSubjectComparison() })
 }
 
 // AnalysisExportSubjectComparison says "%s%s-Comparison.xlsx"
@@ -8912,7 +10656,9 @@ func (msgs Messages) AnalysisExportSubjectComparison() string {
 
 // AnalysisExportStudentTracking says "%s%s-Tracking.xlsx"
 // in the language the app shows.
-func AnalysisExportStudentTracking() string { return In(i18n.Locale()).AnalysisExportStudentTracking() }
+func AnalysisExportStudentTracking() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportStudentTracking() })
+}
 
 // AnalysisExportStudentTracking says "%s%s-Tracking.xlsx"
 // in the language of msgs.
@@ -8923,7 +10669,7 @@ func (msgs Messages) AnalysisExportStudentTracking() string {
 // AnalysisExportAssessmentComparison says "%s-Assessment-Comparison.xlsx"
 // in the language the app shows.
 func AnalysisExportAssessmentComparison() string {
-	return In(i18n.Locale()).AnalysisExportAssessmentComparison()
+	return i18n.Say(func(l string) string { return In(l).AnalysisExportAssessmentComparison() })
 }
 
 // AnalysisExportAssessmentComparison says "%s-Assessment-Comparison.xlsx"
@@ -8934,7 +10680,9 @@ func (msgs Messages) AnalysisExportAssessmentComparison() string {
 
 // PaginationSummary says "Showing %s–%s of %s"
 // in the language the app shows.
-func PaginationSummary() string { return In(i18n.Locale()).PaginationSummary() }
+func PaginationSummary() string {
+	return i18n.Say(func(l string) string { return In(l).PaginationSummary() })
+}
 
 // PaginationSummary says "Showing %s–%s of %s"
 // in the language of msgs.
@@ -8944,7 +10692,9 @@ func (msgs Messages) PaginationSummary() string {
 
 // PaginationPrev says "Previous"
 // in the language the app shows.
-func PaginationPrev() string { return In(i18n.Locale()).PaginationPrev() }
+func PaginationPrev() string {
+	return i18n.Say(func(l string) string { return In(l).PaginationPrev() })
+}
 
 // PaginationPrev says "Previous"
 // in the language of msgs.
@@ -8954,7 +10704,9 @@ func (msgs Messages) PaginationPrev() string {
 
 // PaginationNext says "Next"
 // in the language the app shows.
-func PaginationNext() string { return In(i18n.Locale()).PaginationNext() }
+func PaginationNext() string {
+	return i18n.Say(func(l string) string { return In(l).PaginationNext() })
+}
 
 // PaginationNext says "Next"
 // in the language of msgs.
@@ -8964,7 +10716,9 @@ func (msgs Messages) PaginationNext() string {
 
 // PaginationPageSize says "Per page"
 // in the language the app shows.
-func PaginationPageSize() string { return In(i18n.Locale()).PaginationPageSize() }
+func PaginationPageSize() string {
+	return i18n.Say(func(l string) string { return In(l).PaginationPageSize() })
+}
 
 // PaginationPageSize says "Per page"
 // in the language of msgs.
@@ -8974,7 +10728,9 @@ func (msgs Messages) PaginationPageSize() string {
 
 // PaginationPerPageOption says "%s / page"
 // in the language the app shows.
-func PaginationPerPageOption() string { return In(i18n.Locale()).PaginationPerPageOption() }
+func PaginationPerPageOption() string {
+	return i18n.Say(func(l string) string { return In(l).PaginationPerPageOption() })
+}
 
 // PaginationPerPageOption says "%s / page"
 // in the language of msgs.
@@ -8984,7 +10740,9 @@ func (msgs Messages) PaginationPerPageOption() string {
 
 // RetryLoad says "Retry"
 // in the language the app shows.
-func RetryLoad() string { return In(i18n.Locale()).RetryLoad() }
+func RetryLoad() string {
+	return i18n.Say(func(l string) string { return In(l).RetryLoad() })
+}
 
 // RetryLoad says "Retry"
 // in the language of msgs.
@@ -8994,7 +10752,9 @@ func (msgs Messages) RetryLoad() string {
 
 // OpenSettings says "Open settings"
 // in the language the app shows.
-func OpenSettings() string { return In(i18n.Locale()).OpenSettings() }
+func OpenSettings() string {
+	return i18n.Say(func(l string) string { return In(l).OpenSettings() })
+}
 
 // OpenSettings says "Open settings"
 // in the language of msgs.
@@ -9004,7 +10764,9 @@ func (msgs Messages) OpenSettings() string {
 
 // StoreUnavailable says "Local database is not available."
 // in the language the app shows.
-func StoreUnavailable() string { return In(i18n.Locale()).StoreUnavailable() }
+func StoreUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).StoreUnavailable() })
+}
 
 // StoreUnavailable says "Local database is not available."
 // in the language of msgs.
@@ -9014,7 +10776,9 @@ func (msgs Messages) StoreUnavailable() string {
 
 // StoreUnavailableHint says "Retry loading or open Settings to check the data folder and backups."
 // in the language the app shows.
-func StoreUnavailableHint() string { return In(i18n.Locale()).StoreUnavailableHint() }
+func StoreUnavailableHint() string {
+	return i18n.Say(func(l string) string { return In(l).StoreUnavailableHint() })
+}
 
 // StoreUnavailableHint says "Retry loading or open Settings to check the data folder and backups."
 // in the language of msgs.
@@ -9024,7 +10788,9 @@ func (msgs Messages) StoreUnavailableHint() string {
 
 // FilterEmptyTitle says "No matching records"
 // in the language the app shows.
-func FilterEmptyTitle() string { return In(i18n.Locale()).FilterEmptyTitle() }
+func FilterEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).FilterEmptyTitle() })
+}
 
 // FilterEmptyTitle says "No matching records"
 // in the language of msgs.
@@ -9034,7 +10800,9 @@ func (msgs Messages) FilterEmptyTitle() string {
 
 // FilterEmptyHint says "Try adjusting or clearing the current search and filters."
 // in the language the app shows.
-func FilterEmptyHint() string { return In(i18n.Locale()).FilterEmptyHint() }
+func FilterEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).FilterEmptyHint() })
+}
 
 // FilterEmptyHint says "Try adjusting or clearing the current search and filters."
 // in the language of msgs.
@@ -9044,7 +10812,9 @@ func (msgs Messages) FilterEmptyHint() string {
 
 // ClearFilters says "Clear filters"
 // in the language the app shows.
-func ClearFilters() string { return In(i18n.Locale()).ClearFilters() }
+func ClearFilters() string {
+	return i18n.Say(func(l string) string { return In(l).ClearFilters() })
+}
 
 // ClearFilters says "Clear filters"
 // in the language of msgs.
@@ -9054,7 +10824,9 @@ func (msgs Messages) ClearFilters() string {
 
 // ExamScoreStatsToggle says "Score distribution and class averages"
 // in the language the app shows.
-func ExamScoreStatsToggle() string { return In(i18n.Locale()).ExamScoreStatsToggle() }
+func ExamScoreStatsToggle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreStatsToggle() })
+}
 
 // ExamScoreStatsToggle says "Score distribution and class averages"
 // in the language of msgs.
@@ -9064,7 +10836,9 @@ func (msgs Messages) ExamScoreStatsToggle() string {
 
 // AssessmentFixExamShort says "Edit exam data"
 // in the language the app shows.
-func AssessmentFixExamShort() string { return In(i18n.Locale()).AssessmentFixExamShort() }
+func AssessmentFixExamShort() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentFixExamShort() })
+}
 
 // AssessmentFixExamShort says "Edit exam data"
 // in the language of msgs.
@@ -9074,7 +10848,9 @@ func (msgs Messages) AssessmentFixExamShort() string {
 
 // SettingsSyncBusy says "Syncing…"
 // in the language the app shows.
-func SettingsSyncBusy() string { return In(i18n.Locale()).SettingsSyncBusy() }
+func SettingsSyncBusy() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSyncBusy() })
+}
 
 // SettingsSyncBusy says "Syncing…"
 // in the language of msgs.
@@ -9084,7 +10860,9 @@ func (msgs Messages) SettingsSyncBusy() string {
 
 // ValidationNameTooLong says "%s cannot exceed %d characters."
 // in the language the app shows.
-func ValidationNameTooLong() string { return In(i18n.Locale()).ValidationNameTooLong() }
+func ValidationNameTooLong() string {
+	return i18n.Say(func(l string) string { return In(l).ValidationNameTooLong() })
+}
 
 // ValidationNameTooLong says "%s cannot exceed %d characters."
 // in the language of msgs.
@@ -9094,7 +10872,9 @@ func (msgs Messages) ValidationNameTooLong() string {
 
 // DataStudentCountOne says "%s student"
 // in the language the app shows.
-func DataStudentCountOne() string { return In(i18n.Locale()).DataStudentCountOne() }
+func DataStudentCountOne() string {
+	return i18n.Say(func(l string) string { return In(l).DataStudentCountOne() })
+}
 
 // DataStudentCountOne says "%s student"
 // in the language of msgs.
@@ -9104,7 +10884,9 @@ func (msgs Messages) DataStudentCountOne() string {
 
 // DataRecordCountOne says "%s record"
 // in the language the app shows.
-func DataRecordCountOne() string { return In(i18n.Locale()).DataRecordCountOne() }
+func DataRecordCountOne() string {
+	return i18n.Say(func(l string) string { return In(l).DataRecordCountOne() })
+}
 
 // DataRecordCountOne says "%s record"
 // in the language of msgs.
@@ -9114,7 +10896,9 @@ func (msgs Messages) DataRecordCountOne() string {
 
 // GroupsCountOne says "%s teaching group"
 // in the language the app shows.
-func GroupsCountOne() string { return In(i18n.Locale()).GroupsCountOne() }
+func GroupsCountOne() string {
+	return i18n.Say(func(l string) string { return In(l).GroupsCountOne() })
+}
 
 // GroupsCountOne says "%s teaching group"
 // in the language of msgs.
@@ -9124,7 +10908,9 @@ func (msgs Messages) GroupsCountOne() string {
 
 // ExamCohortCountOne says "%s cohort"
 // in the language the app shows.
-func ExamCohortCountOne() string { return In(i18n.Locale()).ExamCohortCountOne() }
+func ExamCohortCountOne() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCohortCountOne() })
+}
 
 // ExamCohortCountOne says "%s cohort"
 // in the language of msgs.
@@ -9134,7 +10920,9 @@ func (msgs Messages) ExamCohortCountOne() string {
 
 // ImportWarningCountOne says "%s warning"
 // in the language the app shows.
-func ImportWarningCountOne() string { return In(i18n.Locale()).ImportWarningCountOne() }
+func ImportWarningCountOne() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWarningCountOne() })
+}
 
 // ImportWarningCountOne says "%s warning"
 // in the language of msgs.
@@ -9144,7 +10932,9 @@ func (msgs Messages) ImportWarningCountOne() string {
 
 // AnalysisViewNameRequired says "Enter a view name."
 // in the language the app shows.
-func AnalysisViewNameRequired() string { return In(i18n.Locale()).AnalysisViewNameRequired() }
+func AnalysisViewNameRequired() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisViewNameRequired() })
+}
 
 // AnalysisViewNameRequired says "Enter a view name."
 // in the language of msgs.
@@ -9154,7 +10944,9 @@ func (msgs Messages) AnalysisViewNameRequired() string {
 
 // SelectNoOptions says "No options available"
 // in the language the app shows.
-func SelectNoOptions() string { return In(i18n.Locale()).SelectNoOptions() }
+func SelectNoOptions() string {
+	return i18n.Say(func(l string) string { return In(l).SelectNoOptions() })
+}
 
 // SelectNoOptions says "No options available"
 // in the language of msgs.
@@ -9164,7 +10956,9 @@ func (msgs Messages) SelectNoOptions() string {
 
 // SettingsSchoolSaved says "School settings saved."
 // in the language the app shows.
-func SettingsSchoolSaved() string { return In(i18n.Locale()).SettingsSchoolSaved() }
+func SettingsSchoolSaved() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSchoolSaved() })
+}
 
 // SettingsSchoolSaved says "School settings saved."
 // in the language of msgs.
@@ -9174,7 +10968,9 @@ func (msgs Messages) SettingsSchoolSaved() string {
 
 // SettingsAcademicYearSaved says "Academic year updated."
 // in the language the app shows.
-func SettingsAcademicYearSaved() string { return In(i18n.Locale()).SettingsAcademicYearSaved() }
+func SettingsAcademicYearSaved() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAcademicYearSaved() })
+}
 
 // SettingsAcademicYearSaved says "Academic year updated."
 // in the language of msgs.
@@ -9184,7 +10980,9 @@ func (msgs Messages) SettingsAcademicYearSaved() string {
 
 // SettingsBackupCreated says "Backup created."
 // in the language the app shows.
-func SettingsBackupCreated() string { return In(i18n.Locale()).SettingsBackupCreated() }
+func SettingsBackupCreated() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackupCreated() })
+}
 
 // SettingsBackupCreated says "Backup created."
 // in the language of msgs.
@@ -9194,7 +10992,9 @@ func (msgs Messages) SettingsBackupCreated() string {
 
 // SettingsBackupRestored says "Backup restored."
 // in the language the app shows.
-func SettingsBackupRestored() string { return In(i18n.Locale()).SettingsBackupRestored() }
+func SettingsBackupRestored() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsBackupRestored() })
+}
 
 // SettingsBackupRestored says "Backup restored."
 // in the language of msgs.
@@ -9204,7 +11004,9 @@ func (msgs Messages) SettingsBackupRestored() string {
 
 // CohortCreatedToast says "Created %s."
 // in the language the app shows.
-func CohortCreatedToast() string { return In(i18n.Locale()).CohortCreatedToast() }
+func CohortCreatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortCreatedToast() })
+}
 
 // CohortCreatedToast says "Created %s."
 // in the language of msgs.
@@ -9214,7 +11016,9 @@ func (msgs Messages) CohortCreatedToast() string {
 
 // StageReviewConfirmedToast says "Stage review confirmed."
 // in the language the app shows.
-func StageReviewConfirmedToast() string { return In(i18n.Locale()).StageReviewConfirmedToast() }
+func StageReviewConfirmedToast() string {
+	return i18n.Say(func(l string) string { return In(l).StageReviewConfirmedToast() })
+}
 
 // StageReviewConfirmedToast says "Stage review confirmed."
 // in the language of msgs.
@@ -9224,7 +11028,9 @@ func (msgs Messages) StageReviewConfirmedToast() string {
 
 // AnalysisViewDeleted says "Saved view deleted."
 // in the language the app shows.
-func AnalysisViewDeleted() string { return In(i18n.Locale()).AnalysisViewDeleted() }
+func AnalysisViewDeleted() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisViewDeleted() })
+}
 
 // AnalysisViewDeleted says "Saved view deleted."
 // in the language of msgs.
@@ -9234,7 +11040,9 @@ func (msgs Messages) AnalysisViewDeleted() string {
 
 // ImportWizardTemplateSaved says "Template saved to %s."
 // in the language the app shows.
-func ImportWizardTemplateSaved() string { return In(i18n.Locale()).ImportWizardTemplateSaved() }
+func ImportWizardTemplateSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardTemplateSaved() })
+}
 
 // ImportWizardTemplateSaved says "Template saved to %s."
 // in the language of msgs.
@@ -9244,7 +11052,9 @@ func (msgs Messages) ImportWizardTemplateSaved() string {
 
 // ImportWizardIssuesExported says "Issue list exported to %s."
 // in the language the app shows.
-func ImportWizardIssuesExported() string { return In(i18n.Locale()).ImportWizardIssuesExported() }
+func ImportWizardIssuesExported() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardIssuesExported() })
+}
 
 // ImportWizardIssuesExported says "Issue list exported to %s."
 // in the language of msgs.
@@ -9254,7 +11064,9 @@ func (msgs Messages) ImportWizardIssuesExported() string {
 
 // QualityRevalidatedToast says "Data quality check finished."
 // in the language the app shows.
-func QualityRevalidatedToast() string { return In(i18n.Locale()).QualityRevalidatedToast() }
+func QualityRevalidatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).QualityRevalidatedToast() })
+}
 
 // QualityRevalidatedToast says "Data quality check finished."
 // in the language of msgs.
@@ -9264,7 +11076,9 @@ func (msgs Messages) QualityRevalidatedToast() string {
 
 // ImportWizardReadingFile says "Reading workbook…"
 // in the language the app shows.
-func ImportWizardReadingFile() string { return In(i18n.Locale()).ImportWizardReadingFile() }
+func ImportWizardReadingFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardReadingFile() })
+}
 
 // ImportWizardReadingFile says "Reading workbook…"
 // in the language of msgs.
@@ -9274,7 +11088,9 @@ func (msgs Messages) ImportWizardReadingFile() string {
 
 // WorkspaceCreate says "New cohort"
 // in the language the app shows.
-func WorkspaceCreate() string { return In(i18n.Locale()).WorkspaceCreate() }
+func WorkspaceCreate() string {
+	return i18n.Say(func(l string) string { return In(l).WorkspaceCreate() })
+}
 
 // WorkspaceCreate says "New cohort"
 // in the language of msgs.
@@ -9284,7 +11100,9 @@ func (msgs Messages) WorkspaceCreate() string {
 
 // WorkspaceEmpty says "No cohorts yet"
 // in the language the app shows.
-func WorkspaceEmpty() string { return In(i18n.Locale()).WorkspaceEmpty() }
+func WorkspaceEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WorkspaceEmpty() })
+}
 
 // WorkspaceEmpty says "No cohorts yet"
 // in the language of msgs.
@@ -9294,7 +11112,9 @@ func (msgs Messages) WorkspaceEmpty() string {
 
 // WorkspaceEmptyHint says "Create a cohort to manage students, teachers, exams, and assessments."
 // in the language the app shows.
-func WorkspaceEmptyHint() string { return In(i18n.Locale()).WorkspaceEmptyHint() }
+func WorkspaceEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).WorkspaceEmptyHint() })
+}
 
 // WorkspaceEmptyHint says "Create a cohort to manage students, teachers, exams, and assessments."
 // in the language of msgs.
@@ -9304,7 +11124,9 @@ func (msgs Messages) WorkspaceEmptyHint() string {
 
 // NavDataImport says "Data import"
 // in the language the app shows.
-func NavDataImport() string { return In(i18n.Locale()).NavDataImport() }
+func NavDataImport() string {
+	return i18n.Say(func(l string) string { return In(l).NavDataImport() })
+}
 
 // NavDataImport says "Data import"
 // in the language of msgs.
@@ -9314,7 +11136,9 @@ func (msgs Messages) NavDataImport() string {
 
 // NavBaseData says "Base data"
 // in the language the app shows.
-func NavBaseData() string { return In(i18n.Locale()).NavBaseData() }
+func NavBaseData() string {
+	return i18n.Say(func(l string) string { return In(l).NavBaseData() })
+}
 
 // NavBaseData says "Base data"
 // in the language of msgs.
@@ -9324,7 +11148,9 @@ func (msgs Messages) NavBaseData() string {
 
 // NavExamHub says "Assessments"
 // in the language the app shows.
-func NavExamHub() string { return In(i18n.Locale()).NavExamHub() }
+func NavExamHub() string {
+	return i18n.Say(func(l string) string { return In(l).NavExamHub() })
+}
 
 // NavExamHub says "Assessments"
 // in the language of msgs.
@@ -9334,7 +11160,9 @@ func (msgs Messages) NavExamHub() string {
 
 // OverviewMetricStudents says "Students"
 // in the language the app shows.
-func OverviewMetricStudents() string { return In(i18n.Locale()).OverviewMetricStudents() }
+func OverviewMetricStudents() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewMetricStudents() })
+}
 
 // OverviewMetricStudents says "Students"
 // in the language of msgs.
@@ -9344,7 +11172,9 @@ func (msgs Messages) OverviewMetricStudents() string {
 
 // OverviewLatestOfficial says "Official published"
 // in the language the app shows.
-func OverviewLatestOfficial() string { return In(i18n.Locale()).OverviewLatestOfficial() }
+func OverviewLatestOfficial() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewLatestOfficial() })
+}
 
 // OverviewLatestOfficial says "Official published"
 // in the language of msgs.
@@ -9354,7 +11184,9 @@ func (msgs Messages) OverviewLatestOfficial() string {
 
 // OverviewLatestPending says "Not calculated yet"
 // in the language the app shows.
-func OverviewLatestPending() string { return In(i18n.Locale()).OverviewLatestPending() }
+func OverviewLatestPending() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewLatestPending() })
+}
 
 // OverviewLatestPending says "Not calculated yet"
 // in the language of msgs.
@@ -9364,7 +11196,9 @@ func (msgs Messages) OverviewLatestPending() string {
 
 // OverviewQuickNewExam says "New exam"
 // in the language the app shows.
-func OverviewQuickNewExam() string { return In(i18n.Locale()).OverviewQuickNewExam() }
+func OverviewQuickNewExam() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewQuickNewExam() })
+}
 
 // OverviewQuickNewExam says "New exam"
 // in the language of msgs.
@@ -9374,7 +11208,9 @@ func (msgs Messages) OverviewQuickNewExam() string {
 
 // ImportCenterTitle says "Data import"
 // in the language the app shows.
-func ImportCenterTitle() string { return In(i18n.Locale()).ImportCenterTitle() }
+func ImportCenterTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterTitle() })
+}
 
 // ImportCenterTitle says "Data import"
 // in the language of msgs.
@@ -9384,7 +11220,9 @@ func (msgs Messages) ImportCenterTitle() string {
 
 // ImportCenterSubtitle says "Import Excel or CSV files and review import history."
 // in the language the app shows.
-func ImportCenterSubtitle() string { return In(i18n.Locale()).ImportCenterSubtitle() }
+func ImportCenterSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSubtitle() })
+}
 
 // ImportCenterSubtitle says "Import Excel or CSV files and review import history."
 // in the language of msgs.
@@ -9394,7 +11232,9 @@ func (msgs Messages) ImportCenterSubtitle() string {
 
 // ImportCenterTabNew says "New import"
 // in the language the app shows.
-func ImportCenterTabNew() string { return In(i18n.Locale()).ImportCenterTabNew() }
+func ImportCenterTabNew() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterTabNew() })
+}
 
 // ImportCenterTabNew says "New import"
 // in the language of msgs.
@@ -9404,7 +11244,9 @@ func (msgs Messages) ImportCenterTabNew() string {
 
 // ImportCenterTabGuide says "Data checklist"
 // in the language the app shows.
-func ImportCenterTabGuide() string { return In(i18n.Locale()).ImportCenterTabGuide() }
+func ImportCenterTabGuide() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterTabGuide() })
+}
 
 // ImportCenterTabGuide says "Data checklist"
 // in the language of msgs.
@@ -9414,7 +11256,9 @@ func (msgs Messages) ImportCenterTabGuide() string {
 
 // ImportCenterTabHistory says "Import history"
 // in the language the app shows.
-func ImportCenterTabHistory() string { return In(i18n.Locale()).ImportCenterTabHistory() }
+func ImportCenterTabHistory() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterTabHistory() })
+}
 
 // ImportCenterTabHistory says "Import history"
 // in the language of msgs.
@@ -9424,7 +11268,9 @@ func (msgs Messages) ImportCenterTabHistory() string {
 
 // ImportCenterReturnContext says "Target: %s"
 // in the language the app shows.
-func ImportCenterReturnContext() string { return In(i18n.Locale()).ImportCenterReturnContext() }
+func ImportCenterReturnContext() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterReturnContext() })
+}
 
 // ImportCenterReturnContext says "Target: %s"
 // in the language of msgs.
@@ -9434,7 +11280,9 @@ func (msgs Messages) ImportCenterReturnContext() string {
 
 // ImportCenterReturnButton says "Back to %s"
 // in the language the app shows.
-func ImportCenterReturnButton() string { return In(i18n.Locale()).ImportCenterReturnButton() }
+func ImportCenterReturnButton() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterReturnButton() })
+}
 
 // ImportCenterReturnButton says "Back to %s"
 // in the language of msgs.
@@ -9444,7 +11292,9 @@ func (msgs Messages) ImportCenterReturnButton() string {
 
 // ImportCenterDoneReturn says "Done, return to %s"
 // in the language the app shows.
-func ImportCenterDoneReturn() string { return In(i18n.Locale()).ImportCenterDoneReturn() }
+func ImportCenterDoneReturn() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterDoneReturn() })
+}
 
 // ImportCenterDoneReturn says "Done, return to %s"
 // in the language of msgs.
@@ -9454,7 +11304,9 @@ func (msgs Messages) ImportCenterDoneReturn() string {
 
 // ImportCenterDropTitle says "Drop an Excel (.xlsx / .xls) or CSV file here"
 // in the language the app shows.
-func ImportCenterDropTitle() string { return In(i18n.Locale()).ImportCenterDropTitle() }
+func ImportCenterDropTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterDropTitle() })
+}
 
 // ImportCenterDropTitle says "Drop an Excel (.xlsx / .xls) or CSV file here"
 // in the language of msgs.
@@ -9464,7 +11316,9 @@ func (msgs Messages) ImportCenterDropTitle() string {
 
 // ImportCenterDropActive says "Release to inspect workbook"
 // in the language the app shows.
-func ImportCenterDropActive() string { return In(i18n.Locale()).ImportCenterDropActive() }
+func ImportCenterDropActive() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterDropActive() })
+}
 
 // ImportCenterDropActive says "Release to inspect workbook"
 // in the language of msgs.
@@ -9474,7 +11328,9 @@ func (msgs Messages) ImportCenterDropActive() string {
 
 // ImportCenterDropHint says "Or click to browse local files. Multiple sheets in one workbook are detected automatically."
 // in the language the app shows.
-func ImportCenterDropHint() string { return In(i18n.Locale()).ImportCenterDropHint() }
+func ImportCenterDropHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterDropHint() })
+}
 
 // ImportCenterDropHint says "Or click to browse local files. Multiple sheets in one workbook are detected automatically."
 // in the language of msgs.
@@ -9484,7 +11340,9 @@ func (msgs Messages) ImportCenterDropHint() string {
 
 // ImportCenterBrowseFile says "Choose file"
 // in the language the app shows.
-func ImportCenterBrowseFile() string { return In(i18n.Locale()).ImportCenterBrowseFile() }
+func ImportCenterBrowseFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterBrowseFile() })
+}
 
 // ImportCenterBrowseFile says "Choose file"
 // in the language of msgs.
@@ -9494,7 +11352,9 @@ func (msgs Messages) ImportCenterBrowseFile() string {
 
 // ImportCenterScopeSchool says "School-wide base"
 // in the language the app shows.
-func ImportCenterScopeSchool() string { return In(i18n.Locale()).ImportCenterScopeSchool() }
+func ImportCenterScopeSchool() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterScopeSchool() })
+}
 
 // ImportCenterScopeSchool says "School-wide base"
 // in the language of msgs.
@@ -9504,7 +11364,9 @@ func (msgs Messages) ImportCenterScopeSchool() string {
 
 // ImportCenterScopeStage says "Single grade"
 // in the language the app shows.
-func ImportCenterScopeStage() string { return In(i18n.Locale()).ImportCenterScopeStage() }
+func ImportCenterScopeStage() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterScopeStage() })
+}
 
 // ImportCenterScopeStage says "Single grade"
 // in the language of msgs.
@@ -9514,7 +11376,9 @@ func (msgs Messages) ImportCenterScopeStage() string {
 
 // ImportCenterScopeExam says "Exam data"
 // in the language the app shows.
-func ImportCenterScopeExam() string { return In(i18n.Locale()).ImportCenterScopeExam() }
+func ImportCenterScopeExam() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterScopeExam() })
+}
 
 // ImportCenterScopeExam says "Exam data"
 // in the language of msgs.
@@ -9524,7 +11388,9 @@ func (msgs Messages) ImportCenterScopeExam() string {
 
 // ImportCenterSheetsDetected says "Detected sheets (%s)"
 // in the language the app shows.
-func ImportCenterSheetsDetected() string { return In(i18n.Locale()).ImportCenterSheetsDetected() }
+func ImportCenterSheetsDetected() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetsDetected() })
+}
 
 // ImportCenterSheetsDetected says "Detected sheets (%s)"
 // in the language of msgs.
@@ -9534,7 +11400,9 @@ func (msgs Messages) ImportCenterSheetsDetected() string {
 
 // ImportCenterSheetRecommended says "Recommended"
 // in the language the app shows.
-func ImportCenterSheetRecommended() string { return In(i18n.Locale()).ImportCenterSheetRecommended() }
+func ImportCenterSheetRecommended() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetRecommended() })
+}
 
 // ImportCenterSheetRecommended says "Recommended"
 // in the language of msgs.
@@ -9544,7 +11412,9 @@ func (msgs Messages) ImportCenterSheetRecommended() string {
 
 // ImportCenterSheetUnrecognized says "Unrecognized"
 // in the language the app shows.
-func ImportCenterSheetUnrecognized() string { return In(i18n.Locale()).ImportCenterSheetUnrecognized() }
+func ImportCenterSheetUnrecognized() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetUnrecognized() })
+}
 
 // ImportCenterSheetUnrecognized says "Unrecognized"
 // in the language of msgs.
@@ -9554,7 +11424,9 @@ func (msgs Messages) ImportCenterSheetUnrecognized() string {
 
 // ImportCenterSheetRows says "%s rows"
 // in the language the app shows.
-func ImportCenterSheetRows() string { return In(i18n.Locale()).ImportCenterSheetRows() }
+func ImportCenterSheetRows() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetRows() })
+}
 
 // ImportCenterSheetRows says "%s rows"
 // in the language of msgs.
@@ -9564,7 +11436,9 @@ func (msgs Messages) ImportCenterSheetRows() string {
 
 // ImportCenterSheetMissingCols says "Missing columns: %s"
 // in the language the app shows.
-func ImportCenterSheetMissingCols() string { return In(i18n.Locale()).ImportCenterSheetMissingCols() }
+func ImportCenterSheetMissingCols() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetMissingCols() })
+}
 
 // ImportCenterSheetMissingCols says "Missing columns: %s"
 // in the language of msgs.
@@ -9574,7 +11448,9 @@ func (msgs Messages) ImportCenterSheetMissingCols() string {
 
 // ImportCenterSheetReady says "All required columns matched"
 // in the language the app shows.
-func ImportCenterSheetReady() string { return In(i18n.Locale()).ImportCenterSheetReady() }
+func ImportCenterSheetReady() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetReady() })
+}
 
 // ImportCenterSheetReady says "All required columns matched"
 // in the language of msgs.
@@ -9584,7 +11460,9 @@ func (msgs Messages) ImportCenterSheetReady() string {
 
 // ImportCenterHistoryEmpty says "No import records for this cohort yet."
 // in the language the app shows.
-func ImportCenterHistoryEmpty() string { return In(i18n.Locale()).ImportCenterHistoryEmpty() }
+func ImportCenterHistoryEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterHistoryEmpty() })
+}
 
 // ImportCenterHistoryEmpty says "No import records for this cohort yet."
 // in the language of msgs.
@@ -9594,7 +11472,9 @@ func (msgs Messages) ImportCenterHistoryEmpty() string {
 
 // ImportCenterUndoConfirmTitle says "Undo this import?"
 // in the language the app shows.
-func ImportCenterUndoConfirmTitle() string { return In(i18n.Locale()).ImportCenterUndoConfirmTitle() }
+func ImportCenterUndoConfirmTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterUndoConfirmTitle() })
+}
 
 // ImportCenterUndoConfirmTitle says "Undo this import?"
 // in the language of msgs.
@@ -9604,7 +11484,9 @@ func (msgs Messages) ImportCenterUndoConfirmTitle() string {
 
 // ImportCenterUndoConfirmBody says "This removes records added by %s and restores modified ones. You can re-import the file later if needed."
 // in the language the app shows.
-func ImportCenterUndoConfirmBody() string { return In(i18n.Locale()).ImportCenterUndoConfirmBody() }
+func ImportCenterUndoConfirmBody() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterUndoConfirmBody() })
+}
 
 // ImportCenterUndoConfirmBody says "This removes records added by %s and restores modified ones. You can re-import the file later if needed."
 // in the language of msgs.
@@ -9614,7 +11496,9 @@ func (msgs Messages) ImportCenterUndoConfirmBody() string {
 
 // ImportCenterUndoConfirmAction says "Undo import"
 // in the language the app shows.
-func ImportCenterUndoConfirmAction() string { return In(i18n.Locale()).ImportCenterUndoConfirmAction() }
+func ImportCenterUndoConfirmAction() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterUndoConfirmAction() })
+}
 
 // ImportCenterUndoConfirmAction says "Undo import"
 // in the language of msgs.
@@ -9624,7 +11508,9 @@ func (msgs Messages) ImportCenterUndoConfirmAction() string {
 
 // ImportCenterUndoSuccess says "Import rolled back."
 // in the language the app shows.
-func ImportCenterUndoSuccess() string { return In(i18n.Locale()).ImportCenterUndoSuccess() }
+func ImportCenterUndoSuccess() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterUndoSuccess() })
+}
 
 // ImportCenterUndoSuccess says "Import rolled back."
 // in the language of msgs.
@@ -9634,7 +11520,9 @@ func (msgs Messages) ImportCenterUndoSuccess() string {
 
 // ImportCenterChecklistTitle says "Cohort data checklist"
 // in the language the app shows.
-func ImportCenterChecklistTitle() string { return In(i18n.Locale()).ImportCenterChecklistTitle() }
+func ImportCenterChecklistTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterChecklistTitle() })
+}
 
 // ImportCenterChecklistTitle says "Cohort data checklist"
 // in the language of msgs.
@@ -9644,7 +11532,9 @@ func (msgs Messages) ImportCenterChecklistTitle() string {
 
 // ImportCenterChecklistHint says "Track which base datasets are ready for %s and jump directly to import missing ones."
 // in the language the app shows.
-func ImportCenterChecklistHint() string { return In(i18n.Locale()).ImportCenterChecklistHint() }
+func ImportCenterChecklistHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterChecklistHint() })
+}
 
 // ImportCenterChecklistHint says "Track which base datasets are ready for %s and jump directly to import missing ones."
 // in the language of msgs.
@@ -9654,7 +11544,9 @@ func (msgs Messages) ImportCenterChecklistHint() string {
 
 // ImportCenterChecklistReady says "Ready"
 // in the language the app shows.
-func ImportCenterChecklistReady() string { return In(i18n.Locale()).ImportCenterChecklistReady() }
+func ImportCenterChecklistReady() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterChecklistReady() })
+}
 
 // ImportCenterChecklistReady says "Ready"
 // in the language of msgs.
@@ -9664,7 +11556,9 @@ func (msgs Messages) ImportCenterChecklistReady() string {
 
 // ImportCenterChecklistMissing says "Missing"
 // in the language the app shows.
-func ImportCenterChecklistMissing() string { return In(i18n.Locale()).ImportCenterChecklistMissing() }
+func ImportCenterChecklistMissing() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterChecklistMissing() })
+}
 
 // ImportCenterChecklistMissing says "Missing"
 // in the language of msgs.
@@ -9674,7 +11568,9 @@ func (msgs Messages) ImportCenterChecklistMissing() string {
 
 // ImportCenterGoImport says "Import"
 // in the language the app shows.
-func ImportCenterGoImport() string { return In(i18n.Locale()).ImportCenterGoImport() }
+func ImportCenterGoImport() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterGoImport() })
+}
 
 // ImportCenterGoImport says "Import"
 // in the language of msgs.
@@ -9684,7 +11580,9 @@ func (msgs Messages) ImportCenterGoImport() string {
 
 // WorkbenchCopyPrevTargets says "Copy previous exam targets"
 // in the language the app shows.
-func WorkbenchCopyPrevTargets() string { return In(i18n.Locale()).WorkbenchCopyPrevTargets() }
+func WorkbenchCopyPrevTargets() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCopyPrevTargets() })
+}
 
 // WorkbenchCopyPrevTargets says "Copy previous exam targets"
 // in the language of msgs.
@@ -9694,7 +11592,9 @@ func (msgs Messages) WorkbenchCopyPrevTargets() string {
 
 // WorkbenchCopyPrevTargetsDone says "Copied %s class targets from the previous exam."
 // in the language the app shows.
-func WorkbenchCopyPrevTargetsDone() string { return In(i18n.Locale()).WorkbenchCopyPrevTargetsDone() }
+func WorkbenchCopyPrevTargetsDone() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCopyPrevTargetsDone() })
+}
 
 // WorkbenchCopyPrevTargetsDone says "Copied %s class targets from the previous exam."
 // in the language of msgs.
@@ -9704,7 +11604,9 @@ func (msgs Messages) WorkbenchCopyPrevTargetsDone() string {
 
 // WorkbenchCopyPrevTargetsEmpty says "No previous exam with targets found for this cohort."
 // in the language the app shows.
-func WorkbenchCopyPrevTargetsEmpty() string { return In(i18n.Locale()).WorkbenchCopyPrevTargetsEmpty() }
+func WorkbenchCopyPrevTargetsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCopyPrevTargetsEmpty() })
+}
 
 // WorkbenchCopyPrevTargetsEmpty says "No previous exam with targets found for this cohort."
 // in the language of msgs.
@@ -9714,7 +11616,9 @@ func (msgs Messages) WorkbenchCopyPrevTargetsEmpty() string {
 
 // WorkbenchCompareRuns says "Compare runs"
 // in the language the app shows.
-func WorkbenchCompareRuns() string { return In(i18n.Locale()).WorkbenchCompareRuns() }
+func WorkbenchCompareRuns() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareRuns() })
+}
 
 // WorkbenchCompareRuns says "Compare runs"
 // in the language of msgs.
@@ -9724,7 +11628,9 @@ func (msgs Messages) WorkbenchCompareRuns() string {
 
 // WorkbenchCompareTitle says "Run comparison"
 // in the language the app shows.
-func WorkbenchCompareTitle() string { return In(i18n.Locale()).WorkbenchCompareTitle() }
+func WorkbenchCompareTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareTitle() })
+}
 
 // WorkbenchCompareTitle says "Run comparison"
 // in the language of msgs.
@@ -9734,7 +11640,9 @@ func (msgs Messages) WorkbenchCompareTitle() string {
 
 // WorkbenchCompareBase says "Base run"
 // in the language the app shows.
-func WorkbenchCompareBase() string { return In(i18n.Locale()).WorkbenchCompareBase() }
+func WorkbenchCompareBase() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareBase() })
+}
 
 // WorkbenchCompareBase says "Base run"
 // in the language of msgs.
@@ -9744,7 +11652,9 @@ func (msgs Messages) WorkbenchCompareBase() string {
 
 // WorkbenchCompareTarget says "Compare run"
 // in the language the app shows.
-func WorkbenchCompareTarget() string { return In(i18n.Locale()).WorkbenchCompareTarget() }
+func WorkbenchCompareTarget() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareTarget() })
+}
 
 // WorkbenchCompareTarget says "Compare run"
 // in the language of msgs.
@@ -9754,7 +11664,9 @@ func (msgs Messages) WorkbenchCompareTarget() string {
 
 // WorkbenchCompareSummary says "%s changed rows, %s tier shifts, %s teachers changed"
 // in the language the app shows.
-func WorkbenchCompareSummary() string { return In(i18n.Locale()).WorkbenchCompareSummary() }
+func WorkbenchCompareSummary() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareSummary() })
+}
 
 // WorkbenchCompareSummary says "%s changed rows, %s tier shifts, %s teachers changed"
 // in the language of msgs.
@@ -9764,7 +11676,9 @@ func (msgs Messages) WorkbenchCompareSummary() string {
 
 // WorkbenchCompareNoDiff says "No differences between these two runs."
 // in the language the app shows.
-func WorkbenchCompareNoDiff() string { return In(i18n.Locale()).WorkbenchCompareNoDiff() }
+func WorkbenchCompareNoDiff() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareNoDiff() })
+}
 
 // WorkbenchCompareNoDiff says "No differences between these two runs."
 // in the language of msgs.
@@ -9774,7 +11688,9 @@ func (msgs Messages) WorkbenchCompareNoDiff() string {
 
 // WorkbenchCompareOnlyChanged says "Show changed only"
 // in the language the app shows.
-func WorkbenchCompareOnlyChanged() string { return In(i18n.Locale()).WorkbenchCompareOnlyChanged() }
+func WorkbenchCompareOnlyChanged() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchCompareOnlyChanged() })
+}
 
 // WorkbenchCompareOnlyChanged says "Show changed only"
 // in the language of msgs.
@@ -9784,7 +11700,9 @@ func (msgs Messages) WorkbenchCompareOnlyChanged() string {
 
 // ZeroTargetBatchExclude says "Exclude"
 // in the language the app shows.
-func ZeroTargetBatchExclude() string { return In(i18n.Locale()).ZeroTargetBatchExclude() }
+func ZeroTargetBatchExclude() string {
+	return i18n.Say(func(l string) string { return In(l).ZeroTargetBatchExclude() })
+}
 
 // ZeroTargetBatchExclude says "Exclude"
 // in the language of msgs.
@@ -9794,7 +11712,9 @@ func (msgs Messages) ZeroTargetBatchExclude() string {
 
 // DrilldownPassed says "Passed"
 // in the language the app shows.
-func DrilldownPassed() string { return In(i18n.Locale()).DrilldownPassed() }
+func DrilldownPassed() string {
+	return i18n.Say(func(l string) string { return In(l).DrilldownPassed() })
+}
 
 // DrilldownPassed says "Passed"
 // in the language of msgs.
@@ -9804,7 +11724,9 @@ func (msgs Messages) DrilldownPassed() string {
 
 // DrilldownNotPassed says "Below"
 // in the language the app shows.
-func DrilldownNotPassed() string { return In(i18n.Locale()).DrilldownNotPassed() }
+func DrilldownNotPassed() string {
+	return i18n.Say(func(l string) string { return In(l).DrilldownNotPassed() })
+}
 
 // DrilldownNotPassed says "Below"
 // in the language of msgs.
@@ -9814,7 +11736,9 @@ func (msgs Messages) DrilldownNotPassed() string {
 
 // DrilldownMissingScore says "No score"
 // in the language the app shows.
-func DrilldownMissingScore() string { return In(i18n.Locale()).DrilldownMissingScore() }
+func DrilldownMissingScore() string {
+	return i18n.Say(func(l string) string { return In(l).DrilldownMissingScore() })
+}
 
 // DrilldownMissingScore says "No score"
 // in the language of msgs.
@@ -9824,7 +11748,9 @@ func (msgs Messages) DrilldownMissingScore() string {
 
 // QualityFixInline says "Fix inline"
 // in the language the app shows.
-func QualityFixInline() string { return In(i18n.Locale()).QualityFixInline() }
+func QualityFixInline() string {
+	return i18n.Say(func(l string) string { return In(l).QualityFixInline() })
+}
 
 // QualityFixInline says "Fix inline"
 // in the language of msgs.
@@ -9834,7 +11760,9 @@ func (msgs Messages) QualityFixInline() string {
 
 // QualityFixTrackLabel says "Track"
 // in the language the app shows.
-func QualityFixTrackLabel() string { return In(i18n.Locale()).QualityFixTrackLabel() }
+func QualityFixTrackLabel() string {
+	return i18n.Say(func(l string) string { return In(l).QualityFixTrackLabel() })
+}
 
 // QualityFixTrackLabel says "Track"
 // in the language of msgs.
@@ -9844,7 +11772,9 @@ func (msgs Messages) QualityFixTrackLabel() string {
 
 // QualityFixScoreLabel says "Score"
 // in the language the app shows.
-func QualityFixScoreLabel() string { return In(i18n.Locale()).QualityFixScoreLabel() }
+func QualityFixScoreLabel() string {
+	return i18n.Say(func(l string) string { return In(l).QualityFixScoreLabel() })
+}
 
 // QualityFixScoreLabel says "Score"
 // in the language of msgs.
@@ -9854,7 +11784,9 @@ func (msgs Messages) QualityFixScoreLabel() string {
 
 // QualityFixFlagLabel says "Flag"
 // in the language the app shows.
-func QualityFixFlagLabel() string { return In(i18n.Locale()).QualityFixFlagLabel() }
+func QualityFixFlagLabel() string {
+	return i18n.Say(func(l string) string { return In(l).QualityFixFlagLabel() })
+}
 
 // QualityFixFlagLabel says "Flag"
 // in the language of msgs.
@@ -9864,7 +11796,9 @@ func (msgs Messages) QualityFixFlagLabel() string {
 
 // QualityFixSaved says "Issue updated. Revalidating…"
 // in the language the app shows.
-func QualityFixSaved() string { return In(i18n.Locale()).QualityFixSaved() }
+func QualityFixSaved() string {
+	return i18n.Say(func(l string) string { return In(l).QualityFixSaved() })
+}
 
 // QualityFixSaved says "Issue updated. Revalidating…"
 // in the language of msgs.
@@ -9874,7 +11808,9 @@ func (msgs Messages) QualityFixSaved() string {
 
 // SettingsSofficeTitle says "Legacy .xls conversion (LibreOffice)"
 // in the language the app shows.
-func SettingsSofficeTitle() string { return In(i18n.Locale()).SettingsSofficeTitle() }
+func SettingsSofficeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeTitle() })
+}
 
 // SettingsSofficeTitle says "Legacy .xls conversion (LibreOffice)"
 // in the language of msgs.
@@ -9884,7 +11820,9 @@ func (msgs Messages) SettingsSofficeTitle() string {
 
 // SettingsSofficeDesc says "Required only when importing legacy .xls files. Standard .xlsx and .csv files work without it."
 // in the language the app shows.
-func SettingsSofficeDesc() string { return In(i18n.Locale()).SettingsSofficeDesc() }
+func SettingsSofficeDesc() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeDesc() })
+}
 
 // SettingsSofficeDesc says "Required only when importing legacy .xls files. Standard .xlsx and .csv files work without it."
 // in the language of msgs.
@@ -9894,7 +11832,9 @@ func (msgs Messages) SettingsSofficeDesc() string {
 
 // SettingsSofficePathLabel says "LibreOffice program path"
 // in the language the app shows.
-func SettingsSofficePathLabel() string { return In(i18n.Locale()).SettingsSofficePathLabel() }
+func SettingsSofficePathLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficePathLabel() })
+}
 
 // SettingsSofficePathLabel says "LibreOffice program path"
 // in the language of msgs.
@@ -9905,7 +11845,7 @@ func (msgs Messages) SettingsSofficePathLabel() string {
 // SettingsSofficePathPlaceholder says "Leave empty for automatic detection"
 // in the language the app shows.
 func SettingsSofficePathPlaceholder() string {
-	return In(i18n.Locale()).SettingsSofficePathPlaceholder()
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficePathPlaceholder() })
 }
 
 // SettingsSofficePathPlaceholder says "Leave empty for automatic detection"
@@ -9916,7 +11856,9 @@ func (msgs Messages) SettingsSofficePathPlaceholder() string {
 
 // SettingsSofficeStatusReady says "Available (%s): %s"
 // in the language the app shows.
-func SettingsSofficeStatusReady() string { return In(i18n.Locale()).SettingsSofficeStatusReady() }
+func SettingsSofficeStatusReady() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeStatusReady() })
+}
 
 // SettingsSofficeStatusReady says "Available (%s): %s"
 // in the language of msgs.
@@ -9926,7 +11868,9 @@ func (msgs Messages) SettingsSofficeStatusReady() string {
 
 // SettingsSofficeStatusMissing says "Not found. Install LibreOffice or pick the soffice executable."
 // in the language the app shows.
-func SettingsSofficeStatusMissing() string { return In(i18n.Locale()).SettingsSofficeStatusMissing() }
+func SettingsSofficeStatusMissing() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeStatusMissing() })
+}
 
 // SettingsSofficeStatusMissing says "Not found. Install LibreOffice or pick the soffice executable."
 // in the language of msgs.
@@ -9936,7 +11880,9 @@ func (msgs Messages) SettingsSofficeStatusMissing() string {
 
 // SettingsSofficeSourceCustom says "custom"
 // in the language the app shows.
-func SettingsSofficeSourceCustom() string { return In(i18n.Locale()).SettingsSofficeSourceCustom() }
+func SettingsSofficeSourceCustom() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeSourceCustom() })
+}
 
 // SettingsSofficeSourceCustom says "custom"
 // in the language of msgs.
@@ -9946,7 +11892,9 @@ func (msgs Messages) SettingsSofficeSourceCustom() string {
 
 // SettingsSofficeSourceEnv says "environment"
 // in the language the app shows.
-func SettingsSofficeSourceEnv() string { return In(i18n.Locale()).SettingsSofficeSourceEnv() }
+func SettingsSofficeSourceEnv() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeSourceEnv() })
+}
 
 // SettingsSofficeSourceEnv says "environment"
 // in the language of msgs.
@@ -9956,7 +11904,9 @@ func (msgs Messages) SettingsSofficeSourceEnv() string {
 
 // SettingsSofficeSourceAuto says "auto-detected"
 // in the language the app shows.
-func SettingsSofficeSourceAuto() string { return In(i18n.Locale()).SettingsSofficeSourceAuto() }
+func SettingsSofficeSourceAuto() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeSourceAuto() })
+}
 
 // SettingsSofficeSourceAuto says "auto-detected"
 // in the language of msgs.
@@ -9966,7 +11916,9 @@ func (msgs Messages) SettingsSofficeSourceAuto() string {
 
 // SettingsSofficePick says "Browse…"
 // in the language the app shows.
-func SettingsSofficePick() string { return In(i18n.Locale()).SettingsSofficePick() }
+func SettingsSofficePick() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficePick() })
+}
 
 // SettingsSofficePick says "Browse…"
 // in the language of msgs.
@@ -9976,7 +11928,9 @@ func (msgs Messages) SettingsSofficePick() string {
 
 // SettingsSofficeTest says "Test"
 // in the language the app shows.
-func SettingsSofficeTest() string { return In(i18n.Locale()).SettingsSofficeTest() }
+func SettingsSofficeTest() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeTest() })
+}
 
 // SettingsSofficeTest says "Test"
 // in the language of msgs.
@@ -9986,7 +11940,9 @@ func (msgs Messages) SettingsSofficeTest() string {
 
 // SettingsSofficeSaved says "LibreOffice path updated."
 // in the language the app shows.
-func SettingsSofficeSaved() string { return In(i18n.Locale()).SettingsSofficeSaved() }
+func SettingsSofficeSaved() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeSaved() })
+}
 
 // SettingsSofficeSaved says "LibreOffice path updated."
 // in the language of msgs.
@@ -9996,7 +11952,9 @@ func (msgs Messages) SettingsSofficeSaved() string {
 
 // UnsavedGuardTitle says "Unsaved changes"
 // in the language the app shows.
-func UnsavedGuardTitle() string { return In(i18n.Locale()).UnsavedGuardTitle() }
+func UnsavedGuardTitle() string {
+	return i18n.Say(func(l string) string { return In(l).UnsavedGuardTitle() })
+}
 
 // UnsavedGuardTitle says "Unsaved changes"
 // in the language of msgs.
@@ -10006,7 +11964,9 @@ func (msgs Messages) UnsavedGuardTitle() string {
 
 // UnsavedGuardBody says "You have unsaved edits on this page. Save before leaving or discard them?"
 // in the language the app shows.
-func UnsavedGuardBody() string { return In(i18n.Locale()).UnsavedGuardBody() }
+func UnsavedGuardBody() string {
+	return i18n.Say(func(l string) string { return In(l).UnsavedGuardBody() })
+}
 
 // UnsavedGuardBody says "You have unsaved edits on this page. Save before leaving or discard them?"
 // in the language of msgs.
@@ -10016,7 +11976,9 @@ func (msgs Messages) UnsavedGuardBody() string {
 
 // UnsavedGuardSave says "Save & continue"
 // in the language the app shows.
-func UnsavedGuardSave() string { return In(i18n.Locale()).UnsavedGuardSave() }
+func UnsavedGuardSave() string {
+	return i18n.Say(func(l string) string { return In(l).UnsavedGuardSave() })
+}
 
 // UnsavedGuardSave says "Save & continue"
 // in the language of msgs.
@@ -10026,7 +11988,9 @@ func (msgs Messages) UnsavedGuardSave() string {
 
 // UnsavedGuardDiscard says "Discard changes"
 // in the language the app shows.
-func UnsavedGuardDiscard() string { return In(i18n.Locale()).UnsavedGuardDiscard() }
+func UnsavedGuardDiscard() string {
+	return i18n.Say(func(l string) string { return In(l).UnsavedGuardDiscard() })
+}
 
 // UnsavedGuardDiscard says "Discard changes"
 // in the language of msgs.
@@ -10036,7 +12000,9 @@ func (msgs Messages) UnsavedGuardDiscard() string {
 
 // UnsavedGuardStay says "Stay here"
 // in the language the app shows.
-func UnsavedGuardStay() string { return In(i18n.Locale()).UnsavedGuardStay() }
+func UnsavedGuardStay() string {
+	return i18n.Say(func(l string) string { return In(l).UnsavedGuardStay() })
+}
 
 // UnsavedGuardStay says "Stay here"
 // in the language of msgs.
@@ -10046,7 +12012,9 @@ func (msgs Messages) UnsavedGuardStay() string {
 
 // NavSettingsSync says "Settings & sync"
 // in the language the app shows.
-func NavSettingsSync() string { return In(i18n.Locale()).NavSettingsSync() }
+func NavSettingsSync() string {
+	return i18n.Say(func(l string) string { return In(l).NavSettingsSync() })
+}
 
 // NavSettingsSync says "Settings & sync"
 // in the language of msgs.
@@ -10056,7 +12024,9 @@ func (msgs Messages) NavSettingsSync() string {
 
 // NavGroupMain says "School"
 // in the language the app shows.
-func NavGroupMain() string { return In(i18n.Locale()).NavGroupMain() }
+func NavGroupMain() string {
+	return i18n.Say(func(l string) string { return In(l).NavGroupMain() })
+}
 
 // NavGroupMain says "School"
 // in the language of msgs.
@@ -10066,7 +12036,9 @@ func (msgs Messages) NavGroupMain() string {
 
 // OverviewSchoolSubtitle says "Active cohorts, teacher occupancy, and reminders."
 // in the language the app shows.
-func OverviewSchoolSubtitle() string { return In(i18n.Locale()).OverviewSchoolSubtitle() }
+func OverviewSchoolSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewSchoolSubtitle() })
+}
 
 // OverviewSchoolSubtitle says "Active cohorts, teacher occupancy, and reminders."
 // in the language of msgs.
@@ -10076,7 +12048,9 @@ func (msgs Messages) OverviewSchoolSubtitle() string {
 
 // OverviewActiveCohortsTitle says "Active cohorts"
 // in the language the app shows.
-func OverviewActiveCohortsTitle() string { return In(i18n.Locale()).OverviewActiveCohortsTitle() }
+func OverviewActiveCohortsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewActiveCohortsTitle() })
+}
 
 // OverviewActiveCohortsTitle says "Active cohorts"
 // in the language of msgs.
@@ -10086,7 +12060,9 @@ func (msgs Messages) OverviewActiveCohortsTitle() string {
 
 // OverviewActiveCohortsEmpty says "No active cohorts yet"
 // in the language the app shows.
-func OverviewActiveCohortsEmpty() string { return In(i18n.Locale()).OverviewActiveCohortsEmpty() }
+func OverviewActiveCohortsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewActiveCohortsEmpty() })
+}
 
 // OverviewActiveCohortsEmpty says "No active cohorts yet"
 // in the language of msgs.
@@ -10097,7 +12073,7 @@ func (msgs Messages) OverviewActiveCohortsEmpty() string {
 // OverviewActiveCohortsEmptyHint says "Create a cohort to organize classes, students, teachers and exams."
 // in the language the app shows.
 func OverviewActiveCohortsEmptyHint() string {
-	return In(i18n.Locale()).OverviewActiveCohortsEmptyHint()
+	return i18n.Say(func(l string) string { return In(l).OverviewActiveCohortsEmptyHint() })
 }
 
 // OverviewActiveCohortsEmptyHint says "Create a cohort to organize classes, students, teachers and exams."
@@ -10108,7 +12084,9 @@ func (msgs Messages) OverviewActiveCohortsEmptyHint() string {
 
 // OverviewCohortLatestExam says "Latest: %s"
 // in the language the app shows.
-func OverviewCohortLatestExam() string { return In(i18n.Locale()).OverviewCohortLatestExam() }
+func OverviewCohortLatestExam() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewCohortLatestExam() })
+}
 
 // OverviewCohortLatestExam says "Latest: %s"
 // in the language of msgs.
@@ -10118,7 +12096,9 @@ func (msgs Messages) OverviewCohortLatestExam() string {
 
 // OverviewCohortNoExam says "No exams yet"
 // in the language the app shows.
-func OverviewCohortNoExam() string { return In(i18n.Locale()).OverviewCohortNoExam() }
+func OverviewCohortNoExam() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewCohortNoExam() })
+}
 
 // OverviewCohortNoExam says "No exams yet"
 // in the language of msgs.
@@ -10128,7 +12108,9 @@ func (msgs Messages) OverviewCohortNoExam() string {
 
 // OverviewEnterCohort says "View cohort"
 // in the language the app shows.
-func OverviewEnterCohort() string { return In(i18n.Locale()).OverviewEnterCohort() }
+func OverviewEnterCohort() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewEnterCohort() })
+}
 
 // OverviewEnterCohort says "View cohort"
 // in the language of msgs.
@@ -10138,7 +12120,9 @@ func (msgs Messages) OverviewEnterCohort() string {
 
 // OverviewViewRecentExams says "Recent exams"
 // in the language the app shows.
-func OverviewViewRecentExams() string { return In(i18n.Locale()).OverviewViewRecentExams() }
+func OverviewViewRecentExams() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewViewRecentExams() })
+}
 
 // OverviewViewRecentExams says "Recent exams"
 // in the language of msgs.
@@ -10148,7 +12132,9 @@ func (msgs Messages) OverviewViewRecentExams() string {
 
 // OverviewGraduatedArchiveHint says "%s graduated cohorts archived"
 // in the language the app shows.
-func OverviewGraduatedArchiveHint() string { return In(i18n.Locale()).OverviewGraduatedArchiveHint() }
+func OverviewGraduatedArchiveHint() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewGraduatedArchiveHint() })
+}
 
 // OverviewGraduatedArchiveHint says "%s graduated cohorts archived"
 // in the language of msgs.
@@ -10158,7 +12144,9 @@ func (msgs Messages) OverviewGraduatedArchiveHint() string {
 
 // OverviewOccupancyTitle says "Teacher occupancy"
 // in the language the app shows.
-func OverviewOccupancyTitle() string { return In(i18n.Locale()).OverviewOccupancyTitle() }
+func OverviewOccupancyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyTitle() })
+}
 
 // OverviewOccupancyTitle says "Teacher occupancy"
 // in the language of msgs.
@@ -10168,7 +12156,9 @@ func (msgs Messages) OverviewOccupancyTitle() string {
 
 // OverviewOccupancyTotal says "Active faculty"
 // in the language the app shows.
-func OverviewOccupancyTotal() string { return In(i18n.Locale()).OverviewOccupancyTotal() }
+func OverviewOccupancyTotal() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyTotal() })
+}
 
 // OverviewOccupancyTotal says "Active faculty"
 // in the language of msgs.
@@ -10178,7 +12168,9 @@ func (msgs Messages) OverviewOccupancyTotal() string {
 
 // OverviewOccupancySingle says "Single cohort"
 // in the language the app shows.
-func OverviewOccupancySingle() string { return In(i18n.Locale()).OverviewOccupancySingle() }
+func OverviewOccupancySingle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancySingle() })
+}
 
 // OverviewOccupancySingle says "Single cohort"
 // in the language of msgs.
@@ -10188,7 +12180,9 @@ func (msgs Messages) OverviewOccupancySingle() string {
 
 // OverviewOccupancyMulti says "Cross-grade"
 // in the language the app shows.
-func OverviewOccupancyMulti() string { return In(i18n.Locale()).OverviewOccupancyMulti() }
+func OverviewOccupancyMulti() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyMulti() })
+}
 
 // OverviewOccupancyMulti says "Cross-grade"
 // in the language of msgs.
@@ -10198,7 +12192,9 @@ func (msgs Messages) OverviewOccupancyMulti() string {
 
 // OverviewOccupancyIdle says "Idle"
 // in the language the app shows.
-func OverviewOccupancyIdle() string { return In(i18n.Locale()).OverviewOccupancyIdle() }
+func OverviewOccupancyIdle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyIdle() })
+}
 
 // OverviewOccupancyIdle says "Idle"
 // in the language of msgs.
@@ -10208,7 +12204,9 @@ func (msgs Messages) OverviewOccupancyIdle() string {
 
 // OverviewOccupancyInactive says "Inactive"
 // in the language the app shows.
-func OverviewOccupancyInactive() string { return In(i18n.Locale()).OverviewOccupancyInactive() }
+func OverviewOccupancyInactive() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyInactive() })
+}
 
 // OverviewOccupancyInactive says "Inactive"
 // in the language of msgs.
@@ -10218,7 +12216,9 @@ func (msgs Messages) OverviewOccupancyInactive() string {
 
 // OverviewOccupancySummary says "%s active, %s idle"
 // in the language the app shows.
-func OverviewOccupancySummary() string { return In(i18n.Locale()).OverviewOccupancySummary() }
+func OverviewOccupancySummary() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancySummary() })
+}
 
 // OverviewOccupancySummary says "%s active, %s idle"
 // in the language of msgs.
@@ -10228,7 +12228,9 @@ func (msgs Messages) OverviewOccupancySummary() string {
 
 // OverviewRecentExamsTitle says "Recent exams"
 // in the language the app shows.
-func OverviewRecentExamsTitle() string { return In(i18n.Locale()).OverviewRecentExamsTitle() }
+func OverviewRecentExamsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewRecentExamsTitle() })
+}
 
 // OverviewRecentExamsTitle says "Recent exams"
 // in the language of msgs.
@@ -10238,7 +12240,9 @@ func (msgs Messages) OverviewRecentExamsTitle() string {
 
 // OverviewRemindersTitle says "Reminders"
 // in the language the app shows.
-func OverviewRemindersTitle() string { return In(i18n.Locale()).OverviewRemindersTitle() }
+func OverviewRemindersTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewRemindersTitle() })
+}
 
 // OverviewRemindersTitle says "Reminders"
 // in the language of msgs.
@@ -10248,7 +12252,9 @@ func (msgs Messages) OverviewRemindersTitle() string {
 
 // OverviewReminderCrossGrade says "%s teachers are assigned across multiple active cohorts"
 // in the language the app shows.
-func OverviewReminderCrossGrade() string { return In(i18n.Locale()).OverviewReminderCrossGrade() }
+func OverviewReminderCrossGrade() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewReminderCrossGrade() })
+}
 
 // OverviewReminderCrossGrade says "%s teachers are assigned across multiple active cohorts"
 // in the language of msgs.
@@ -10258,7 +12264,9 @@ func (msgs Messages) OverviewReminderCrossGrade() string {
 
 // OverviewReminderCohortSetup says "%s needs %s"
 // in the language the app shows.
-func OverviewReminderCohortSetup() string { return In(i18n.Locale()).OverviewReminderCohortSetup() }
+func OverviewReminderCohortSetup() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewReminderCohortSetup() })
+}
 
 // OverviewReminderCohortSetup says "%s needs %s"
 // in the language of msgs.
@@ -10269,7 +12277,7 @@ func (msgs Messages) OverviewReminderCohortSetup() string {
 // OverviewReminderCohortPendingAssess says "%s, %s has pending assessment"
 // in the language the app shows.
 func OverviewReminderCohortPendingAssess() string {
-	return In(i18n.Locale()).OverviewReminderCohortPendingAssess()
+	return i18n.Say(func(l string) string { return In(l).OverviewReminderCohortPendingAssess() })
 }
 
 // OverviewReminderCohortPendingAssess says "%s, %s has pending assessment"
@@ -10281,7 +12289,7 @@ func (msgs Messages) OverviewReminderCohortPendingAssess() string {
 // OverviewReminderCohortBlocking says "%s has %s blocking data issues"
 // in the language the app shows.
 func OverviewReminderCohortBlocking() string {
-	return In(i18n.Locale()).OverviewReminderCohortBlocking()
+	return i18n.Say(func(l string) string { return In(l).OverviewReminderCohortBlocking() })
 }
 
 // OverviewReminderCohortBlocking says "%s has %s blocking data issues"
@@ -10292,7 +12300,9 @@ func (msgs Messages) OverviewReminderCohortBlocking() string {
 
 // OverviewRemindersClear says "Everything across active cohorts is on track."
 // in the language the app shows.
-func OverviewRemindersClear() string { return In(i18n.Locale()).OverviewRemindersClear() }
+func OverviewRemindersClear() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewRemindersClear() })
+}
 
 // OverviewRemindersClear says "Everything across active cohorts is on track."
 // in the language of msgs.
@@ -10302,7 +12312,9 @@ func (msgs Messages) OverviewRemindersClear() string {
 
 // CohortListSubtitle says "Active cohorts, promotion, and graduated archives."
 // in the language the app shows.
-func CohortListSubtitle() string { return In(i18n.Locale()).CohortListSubtitle() }
+func CohortListSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortListSubtitle() })
+}
 
 // CohortListSubtitle says "Active cohorts, promotion, and graduated archives."
 // in the language of msgs.
@@ -10312,7 +12324,9 @@ func (msgs Messages) CohortListSubtitle() string {
 
 // CohortDetailBackToList says "Cohorts"
 // in the language the app shows.
-func CohortDetailBackToList() string { return In(i18n.Locale()).CohortDetailBackToList() }
+func CohortDetailBackToList() string {
+	return i18n.Say(func(l string) string { return In(l).CohortDetailBackToList() })
+}
 
 // CohortDetailBackToList says "Cohorts"
 // in the language of msgs.
@@ -10322,7 +12336,9 @@ func (msgs Messages) CohortDetailBackToList() string {
 
 // CohortFilterActive says "Active cohorts"
 // in the language the app shows.
-func CohortFilterActive() string { return In(i18n.Locale()).CohortFilterActive() }
+func CohortFilterActive() string {
+	return i18n.Say(func(l string) string { return In(l).CohortFilterActive() })
+}
 
 // CohortFilterActive says "Active cohorts"
 // in the language of msgs.
@@ -10332,7 +12348,9 @@ func (msgs Messages) CohortFilterActive() string {
 
 // CohortFilterGraduated says "Graduated archive"
 // in the language the app shows.
-func CohortFilterGraduated() string { return In(i18n.Locale()).CohortFilterGraduated() }
+func CohortFilterGraduated() string {
+	return i18n.Say(func(l string) string { return In(l).CohortFilterGraduated() })
+}
 
 // CohortFilterGraduated says "Graduated archive"
 // in the language of msgs.
@@ -10342,7 +12360,9 @@ func (msgs Messages) CohortFilterGraduated() string {
 
 // CohortEmptyActive says "No active cohorts"
 // in the language the app shows.
-func CohortEmptyActive() string { return In(i18n.Locale()).CohortEmptyActive() }
+func CohortEmptyActive() string {
+	return i18n.Say(func(l string) string { return In(l).CohortEmptyActive() })
+}
 
 // CohortEmptyActive says "No active cohorts"
 // in the language of msgs.
@@ -10352,7 +12372,9 @@ func (msgs Messages) CohortEmptyActive() string {
 
 // CohortEmptyActiveHint says "Add students, assignments, and exams after creating a cohort."
 // in the language the app shows.
-func CohortEmptyActiveHint() string { return In(i18n.Locale()).CohortEmptyActiveHint() }
+func CohortEmptyActiveHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortEmptyActiveHint() })
+}
 
 // CohortEmptyActiveHint says "Add students, assignments, and exams after creating a cohort."
 // in the language of msgs.
@@ -10362,7 +12384,9 @@ func (msgs Messages) CohortEmptyActiveHint() string {
 
 // CohortEmptyGraduated says "No graduated cohorts yet"
 // in the language the app shows.
-func CohortEmptyGraduated() string { return In(i18n.Locale()).CohortEmptyGraduated() }
+func CohortEmptyGraduated() string {
+	return i18n.Say(func(l string) string { return In(l).CohortEmptyGraduated() })
+}
 
 // CohortEmptyGraduated says "No graduated cohorts yet"
 // in the language of msgs.
@@ -10372,7 +12396,9 @@ func (msgs Messages) CohortEmptyGraduated() string {
 
 // CohortEmptyGraduatedHint says "Graduated cohorts appear here as read-only archives."
 // in the language the app shows.
-func CohortEmptyGraduatedHint() string { return In(i18n.Locale()).CohortEmptyGraduatedHint() }
+func CohortEmptyGraduatedHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortEmptyGraduatedHint() })
+}
 
 // CohortEmptyGraduatedHint says "Graduated cohorts appear here as read-only archives."
 // in the language of msgs.
@@ -10382,7 +12408,9 @@ func (msgs Messages) CohortEmptyGraduatedHint() string {
 
 // CohortArchiveNotice says "Graduated archive. Read-only."
 // in the language the app shows.
-func CohortArchiveNotice() string { return In(i18n.Locale()).CohortArchiveNotice() }
+func CohortArchiveNotice() string {
+	return i18n.Say(func(l string) string { return In(l).CohortArchiveNotice() })
+}
 
 // CohortArchiveNotice says "Graduated archive. Read-only."
 // in the language of msgs.
@@ -10392,7 +12420,9 @@ func (msgs Messages) CohortArchiveNotice() string {
 
 // CohortRestoreHint says "Graduated cohorts are locked as immutable historical archives."
 // in the language the app shows.
-func CohortRestoreHint() string { return In(i18n.Locale()).CohortRestoreHint() }
+func CohortRestoreHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortRestoreHint() })
+}
 
 // CohortRestoreHint says "Graduated cohorts are locked as immutable historical archives."
 // in the language of msgs.
@@ -10402,7 +12432,9 @@ func (msgs Messages) CohortRestoreHint() string {
 
 // CohortPhaseSwitcher says "Phase"
 // in the language the app shows.
-func CohortPhaseSwitcher() string { return In(i18n.Locale()).CohortPhaseSwitcher() }
+func CohortPhaseSwitcher() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPhaseSwitcher() })
+}
 
 // CohortPhaseSwitcher says "Phase"
 // in the language of msgs.
@@ -10412,7 +12444,9 @@ func (msgs Messages) CohortPhaseSwitcher() string {
 
 // CohortTabOverview says "Overview & cycle"
 // in the language the app shows.
-func CohortTabOverview() string { return In(i18n.Locale()).CohortTabOverview() }
+func CohortTabOverview() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabOverview() })
+}
 
 // CohortTabOverview says "Overview & cycle"
 // in the language of msgs.
@@ -10422,7 +12456,9 @@ func (msgs Messages) CohortTabOverview() string {
 
 // CohortTabClasses says "Classes"
 // in the language the app shows.
-func CohortTabClasses() string { return In(i18n.Locale()).CohortTabClasses() }
+func CohortTabClasses() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabClasses() })
+}
 
 // CohortTabClasses says "Classes"
 // in the language of msgs.
@@ -10432,7 +12468,9 @@ func (msgs Messages) CohortTabClasses() string {
 
 // CohortTabStudents says "Student roster"
 // in the language the app shows.
-func CohortTabStudents() string { return In(i18n.Locale()).CohortTabStudents() }
+func CohortTabStudents() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabStudents() })
+}
 
 // CohortTabStudents says "Student roster"
 // in the language of msgs.
@@ -10442,7 +12480,9 @@ func (msgs Messages) CohortTabStudents() string {
 
 // CohortTabAssignments says "Assignments"
 // in the language the app shows.
-func CohortTabAssignments() string { return In(i18n.Locale()).CohortTabAssignments() }
+func CohortTabAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabAssignments() })
+}
 
 // CohortTabAssignments says "Assignments"
 // in the language of msgs.
@@ -10452,7 +12492,9 @@ func (msgs Messages) CohortTabAssignments() string {
 
 // CohortTabBaselines says "Class baselines"
 // in the language the app shows.
-func CohortTabBaselines() string { return In(i18n.Locale()).CohortTabBaselines() }
+func CohortTabBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabBaselines() })
+}
 
 // CohortTabBaselines says "Class baselines"
 // in the language of msgs.
@@ -10462,7 +12504,9 @@ func (msgs Messages) CohortTabBaselines() string {
 
 // CohortTabExams says "Exams"
 // in the language the app shows.
-func CohortTabExams() string { return In(i18n.Locale()).CohortTabExams() }
+func CohortTabExams() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabExams() })
+}
 
 // CohortTabExams says "Exams"
 // in the language of msgs.
@@ -10472,7 +12516,9 @@ func (msgs Messages) CohortTabExams() string {
 
 // CohortTabGroupLabel says "Cohort detail tabs"
 // in the language the app shows.
-func CohortTabGroupLabel() string { return In(i18n.Locale()).CohortTabGroupLabel() }
+func CohortTabGroupLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTabGroupLabel() })
+}
 
 // CohortTabGroupLabel says "Cohort detail tabs"
 // in the language of msgs.
@@ -10482,7 +12528,9 @@ func (msgs Messages) CohortTabGroupLabel() string {
 
 // CohortLifecycleTitle says "Three-year lifecycle"
 // in the language the app shows.
-func CohortLifecycleTitle() string { return In(i18n.Locale()).CohortLifecycleTitle() }
+func CohortLifecycleTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortLifecycleTitle() })
+}
 
 // CohortLifecycleTitle says "Three-year lifecycle"
 // in the language of msgs.
@@ -10492,7 +12540,9 @@ func (msgs Messages) CohortLifecycleTitle() string {
 
 // CohortStepGaokao says "Gaokao"
 // in the language the app shows.
-func CohortStepGaokao() string { return In(i18n.Locale()).CohortStepGaokao() }
+func CohortStepGaokao() string {
+	return i18n.Say(func(l string) string { return In(l).CohortStepGaokao() })
+}
 
 // CohortStepGaokao says "Gaokao"
 // in the language of msgs.
@@ -10502,7 +12552,9 @@ func (msgs Messages) CohortStepGaokao() string {
 
 // CohortPromoteAction says "Promote cohort"
 // in the language the app shows.
-func CohortPromoteAction() string { return In(i18n.Locale()).CohortPromoteAction() }
+func CohortPromoteAction() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteAction() })
+}
 
 // CohortPromoteAction says "Promote cohort"
 // in the language of msgs.
@@ -10512,7 +12564,9 @@ func (msgs Messages) CohortPromoteAction() string {
 
 // CohortGraduateAction says "Graduate & archive"
 // in the language the app shows.
-func CohortGraduateAction() string { return In(i18n.Locale()).CohortGraduateAction() }
+func CohortGraduateAction() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateAction() })
+}
 
 // CohortGraduateAction says "Graduate & archive"
 // in the language of msgs.
@@ -10522,7 +12576,9 @@ func (msgs Messages) CohortGraduateAction() string {
 
 // CohortPromoteTitle says "Promote %s"
 // in the language the app shows.
-func CohortPromoteTitle() string { return In(i18n.Locale()).CohortPromoteTitle() }
+func CohortPromoteTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteTitle() })
+}
 
 // CohortPromoteTitle says "Promote %s"
 // in the language of msgs.
@@ -10532,7 +12588,9 @@ func (msgs Messages) CohortPromoteTitle() string {
 
 // CohortPromoteSubtitle says "Advance this cohort to the next grade phase and academic year."
 // in the language the app shows.
-func CohortPromoteSubtitle() string { return In(i18n.Locale()).CohortPromoteSubtitle() }
+func CohortPromoteSubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteSubtitle() })
+}
 
 // CohortPromoteSubtitle says "Advance this cohort to the next grade phase and academic year."
 // in the language of msgs.
@@ -10542,7 +12600,9 @@ func (msgs Messages) CohortPromoteSubtitle() string {
 
 // CohortPromoteTargetPhase says "Target phase"
 // in the language the app shows.
-func CohortPromoteTargetPhase() string { return In(i18n.Locale()).CohortPromoteTargetPhase() }
+func CohortPromoteTargetPhase() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteTargetPhase() })
+}
 
 // CohortPromoteTargetPhase says "Target phase"
 // in the language of msgs.
@@ -10552,7 +12612,9 @@ func (msgs Messages) CohortPromoteTargetPhase() string {
 
 // CohortPromoteTargetYear says "Target academic year"
 // in the language the app shows.
-func CohortPromoteTargetYear() string { return In(i18n.Locale()).CohortPromoteTargetYear() }
+func CohortPromoteTargetYear() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteTargetYear() })
+}
 
 // CohortPromoteTargetYear says "Target academic year"
 // in the language of msgs.
@@ -10562,7 +12624,9 @@ func (msgs Messages) CohortPromoteTargetYear() string {
 
 // CohortPromoteModeLabel says "Transition mode"
 // in the language the app shows.
-func CohortPromoteModeLabel() string { return In(i18n.Locale()).CohortPromoteModeLabel() }
+func CohortPromoteModeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteModeLabel() })
+}
 
 // CohortPromoteModeLabel says "Transition mode"
 // in the language of msgs.
@@ -10572,7 +12636,9 @@ func (msgs Messages) CohortPromoteModeLabel() string {
 
 // CohortPromoteModeDirect says "Direct promotion (keep classes & teachers)"
 // in the language the app shows.
-func CohortPromoteModeDirect() string { return In(i18n.Locale()).CohortPromoteModeDirect() }
+func CohortPromoteModeDirect() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteModeDirect() })
+}
 
 // CohortPromoteModeDirect says "Direct promotion (keep classes & teachers)"
 // in the language of msgs.
@@ -10582,7 +12648,9 @@ func (msgs Messages) CohortPromoteModeDirect() string {
 
 // CohortPromoteModeDirectDesc says "Creates linked next-phase classes and carries over head teachers, admin groups and assignments."
 // in the language the app shows.
-func CohortPromoteModeDirectDesc() string { return In(i18n.Locale()).CohortPromoteModeDirectDesc() }
+func CohortPromoteModeDirectDesc() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteModeDirectDesc() })
+}
 
 // CohortPromoteModeDirectDesc says "Creates linked next-phase classes and carries over head teachers, admin groups and assignments."
 // in the language of msgs.
@@ -10592,7 +12660,9 @@ func (msgs Messages) CohortPromoteModeDirectDesc() string {
 
 // CohortPromoteModeReclassify says "Reclassify by subject tracks"
 // in the language the app shows.
-func CohortPromoteModeReclassify() string { return In(i18n.Locale()).CohortPromoteModeReclassify() }
+func CohortPromoteModeReclassify() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteModeReclassify() })
+}
 
 // CohortPromoteModeReclassify says "Reclassify by subject tracks"
 // in the language of msgs.
@@ -10603,7 +12673,7 @@ func (msgs Messages) CohortPromoteModeReclassify() string {
 // CohortPromoteModeReclassifyDesc says "Archives old-phase classes and assignments so the new phase starts with a clean structure."
 // in the language the app shows.
 func CohortPromoteModeReclassifyDesc() string {
-	return In(i18n.Locale()).CohortPromoteModeReclassifyDesc()
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteModeReclassifyDesc() })
 }
 
 // CohortPromoteModeReclassifyDesc says "Archives old-phase classes and assignments so the new phase starts with a clean structure."
@@ -10614,7 +12684,9 @@ func (msgs Messages) CohortPromoteModeReclassifyDesc() string {
 
 // CohortPromoteConfirm says "Confirm promotion"
 // in the language the app shows.
-func CohortPromoteConfirm() string { return In(i18n.Locale()).CohortPromoteConfirm() }
+func CohortPromoteConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteConfirm() })
+}
 
 // CohortPromoteConfirm says "Confirm promotion"
 // in the language of msgs.
@@ -10624,7 +12696,9 @@ func (msgs Messages) CohortPromoteConfirm() string {
 
 // CohortPromoteDoneToast says "Promoted %s to %s."
 // in the language the app shows.
-func CohortPromoteDoneToast() string { return In(i18n.Locale()).CohortPromoteDoneToast() }
+func CohortPromoteDoneToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteDoneToast() })
+}
 
 // CohortPromoteDoneToast says "Promoted %s to %s."
 // in the language of msgs.
@@ -10634,7 +12708,9 @@ func (msgs Messages) CohortPromoteDoneToast() string {
 
 // CohortGraduateTitle says "Graduate & archive %s"
 // in the language the app shows.
-func CohortGraduateTitle() string { return In(i18n.Locale()).CohortGraduateTitle() }
+func CohortGraduateTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateTitle() })
+}
 
 // CohortGraduateTitle says "Graduate & archive %s"
 // in the language of msgs.
@@ -10644,7 +12720,9 @@ func (msgs Messages) CohortGraduateTitle() string {
 
 // CohortGraduateWarning says "Graduation archives all active students and closes all active teaching assignments for this cohort."
 // in the language the app shows.
-func CohortGraduateWarning() string { return In(i18n.Locale()).CohortGraduateWarning() }
+func CohortGraduateWarning() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateWarning() })
+}
 
 // CohortGraduateWarning says "Graduation archives all active students and closes all active teaching assignments for this cohort."
 // in the language of msgs.
@@ -10654,7 +12732,9 @@ func (msgs Messages) CohortGraduateWarning() string {
 
 // CohortGraduateImpactStudents says "Active students to archive"
 // in the language the app shows.
-func CohortGraduateImpactStudents() string { return In(i18n.Locale()).CohortGraduateImpactStudents() }
+func CohortGraduateImpactStudents() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateImpactStudents() })
+}
 
 // CohortGraduateImpactStudents says "Active students to archive"
 // in the language of msgs.
@@ -10664,7 +12744,9 @@ func (msgs Messages) CohortGraduateImpactStudents() string {
 
 // CohortGraduateImpactExams says "Historical exams preserved"
 // in the language the app shows.
-func CohortGraduateImpactExams() string { return In(i18n.Locale()).CohortGraduateImpactExams() }
+func CohortGraduateImpactExams() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateImpactExams() })
+}
 
 // CohortGraduateImpactExams says "Historical exams preserved"
 // in the language of msgs.
@@ -10674,7 +12756,9 @@ func (msgs Messages) CohortGraduateImpactExams() string {
 
 // CohortGraduateReleasedIdle says "Teachers released back to idle (%s)"
 // in the language the app shows.
-func CohortGraduateReleasedIdle() string { return In(i18n.Locale()).CohortGraduateReleasedIdle() }
+func CohortGraduateReleasedIdle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateReleasedIdle() })
+}
 
 // CohortGraduateReleasedIdle says "Teachers released back to idle (%s)"
 // in the language of msgs.
@@ -10684,7 +12768,9 @@ func (msgs Messages) CohortGraduateReleasedIdle() string {
 
 // CohortGraduateStillCross says "Teachers remaining active in other cohorts (%s)"
 // in the language the app shows.
-func CohortGraduateStillCross() string { return In(i18n.Locale()).CohortGraduateStillCross() }
+func CohortGraduateStillCross() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateStillCross() })
+}
 
 // CohortGraduateStillCross says "Teachers remaining active in other cohorts (%s)"
 // in the language of msgs.
@@ -10694,7 +12780,9 @@ func (msgs Messages) CohortGraduateStillCross() string {
 
 // CohortGraduateNoneAffected says "None"
 // in the language the app shows.
-func CohortGraduateNoneAffected() string { return In(i18n.Locale()).CohortGraduateNoneAffected() }
+func CohortGraduateNoneAffected() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateNoneAffected() })
+}
 
 // CohortGraduateNoneAffected says "None"
 // in the language of msgs.
@@ -10704,7 +12792,9 @@ func (msgs Messages) CohortGraduateNoneAffected() string {
 
 // CohortGraduateConfirm says "Confirm graduation"
 // in the language the app shows.
-func CohortGraduateConfirm() string { return In(i18n.Locale()).CohortGraduateConfirm() }
+func CohortGraduateConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateConfirm() })
+}
 
 // CohortGraduateConfirm says "Confirm graduation"
 // in the language of msgs.
@@ -10714,7 +12804,9 @@ func (msgs Messages) CohortGraduateConfirm() string {
 
 // CohortGraduateDoneToast says "Graduated %s; released %s teachers to idle."
 // in the language the app shows.
-func CohortGraduateDoneToast() string { return In(i18n.Locale()).CohortGraduateDoneToast() }
+func CohortGraduateDoneToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateDoneToast() })
+}
 
 // CohortGraduateDoneToast says "Graduated %s; released %s teachers to idle."
 // in the language of msgs.
@@ -10724,7 +12816,9 @@ func (msgs Messages) CohortGraduateDoneToast() string {
 
 // CohortGraduatedAtLabel says "Graduated on %s"
 // in the language the app shows.
-func CohortGraduatedAtLabel() string { return In(i18n.Locale()).CohortGraduatedAtLabel() }
+func CohortGraduatedAtLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortGraduatedAtLabel() })
+}
 
 // CohortGraduatedAtLabel says "Graduated on %s"
 // in the language of msgs.
@@ -10734,7 +12828,9 @@ func (msgs Messages) CohortGraduatedAtLabel() string {
 
 // CohortNewClass says "New class"
 // in the language the app shows.
-func CohortNewClass() string { return In(i18n.Locale()).CohortNewClass() }
+func CohortNewClass() string {
+	return i18n.Say(func(l string) string { return In(l).CohortNewClass() })
+}
 
 // CohortNewClass says "New class"
 // in the language of msgs.
@@ -10744,7 +12840,9 @@ func (msgs Messages) CohortNewClass() string {
 
 // CohortClassName says "Class name"
 // in the language the app shows.
-func CohortClassName() string { return In(i18n.Locale()).CohortClassName() }
+func CohortClassName() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassName() })
+}
 
 // CohortClassName says "Class name"
 // in the language of msgs.
@@ -10754,7 +12852,9 @@ func (msgs Messages) CohortClassName() string {
 
 // CohortClassTrackHint says "Track hint"
 // in the language the app shows.
-func CohortClassTrackHint() string { return In(i18n.Locale()).CohortClassTrackHint() }
+func CohortClassTrackHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassTrackHint() })
+}
 
 // CohortClassTrackHint says "Track hint"
 // in the language of msgs.
@@ -10764,7 +12864,9 @@ func (msgs Messages) CohortClassTrackHint() string {
 
 // CohortClassRoom says "Room"
 // in the language the app shows.
-func CohortClassRoom() string { return In(i18n.Locale()).CohortClassRoom() }
+func CohortClassRoom() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassRoom() })
+}
 
 // CohortClassRoom says "Room"
 // in the language of msgs.
@@ -10774,7 +12876,9 @@ func (msgs Messages) CohortClassRoom() string {
 
 // CohortClassContinuedFrom says "Continued from"
 // in the language the app shows.
-func CohortClassContinuedFrom() string { return In(i18n.Locale()).CohortClassContinuedFrom() }
+func CohortClassContinuedFrom() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassContinuedFrom() })
+}
 
 // CohortClassContinuedFrom says "Continued from"
 // in the language of msgs.
@@ -10784,7 +12888,9 @@ func (msgs Messages) CohortClassContinuedFrom() string {
 
 // CohortClassTrendBtn says "History"
 // in the language the app shows.
-func CohortClassTrendBtn() string { return In(i18n.Locale()).CohortClassTrendBtn() }
+func CohortClassTrendBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassTrendBtn() })
+}
 
 // CohortClassTrendBtn says "History"
 // in the language of msgs.
@@ -10794,7 +12900,9 @@ func (msgs Messages) CohortClassTrendBtn() string {
 
 // CohortClassSetHeadBtn says "Head teacher"
 // in the language the app shows.
-func CohortClassSetHeadBtn() string { return In(i18n.Locale()).CohortClassSetHeadBtn() }
+func CohortClassSetHeadBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassSetHeadBtn() })
+}
 
 // CohortClassSetHeadBtn says "Head teacher"
 // in the language of msgs.
@@ -10804,7 +12912,9 @@ func (msgs Messages) CohortClassSetHeadBtn() string {
 
 // CohortClassDeleteBtn says "Delete"
 // in the language the app shows.
-func CohortClassDeleteBtn() string { return In(i18n.Locale()).CohortClassDeleteBtn() }
+func CohortClassDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassDeleteBtn() })
+}
 
 // CohortClassDeleteBtn says "Delete"
 // in the language of msgs.
@@ -10814,7 +12924,9 @@ func (msgs Messages) CohortClassDeleteBtn() string {
 
 // CohortClassTrendTitle says "Class history (%s)"
 // in the language the app shows.
-func CohortClassTrendTitle() string { return In(i18n.Locale()).CohortClassTrendTitle() }
+func CohortClassTrendTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassTrendTitle() })
+}
 
 // CohortClassTrendTitle says "Class history (%s)"
 // in the language of msgs.
@@ -10824,7 +12936,9 @@ func (msgs Messages) CohortClassTrendTitle() string {
 
 // CohortClassTrendChainLabel says "Class history"
 // in the language the app shows.
-func CohortClassTrendChainLabel() string { return In(i18n.Locale()).CohortClassTrendChainLabel() }
+func CohortClassTrendChainLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassTrendChainLabel() })
+}
 
 // CohortClassTrendChainLabel says "Class history"
 // in the language of msgs.
@@ -10834,7 +12948,9 @@ func (msgs Messages) CohortClassTrendChainLabel() string {
 
 // CohortClassTrendNoData says "No official exam results recorded along this class chain yet."
 // in the language the app shows.
-func CohortClassTrendNoData() string { return In(i18n.Locale()).CohortClassTrendNoData() }
+func CohortClassTrendNoData() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassTrendNoData() })
+}
 
 // CohortClassTrendNoData says "No official exam results recorded along this class chain yet."
 // in the language of msgs.
@@ -10844,7 +12960,9 @@ func (msgs Messages) CohortClassTrendNoData() string {
 
 // CohortHeadTeacherModalTitle says "Set head teacher for %s"
 // in the language the app shows.
-func CohortHeadTeacherModalTitle() string { return In(i18n.Locale()).CohortHeadTeacherModalTitle() }
+func CohortHeadTeacherModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortHeadTeacherModalTitle() })
+}
 
 // CohortHeadTeacherModalTitle says "Set head teacher for %s"
 // in the language of msgs.
@@ -10854,7 +12972,9 @@ func (msgs Messages) CohortHeadTeacherModalTitle() string {
 
 // CohortTeacherSelectLabel says "Select teacher"
 // in the language the app shows.
-func CohortTeacherSelectLabel() string { return In(i18n.Locale()).CohortTeacherSelectLabel() }
+func CohortTeacherSelectLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTeacherSelectLabel() })
+}
 
 // CohortTeacherSelectLabel says "Select teacher"
 // in the language of msgs.
@@ -10864,7 +12984,9 @@ func (msgs Messages) CohortTeacherSelectLabel() string {
 
 // CohortClassCreatedToast says "Created class %s."
 // in the language the app shows.
-func CohortClassCreatedToast() string { return In(i18n.Locale()).CohortClassCreatedToast() }
+func CohortClassCreatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassCreatedToast() })
+}
 
 // CohortClassCreatedToast says "Created class %s."
 // in the language of msgs.
@@ -10874,7 +12996,9 @@ func (msgs Messages) CohortClassCreatedToast() string {
 
 // CohortClassDeletedToast says "Deleted class %s."
 // in the language the app shows.
-func CohortClassDeletedToast() string { return In(i18n.Locale()).CohortClassDeletedToast() }
+func CohortClassDeletedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassDeletedToast() })
+}
 
 // CohortClassDeletedToast says "Deleted class %s."
 // in the language of msgs.
@@ -10884,7 +13008,9 @@ func (msgs Messages) CohortClassDeletedToast() string {
 
 // CohortHeadTeacherSavedToast says "Updated head teacher for %s."
 // in the language the app shows.
-func CohortHeadTeacherSavedToast() string { return In(i18n.Locale()).CohortHeadTeacherSavedToast() }
+func CohortHeadTeacherSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortHeadTeacherSavedToast() })
+}
 
 // CohortHeadTeacherSavedToast says "Updated head teacher for %s."
 // in the language of msgs.
@@ -10894,7 +13020,9 @@ func (msgs Messages) CohortHeadTeacherSavedToast() string {
 
 // CohortWalkingGroupsTitle says "Walking teaching groups"
 // in the language the app shows.
-func CohortWalkingGroupsTitle() string { return In(i18n.Locale()).CohortWalkingGroupsTitle() }
+func CohortWalkingGroupsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingGroupsTitle() })
+}
 
 // CohortWalkingGroupsTitle says "Walking teaching groups"
 // in the language of msgs.
@@ -10904,7 +13032,9 @@ func (msgs Messages) CohortWalkingGroupsTitle() string {
 
 // CohortNewWalkingGroup says "New walking group"
 // in the language the app shows.
-func CohortNewWalkingGroup() string { return In(i18n.Locale()).CohortNewWalkingGroup() }
+func CohortNewWalkingGroup() string {
+	return i18n.Say(func(l string) string { return In(l).CohortNewWalkingGroup() })
+}
 
 // CohortNewWalkingGroup says "New walking group"
 // in the language of msgs.
@@ -10914,7 +13044,9 @@ func (msgs Messages) CohortNewWalkingGroup() string {
 
 // CohortWalkingGroupName says "Group name"
 // in the language the app shows.
-func CohortWalkingGroupName() string { return In(i18n.Locale()).CohortWalkingGroupName() }
+func CohortWalkingGroupName() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingGroupName() })
+}
 
 // CohortWalkingGroupName says "Group name"
 // in the language of msgs.
@@ -10924,7 +13056,9 @@ func (msgs Messages) CohortWalkingGroupName() string {
 
 // CohortWalkingManageStudents says "Manage students"
 // in the language the app shows.
-func CohortWalkingManageStudents() string { return In(i18n.Locale()).CohortWalkingManageStudents() }
+func CohortWalkingManageStudents() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingManageStudents() })
+}
 
 // CohortWalkingManageStudents says "Manage students"
 // in the language of msgs.
@@ -10934,7 +13068,9 @@ func (msgs Messages) CohortWalkingManageStudents() string {
 
 // CohortWalkingStudentsTitle says "Walking group students: %s"
 // in the language the app shows.
-func CohortWalkingStudentsTitle() string { return In(i18n.Locale()).CohortWalkingStudentsTitle() }
+func CohortWalkingStudentsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingStudentsTitle() })
+}
 
 // CohortWalkingStudentsTitle says "Walking group students: %s"
 // in the language of msgs.
@@ -10944,7 +13080,9 @@ func (msgs Messages) CohortWalkingStudentsTitle() string {
 
 // CohortWalkingAddStudent says "Add student to group"
 // in the language the app shows.
-func CohortWalkingAddStudent() string { return In(i18n.Locale()).CohortWalkingAddStudent() }
+func CohortWalkingAddStudent() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingAddStudent() })
+}
 
 // CohortWalkingAddStudent says "Add student to group"
 // in the language of msgs.
@@ -10954,7 +13092,9 @@ func (msgs Messages) CohortWalkingAddStudent() string {
 
 // CohortWalkingRemoveStudent says "Remove"
 // in the language the app shows.
-func CohortWalkingRemoveStudent() string { return In(i18n.Locale()).CohortWalkingRemoveStudent() }
+func CohortWalkingRemoveStudent() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingRemoveStudent() })
+}
 
 // CohortWalkingRemoveStudent says "Remove"
 // in the language of msgs.
@@ -10965,7 +13105,7 @@ func (msgs Messages) CohortWalkingRemoveStudent() string {
 // CohortWalkingGroupCreatedToast says "Created walking group %s."
 // in the language the app shows.
 func CohortWalkingGroupCreatedToast() string {
-	return In(i18n.Locale()).CohortWalkingGroupCreatedToast()
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingGroupCreatedToast() })
 }
 
 // CohortWalkingGroupCreatedToast says "Created walking group %s."
@@ -10976,7 +13116,9 @@ func (msgs Messages) CohortWalkingGroupCreatedToast() string {
 
 // CohortNewStudent says "New student"
 // in the language the app shows.
-func CohortNewStudent() string { return In(i18n.Locale()).CohortNewStudent() }
+func CohortNewStudent() string {
+	return i18n.Say(func(l string) string { return In(l).CohortNewStudent() })
+}
 
 // CohortNewStudent says "New student"
 // in the language of msgs.
@@ -10986,7 +13128,9 @@ func (msgs Messages) CohortNewStudent() string {
 
 // CohortStudentCreatedToast says "Added student %s."
 // in the language the app shows.
-func CohortStudentCreatedToast() string { return In(i18n.Locale()).CohortStudentCreatedToast() }
+func CohortStudentCreatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortStudentCreatedToast() })
+}
 
 // CohortStudentCreatedToast says "Added student %s."
 // in the language of msgs.
@@ -10996,7 +13140,9 @@ func (msgs Messages) CohortStudentCreatedToast() string {
 
 // StudentProfilePreviousLink says "Previously enrolled in %s, view original archive (%s)"
 // in the language the app shows.
-func StudentProfilePreviousLink() string { return In(i18n.Locale()).StudentProfilePreviousLink() }
+func StudentProfilePreviousLink() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfilePreviousLink() })
+}
 
 // StudentProfilePreviousLink says "Previously enrolled in %s, view original archive (%s)"
 // in the language of msgs.
@@ -11006,7 +13152,9 @@ func (msgs Messages) StudentProfilePreviousLink() string {
 
 // StudentProfileEntryTotal says "Entry total"
 // in the language the app shows.
-func StudentProfileEntryTotal() string { return In(i18n.Locale()).StudentProfileEntryTotal() }
+func StudentProfileEntryTotal() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileEntryTotal() })
+}
 
 // StudentProfileEntryTotal says "Entry total"
 // in the language of msgs.
@@ -11016,7 +13164,9 @@ func (msgs Messages) StudentProfileEntryTotal() string {
 
 // StudentProfileExamCount says "Exams taken"
 // in the language the app shows.
-func StudentProfileExamCount() string { return In(i18n.Locale()).StudentProfileExamCount() }
+func StudentProfileExamCount() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExamCount() })
+}
 
 // StudentProfileExamCount says "Exams taken"
 // in the language of msgs.
@@ -11026,7 +13176,9 @@ func (msgs Messages) StudentProfileExamCount() string {
 
 // StudentProfileForeignLang says "Foreign language"
 // in the language the app shows.
-func StudentProfileForeignLang() string { return In(i18n.Locale()).StudentProfileForeignLang() }
+func StudentProfileForeignLang() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileForeignLang() })
+}
 
 // StudentProfileForeignLang says "Foreign language"
 // in the language of msgs.
@@ -11036,7 +13188,9 @@ func (msgs Messages) StudentProfileForeignLang() string {
 
 // StudentProfileCandidateCode says "Candidate code"
 // in the language the app shows.
-func StudentProfileCandidateCode() string { return In(i18n.Locale()).StudentProfileCandidateCode() }
+func StudentProfileCandidateCode() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileCandidateCode() })
+}
 
 // StudentProfileCandidateCode says "Candidate code"
 // in the language of msgs.
@@ -11046,7 +13200,9 @@ func (msgs Messages) StudentProfileCandidateCode() string {
 
 // StudentProfileRecordEvent says "Record status / class event"
 // in the language the app shows.
-func StudentProfileRecordEvent() string { return In(i18n.Locale()).StudentProfileRecordEvent() }
+func StudentProfileRecordEvent() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileRecordEvent() })
+}
 
 // StudentProfileRecordEvent says "Record status / class event"
 // in the language of msgs.
@@ -11056,7 +13212,9 @@ func (msgs Messages) StudentProfileRecordEvent() string {
 
 // StudentProfileExportExcel says "Export to Excel"
 // in the language the app shows.
-func StudentProfileExportExcel() string { return In(i18n.Locale()).StudentProfileExportExcel() }
+func StudentProfileExportExcel() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExportExcel() })
+}
 
 // StudentProfileExportExcel says "Export to Excel"
 // in the language of msgs.
@@ -11066,7 +13224,9 @@ func (msgs Messages) StudentProfileExportExcel() string {
 
 // StudentProfileExportFile says "%s-%s-3Year-Profile.xlsx"
 // in the language the app shows.
-func StudentProfileExportFile() string { return In(i18n.Locale()).StudentProfileExportFile() }
+func StudentProfileExportFile() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExportFile() })
+}
 
 // StudentProfileExportFile says "%s-%s-3Year-Profile.xlsx"
 // in the language of msgs.
@@ -11077,7 +13237,7 @@ func (msgs Messages) StudentProfileExportFile() string {
 // StudentProfileExportSavedToast says "Exported student profile to %s."
 // in the language the app shows.
 func StudentProfileExportSavedToast() string {
-	return In(i18n.Locale()).StudentProfileExportSavedToast()
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExportSavedToast() })
 }
 
 // StudentProfileExportSavedToast says "Exported student profile to %s."
@@ -11088,7 +13248,9 @@ func (msgs Messages) StudentProfileExportSavedToast() string {
 
 // StudentProfileEntryAnchor says "Entry"
 // in the language the app shows.
-func StudentProfileEntryAnchor() string { return In(i18n.Locale()).StudentProfileEntryAnchor() }
+func StudentProfileEntryAnchor() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileEntryAnchor() })
+}
 
 // StudentProfileEntryAnchor says "Entry"
 // in the language of msgs.
@@ -11099,7 +13261,7 @@ func (msgs Messages) StudentProfileEntryAnchor() string {
 // StudentProfileEntrySummaryTitle says "Entry baseline scores"
 // in the language the app shows.
 func StudentProfileEntrySummaryTitle() string {
-	return In(i18n.Locale()).StudentProfileEntrySummaryTitle()
+	return i18n.Say(func(l string) string { return In(l).StudentProfileEntrySummaryTitle() })
 }
 
 // StudentProfileEntrySummaryTitle says "Entry baseline scores"
@@ -11110,7 +13272,9 @@ func (msgs Messages) StudentProfileEntrySummaryTitle() string {
 
 // StudentProfileTrendTitle says "Three-year score & rank trend"
 // in the language the app shows.
-func StudentProfileTrendTitle() string { return In(i18n.Locale()).StudentProfileTrendTitle() }
+func StudentProfileTrendTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileTrendTitle() })
+}
 
 // StudentProfileTrendTitle says "Three-year score & rank trend"
 // in the language of msgs.
@@ -11120,7 +13284,9 @@ func (msgs Messages) StudentProfileTrendTitle() string {
 
 // StudentProfileTrendHintRank says "Higher position means better rank."
 // in the language the app shows.
-func StudentProfileTrendHintRank() string { return In(i18n.Locale()).StudentProfileTrendHintRank() }
+func StudentProfileTrendHintRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileTrendHintRank() })
+}
 
 // StudentProfileTrendHintRank says "Higher position means better rank."
 // in the language of msgs.
@@ -11130,7 +13296,9 @@ func (msgs Messages) StudentProfileTrendHintRank() string {
 
 // StudentProfileTrendHintScore says "Entry baseline and chronological exams."
 // in the language the app shows.
-func StudentProfileTrendHintScore() string { return In(i18n.Locale()).StudentProfileTrendHintScore() }
+func StudentProfileTrendHintScore() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileTrendHintScore() })
+}
 
 // StudentProfileTrendHintScore says "Entry baseline and chronological exams."
 // in the language of msgs.
@@ -11140,7 +13308,9 @@ func (msgs Messages) StudentProfileTrendHintScore() string {
 
 // StudentProfileMetricGradeRank says "Grade rank"
 // in the language the app shows.
-func StudentProfileMetricGradeRank() string { return In(i18n.Locale()).StudentProfileMetricGradeRank() }
+func StudentProfileMetricGradeRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileMetricGradeRank() })
+}
 
 // StudentProfileMetricGradeRank says "Grade rank"
 // in the language of msgs.
@@ -11150,7 +13320,9 @@ func (msgs Messages) StudentProfileMetricGradeRank() string {
 
 // StudentProfileMetricTrackRank says "Track rank"
 // in the language the app shows.
-func StudentProfileMetricTrackRank() string { return In(i18n.Locale()).StudentProfileMetricTrackRank() }
+func StudentProfileMetricTrackRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileMetricTrackRank() })
+}
 
 // StudentProfileMetricTrackRank says "Track rank"
 // in the language of msgs.
@@ -11161,7 +13333,7 @@ func (msgs Messages) StudentProfileMetricTrackRank() string {
 // StudentProfileMetricTotalScore says "Total score"
 // in the language the app shows.
 func StudentProfileMetricTotalScore() string {
-	return In(i18n.Locale()).StudentProfileMetricTotalScore()
+	return i18n.Say(func(l string) string { return In(l).StudentProfileMetricTotalScore() })
 }
 
 // StudentProfileMetricTotalScore says "Total score"
@@ -11172,7 +13344,9 @@ func (msgs Messages) StudentProfileMetricTotalScore() string {
 
 // StudentProfileMetricSubject says "Subject scores"
 // in the language the app shows.
-func StudentProfileMetricSubject() string { return In(i18n.Locale()).StudentProfileMetricSubject() }
+func StudentProfileMetricSubject() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileMetricSubject() })
+}
 
 // StudentProfileMetricSubject says "Subject scores"
 // in the language of msgs.
@@ -11182,7 +13356,9 @@ func (msgs Messages) StudentProfileMetricSubject() string {
 
 // StudentProfileSelectSubjects says "Select subjects"
 // in the language the app shows.
-func StudentProfileSelectSubjects() string { return In(i18n.Locale()).StudentProfileSelectSubjects() }
+func StudentProfileSelectSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileSelectSubjects() })
+}
 
 // StudentProfileSelectSubjects says "Select subjects"
 // in the language of msgs.
@@ -11192,7 +13368,9 @@ func (msgs Messages) StudentProfileSelectSubjects() string {
 
 // StudentProfileBestRank says "Best rank"
 // in the language the app shows.
-func StudentProfileBestRank() string { return In(i18n.Locale()).StudentProfileBestRank() }
+func StudentProfileBestRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileBestRank() })
+}
 
 // StudentProfileBestRank says "Best rank"
 // in the language of msgs.
@@ -11202,7 +13380,9 @@ func (msgs Messages) StudentProfileBestRank() string {
 
 // StudentProfileLatestRank says "Latest rank"
 // in the language the app shows.
-func StudentProfileLatestRank() string { return In(i18n.Locale()).StudentProfileLatestRank() }
+func StudentProfileLatestRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileLatestRank() })
+}
 
 // StudentProfileLatestRank says "Latest rank"
 // in the language of msgs.
@@ -11212,7 +13392,9 @@ func (msgs Messages) StudentProfileLatestRank() string {
 
 // StudentProfileChangePrev says "Vs previous"
 // in the language the app shows.
-func StudentProfileChangePrev() string { return In(i18n.Locale()).StudentProfileChangePrev() }
+func StudentProfileChangePrev() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileChangePrev() })
+}
 
 // StudentProfileChangePrev says "Vs previous"
 // in the language of msgs.
@@ -11222,7 +13404,9 @@ func (msgs Messages) StudentProfileChangePrev() string {
 
 // StudentProfileHighestScore says "Highest score"
 // in the language the app shows.
-func StudentProfileHighestScore() string { return In(i18n.Locale()).StudentProfileHighestScore() }
+func StudentProfileHighestScore() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileHighestScore() })
+}
 
 // StudentProfileHighestScore says "Highest score"
 // in the language of msgs.
@@ -11232,7 +13416,9 @@ func (msgs Messages) StudentProfileHighestScore() string {
 
 // StudentProfileLatestScore says "Latest score"
 // in the language the app shows.
-func StudentProfileLatestScore() string { return In(i18n.Locale()).StudentProfileLatestScore() }
+func StudentProfileLatestScore() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileLatestScore() })
+}
 
 // StudentProfileLatestScore says "Latest score"
 // in the language of msgs.
@@ -11242,7 +13428,9 @@ func (msgs Messages) StudentProfileLatestScore() string {
 
 // StudentProfileAverageScore says "Average score"
 // in the language the app shows.
-func StudentProfileAverageScore() string { return In(i18n.Locale()).StudentProfileAverageScore() }
+func StudentProfileAverageScore() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileAverageScore() })
+}
 
 // StudentProfileAverageScore says "Average score"
 // in the language of msgs.
@@ -11252,7 +13440,9 @@ func (msgs Messages) StudentProfileAverageScore() string {
 
 // StudentProfileChangeUp says "Up %s"
 // in the language the app shows.
-func StudentProfileChangeUp() string { return In(i18n.Locale()).StudentProfileChangeUp() }
+func StudentProfileChangeUp() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileChangeUp() })
+}
 
 // StudentProfileChangeUp says "Up %s"
 // in the language of msgs.
@@ -11262,7 +13452,9 @@ func (msgs Messages) StudentProfileChangeUp() string {
 
 // StudentProfileChangeDown says "Down %s"
 // in the language the app shows.
-func StudentProfileChangeDown() string { return In(i18n.Locale()).StudentProfileChangeDown() }
+func StudentProfileChangeDown() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileChangeDown() })
+}
 
 // StudentProfileChangeDown says "Down %s"
 // in the language of msgs.
@@ -11272,7 +13464,9 @@ func (msgs Messages) StudentProfileChangeDown() string {
 
 // StudentProfileChangeSame says "Unchanged"
 // in the language the app shows.
-func StudentProfileChangeSame() string { return In(i18n.Locale()).StudentProfileChangeSame() }
+func StudentProfileChangeSame() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileChangeSame() })
+}
 
 // StudentProfileChangeSame says "Unchanged"
 // in the language of msgs.
@@ -11282,7 +13476,9 @@ func (msgs Messages) StudentProfileChangeSame() string {
 
 // StudentProfileRankValue says "#%s"
 // in the language the app shows.
-func StudentProfileRankValue() string { return In(i18n.Locale()).StudentProfileRankValue() }
+func StudentProfileRankValue() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileRankValue() })
+}
 
 // StudentProfileRankValue says "#%s"
 // in the language of msgs.
@@ -11292,7 +13488,9 @@ func (msgs Messages) StudentProfileRankValue() string {
 
 // StudentProfileRankOutOf says "#%s / %s"
 // in the language the app shows.
-func StudentProfileRankOutOf() string { return In(i18n.Locale()).StudentProfileRankOutOf() }
+func StudentProfileRankOutOf() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileRankOutOf() })
+}
 
 // StudentProfileRankOutOf says "#%s / %s"
 // in the language of msgs.
@@ -11302,7 +13500,9 @@ func (msgs Messages) StudentProfileRankOutOf() string {
 
 // StudentProfileChartEmpty says "No exam or entry records available for this metric yet."
 // in the language the app shows.
-func StudentProfileChartEmpty() string { return In(i18n.Locale()).StudentProfileChartEmpty() }
+func StudentProfileChartEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileChartEmpty() })
+}
 
 // StudentProfileChartEmpty says "No exam or entry records available for this metric yet."
 // in the language of msgs.
@@ -11312,7 +13512,9 @@ func (msgs Messages) StudentProfileChartEmpty() string {
 
 // StudentProfileExamTableTitle says "Exam history & score breakdown"
 // in the language the app shows.
-func StudentProfileExamTableTitle() string { return In(i18n.Locale()).StudentProfileExamTableTitle() }
+func StudentProfileExamTableTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExamTableTitle() })
+}
 
 // StudentProfileExamTableTitle says "Exam history & score breakdown"
 // in the language of msgs.
@@ -11322,7 +13524,9 @@ func (msgs Messages) StudentProfileExamTableTitle() string {
 
 // StudentProfileExamTableEmpty says "No exam records for this student yet."
 // in the language the app shows.
-func StudentProfileExamTableEmpty() string { return In(i18n.Locale()).StudentProfileExamTableEmpty() }
+func StudentProfileExamTableEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExamTableEmpty() })
+}
 
 // StudentProfileExamTableEmpty says "No exam records for this student yet."
 // in the language of msgs.
@@ -11332,7 +13536,9 @@ func (msgs Messages) StudentProfileExamTableEmpty() string {
 
 // StudentProfileExamDetailTitle says "Subject breakdown: %s"
 // in the language the app shows.
-func StudentProfileExamDetailTitle() string { return In(i18n.Locale()).StudentProfileExamDetailTitle() }
+func StudentProfileExamDetailTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileExamDetailTitle() })
+}
 
 // StudentProfileExamDetailTitle says "Subject breakdown: %s"
 // in the language of msgs.
@@ -11342,7 +13548,9 @@ func (msgs Messages) StudentProfileExamDetailTitle() string {
 
 // StudentProfileOpenExamBtn says "Open exam"
 // in the language the app shows.
-func StudentProfileOpenExamBtn() string { return In(i18n.Locale()).StudentProfileOpenExamBtn() }
+func StudentProfileOpenExamBtn() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileOpenExamBtn() })
+}
 
 // StudentProfileOpenExamBtn says "Open exam"
 // in the language of msgs.
@@ -11352,7 +13560,9 @@ func (msgs Messages) StudentProfileOpenExamBtn() string {
 
 // StudentProfileColPhase says "Phase"
 // in the language the app shows.
-func StudentProfileColPhase() string { return In(i18n.Locale()).StudentProfileColPhase() }
+func StudentProfileColPhase() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColPhase() })
+}
 
 // StudentProfileColPhase says "Phase"
 // in the language of msgs.
@@ -11362,7 +13572,9 @@ func (msgs Messages) StudentProfileColPhase() string {
 
 // StudentProfileColExam says "Exam & date"
 // in the language the app shows.
-func StudentProfileColExam() string { return In(i18n.Locale()).StudentProfileColExam() }
+func StudentProfileColExam() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColExam() })
+}
 
 // StudentProfileColExam says "Exam & date"
 // in the language of msgs.
@@ -11373,7 +13585,7 @@ func (msgs Messages) StudentProfileColExam() string {
 // StudentProfileColClassSnapshot says "Class at exam"
 // in the language the app shows.
 func StudentProfileColClassSnapshot() string {
-	return In(i18n.Locale()).StudentProfileColClassSnapshot()
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColClassSnapshot() })
 }
 
 // StudentProfileColClassSnapshot says "Class at exam"
@@ -11384,7 +13596,9 @@ func (msgs Messages) StudentProfileColClassSnapshot() string {
 
 // StudentProfileColGradeRank says "Grade rank"
 // in the language the app shows.
-func StudentProfileColGradeRank() string { return In(i18n.Locale()).StudentProfileColGradeRank() }
+func StudentProfileColGradeRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColGradeRank() })
+}
 
 // StudentProfileColGradeRank says "Grade rank"
 // in the language of msgs.
@@ -11394,7 +13608,9 @@ func (msgs Messages) StudentProfileColGradeRank() string {
 
 // StudentProfileColTrackRank says "Track rank"
 // in the language the app shows.
-func StudentProfileColTrackRank() string { return In(i18n.Locale()).StudentProfileColTrackRank() }
+func StudentProfileColTrackRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColTrackRank() })
+}
 
 // StudentProfileColTrackRank says "Track rank"
 // in the language of msgs.
@@ -11404,7 +13620,9 @@ func (msgs Messages) StudentProfileColTrackRank() string {
 
 // StudentProfileColClassRank says "Class rank"
 // in the language the app shows.
-func StudentProfileColClassRank() string { return In(i18n.Locale()).StudentProfileColClassRank() }
+func StudentProfileColClassRank() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColClassRank() })
+}
 
 // StudentProfileColClassRank says "Class rank"
 // in the language of msgs.
@@ -11414,7 +13632,9 @@ func (msgs Messages) StudentProfileColClassRank() string {
 
 // StudentProfileColSubjects says "Subjects"
 // in the language the app shows.
-func StudentProfileColSubjects() string { return In(i18n.Locale()).StudentProfileColSubjects() }
+func StudentProfileColSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileColSubjects() })
+}
 
 // StudentProfileColSubjects says "Subjects"
 // in the language of msgs.
@@ -11425,7 +13645,7 @@ func (msgs Messages) StudentProfileColSubjects() string {
 // StudentProfileSubjectRankLabel says "Rank #%s"
 // in the language the app shows.
 func StudentProfileSubjectRankLabel() string {
-	return In(i18n.Locale()).StudentProfileSubjectRankLabel()
+	return i18n.Say(func(l string) string { return In(l).StudentProfileSubjectRankLabel() })
 }
 
 // StudentProfileSubjectRankLabel says "Rank #%s"
@@ -11436,7 +13656,9 @@ func (msgs Messages) StudentProfileSubjectRankLabel() string {
 
 // StudentProfileEventsTitle says "Enrollment & class change timeline"
 // in the language the app shows.
-func StudentProfileEventsTitle() string { return In(i18n.Locale()).StudentProfileEventsTitle() }
+func StudentProfileEventsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileEventsTitle() })
+}
 
 // StudentProfileEventsTitle says "Enrollment & class change timeline"
 // in the language of msgs.
@@ -11446,7 +13668,9 @@ func (msgs Messages) StudentProfileEventsTitle() string {
 
 // StudentProfileEventsEmpty says "No enrollment or class change events recorded yet."
 // in the language the app shows.
-func StudentProfileEventsEmpty() string { return In(i18n.Locale()).StudentProfileEventsEmpty() }
+func StudentProfileEventsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileEventsEmpty() })
+}
 
 // StudentProfileEventsEmpty says "No enrollment or class change events recorded yet."
 // in the language of msgs.
@@ -11456,7 +13680,9 @@ func (msgs Messages) StudentProfileEventsEmpty() string {
 
 // StudentEventTypeEnrolled says "Enrolled"
 // in the language the app shows.
-func StudentEventTypeEnrolled() string { return In(i18n.Locale()).StudentEventTypeEnrolled() }
+func StudentEventTypeEnrolled() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeEnrolled() })
+}
 
 // StudentEventTypeEnrolled says "Enrolled"
 // in the language of msgs.
@@ -11466,7 +13692,9 @@ func (msgs Messages) StudentEventTypeEnrolled() string {
 
 // StudentEventTypePromoted says "Promoted"
 // in the language the app shows.
-func StudentEventTypePromoted() string { return In(i18n.Locale()).StudentEventTypePromoted() }
+func StudentEventTypePromoted() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypePromoted() })
+}
 
 // StudentEventTypePromoted says "Promoted"
 // in the language of msgs.
@@ -11476,7 +13704,9 @@ func (msgs Messages) StudentEventTypePromoted() string {
 
 // StudentEventTypeClassChanged says "Class changed"
 // in the language the app shows.
-func StudentEventTypeClassChanged() string { return In(i18n.Locale()).StudentEventTypeClassChanged() }
+func StudentEventTypeClassChanged() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeClassChanged() })
+}
 
 // StudentEventTypeClassChanged says "Class changed"
 // in the language of msgs.
@@ -11486,7 +13716,9 @@ func (msgs Messages) StudentEventTypeClassChanged() string {
 
 // StudentEventTypeTrackChanged says "Track changed"
 // in the language the app shows.
-func StudentEventTypeTrackChanged() string { return In(i18n.Locale()).StudentEventTypeTrackChanged() }
+func StudentEventTypeTrackChanged() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeTrackChanged() })
+}
 
 // StudentEventTypeTrackChanged says "Track changed"
 // in the language of msgs.
@@ -11496,7 +13728,9 @@ func (msgs Messages) StudentEventTypeTrackChanged() string {
 
 // StudentEventTypeStatusChanged says "Status changed"
 // in the language the app shows.
-func StudentEventTypeStatusChanged() string { return In(i18n.Locale()).StudentEventTypeStatusChanged() }
+func StudentEventTypeStatusChanged() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeStatusChanged() })
+}
 
 // StudentEventTypeStatusChanged says "Status changed"
 // in the language of msgs.
@@ -11506,7 +13740,9 @@ func (msgs Messages) StudentEventTypeStatusChanged() string {
 
 // StudentEventTypeMerged says "Merged"
 // in the language the app shows.
-func StudentEventTypeMerged() string { return In(i18n.Locale()).StudentEventTypeMerged() }
+func StudentEventTypeMerged() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeMerged() })
+}
 
 // StudentEventTypeMerged says "Merged"
 // in the language of msgs.
@@ -11516,7 +13752,9 @@ func (msgs Messages) StudentEventTypeMerged() string {
 
 // StudentEventTypeGraduated says "Graduated"
 // in the language the app shows.
-func StudentEventTypeGraduated() string { return In(i18n.Locale()).StudentEventTypeGraduated() }
+func StudentEventTypeGraduated() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeGraduated() })
+}
 
 // StudentEventTypeGraduated says "Graduated"
 // in the language of msgs.
@@ -11526,7 +13764,9 @@ func (msgs Messages) StudentEventTypeGraduated() string {
 
 // StudentEventModalTitle says "Record enrollment / class event"
 // in the language the app shows.
-func StudentEventModalTitle() string { return In(i18n.Locale()).StudentEventModalTitle() }
+func StudentEventModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventModalTitle() })
+}
 
 // StudentEventModalTitle says "Record enrollment / class event"
 // in the language of msgs.
@@ -11536,7 +13776,9 @@ func (msgs Messages) StudentEventModalTitle() string {
 
 // StudentEventTypeLabel says "Event type"
 // in the language the app shows.
-func StudentEventTypeLabel() string { return In(i18n.Locale()).StudentEventTypeLabel() }
+func StudentEventTypeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTypeLabel() })
+}
 
 // StudentEventTypeLabel says "Event type"
 // in the language of msgs.
@@ -11546,7 +13788,9 @@ func (msgs Messages) StudentEventTypeLabel() string {
 
 // StudentEventTargetClass says "Target class"
 // in the language the app shows.
-func StudentEventTargetClass() string { return In(i18n.Locale()).StudentEventTargetClass() }
+func StudentEventTargetClass() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTargetClass() })
+}
 
 // StudentEventTargetClass says "Target class"
 // in the language of msgs.
@@ -11556,7 +13800,9 @@ func (msgs Messages) StudentEventTargetClass() string {
 
 // StudentEventTargetTrack says "Target track"
 // in the language the app shows.
-func StudentEventTargetTrack() string { return In(i18n.Locale()).StudentEventTargetTrack() }
+func StudentEventTargetTrack() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTargetTrack() })
+}
 
 // StudentEventTargetTrack says "Target track"
 // in the language of msgs.
@@ -11566,7 +13812,9 @@ func (msgs Messages) StudentEventTargetTrack() string {
 
 // StudentEventTargetElective says "Elective combo"
 // in the language the app shows.
-func StudentEventTargetElective() string { return In(i18n.Locale()).StudentEventTargetElective() }
+func StudentEventTargetElective() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTargetElective() })
+}
 
 // StudentEventTargetElective says "Elective combo"
 // in the language of msgs.
@@ -11576,7 +13824,9 @@ func (msgs Messages) StudentEventTargetElective() string {
 
 // StudentEventTargetForeignLang says "Foreign language"
 // in the language the app shows.
-func StudentEventTargetForeignLang() string { return In(i18n.Locale()).StudentEventTargetForeignLang() }
+func StudentEventTargetForeignLang() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTargetForeignLang() })
+}
 
 // StudentEventTargetForeignLang says "Foreign language"
 // in the language of msgs.
@@ -11586,7 +13836,9 @@ func (msgs Messages) StudentEventTargetForeignLang() string {
 
 // StudentEventTargetStatus says "Target status"
 // in the language the app shows.
-func StudentEventTargetStatus() string { return In(i18n.Locale()).StudentEventTargetStatus() }
+func StudentEventTargetStatus() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTargetStatus() })
+}
 
 // StudentEventTargetStatus says "Target status"
 // in the language of msgs.
@@ -11596,7 +13848,9 @@ func (msgs Messages) StudentEventTargetStatus() string {
 
 // StudentEventNoteLabel says "Note"
 // in the language the app shows.
-func StudentEventNoteLabel() string { return In(i18n.Locale()).StudentEventNoteLabel() }
+func StudentEventNoteLabel() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventNoteLabel() })
+}
 
 // StudentEventNoteLabel says "Note"
 // in the language of msgs.
@@ -11606,7 +13860,9 @@ func (msgs Messages) StudentEventNoteLabel() string {
 
 // StudentEventSavedToast says "Recorded event and updated student profile."
 // in the language the app shows.
-func StudentEventSavedToast() string { return In(i18n.Locale()).StudentEventSavedToast() }
+func StudentEventSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventSavedToast() })
+}
 
 // StudentEventSavedToast says "Recorded event and updated student profile."
 // in the language of msgs.
@@ -11616,7 +13872,9 @@ func (msgs Messages) StudentEventSavedToast() string {
 
 // StudentEventTransition says "%s -> %s"
 // in the language the app shows.
-func StudentEventTransition() string { return In(i18n.Locale()).StudentEventTransition() }
+func StudentEventTransition() string {
+	return i18n.Say(func(l string) string { return In(l).StudentEventTransition() })
+}
 
 // StudentEventTransition says "%s -> %s"
 // in the language of msgs.
@@ -11626,7 +13884,9 @@ func (msgs Messages) StudentEventTransition() string {
 
 // StudentStatusGraduated says "Graduated"
 // in the language the app shows.
-func StudentStatusGraduated() string { return In(i18n.Locale()).StudentStatusGraduated() }
+func StudentStatusGraduated() string {
+	return i18n.Say(func(l string) string { return In(l).StudentStatusGraduated() })
+}
 
 // StudentStatusGraduated says "Graduated"
 // in the language of msgs.
@@ -11636,7 +13896,9 @@ func (msgs Messages) StudentStatusGraduated() string {
 
 // StudentProfileLoading says "Loading student three-year profile…"
 // in the language the app shows.
-func StudentProfileLoading() string { return In(i18n.Locale()).StudentProfileLoading() }
+func StudentProfileLoading() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileLoading() })
+}
 
 // StudentProfileLoading says "Loading student three-year profile…"
 // in the language of msgs.
@@ -11646,7 +13908,9 @@ func (msgs Messages) StudentProfileLoading() string {
 
 // StudentProfileLoadErrorTitle says "Could not load student profile"
 // in the language the app shows.
-func StudentProfileLoadErrorTitle() string { return In(i18n.Locale()).StudentProfileLoadErrorTitle() }
+func StudentProfileLoadErrorTitle() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileLoadErrorTitle() })
+}
 
 // StudentProfileLoadErrorTitle says "Could not load student profile"
 // in the language of msgs.
@@ -11656,7 +13920,9 @@ func (msgs Messages) StudentProfileLoadErrorTitle() string {
 
 // StudentProfileLoadErrorDetail says "The student profile may have been removed or could not be read from the database."
 // in the language the app shows.
-func StudentProfileLoadErrorDetail() string { return In(i18n.Locale()).StudentProfileLoadErrorDetail() }
+func StudentProfileLoadErrorDetail() string {
+	return i18n.Say(func(l string) string { return In(l).StudentProfileLoadErrorDetail() })
+}
 
 // StudentProfileLoadErrorDetail says "The student profile may have been removed or could not be read from the database."
 // in the language of msgs.
@@ -11666,7 +13932,9 @@ func (msgs Messages) StudentProfileLoadErrorDetail() string {
 
 // CohortAssignAdminTitle says "Admin class × subject assignments"
 // in the language the app shows.
-func CohortAssignAdminTitle() string { return In(i18n.Locale()).CohortAssignAdminTitle() }
+func CohortAssignAdminTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignAdminTitle() })
+}
 
 // CohortAssignAdminTitle says "Admin class × subject assignments"
 // in the language of msgs.
@@ -11676,7 +13944,9 @@ func (msgs Messages) CohortAssignAdminTitle() string {
 
 // CohortAssignWalkingTitle says "Walking group assignments"
 // in the language the app shows.
-func CohortAssignWalkingTitle() string { return In(i18n.Locale()).CohortAssignWalkingTitle() }
+func CohortAssignWalkingTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignWalkingTitle() })
+}
 
 // CohortAssignWalkingTitle says "Walking group assignments"
 // in the language of msgs.
@@ -11686,7 +13956,9 @@ func (msgs Messages) CohortAssignWalkingTitle() string {
 
 // CohortAssignBtn says "Assign teacher"
 // in the language the app shows.
-func CohortAssignBtn() string { return In(i18n.Locale()).CohortAssignBtn() }
+func CohortAssignBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignBtn() })
+}
 
 // CohortAssignBtn says "Assign teacher"
 // in the language of msgs.
@@ -11696,7 +13968,9 @@ func (msgs Messages) CohortAssignBtn() string {
 
 // CohortUnassignBtn says "Unassign"
 // in the language the app shows.
-func CohortUnassignBtn() string { return In(i18n.Locale()).CohortUnassignBtn() }
+func CohortUnassignBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortUnassignBtn() })
+}
 
 // CohortUnassignBtn says "Unassign"
 // in the language of msgs.
@@ -11706,7 +13980,9 @@ func (msgs Messages) CohortUnassignBtn() string {
 
 // CohortAssignModalTitle says "Assign teacher"
 // in the language the app shows.
-func CohortAssignModalTitle() string { return In(i18n.Locale()).CohortAssignModalTitle() }
+func CohortAssignModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignModalTitle() })
+}
 
 // CohortAssignModalTitle says "Assign teacher"
 // in the language of msgs.
@@ -11716,7 +13992,9 @@ func (msgs Messages) CohortAssignModalTitle() string {
 
 // CohortAssignGroupLabel says "Teaching group"
 // in the language the app shows.
-func CohortAssignGroupLabel() string { return In(i18n.Locale()).CohortAssignGroupLabel() }
+func CohortAssignGroupLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignGroupLabel() })
+}
 
 // CohortAssignGroupLabel says "Teaching group"
 // in the language of msgs.
@@ -11726,7 +14004,9 @@ func (msgs Messages) CohortAssignGroupLabel() string {
 
 // CohortCrossGradeWarning says "%s is already active in %s. Confirming will record a cross-cohort assignment."
 // in the language the app shows.
-func CohortCrossGradeWarning() string { return In(i18n.Locale()).CohortCrossGradeWarning() }
+func CohortCrossGradeWarning() string {
+	return i18n.Say(func(l string) string { return In(l).CohortCrossGradeWarning() })
+}
 
 // CohortCrossGradeWarning says "%s is already active in %s. Confirming will record a cross-cohort assignment."
 // in the language of msgs.
@@ -11736,7 +14016,9 @@ func (msgs Messages) CohortCrossGradeWarning() string {
 
 // CohortAssignConfirm says "Confirm assignment"
 // in the language the app shows.
-func CohortAssignConfirm() string { return In(i18n.Locale()).CohortAssignConfirm() }
+func CohortAssignConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignConfirm() })
+}
 
 // CohortAssignConfirm says "Confirm assignment"
 // in the language of msgs.
@@ -11746,7 +14028,9 @@ func (msgs Messages) CohortAssignConfirm() string {
 
 // CohortAssignSavedToast says "Assigned %s."
 // in the language the app shows.
-func CohortAssignSavedToast() string { return In(i18n.Locale()).CohortAssignSavedToast() }
+func CohortAssignSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortAssignSavedToast() })
+}
 
 // CohortAssignSavedToast says "Assigned %s."
 // in the language of msgs.
@@ -11756,7 +14040,9 @@ func (msgs Messages) CohortAssignSavedToast() string {
 
 // CohortUnassignDoneToast says "Ended teaching assignment."
 // in the language the app shows.
-func CohortUnassignDoneToast() string { return In(i18n.Locale()).CohortUnassignDoneToast() }
+func CohortUnassignDoneToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortUnassignDoneToast() })
+}
 
 // CohortUnassignDoneToast says "Ended teaching assignment."
 // in the language of msgs.
@@ -11766,7 +14052,9 @@ func (msgs Messages) CohortUnassignDoneToast() string {
 
 // TeacherTagIdle says "[Idle]"
 // in the language the app shows.
-func TeacherTagIdle() string { return In(i18n.Locale()).TeacherTagIdle() }
+func TeacherTagIdle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherTagIdle() })
+}
 
 // TeacherTagIdle says "[Idle]"
 // in the language of msgs.
@@ -11776,7 +14064,9 @@ func (msgs Messages) TeacherTagIdle() string {
 
 // TeacherTagActiveCohort says "[Active: %s]"
 // in the language the app shows.
-func TeacherTagActiveCohort() string { return In(i18n.Locale()).TeacherTagActiveCohort() }
+func TeacherTagActiveCohort() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherTagActiveCohort() })
+}
 
 // TeacherTagActiveCohort says "[Active: %s]"
 // in the language of msgs.
@@ -11786,7 +14076,9 @@ func (msgs Messages) TeacherTagActiveCohort() string {
 
 // TeacherTagCrossGrade says "[Cross-grade]"
 // in the language the app shows.
-func TeacherTagCrossGrade() string { return In(i18n.Locale()).TeacherTagCrossGrade() }
+func TeacherTagCrossGrade() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherTagCrossGrade() })
+}
 
 // TeacherTagCrossGrade says "[Cross-grade]"
 // in the language of msgs.
@@ -11796,7 +14088,9 @@ func (msgs Messages) TeacherTagCrossGrade() string {
 
 // TeacherTagInactive says "[Inactive]"
 // in the language the app shows.
-func TeacherTagInactive() string { return In(i18n.Locale()).TeacherTagInactive() }
+func TeacherTagInactive() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherTagInactive() })
+}
 
 // TeacherTagInactive says "[Inactive]"
 // in the language of msgs.
@@ -11806,7 +14100,9 @@ func (msgs Messages) TeacherTagInactive() string {
 
 // CohortBaselineEditBtn says "Edit baseline"
 // in the language the app shows.
-func CohortBaselineEditBtn() string { return In(i18n.Locale()).CohortBaselineEditBtn() }
+func CohortBaselineEditBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineEditBtn() })
+}
 
 // CohortBaselineEditBtn says "Edit baseline"
 // in the language of msgs.
@@ -11816,7 +14112,9 @@ func (msgs Messages) CohortBaselineEditBtn() string {
 
 // CohortBaselineModalTitle says "Edit entry baseline"
 // in the language the app shows.
-func CohortBaselineModalTitle() string { return In(i18n.Locale()).CohortBaselineModalTitle() }
+func CohortBaselineModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineModalTitle() })
+}
 
 // CohortBaselineModalTitle says "Edit entry baseline"
 // in the language of msgs.
@@ -11826,7 +14124,9 @@ func (msgs Messages) CohortBaselineModalTitle() string {
 
 // CohortBaselineScopeLabel says "Scope"
 // in the language the app shows.
-func CohortBaselineScopeLabel() string { return In(i18n.Locale()).CohortBaselineScopeLabel() }
+func CohortBaselineScopeLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineScopeLabel() })
+}
 
 // CohortBaselineScopeLabel says "Scope"
 // in the language of msgs.
@@ -11836,7 +14136,9 @@ func (msgs Messages) CohortBaselineScopeLabel() string {
 
 // CohortBaselineScopeClass says "Class"
 // in the language the app shows.
-func CohortBaselineScopeClass() string { return In(i18n.Locale()).CohortBaselineScopeClass() }
+func CohortBaselineScopeClass() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineScopeClass() })
+}
 
 // CohortBaselineScopeClass says "Class"
 // in the language of msgs.
@@ -11846,7 +14148,9 @@ func (msgs Messages) CohortBaselineScopeClass() string {
 
 // CohortBaselineScopeGrade says "Grade overall"
 // in the language the app shows.
-func CohortBaselineScopeGrade() string { return In(i18n.Locale()).CohortBaselineScopeGrade() }
+func CohortBaselineScopeGrade() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineScopeGrade() })
+}
 
 // CohortBaselineScopeGrade says "Grade overall"
 // in the language of msgs.
@@ -11856,7 +14160,9 @@ func (msgs Messages) CohortBaselineScopeGrade() string {
 
 // CohortBaselineAverageLabel says "Entry average"
 // in the language the app shows.
-func CohortBaselineAverageLabel() string { return In(i18n.Locale()).CohortBaselineAverageLabel() }
+func CohortBaselineAverageLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAverageLabel() })
+}
 
 // CohortBaselineAverageLabel says "Entry average"
 // in the language of msgs.
@@ -11866,7 +14172,9 @@ func (msgs Messages) CohortBaselineAverageLabel() string {
 
 // CohortBaselineRatioLabel says "Baseline ratio (optional)"
 // in the language the app shows.
-func CohortBaselineRatioLabel() string { return In(i18n.Locale()).CohortBaselineRatioLabel() }
+func CohortBaselineRatioLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineRatioLabel() })
+}
 
 // CohortBaselineRatioLabel says "Baseline ratio (optional)"
 // in the language of msgs.
@@ -11876,7 +14184,9 @@ func (msgs Messages) CohortBaselineRatioLabel() string {
 
 // CohortBaselineSavedToast says "Entry baseline saved."
 // in the language the app shows.
-func CohortBaselineSavedToast() string { return In(i18n.Locale()).CohortBaselineSavedToast() }
+func CohortBaselineSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineSavedToast() })
+}
 
 // CohortBaselineSavedToast says "Entry baseline saved."
 // in the language of msgs.
@@ -11886,7 +14196,9 @@ func (msgs Messages) CohortBaselineSavedToast() string {
 
 // CohortExamsEmpty says "This cohort has not participated in any exams yet."
 // in the language the app shows.
-func CohortExamsEmpty() string { return In(i18n.Locale()).CohortExamsEmpty() }
+func CohortExamsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).CohortExamsEmpty() })
+}
 
 // CohortExamsEmpty says "This cohort has not participated in any exams yet."
 // in the language of msgs.
@@ -11896,7 +14208,9 @@ func (msgs Messages) CohortExamsEmpty() string {
 
 // TeachersDirectoryTitle says "Teachers"
 // in the language the app shows.
-func TeachersDirectoryTitle() string { return In(i18n.Locale()).TeachersDirectoryTitle() }
+func TeachersDirectoryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersDirectoryTitle() })
+}
 
 // TeachersDirectoryTitle says "Teachers"
 // in the language of msgs.
@@ -11906,7 +14220,9 @@ func (msgs Messages) TeachersDirectoryTitle() string {
 
 // TeachersDirectorySubtitle says "School-wide faculty roster and live occupancy."
 // in the language the app shows.
-func TeachersDirectorySubtitle() string { return In(i18n.Locale()).TeachersDirectorySubtitle() }
+func TeachersDirectorySubtitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersDirectorySubtitle() })
+}
 
 // TeachersDirectorySubtitle says "School-wide faculty roster and live occupancy."
 // in the language of msgs.
@@ -11916,7 +14232,9 @@ func (msgs Messages) TeachersDirectorySubtitle() string {
 
 // TeachersNewTeacher says "New teacher"
 // in the language the app shows.
-func TeachersNewTeacher() string { return In(i18n.Locale()).TeachersNewTeacher() }
+func TeachersNewTeacher() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersNewTeacher() })
+}
 
 // TeachersNewTeacher says "New teacher"
 // in the language of msgs.
@@ -11926,7 +14244,9 @@ func (msgs Messages) TeachersNewTeacher() string {
 
 // TeachersNewModalTitle says "New teacher"
 // in the language the app shows.
-func TeachersNewModalTitle() string { return In(i18n.Locale()).TeachersNewModalTitle() }
+func TeachersNewModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersNewModalTitle() })
+}
 
 // TeachersNewModalTitle says "New teacher"
 // in the language of msgs.
@@ -11936,7 +14256,9 @@ func (msgs Messages) TeachersNewModalTitle() string {
 
 // TeachersCreatedToast says "Created teacher %s."
 // in the language the app shows.
-func TeachersCreatedToast() string { return In(i18n.Locale()).TeachersCreatedToast() }
+func TeachersCreatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersCreatedToast() })
+}
 
 // TeachersCreatedToast says "Created teacher %s."
 // in the language of msgs.
@@ -11946,7 +14268,9 @@ func (msgs Messages) TeachersCreatedToast() string {
 
 // TeachersOccupancyCol says "Occupancy"
 // in the language the app shows.
-func TeachersOccupancyCol() string { return In(i18n.Locale()).TeachersOccupancyCol() }
+func TeachersOccupancyCol() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersOccupancyCol() })
+}
 
 // TeachersOccupancyCol says "Occupancy"
 // in the language of msgs.
@@ -11956,7 +14280,9 @@ func (msgs Messages) TeachersOccupancyCol() string {
 
 // TeachersAssignmentsCol says "Active duties"
 // in the language the app shows.
-func TeachersAssignmentsCol() string { return In(i18n.Locale()).TeachersAssignmentsCol() }
+func TeachersAssignmentsCol() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersAssignmentsCol() })
+}
 
 // TeachersAssignmentsCol says "Active duties"
 // in the language of msgs.
@@ -11966,7 +14292,9 @@ func (msgs Messages) TeachersAssignmentsCol() string {
 
 // TeachersFilterAll says "All"
 // in the language the app shows.
-func TeachersFilterAll() string { return In(i18n.Locale()).TeachersFilterAll() }
+func TeachersFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersFilterAll() })
+}
 
 // TeachersFilterAll says "All"
 // in the language of msgs.
@@ -11976,7 +14304,9 @@ func (msgs Messages) TeachersFilterAll() string {
 
 // TeachersFilterActiveSingle says "Single cohort"
 // in the language the app shows.
-func TeachersFilterActiveSingle() string { return In(i18n.Locale()).TeachersFilterActiveSingle() }
+func TeachersFilterActiveSingle() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersFilterActiveSingle() })
+}
 
 // TeachersFilterActiveSingle says "Single cohort"
 // in the language of msgs.
@@ -11986,7 +14316,9 @@ func (msgs Messages) TeachersFilterActiveSingle() string {
 
 // TeachersFilterActiveMulti says "Cross-grade"
 // in the language the app shows.
-func TeachersFilterActiveMulti() string { return In(i18n.Locale()).TeachersFilterActiveMulti() }
+func TeachersFilterActiveMulti() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersFilterActiveMulti() })
+}
 
 // TeachersFilterActiveMulti says "Cross-grade"
 // in the language of msgs.
@@ -11996,7 +14328,9 @@ func (msgs Messages) TeachersFilterActiveMulti() string {
 
 // TeachersFilterIdle says "Idle"
 // in the language the app shows.
-func TeachersFilterIdle() string { return In(i18n.Locale()).TeachersFilterIdle() }
+func TeachersFilterIdle() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersFilterIdle() })
+}
 
 // TeachersFilterIdle says "Idle"
 // in the language of msgs.
@@ -12006,7 +14340,9 @@ func (msgs Messages) TeachersFilterIdle() string {
 
 // TeachersFilterInactive says "Inactive"
 // in the language the app shows.
-func TeachersFilterInactive() string { return In(i18n.Locale()).TeachersFilterInactive() }
+func TeachersFilterInactive() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersFilterInactive() })
+}
 
 // TeachersFilterInactive says "Inactive"
 // in the language of msgs.
@@ -12016,7 +14352,9 @@ func (msgs Messages) TeachersFilterInactive() string {
 
 // TeachersToggleActive says "Enable"
 // in the language the app shows.
-func TeachersToggleActive() string { return In(i18n.Locale()).TeachersToggleActive() }
+func TeachersToggleActive() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersToggleActive() })
+}
 
 // TeachersToggleActive says "Enable"
 // in the language of msgs.
@@ -12026,7 +14364,9 @@ func (msgs Messages) TeachersToggleActive() string {
 
 // TeachersToggleInactive says "Deactivate"
 // in the language the app shows.
-func TeachersToggleInactive() string { return In(i18n.Locale()).TeachersToggleInactive() }
+func TeachersToggleInactive() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersToggleInactive() })
+}
 
 // TeachersToggleInactive says "Deactivate"
 // in the language of msgs.
@@ -12036,7 +14376,9 @@ func (msgs Messages) TeachersToggleInactive() string {
 
 // TeacherProfileEditBtn says "Edit profile"
 // in the language the app shows.
-func TeacherProfileEditBtn() string { return In(i18n.Locale()).TeacherProfileEditBtn() }
+func TeacherProfileEditBtn() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileEditBtn() })
+}
 
 // TeacherProfileEditBtn says "Edit profile"
 // in the language of msgs.
@@ -12046,7 +14388,9 @@ func (msgs Messages) TeacherProfileEditBtn() string {
 
 // TeacherProfileEditTitle says "Edit teacher info"
 // in the language the app shows.
-func TeacherProfileEditTitle() string { return In(i18n.Locale()).TeacherProfileEditTitle() }
+func TeacherProfileEditTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileEditTitle() })
+}
 
 // TeacherProfileEditTitle says "Edit teacher info"
 // in the language of msgs.
@@ -12056,7 +14400,9 @@ func (msgs Messages) TeacherProfileEditTitle() string {
 
 // TeacherProfileExportExcel says "Export to Excel"
 // in the language the app shows.
-func TeacherProfileExportExcel() string { return In(i18n.Locale()).TeacherProfileExportExcel() }
+func TeacherProfileExportExcel() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileExportExcel() })
+}
 
 // TeacherProfileExportExcel says "Export to Excel"
 // in the language of msgs.
@@ -12066,7 +14412,9 @@ func (msgs Messages) TeacherProfileExportExcel() string {
 
 // TeacherProfileExportFile says "%s-%s-Teaching-Profile.xlsx"
 // in the language the app shows.
-func TeacherProfileExportFile() string { return In(i18n.Locale()).TeacherProfileExportFile() }
+func TeacherProfileExportFile() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileExportFile() })
+}
 
 // TeacherProfileExportFile says "%s-%s-Teaching-Profile.xlsx"
 // in the language of msgs.
@@ -12077,7 +14425,7 @@ func (msgs Messages) TeacherProfileExportFile() string {
 // TeacherProfileExportSavedToast says "Exported teacher profile to %s."
 // in the language the app shows.
 func TeacherProfileExportSavedToast() string {
-	return In(i18n.Locale()).TeacherProfileExportSavedToast()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileExportSavedToast() })
 }
 
 // TeacherProfileExportSavedToast says "Exported teacher profile to %s."
@@ -12088,7 +14436,9 @@ func (msgs Messages) TeacherProfileExportSavedToast() string {
 
 // TeacherProfileNoteLabel says "Note"
 // in the language the app shows.
-func TeacherProfileNoteLabel() string { return In(i18n.Locale()).TeacherProfileNoteLabel() }
+func TeacherProfileNoteLabel() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileNoteLabel() })
+}
 
 // TeacherProfileNoteLabel says "Note"
 // in the language of msgs.
@@ -12098,7 +14448,9 @@ func (msgs Messages) TeacherProfileNoteLabel() string {
 
 // TeacherProfileUpdatedToast says "Updated teacher %s."
 // in the language the app shows.
-func TeacherProfileUpdatedToast() string { return In(i18n.Locale()).TeacherProfileUpdatedToast() }
+func TeacherProfileUpdatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileUpdatedToast() })
+}
 
 // TeacherProfileUpdatedToast says "Updated teacher %s."
 // in the language of msgs.
@@ -12108,7 +14460,9 @@ func (msgs Messages) TeacherProfileUpdatedToast() string {
 
 // TeacherProfileOccupancyTitle says "Live occupancy"
 // in the language the app shows.
-func TeacherProfileOccupancyTitle() string { return In(i18n.Locale()).TeacherProfileOccupancyTitle() }
+func TeacherProfileOccupancyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileOccupancyTitle() })
+}
 
 // TeacherProfileOccupancyTitle says "Live occupancy"
 // in the language of msgs.
@@ -12118,7 +14472,9 @@ func (msgs Messages) TeacherProfileOccupancyTitle() string {
 
 // TeacherProfileOccSingleDesc says "Active in %s (%s duties)"
 // in the language the app shows.
-func TeacherProfileOccSingleDesc() string { return In(i18n.Locale()).TeacherProfileOccSingleDesc() }
+func TeacherProfileOccSingleDesc() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileOccSingleDesc() })
+}
 
 // TeacherProfileOccSingleDesc says "Active in %s (%s duties)"
 // in the language of msgs.
@@ -12128,7 +14484,9 @@ func (msgs Messages) TeacherProfileOccSingleDesc() string {
 
 // TeacherProfileOccMultiDesc says "Concurrently teaching across %s"
 // in the language the app shows.
-func TeacherProfileOccMultiDesc() string { return In(i18n.Locale()).TeacherProfileOccMultiDesc() }
+func TeacherProfileOccMultiDesc() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileOccMultiDesc() })
+}
 
 // TeacherProfileOccMultiDesc says "Concurrently teaching across %s"
 // in the language of msgs.
@@ -12138,7 +14496,9 @@ func (msgs Messages) TeacherProfileOccMultiDesc() string {
 
 // TeacherProfileOccIdleDesc says "Idle and ready for assignment"
 // in the language the app shows.
-func TeacherProfileOccIdleDesc() string { return In(i18n.Locale()).TeacherProfileOccIdleDesc() }
+func TeacherProfileOccIdleDesc() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileOccIdleDesc() })
+}
 
 // TeacherProfileOccIdleDesc says "Idle and ready for assignment"
 // in the language of msgs.
@@ -12148,7 +14508,9 @@ func (msgs Messages) TeacherProfileOccIdleDesc() string {
 
 // TeacherProfileOccInactiveDesc says "Inactive. Excluded from new assignments."
 // in the language the app shows.
-func TeacherProfileOccInactiveDesc() string { return In(i18n.Locale()).TeacherProfileOccInactiveDesc() }
+func TeacherProfileOccInactiveDesc() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileOccInactiveDesc() })
+}
 
 // TeacherProfileOccInactiveDesc says "Inactive. Excluded from new assignments."
 // in the language of msgs.
@@ -12158,7 +14520,9 @@ func (msgs Messages) TeacherProfileOccInactiveDesc() string {
 
 // TeacherProfileReleasedFrom says "Recently released from %s (%s)"
 // in the language the app shows.
-func TeacherProfileReleasedFrom() string { return In(i18n.Locale()).TeacherProfileReleasedFrom() }
+func TeacherProfileReleasedFrom() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileReleasedFrom() })
+}
 
 // TeacherProfileReleasedFrom says "Recently released from %s (%s)"
 // in the language of msgs.
@@ -12169,7 +14533,7 @@ func (msgs Messages) TeacherProfileReleasedFrom() string {
 // TeacherProfileReleaseGraduated says "cohort graduated & archived"
 // in the language the app shows.
 func TeacherProfileReleaseGraduated() string {
-	return In(i18n.Locale()).TeacherProfileReleaseGraduated()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileReleaseGraduated() })
 }
 
 // TeacherProfileReleaseGraduated says "cohort graduated & archived"
@@ -12180,7 +14544,9 @@ func (msgs Messages) TeacherProfileReleaseGraduated() string {
 
 // TeacherProfileReleaseManual says "unassigned manually"
 // in the language the app shows.
-func TeacherProfileReleaseManual() string { return In(i18n.Locale()).TeacherProfileReleaseManual() }
+func TeacherProfileReleaseManual() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileReleaseManual() })
+}
 
 // TeacherProfileReleaseManual says "unassigned manually"
 // in the language of msgs.
@@ -12190,7 +14556,9 @@ func (msgs Messages) TeacherProfileReleaseManual() string {
 
 // TeacherProfileReleaseReplaced says "reassigned"
 // in the language the app shows.
-func TeacherProfileReleaseReplaced() string { return In(i18n.Locale()).TeacherProfileReleaseReplaced() }
+func TeacherProfileReleaseReplaced() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileReleaseReplaced() })
+}
 
 // TeacherProfileReleaseReplaced says "reassigned"
 // in the language of msgs.
@@ -12201,7 +14569,7 @@ func (msgs Messages) TeacherProfileReleaseReplaced() string {
 // TeacherProfileReleaseReclassified says "reclassified"
 // in the language the app shows.
 func TeacherProfileReleaseReclassified() string {
-	return In(i18n.Locale()).TeacherProfileReleaseReclassified()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileReleaseReclassified() })
 }
 
 // TeacherProfileReleaseReclassified says "reclassified"
@@ -12213,7 +14581,7 @@ func (msgs Messages) TeacherProfileReleaseReclassified() string {
 // TeacherProfileActiveDutiesTitle says "Active classes & latest performance"
 // in the language the app shows.
 func TeacherProfileActiveDutiesTitle() string {
-	return In(i18n.Locale()).TeacherProfileActiveDutiesTitle()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileActiveDutiesTitle() })
 }
 
 // TeacherProfileActiveDutiesTitle says "Active classes & latest performance"
@@ -12224,7 +14592,9 @@ func (msgs Messages) TeacherProfileActiveDutiesTitle() string {
 
 // TeacherProfileIdleCardTitle says "No active duties"
 // in the language the app shows.
-func TeacherProfileIdleCardTitle() string { return In(i18n.Locale()).TeacherProfileIdleCardTitle() }
+func TeacherProfileIdleCardTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileIdleCardTitle() })
+}
 
 // TeacherProfileIdleCardTitle says "No active duties"
 // in the language of msgs.
@@ -12234,7 +14604,9 @@ func (msgs Messages) TeacherProfileIdleCardTitle() string {
 
 // TeacherProfileIdleCardHint says "Assign classes or teaching groups in an active cohort to schedule this teacher."
 // in the language the app shows.
-func TeacherProfileIdleCardHint() string { return In(i18n.Locale()).TeacherProfileIdleCardHint() }
+func TeacherProfileIdleCardHint() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileIdleCardHint() })
+}
 
 // TeacherProfileIdleCardHint says "Assign classes or teaching groups in an active cohort to schedule this teacher."
 // in the language of msgs.
@@ -12244,7 +14616,9 @@ func (msgs Messages) TeacherProfileIdleCardHint() string {
 
 // TeacherProfileGoAssignBtn says "Assign duties"
 // in the language the app shows.
-func TeacherProfileGoAssignBtn() string { return In(i18n.Locale()).TeacherProfileGoAssignBtn() }
+func TeacherProfileGoAssignBtn() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileGoAssignBtn() })
+}
 
 // TeacherProfileGoAssignBtn says "Assign duties"
 // in the language of msgs.
@@ -12254,7 +14628,9 @@ func (msgs Messages) TeacherProfileGoAssignBtn() string {
 
 // TeacherProfileLatestPerf says "Latest (%s): Score %s, Avg %s, Pass %s"
 // in the language the app shows.
-func TeacherProfileLatestPerf() string { return In(i18n.Locale()).TeacherProfileLatestPerf() }
+func TeacherProfileLatestPerf() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileLatestPerf() })
+}
 
 // TeacherProfileLatestPerf says "Latest (%s): Score %s, Avg %s, Pass %s"
 // in the language of msgs.
@@ -12264,7 +14640,9 @@ func (msgs Messages) TeacherProfileLatestPerf() string {
 
 // TeacherProfileCrossChartTitle says "Cross-cohort personal score trend"
 // in the language the app shows.
-func TeacherProfileCrossChartTitle() string { return In(i18n.Locale()).TeacherProfileCrossChartTitle() }
+func TeacherProfileCrossChartTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileCrossChartTitle() })
+}
 
 // TeacherProfileCrossChartTitle says "Cross-cohort personal score trend"
 // in the language of msgs.
@@ -12274,7 +14652,9 @@ func (msgs Messages) TeacherProfileCrossChartTitle() string {
 
 // TeacherProfileCrossChartEmpty says "No official personal assessment scores across cohorts yet."
 // in the language the app shows.
-func TeacherProfileCrossChartEmpty() string { return In(i18n.Locale()).TeacherProfileCrossChartEmpty() }
+func TeacherProfileCrossChartEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileCrossChartEmpty() })
+}
 
 // TeacherProfileCrossChartEmpty says "No official personal assessment scores across cohorts yet."
 // in the language of msgs.
@@ -12284,7 +14664,9 @@ func (msgs Messages) TeacherProfileCrossChartEmpty() string {
 
 // TeacherProfileMetricCohorts says "Cohorts taught"
 // in the language the app shows.
-func TeacherProfileMetricCohorts() string { return In(i18n.Locale()).TeacherProfileMetricCohorts() }
+func TeacherProfileMetricCohorts() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileMetricCohorts() })
+}
 
 // TeacherProfileMetricCohorts says "Cohorts taught"
 // in the language of msgs.
@@ -12295,7 +14677,7 @@ func (msgs Messages) TeacherProfileMetricCohorts() string {
 // TeacherProfileMetricAssessments says "Assessments"
 // in the language the app shows.
 func TeacherProfileMetricAssessments() string {
-	return In(i18n.Locale()).TeacherProfileMetricAssessments()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileMetricAssessments() })
 }
 
 // TeacherProfileMetricAssessments says "Assessments"
@@ -12306,7 +14688,9 @@ func (msgs Messages) TeacherProfileMetricAssessments() string {
 
 // TeacherProfileMetricBestScore says "Highest score"
 // in the language the app shows.
-func TeacherProfileMetricBestScore() string { return In(i18n.Locale()).TeacherProfileMetricBestScore() }
+func TeacherProfileMetricBestScore() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileMetricBestScore() })
+}
 
 // TeacherProfileMetricBestScore says "Highest score"
 // in the language of msgs.
@@ -12317,7 +14701,7 @@ func (msgs Messages) TeacherProfileMetricBestScore() string {
 // TeacherProfileMetricLatestScore says "Latest score"
 // in the language the app shows.
 func TeacherProfileMetricLatestScore() string {
-	return In(i18n.Locale()).TeacherProfileMetricLatestScore()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileMetricLatestScore() })
 }
 
 // TeacherProfileMetricLatestScore says "Latest score"
@@ -12328,7 +14712,9 @@ func (msgs Messages) TeacherProfileMetricLatestScore() string {
 
 // TeacherProfileHistoryTitle says "Cohort history & assessment records"
 // in the language the app shows.
-func TeacherProfileHistoryTitle() string { return In(i18n.Locale()).TeacherProfileHistoryTitle() }
+func TeacherProfileHistoryTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistoryTitle() })
+}
 
 // TeacherProfileHistoryTitle says "Cohort history & assessment records"
 // in the language of msgs.
@@ -12338,7 +14724,9 @@ func (msgs Messages) TeacherProfileHistoryTitle() string {
 
 // TeacherProfileHistoryEmpty says "No historical teaching assignments or exam records yet."
 // in the language the app shows.
-func TeacherProfileHistoryEmpty() string { return In(i18n.Locale()).TeacherProfileHistoryEmpty() }
+func TeacherProfileHistoryEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistoryEmpty() })
+}
 
 // TeacherProfileHistoryEmpty says "No historical teaching assignments or exam records yet."
 // in the language of msgs.
@@ -12349,7 +14737,7 @@ func (msgs Messages) TeacherProfileHistoryEmpty() string {
 // TeacherProfileHistoryCohortActive says "Active"
 // in the language the app shows.
 func TeacherProfileHistoryCohortActive() string {
-	return In(i18n.Locale()).TeacherProfileHistoryCohortActive()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistoryCohortActive() })
 }
 
 // TeacherProfileHistoryCohortActive says "Active"
@@ -12361,7 +14749,7 @@ func (msgs Messages) TeacherProfileHistoryCohortActive() string {
 // TeacherProfileHistoryCohortGraduated says "Graduated archive"
 // in the language the app shows.
 func TeacherProfileHistoryCohortGraduated() string {
-	return In(i18n.Locale()).TeacherProfileHistoryCohortGraduated()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistoryCohortGraduated() })
 }
 
 // TeacherProfileHistoryCohortGraduated says "Graduated archive"
@@ -12372,7 +14760,9 @@ func (msgs Messages) TeacherProfileHistoryCohortGraduated() string {
 
 // TeacherProfileHistorySummary says "%s duties, %s assessments"
 // in the language the app shows.
-func TeacherProfileHistorySummary() string { return In(i18n.Locale()).TeacherProfileHistorySummary() }
+func TeacherProfileHistorySummary() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistorySummary() })
+}
 
 // TeacherProfileHistorySummary says "%s duties, %s assessments"
 // in the language of msgs.
@@ -12382,7 +14772,9 @@ func (msgs Messages) TeacherProfileHistorySummary() string {
 
 // TeacherProfileDutyActive says "Active"
 // in the language the app shows.
-func TeacherProfileDutyActive() string { return In(i18n.Locale()).TeacherProfileDutyActive() }
+func TeacherProfileDutyActive() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileDutyActive() })
+}
 
 // TeacherProfileDutyActive says "Active"
 // in the language of msgs.
@@ -12392,7 +14784,9 @@ func (msgs Messages) TeacherProfileDutyActive() string {
 
 // TeacherProfileDutyEnded says "Ended"
 // in the language the app shows.
-func TeacherProfileDutyEnded() string { return In(i18n.Locale()).TeacherProfileDutyEnded() }
+func TeacherProfileDutyEnded() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileDutyEnded() })
+}
 
 // TeacherProfileDutyEnded says "Ended"
 // in the language of msgs.
@@ -12402,7 +14796,9 @@ func (msgs Messages) TeacherProfileDutyEnded() string {
 
 // TeacherProfileRolePrimary says "Teacher"
 // in the language the app shows.
-func TeacherProfileRolePrimary() string { return In(i18n.Locale()).TeacherProfileRolePrimary() }
+func TeacherProfileRolePrimary() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileRolePrimary() })
+}
 
 // TeacherProfileRolePrimary says "Teacher"
 // in the language of msgs.
@@ -12412,7 +14808,9 @@ func (msgs Messages) TeacherProfileRolePrimary() string {
 
 // TeacherProfileRoleAssistant says "Co-teacher"
 // in the language the app shows.
-func TeacherProfileRoleAssistant() string { return In(i18n.Locale()).TeacherProfileRoleAssistant() }
+func TeacherProfileRoleAssistant() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileRoleAssistant() })
+}
 
 // TeacherProfileRoleAssistant says "Co-teacher"
 // in the language of msgs.
@@ -12422,7 +14820,9 @@ func (msgs Messages) TeacherProfileRoleAssistant() string {
 
 // TeacherProfileRoleHead says "Head teacher"
 // in the language the app shows.
-func TeacherProfileRoleHead() string { return In(i18n.Locale()).TeacherProfileRoleHead() }
+func TeacherProfileRoleHead() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileRoleHead() })
+}
 
 // TeacherProfileRoleHead says "Head teacher"
 // in the language of msgs.
@@ -12433,7 +14833,7 @@ func (msgs Messages) TeacherProfileRoleHead() string {
 // TeacherProfileCohortExamsTitle says "Cohort assessment history"
 // in the language the app shows.
 func TeacherProfileCohortExamsTitle() string {
-	return In(i18n.Locale()).TeacherProfileCohortExamsTitle()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileCohortExamsTitle() })
 }
 
 // TeacherProfileCohortExamsTitle says "Cohort assessment history"
@@ -12445,7 +14845,7 @@ func (msgs Messages) TeacherProfileCohortExamsTitle() string {
 // TeacherProfileCohortDutiesTitle says "Classes & head teacher duties"
 // in the language the app shows.
 func TeacherProfileCohortDutiesTitle() string {
-	return In(i18n.Locale()).TeacherProfileCohortDutiesTitle()
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileCohortDutiesTitle() })
 }
 
 // TeacherProfileCohortDutiesTitle says "Classes & head teacher duties"
@@ -12456,7 +14856,9 @@ func (msgs Messages) TeacherProfileCohortDutiesTitle() string {
 
 // TeacherProfileGroupPoints says "Group pts: %s"
 // in the language the app shows.
-func TeacherProfileGroupPoints() string { return In(i18n.Locale()).TeacherProfileGroupPoints() }
+func TeacherProfileGroupPoints() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileGroupPoints() })
+}
 
 // TeacherProfileGroupPoints says "Group pts: %s"
 // in the language of msgs.
@@ -12466,7 +14868,9 @@ func (msgs Messages) TeacherProfileGroupPoints() string {
 
 // TeacherProfileBackToCohort says "Back to cohort"
 // in the language the app shows.
-func TeacherProfileBackToCohort() string { return In(i18n.Locale()).TeacherProfileBackToCohort() }
+func TeacherProfileBackToCohort() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileBackToCohort() })
+}
 
 // TeacherProfileBackToCohort says "Back to cohort"
 // in the language of msgs.
@@ -12476,7 +14880,9 @@ func (msgs Messages) TeacherProfileBackToCohort() string {
 
 // TeacherProfileLoading says "Loading teacher profile…"
 // in the language the app shows.
-func TeacherProfileLoading() string { return In(i18n.Locale()).TeacherProfileLoading() }
+func TeacherProfileLoading() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileLoading() })
+}
 
 // TeacherProfileLoading says "Loading teacher profile…"
 // in the language of msgs.
@@ -12486,7 +14892,9 @@ func (msgs Messages) TeacherProfileLoading() string {
 
 // TeacherProfileLoadErrorTitle says "Could not load teacher profile"
 // in the language the app shows.
-func TeacherProfileLoadErrorTitle() string { return In(i18n.Locale()).TeacherProfileLoadErrorTitle() }
+func TeacherProfileLoadErrorTitle() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileLoadErrorTitle() })
+}
 
 // TeacherProfileLoadErrorTitle says "Could not load teacher profile"
 // in the language of msgs.
@@ -12496,7 +14904,9 @@ func (msgs Messages) TeacherProfileLoadErrorTitle() string {
 
 // TeacherProfileLoadErrorDetail says "The teacher profile may have been removed or could not be read from the database."
 // in the language the app shows.
-func TeacherProfileLoadErrorDetail() string { return In(i18n.Locale()).TeacherProfileLoadErrorDetail() }
+func TeacherProfileLoadErrorDetail() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileLoadErrorDetail() })
+}
 
 // TeacherProfileLoadErrorDetail says "The teacher profile may have been removed or could not be read from the database."
 // in the language of msgs.
@@ -12506,7 +14916,9 @@ func (msgs Messages) TeacherProfileLoadErrorDetail() string {
 
 // ExamHubTabExams says "Exams"
 // in the language the app shows.
-func ExamHubTabExams() string { return In(i18n.Locale()).ExamHubTabExams() }
+func ExamHubTabExams() string {
+	return i18n.Say(func(l string) string { return In(l).ExamHubTabExams() })
+}
 
 // ExamHubTabExams says "Exams"
 // in the language of msgs.
@@ -12516,7 +14928,9 @@ func (msgs Messages) ExamHubTabExams() string {
 
 // ExamHubTabWorkbench says "Workbench"
 // in the language the app shows.
-func ExamHubTabWorkbench() string { return In(i18n.Locale()).ExamHubTabWorkbench() }
+func ExamHubTabWorkbench() string {
+	return i18n.Say(func(l string) string { return In(l).ExamHubTabWorkbench() })
+}
 
 // ExamHubTabWorkbench says "Workbench"
 // in the language of msgs.
@@ -12526,7 +14940,9 @@ func (msgs Messages) ExamHubTabWorkbench() string {
 
 // ExamHubTabQuality says "Data quality"
 // in the language the app shows.
-func ExamHubTabQuality() string { return In(i18n.Locale()).ExamHubTabQuality() }
+func ExamHubTabQuality() string {
+	return i18n.Say(func(l string) string { return In(l).ExamHubTabQuality() })
+}
 
 // ExamHubTabQuality says "Data quality"
 // in the language of msgs.
@@ -12536,7 +14952,9 @@ func (msgs Messages) ExamHubTabQuality() string {
 
 // ExamHubTabAnalysis says "Analysis"
 // in the language the app shows.
-func ExamHubTabAnalysis() string { return In(i18n.Locale()).ExamHubTabAnalysis() }
+func ExamHubTabAnalysis() string {
+	return i18n.Say(func(l string) string { return In(l).ExamHubTabAnalysis() })
+}
 
 // ExamHubTabAnalysis says "Analysis"
 // in the language of msgs.
@@ -12546,7 +14964,9 @@ func (msgs Messages) ExamHubTabAnalysis() string {
 
 // ExamKindArchivedResults says "Result archive"
 // in the language the app shows.
-func ExamKindArchivedResults() string { return In(i18n.Locale()).ExamKindArchivedResults() }
+func ExamKindArchivedResults() string {
+	return i18n.Say(func(l string) string { return In(l).ExamKindArchivedResults() })
+}
 
 // ExamKindArchivedResults says "Result archive"
 // in the language of msgs.
@@ -12557,7 +14977,7 @@ func (msgs Messages) ExamKindArchivedResults() string {
 // ExamKindArchivedResultsPurpose says "Import quantitative calculation, rank-and-points, and personal score result sheets directly as read-only archives."
 // in the language the app shows.
 func ExamKindArchivedResultsPurpose() string {
-	return In(i18n.Locale()).ExamKindArchivedResultsPurpose()
+	return i18n.Say(func(l string) string { return In(l).ExamKindArchivedResultsPurpose() })
 }
 
 // ExamKindArchivedResultsPurpose says "Import quantitative calculation, rank-and-points, and personal score result sheets directly as read-only archives."
@@ -12568,7 +14988,9 @@ func (msgs Messages) ExamKindArchivedResultsPurpose() string {
 
 // ExamImportArchivedAction says "Import archived results"
 // in the language the app shows.
-func ExamImportArchivedAction() string { return In(i18n.Locale()).ExamImportArchivedAction() }
+func ExamImportArchivedAction() string {
+	return i18n.Say(func(l string) string { return In(l).ExamImportArchivedAction() })
+}
 
 // ExamImportArchivedAction says "Import archived results"
 // in the language of msgs.
@@ -12578,7 +15000,9 @@ func (msgs Messages) ExamImportArchivedAction() string {
 
 // ExamArchivedBadge says "Archived (read-only)"
 // in the language the app shows.
-func ExamArchivedBadge() string { return In(i18n.Locale()).ExamArchivedBadge() }
+func ExamArchivedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ExamArchivedBadge() })
+}
 
 // ExamArchivedBadge says "Archived (read-only)"
 // in the language of msgs.
@@ -12588,7 +15012,9 @@ func (msgs Messages) ExamArchivedBadge() string {
 
 // ExamArchivedNotice says "This assessment is a read-only archive; trial runs and recalculations are not permitted."
 // in the language the app shows.
-func ExamArchivedNotice() string { return In(i18n.Locale()).ExamArchivedNotice() }
+func ExamArchivedNotice() string {
+	return i18n.Say(func(l string) string { return In(l).ExamArchivedNotice() })
+}
 
 // ExamArchivedNotice says "This assessment is a read-only archive; trial runs and recalculations are not permitted."
 // in the language of msgs.
@@ -12598,7 +15024,9 @@ func (msgs Messages) ExamArchivedNotice() string {
 
 // ExamArchivedViewResults says "View results"
 // in the language the app shows.
-func ExamArchivedViewResults() string { return In(i18n.Locale()).ExamArchivedViewResults() }
+func ExamArchivedViewResults() string {
+	return i18n.Say(func(l string) string { return In(l).ExamArchivedViewResults() })
+}
 
 // ExamArchivedViewResults says "View results"
 // in the language of msgs.
@@ -12608,7 +15036,9 @@ func (msgs Messages) ExamArchivedViewResults() string {
 
 // ArchiveSheetRoleQuant says "Quantitative calculation"
 // in the language the app shows.
-func ArchiveSheetRoleQuant() string { return In(i18n.Locale()).ArchiveSheetRoleQuant() }
+func ArchiveSheetRoleQuant() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveSheetRoleQuant() })
+}
 
 // ArchiveSheetRoleQuant says "Quantitative calculation"
 // in the language of msgs.
@@ -12618,7 +15048,9 @@ func (msgs Messages) ArchiveSheetRoleQuant() string {
 
 // ArchiveSheetRoleRank says "Rank & points"
 // in the language the app shows.
-func ArchiveSheetRoleRank() string { return In(i18n.Locale()).ArchiveSheetRoleRank() }
+func ArchiveSheetRoleRank() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveSheetRoleRank() })
+}
 
 // ArchiveSheetRoleRank says "Rank & points"
 // in the language of msgs.
@@ -12628,7 +15060,9 @@ func (msgs Messages) ArchiveSheetRoleRank() string {
 
 // ArchiveSheetRolePersonal says "Personal scores"
 // in the language the app shows.
-func ArchiveSheetRolePersonal() string { return In(i18n.Locale()).ArchiveSheetRolePersonal() }
+func ArchiveSheetRolePersonal() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveSheetRolePersonal() })
+}
 
 // ArchiveSheetRolePersonal says "Personal scores"
 // in the language of msgs.
@@ -12638,7 +15072,9 @@ func (msgs Messages) ArchiveSheetRolePersonal() string {
 
 // ArchiveSheetRoleOther says "Ignored"
 // in the language the app shows.
-func ArchiveSheetRoleOther() string { return In(i18n.Locale()).ArchiveSheetRoleOther() }
+func ArchiveSheetRoleOther() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveSheetRoleOther() })
+}
 
 // ArchiveSheetRoleOther says "Ignored"
 // in the language of msgs.
@@ -12648,7 +15084,9 @@ func (msgs Messages) ArchiveSheetRoleOther() string {
 
 // ArchivePreviewTitle says "Archive workbook preview"
 // in the language the app shows.
-func ArchivePreviewTitle() string { return In(i18n.Locale()).ArchivePreviewTitle() }
+func ArchivePreviewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewTitle() })
+}
 
 // ArchivePreviewTitle says "Archive workbook preview"
 // in the language of msgs.
@@ -12658,7 +15096,9 @@ func (msgs Messages) ArchivePreviewTitle() string {
 
 // ArchivePreviewSheetsBadge says "%s result sheets"
 // in the language the app shows.
-func ArchivePreviewSheetsBadge() string { return In(i18n.Locale()).ArchivePreviewSheetsBadge() }
+func ArchivePreviewSheetsBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewSheetsBadge() })
+}
 
 // ArchivePreviewSheetsBadge says "%s result sheets"
 // in the language of msgs.
@@ -12668,7 +15108,9 @@ func (msgs Messages) ArchivePreviewSheetsBadge() string {
 
 // ArchivePreviewResultRowsBadge says "%s result rows"
 // in the language the app shows.
-func ArchivePreviewResultRowsBadge() string { return In(i18n.Locale()).ArchivePreviewResultRowsBadge() }
+func ArchivePreviewResultRowsBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewResultRowsBadge() })
+}
 
 // ArchivePreviewResultRowsBadge says "%s result rows"
 // in the language of msgs.
@@ -12678,7 +15120,9 @@ func (msgs Messages) ArchivePreviewResultRowsBadge() string {
 
 // ArchivePreviewPersonalBadge says "%s personal scores"
 // in the language the app shows.
-func ArchivePreviewPersonalBadge() string { return In(i18n.Locale()).ArchivePreviewPersonalBadge() }
+func ArchivePreviewPersonalBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewPersonalBadge() })
+}
 
 // ArchivePreviewPersonalBadge says "%s personal scores"
 // in the language of msgs.
@@ -12688,7 +15132,9 @@ func (msgs Messages) ArchivePreviewPersonalBadge() string {
 
 // ArchivePreviewSheetMeta says "%s, %s, %s rows"
 // in the language the app shows.
-func ArchivePreviewSheetMeta() string { return In(i18n.Locale()).ArchivePreviewSheetMeta() }
+func ArchivePreviewSheetMeta() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewSheetMeta() })
+}
 
 // ArchivePreviewSheetMeta says "%s, %s, %s rows"
 // in the language of msgs.
@@ -12698,7 +15144,9 @@ func (msgs Messages) ArchivePreviewSheetMeta() string {
 
 // ArchiveFormatWide says "Wide table"
 // in the language the app shows.
-func ArchiveFormatWide() string { return In(i18n.Locale()).ArchiveFormatWide() }
+func ArchiveFormatWide() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveFormatWide() })
+}
 
 // ArchiveFormatWide says "Wide table"
 // in the language of msgs.
@@ -12708,7 +15156,9 @@ func (msgs Messages) ArchiveFormatWide() string {
 
 // ArchiveFormatLong says "Long table"
 // in the language the app shows.
-func ArchiveFormatLong() string { return In(i18n.Locale()).ArchiveFormatLong() }
+func ArchiveFormatLong() string {
+	return i18n.Say(func(l string) string { return In(l).ArchiveFormatLong() })
+}
 
 // ArchiveFormatLong says "Long table"
 // in the language of msgs.
@@ -12718,7 +15168,9 @@ func (msgs Messages) ArchiveFormatLong() string {
 
 // ArchivePreviewRowTitle says "Result rows preview"
 // in the language the app shows.
-func ArchivePreviewRowTitle() string { return In(i18n.Locale()).ArchivePreviewRowTitle() }
+func ArchivePreviewRowTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewRowTitle() })
+}
 
 // ArchivePreviewRowTitle says "Result rows preview"
 // in the language of msgs.
@@ -12728,7 +15180,9 @@ func (msgs Messages) ArchivePreviewRowTitle() string {
 
 // ArchivePreviewPersonalTitle says "Personal scores preview"
 // in the language the app shows.
-func ArchivePreviewPersonalTitle() string { return In(i18n.Locale()).ArchivePreviewPersonalTitle() }
+func ArchivePreviewPersonalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ArchivePreviewPersonalTitle() })
+}
 
 // ArchivePreviewPersonalTitle says "Personal scores preview"
 // in the language of msgs.
@@ -12738,7 +15192,9 @@ func (msgs Messages) ArchivePreviewPersonalTitle() string {
 
 // ImportResultArchived says "Archived %s class-subject result rows and %s teacher personal scores."
 // in the language the app shows.
-func ImportResultArchived() string { return In(i18n.Locale()).ImportResultArchived() }
+func ImportResultArchived() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultArchived() })
+}
 
 // ImportResultArchived says "Archived %s class-subject result rows and %s teacher personal scores."
 // in the language of msgs.
@@ -12748,7 +15204,9 @@ func (msgs Messages) ImportResultArchived() string {
 
 // ImportFieldTier says "Tier"
 // in the language the app shows.
-func ImportFieldTier() string { return In(i18n.Locale()).ImportFieldTier() }
+func ImportFieldTier() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldTier() })
+}
 
 // ImportFieldTier says "Tier"
 // in the language of msgs.
@@ -12758,7 +15216,9 @@ func (msgs Messages) ImportFieldTier() string {
 
 // ImportFieldPoints says "Points"
 // in the language the app shows.
-func ImportFieldPoints() string { return In(i18n.Locale()).ImportFieldPoints() }
+func ImportFieldPoints() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPoints() })
+}
 
 // ImportFieldPoints says "Points"
 // in the language of msgs.
@@ -12768,7 +15228,9 @@ func (msgs Messages) ImportFieldPoints() string {
 
 // ImportFieldRank says "Rank"
 // in the language the app shows.
-func ImportFieldRank() string { return In(i18n.Locale()).ImportFieldRank() }
+func ImportFieldRank() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldRank() })
+}
 
 // ImportFieldRank says "Rank"
 // in the language of msgs.
@@ -12778,7 +15240,9 @@ func (msgs Messages) ImportFieldRank() string {
 
 // ImportFieldQuantTotalScore says "Quant total score"
 // in the language the app shows.
-func ImportFieldQuantTotalScore() string { return In(i18n.Locale()).ImportFieldQuantTotalScore() }
+func ImportFieldQuantTotalScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldQuantTotalScore() })
+}
 
 // ImportFieldQuantTotalScore says "Quant total score"
 // in the language of msgs.
@@ -12788,7 +15252,9 @@ func (msgs Messages) ImportFieldQuantTotalScore() string {
 
 // ImportFieldPersonalScore says "Personal score"
 // in the language the app shows.
-func ImportFieldPersonalScore() string { return In(i18n.Locale()).ImportFieldPersonalScore() }
+func ImportFieldPersonalScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPersonalScore() })
+}
 
 // ImportFieldPersonalScore says "Personal score"
 // in the language of msgs.
@@ -12798,7 +15264,9 @@ func (msgs Messages) ImportFieldPersonalScore() string {
 
 // ImportFieldStatGroup says "Stat group"
 // in the language the app shows.
-func ImportFieldStatGroup() string { return In(i18n.Locale()).ImportFieldStatGroup() }
+func ImportFieldStatGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldStatGroup() })
+}
 
 // ImportFieldStatGroup says "Stat group"
 // in the language of msgs.
@@ -12808,7 +15276,9 @@ func (msgs Messages) ImportFieldStatGroup() string {
 
 // ImportFieldImprovementScore says "Improvement score"
 // in the language the app shows.
-func ImportFieldImprovementScore() string { return In(i18n.Locale()).ImportFieldImprovementScore() }
+func ImportFieldImprovementScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldImprovementScore() })
+}
 
 // ImportFieldImprovementScore says "Improvement score"
 // in the language of msgs.
@@ -12818,7 +15288,9 @@ func (msgs Messages) ImportFieldImprovementScore() string {
 
 // ImportFieldPassScore says "Pass rate score"
 // in the language the app shows.
-func ImportFieldPassScore() string { return In(i18n.Locale()).ImportFieldPassScore() }
+func ImportFieldPassScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPassScore() })
+}
 
 // ImportFieldPassScore says "Pass rate score"
 // in the language of msgs.
@@ -12828,7 +15300,9 @@ func (msgs Messages) ImportFieldPassScore() string {
 
 // ImportFieldCompletionScore says "Completion score"
 // in the language the app shows.
-func ImportFieldCompletionScore() string { return In(i18n.Locale()).ImportFieldCompletionScore() }
+func ImportFieldCompletionScore() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldCompletionScore() })
+}
 
 // ImportFieldCompletionScore says "Completion score"
 // in the language of msgs.
@@ -12838,7 +15312,9 @@ func (msgs Messages) ImportFieldCompletionScore() string {
 
 // ImportFieldGroupPoints says "Group points"
 // in the language the app shows.
-func ImportFieldGroupPoints() string { return In(i18n.Locale()).ImportFieldGroupPoints() }
+func ImportFieldGroupPoints() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldGroupPoints() })
+}
 
 // ImportFieldGroupPoints says "Group points"
 // in the language of msgs.
@@ -12848,7 +15324,9 @@ func (msgs Messages) ImportFieldGroupPoints() string {
 
 // ImportFieldClassCount says "Class size"
 // in the language the app shows.
-func ImportFieldClassCount() string { return In(i18n.Locale()).ImportFieldClassCount() }
+func ImportFieldClassCount() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldClassCount() })
+}
 
 // ImportFieldClassCount says "Class size"
 // in the language of msgs.
@@ -12858,7 +15336,9 @@ func (msgs Messages) ImportFieldClassCount() string {
 
 // ImportFieldClassAverage says "Class average"
 // in the language the app shows.
-func ImportFieldClassAverage() string { return In(i18n.Locale()).ImportFieldClassAverage() }
+func ImportFieldClassAverage() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldClassAverage() })
+}
 
 // ImportFieldClassAverage says "Class average"
 // in the language of msgs.
@@ -12868,7 +15348,9 @@ func (msgs Messages) ImportFieldClassAverage() string {
 
 // ImportFieldGradeAverage says "Grade average"
 // in the language the app shows.
-func ImportFieldGradeAverage() string { return In(i18n.Locale()).ImportFieldGradeAverage() }
+func ImportFieldGradeAverage() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldGradeAverage() })
+}
 
 // ImportFieldGradeAverage says "Grade average"
 // in the language of msgs.
@@ -12878,7 +15360,9 @@ func (msgs Messages) ImportFieldGradeAverage() string {
 
 // ImportFieldBaselineAverage says "Baseline average"
 // in the language the app shows.
-func ImportFieldBaselineAverage() string { return In(i18n.Locale()).ImportFieldBaselineAverage() }
+func ImportFieldBaselineAverage() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldBaselineAverage() })
+}
 
 // ImportFieldBaselineAverage says "Baseline average"
 // in the language of msgs.
@@ -12888,7 +15372,9 @@ func (msgs Messages) ImportFieldBaselineAverage() string {
 
 // ImportFieldBaselineRatio says "Baseline ratio"
 // in the language the app shows.
-func ImportFieldBaselineRatio() string { return In(i18n.Locale()).ImportFieldBaselineRatio() }
+func ImportFieldBaselineRatio() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldBaselineRatio() })
+}
 
 // ImportFieldBaselineRatio says "Baseline ratio"
 // in the language of msgs.
@@ -12898,7 +15384,9 @@ func (msgs Messages) ImportFieldBaselineRatio() string {
 
 // ImportFieldImprovementRaw says "Raw improvement"
 // in the language the app shows.
-func ImportFieldImprovementRaw() string { return In(i18n.Locale()).ImportFieldImprovementRaw() }
+func ImportFieldImprovementRaw() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldImprovementRaw() })
+}
 
 // ImportFieldImprovementRaw says "Raw improvement"
 // in the language of msgs.
@@ -12908,7 +15396,9 @@ func (msgs Messages) ImportFieldImprovementRaw() string {
 
 // ImportFieldPassCount says "Pass count"
 // in the language the app shows.
-func ImportFieldPassCount() string { return In(i18n.Locale()).ImportFieldPassCount() }
+func ImportFieldPassCount() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPassCount() })
+}
 
 // ImportFieldPassCount says "Pass count"
 // in the language of msgs.
@@ -12918,7 +15408,9 @@ func (msgs Messages) ImportFieldPassCount() string {
 
 // ImportFieldPassTarget says "Pass target"
 // in the language the app shows.
-func ImportFieldPassTarget() string { return In(i18n.Locale()).ImportFieldPassTarget() }
+func ImportFieldPassTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPassTarget() })
+}
 
 // ImportFieldPassTarget says "Pass target"
 // in the language of msgs.
@@ -12928,7 +15420,9 @@ func (msgs Messages) ImportFieldPassTarget() string {
 
 // ImportFieldPassRaw says "Raw pass rate"
 // in the language the app shows.
-func ImportFieldPassRaw() string { return In(i18n.Locale()).ImportFieldPassRaw() }
+func ImportFieldPassRaw() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldPassRaw() })
+}
 
 // ImportFieldPassRaw says "Raw pass rate"
 // in the language of msgs.
@@ -12938,7 +15432,9 @@ func (msgs Messages) ImportFieldPassRaw() string {
 
 // ImportIssueArchiveInvalidTier says "Tier %s cannot be recognized and was skipped."
 // in the language the app shows.
-func ImportIssueArchiveInvalidTier() string { return In(i18n.Locale()).ImportIssueArchiveInvalidTier() }
+func ImportIssueArchiveInvalidTier() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveInvalidTier() })
+}
 
 // ImportIssueArchiveInvalidTier says "Tier %s cannot be recognized and was skipped."
 // in the language of msgs.
@@ -12949,7 +15445,7 @@ func (msgs Messages) ImportIssueArchiveInvalidTier() string {
 // ImportIssueArchiveMissingPoints says "%s (%s) is missing assigned points."
 // in the language the app shows.
 func ImportIssueArchiveMissingPoints() string {
-	return In(i18n.Locale()).ImportIssueArchiveMissingPoints()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveMissingPoints() })
 }
 
 // ImportIssueArchiveMissingPoints says "%s (%s) is missing assigned points."
@@ -12961,7 +15457,7 @@ func (msgs Messages) ImportIssueArchiveMissingPoints() string {
 // ImportIssueArchiveMissingTotal says "%s (%s) is missing quantitative total score."
 // in the language the app shows.
 func ImportIssueArchiveMissingTotal() string {
-	return In(i18n.Locale()).ImportIssueArchiveMissingTotal()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveMissingTotal() })
 }
 
 // ImportIssueArchiveMissingTotal says "%s (%s) is missing quantitative total score."
@@ -12973,7 +15469,7 @@ func (msgs Messages) ImportIssueArchiveMissingTotal() string {
 // ImportIssueArchiveMissingTeacher says "%s (%s) has no teacher assigned."
 // in the language the app shows.
 func ImportIssueArchiveMissingTeacher() string {
-	return In(i18n.Locale()).ImportIssueArchiveMissingTeacher()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveMissingTeacher() })
 }
 
 // ImportIssueArchiveMissingTeacher says "%s (%s) has no teacher assigned."
@@ -12984,7 +15480,9 @@ func (msgs Messages) ImportIssueArchiveMissingTeacher() string {
 
 // ImportIssueArchiveMissingRank says "%s (%s) has no rank value."
 // in the language the app shows.
-func ImportIssueArchiveMissingRank() string { return In(i18n.Locale()).ImportIssueArchiveMissingRank() }
+func ImportIssueArchiveMissingRank() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveMissingRank() })
+}
 
 // ImportIssueArchiveMissingRank says "%s (%s) has no rank value."
 // in the language of msgs.
@@ -12995,7 +15493,7 @@ func (msgs Messages) ImportIssueArchiveMissingRank() string {
 // ImportIssueArchiveStatGroupDup says "Duplicate archive row for %s (%s)."
 // in the language the app shows.
 func ImportIssueArchiveStatGroupDup() string {
-	return In(i18n.Locale()).ImportIssueArchiveStatGroupDup()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveStatGroupDup() })
 }
 
 // ImportIssueArchiveStatGroupDup says "Duplicate archive row for %s (%s)."
@@ -13006,7 +15504,9 @@ func (msgs Messages) ImportIssueArchiveStatGroupDup() string {
 
 // ImportIssueArchivePersonalDup says "Duplicate personal score for %s (%s)."
 // in the language the app shows.
-func ImportIssueArchivePersonalDup() string { return In(i18n.Locale()).ImportIssueArchivePersonalDup() }
+func ImportIssueArchivePersonalDup() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchivePersonalDup() })
+}
 
 // ImportIssueArchivePersonalDup says "Duplicate personal score for %s (%s)."
 // in the language of msgs.
@@ -13016,7 +15516,9 @@ func (msgs Messages) ImportIssueArchivePersonalDup() string {
 
 // AssessmentItemBoundaries says "Boundary overrides"
 // in the language the app shows.
-func AssessmentItemBoundaries() string { return In(i18n.Locale()).AssessmentItemBoundaries() }
+func AssessmentItemBoundaries() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentItemBoundaries() })
+}
 
 // AssessmentItemBoundaries says "Boundary overrides"
 // in the language of msgs.
@@ -13026,7 +15528,9 @@ func (msgs Messages) AssessmentItemBoundaries() string {
 
 // BoundaryAdjustButton says "Adjust boundaries"
 // in the language the app shows.
-func BoundaryAdjustButton() string { return In(i18n.Locale()).BoundaryAdjustButton() }
+func BoundaryAdjustButton() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryAdjustButton() })
+}
 
 // BoundaryAdjustButton says "Adjust boundaries"
 // in the language of msgs.
@@ -13036,7 +15540,9 @@ func (msgs Messages) BoundaryAdjustButton() string {
 
 // BoundaryOverrideCountBadge says "%d adjusted"
 // in the language the app shows.
-func BoundaryOverrideCountBadge() string { return In(i18n.Locale()).BoundaryOverrideCountBadge() }
+func BoundaryOverrideCountBadge() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryOverrideCountBadge() })
+}
 
 // BoundaryOverrideCountBadge says "%d adjusted"
 // in the language of msgs.
@@ -13046,7 +15552,9 @@ func (msgs Messages) BoundaryOverrideCountBadge() string {
 
 // BoundaryModalTitle says "Adjust ranking tier boundaries"
 // in the language the app shows.
-func BoundaryModalTitle() string { return In(i18n.Locale()).BoundaryModalTitle() }
+func BoundaryModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryModalTitle() })
+}
 
 // BoundaryModalTitle says "Adjust ranking tier boundaries"
 // in the language of msgs.
@@ -13056,7 +15564,9 @@ func (msgs Messages) BoundaryModalTitle() string {
 
 // BoundaryModalIntro says "Fine-tune the rank cutoffs for tier 1 and tier 2 by subject. Leave unchanged to follow the plan default."
 // in the language the app shows.
-func BoundaryModalIntro() string { return In(i18n.Locale()).BoundaryModalIntro() }
+func BoundaryModalIntro() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryModalIntro() })
+}
 
 // BoundaryModalIntro says "Fine-tune the rank cutoffs for tier 1 and tier 2 by subject. Leave unchanged to follow the plan default."
 // in the language of msgs.
@@ -13066,7 +15576,9 @@ func (msgs Messages) BoundaryModalIntro() string {
 
 // BoundaryModalEmpty says "No participating stat groups found for this assessment."
 // in the language the app shows.
-func BoundaryModalEmpty() string { return In(i18n.Locale()).BoundaryModalEmpty() }
+func BoundaryModalEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryModalEmpty() })
+}
 
 // BoundaryModalEmpty says "No participating stat groups found for this assessment."
 // in the language of msgs.
@@ -13076,7 +15588,9 @@ func (msgs Messages) BoundaryModalEmpty() string {
 
 // BoundarySave says "Save boundaries"
 // in the language the app shows.
-func BoundarySave() string { return In(i18n.Locale()).BoundarySave() }
+func BoundarySave() string {
+	return i18n.Say(func(l string) string { return In(l).BoundarySave() })
+}
 
 // BoundarySave says "Save boundaries"
 // in the language of msgs.
@@ -13086,7 +15600,9 @@ func (msgs Messages) BoundarySave() string {
 
 // BoundaryCancel says "Cancel"
 // in the language the app shows.
-func BoundaryCancel() string { return In(i18n.Locale()).BoundaryCancel() }
+func BoundaryCancel() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryCancel() })
+}
 
 // BoundaryCancel says "Cancel"
 // in the language of msgs.
@@ -13096,7 +15612,9 @@ func (msgs Messages) BoundaryCancel() string {
 
 // BoundaryResetSubject says "Reset"
 // in the language the app shows.
-func BoundaryResetSubject() string { return In(i18n.Locale()).BoundaryResetSubject() }
+func BoundaryResetSubject() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryResetSubject() })
+}
 
 // BoundaryResetSubject says "Reset"
 // in the language of msgs.
@@ -13106,7 +15624,9 @@ func (msgs Messages) BoundaryResetSubject() string {
 
 // BoundaryResetAll says "Reset all to default"
 // in the language the app shows.
-func BoundaryResetAll() string { return In(i18n.Locale()).BoundaryResetAll() }
+func BoundaryResetAll() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryResetAll() })
+}
 
 // BoundaryResetAll says "Reset all to default"
 // in the language of msgs.
@@ -13116,7 +15636,9 @@ func (msgs Messages) BoundaryResetAll() string {
 
 // BoundaryGroupCount says "%d groups"
 // in the language the app shows.
-func BoundaryGroupCount() string { return In(i18n.Locale()).BoundaryGroupCount() }
+func BoundaryGroupCount() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryGroupCount() })
+}
 
 // BoundaryGroupCount says "%d groups"
 // in the language of msgs.
@@ -13126,7 +15648,9 @@ func (msgs Messages) BoundaryGroupCount() string {
 
 // BoundaryStatusDefault says "Default"
 // in the language the app shows.
-func BoundaryStatusDefault() string { return In(i18n.Locale()).BoundaryStatusDefault() }
+func BoundaryStatusDefault() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryStatusDefault() })
+}
 
 // BoundaryStatusDefault says "Default"
 // in the language of msgs.
@@ -13136,7 +15660,9 @@ func (msgs Messages) BoundaryStatusDefault() string {
 
 // BoundaryStatusOverride says "Adjusted"
 // in the language the app shows.
-func BoundaryStatusOverride() string { return In(i18n.Locale()).BoundaryStatusOverride() }
+func BoundaryStatusOverride() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryStatusOverride() })
+}
 
 // BoundaryStatusOverride says "Adjusted"
 // in the language of msgs.
@@ -13146,7 +15672,9 @@ func (msgs Messages) BoundaryStatusOverride() string {
 
 // BoundaryStatusStale says "Group count changed"
 // in the language the app shows.
-func BoundaryStatusStale() string { return In(i18n.Locale()).BoundaryStatusStale() }
+func BoundaryStatusStale() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryStatusStale() })
+}
 
 // BoundaryStatusStale says "Group count changed"
 // in the language of msgs.
@@ -13156,7 +15684,9 @@ func (msgs Messages) BoundaryStatusStale() string {
 
 // BoundaryStaleDetail says "Saved for %d groups, now %d"
 // in the language the app shows.
-func BoundaryStaleDetail() string { return In(i18n.Locale()).BoundaryStaleDetail() }
+func BoundaryStaleDetail() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryStaleDetail() })
+}
 
 // BoundaryStaleDetail says "Saved for %d groups, now %d"
 // in the language of msgs.
@@ -13166,7 +15696,9 @@ func (msgs Messages) BoundaryStaleDetail() string {
 
 // BoundaryKeepCurrentCount says "Use current count"
 // in the language the app shows.
-func BoundaryKeepCurrentCount() string { return In(i18n.Locale()).BoundaryKeepCurrentCount() }
+func BoundaryKeepCurrentCount() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryKeepCurrentCount() })
+}
 
 // BoundaryKeepCurrentCount says "Use current count"
 // in the language of msgs.
@@ -13176,7 +15708,9 @@ func (msgs Messages) BoundaryKeepCurrentCount() string {
 
 // BoundaryFirstRank says "Tier 1 ends at"
 // in the language the app shows.
-func BoundaryFirstRank() string { return In(i18n.Locale()).BoundaryFirstRank() }
+func BoundaryFirstRank() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryFirstRank() })
+}
 
 // BoundaryFirstRank says "Tier 1 ends at"
 // in the language of msgs.
@@ -13186,7 +15720,9 @@ func (msgs Messages) BoundaryFirstRank() string {
 
 // BoundarySecondRank says "Tier 2 ends at"
 // in the language the app shows.
-func BoundarySecondRank() string { return In(i18n.Locale()).BoundarySecondRank() }
+func BoundarySecondRank() string {
+	return i18n.Say(func(l string) string { return In(l).BoundarySecondRank() })
+}
 
 // BoundarySecondRank says "Tier 2 ends at"
 // in the language of msgs.
@@ -13196,7 +15732,9 @@ func (msgs Messages) BoundarySecondRank() string {
 
 // BoundaryThirdTierRange says "Tier 3: ranks %d–%d"
 // in the language the app shows.
-func BoundaryThirdTierRange() string { return In(i18n.Locale()).BoundaryThirdTierRange() }
+func BoundaryThirdTierRange() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryThirdTierRange() })
+}
 
 // BoundaryThirdTierRange says "Tier 3: ranks %d–%d"
 // in the language of msgs.
@@ -13206,7 +15744,9 @@ func (msgs Messages) BoundaryThirdTierRange() string {
 
 // BoundaryThirdTierNone says "Tier 3: none"
 // in the language the app shows.
-func BoundaryThirdTierNone() string { return In(i18n.Locale()).BoundaryThirdTierNone() }
+func BoundaryThirdTierNone() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryThirdTierNone() })
+}
 
 // BoundaryThirdTierNone says "Tier 3: none"
 // in the language of msgs.
@@ -13216,7 +15756,9 @@ func (msgs Messages) BoundaryThirdTierNone() string {
 
 // BoundaryReason says "Reason (optional)"
 // in the language the app shows.
-func BoundaryReason() string { return In(i18n.Locale()).BoundaryReason() }
+func BoundaryReason() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryReason() })
+}
 
 // BoundaryReason says "Reason (optional)"
 // in the language of msgs.
@@ -13226,7 +15768,9 @@ func (msgs Messages) BoundaryReason() string {
 
 // BoundaryReasonPlaceholder says "e.g. tied scores near cutoff"
 // in the language the app shows.
-func BoundaryReasonPlaceholder() string { return In(i18n.Locale()).BoundaryReasonPlaceholder() }
+func BoundaryReasonPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryReasonPlaceholder() })
+}
 
 // BoundaryReasonPlaceholder says "e.g. tied scores near cutoff"
 // in the language of msgs.
@@ -13236,7 +15780,9 @@ func (msgs Messages) BoundaryReasonPlaceholder() string {
 
 // BoundaryInvalidRange says "%s: boundaries must satisfy 1 <= Tier 1 <= Tier 2 <= %d"
 // in the language the app shows.
-func BoundaryInvalidRange() string { return In(i18n.Locale()).BoundaryInvalidRange() }
+func BoundaryInvalidRange() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryInvalidRange() })
+}
 
 // BoundaryInvalidRange says "%s: boundaries must satisfy 1 <= Tier 1 <= Tier 2 <= %d"
 // in the language of msgs.
@@ -13246,7 +15792,9 @@ func (msgs Messages) BoundaryInvalidRange() string {
 
 // BoundarySavedNotice says "Boundary overrides saved. Recalculate to update results."
 // in the language the app shows.
-func BoundarySavedNotice() string { return In(i18n.Locale()).BoundarySavedNotice() }
+func BoundarySavedNotice() string {
+	return i18n.Say(func(l string) string { return In(l).BoundarySavedNotice() })
+}
 
 // BoundarySavedNotice says "Boundary overrides saved. Recalculate to update results."
 // in the language of msgs.
@@ -13256,7 +15804,9 @@ func (msgs Messages) BoundarySavedNotice() string {
 
 // BoundaryResetAllNotice says "All boundary overrides reset to plan default."
 // in the language the app shows.
-func BoundaryResetAllNotice() string { return In(i18n.Locale()).BoundaryResetAllNotice() }
+func BoundaryResetAllNotice() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryResetAllNotice() })
+}
 
 // BoundaryResetAllNotice says "All boundary overrides reset to plan default."
 // in the language of msgs.
@@ -13266,7 +15816,9 @@ func (msgs Messages) BoundaryResetAllNotice() string {
 
 // BoundaryReviewButton says "Review boundaries"
 // in the language the app shows.
-func BoundaryReviewButton() string { return In(i18n.Locale()).BoundaryReviewButton() }
+func BoundaryReviewButton() string {
+	return i18n.Say(func(l string) string { return In(l).BoundaryReviewButton() })
+}
 
 // BoundaryReviewButton says "Review boundaries"
 // in the language of msgs.
@@ -13276,7 +15828,9 @@ func (msgs Messages) BoundaryReviewButton() string {
 
 // AssessmentDetailBoundary says "Tier boundary"
 // in the language the app shows.
-func AssessmentDetailBoundary() string { return In(i18n.Locale()).AssessmentDetailBoundary() }
+func AssessmentDetailBoundary() string {
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBoundary() })
+}
 
 // AssessmentDetailBoundary says "Tier boundary"
 // in the language of msgs.
@@ -13287,7 +15841,7 @@ func (msgs Messages) AssessmentDetailBoundary() string {
 // AssessmentDetailBoundaryFormat says "T1 ≤ %d, T2 ≤ %d, T3 > %d (%d groups)"
 // in the language the app shows.
 func AssessmentDetailBoundaryFormat() string {
-	return In(i18n.Locale()).AssessmentDetailBoundaryFormat()
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBoundaryFormat() })
 }
 
 // AssessmentDetailBoundaryFormat says "T1 ≤ %d, T2 ≤ %d, T3 > %d (%d groups)"
@@ -13299,7 +15853,7 @@ func (msgs Messages) AssessmentDetailBoundaryFormat() string {
 // AssessmentDetailBoundarySourceDefault says "Plan default"
 // in the language the app shows.
 func AssessmentDetailBoundarySourceDefault() string {
-	return In(i18n.Locale()).AssessmentDetailBoundarySourceDefault()
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBoundarySourceDefault() })
 }
 
 // AssessmentDetailBoundarySourceDefault says "Plan default"
@@ -13311,7 +15865,7 @@ func (msgs Messages) AssessmentDetailBoundarySourceDefault() string {
 // AssessmentDetailBoundarySourceOverride says "Adjusted"
 // in the language the app shows.
 func AssessmentDetailBoundarySourceOverride() string {
-	return In(i18n.Locale()).AssessmentDetailBoundarySourceOverride()
+	return i18n.Say(func(l string) string { return In(l).AssessmentDetailBoundarySourceOverride() })
 }
 
 // AssessmentDetailBoundarySourceOverride says "Adjusted"
@@ -13322,7 +15876,9 @@ func (msgs Messages) AssessmentDetailBoundarySourceOverride() string {
 
 // AnalysisAvgPassScore says "Avg pass score"
 // in the language the app shows.
-func AnalysisAvgPassScore() string { return In(i18n.Locale()).AnalysisAvgPassScore() }
+func AnalysisAvgPassScore() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisAvgPassScore() })
+}
 
 // AnalysisAvgPassScore says "Avg pass score"
 // in the language of msgs.
@@ -13332,7 +15888,9 @@ func (msgs Messages) AnalysisAvgPassScore() string {
 
 // SettingsSofficeNotFound says "Not found"
 // in the language the app shows.
-func SettingsSofficeNotFound() string { return In(i18n.Locale()).SettingsSofficeNotFound() }
+func SettingsSofficeNotFound() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSofficeNotFound() })
+}
 
 // SettingsSofficeNotFound says "Not found"
 // in the language of msgs.
@@ -13342,7 +15900,9 @@ func (msgs Messages) SettingsSofficeNotFound() string {
 
 // CohortMetricExams says "Exams"
 // in the language the app shows.
-func CohortMetricExams() string { return In(i18n.Locale()).CohortMetricExams() }
+func CohortMetricExams() string {
+	return i18n.Say(func(l string) string { return In(l).CohortMetricExams() })
+}
 
 // CohortMetricExams says "Exams"
 // in the language of msgs.
@@ -13352,7 +15912,9 @@ func (msgs Messages) CohortMetricExams() string {
 
 // CohortTrackUnassigned says "Not specified"
 // in the language the app shows.
-func CohortTrackUnassigned() string { return In(i18n.Locale()).CohortTrackUnassigned() }
+func CohortTrackUnassigned() string {
+	return i18n.Say(func(l string) string { return In(l).CohortTrackUnassigned() })
+}
 
 // CohortTrackUnassigned says "Not specified"
 // in the language of msgs.
@@ -13362,7 +15924,9 @@ func (msgs Messages) CohortTrackUnassigned() string {
 
 // ExamRosterCountLabel says "Roster"
 // in the language the app shows.
-func ExamRosterCountLabel() string { return In(i18n.Locale()).ExamRosterCountLabel() }
+func ExamRosterCountLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ExamRosterCountLabel() })
+}
 
 // ExamRosterCountLabel says "Roster"
 // in the language of msgs.
@@ -13372,7 +15936,9 @@ func (msgs Messages) ExamRosterCountLabel() string {
 
 // CohortUnknownOriginClass says "Unknown previous class"
 // in the language the app shows.
-func CohortUnknownOriginClass() string { return In(i18n.Locale()).CohortUnknownOriginClass() }
+func CohortUnknownOriginClass() string {
+	return i18n.Say(func(l string) string { return In(l).CohortUnknownOriginClass() })
+}
 
 // CohortUnknownOriginClass says "Unknown previous class"
 // in the language of msgs.
@@ -13382,7 +15948,9 @@ func (msgs Messages) CohortUnknownOriginClass() string {
 
 // SettingsNavSchoolShort says "School & year"
 // in the language the app shows.
-func SettingsNavSchoolShort() string { return In(i18n.Locale()).SettingsNavSchoolShort() }
+func SettingsNavSchoolShort() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsNavSchoolShort() })
+}
 
 // SettingsNavSchoolShort says "School & year"
 // in the language of msgs.
@@ -13392,7 +15960,9 @@ func (msgs Messages) SettingsNavSchoolShort() string {
 
 // SettingsNavAppearanceShort says "Appearance"
 // in the language the app shows.
-func SettingsNavAppearanceShort() string { return In(i18n.Locale()).SettingsNavAppearanceShort() }
+func SettingsNavAppearanceShort() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsNavAppearanceShort() })
+}
 
 // SettingsNavAppearanceShort says "Appearance"
 // in the language of msgs.
@@ -13402,7 +15972,9 @@ func (msgs Messages) SettingsNavAppearanceShort() string {
 
 // OverviewFirstGuideTitle says "Get started"
 // in the language the app shows.
-func OverviewFirstGuideTitle() string { return In(i18n.Locale()).OverviewFirstGuideTitle() }
+func OverviewFirstGuideTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideTitle() })
+}
 
 // OverviewFirstGuideTitle says "Get started"
 // in the language of msgs.
@@ -13412,7 +15984,9 @@ func (msgs Messages) OverviewFirstGuideTitle() string {
 
 // OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
 // in the language the app shows.
-func OverviewFirstGuideStep1() string { return In(i18n.Locale()).OverviewFirstGuideStep1() }
+func OverviewFirstGuideStep1() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep1() })
+}
 
 // OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
 // in the language of msgs.
@@ -13422,7 +15996,9 @@ func (msgs Messages) OverviewFirstGuideStep1() string {
 
 // OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
 // in the language the app shows.
-func OverviewFirstGuideStep2() string { return In(i18n.Locale()).OverviewFirstGuideStep2() }
+func OverviewFirstGuideStep2() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep2() })
+}
 
 // OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
 // in the language of msgs.
@@ -13432,7 +16008,9 @@ func (msgs Messages) OverviewFirstGuideStep2() string {
 
 // OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
 // in the language the app shows.
-func OverviewFirstGuideStep3() string { return In(i18n.Locale()).OverviewFirstGuideStep3() }
+func OverviewFirstGuideStep3() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep3() })
+}
 
 // OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
 // in the language of msgs.
@@ -13442,7 +16020,9 @@ func (msgs Messages) OverviewFirstGuideStep3() string {
 
 // OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
 // in the language the app shows.
-func OverviewFirstGuideStep4() string { return In(i18n.Locale()).OverviewFirstGuideStep4() }
+func OverviewFirstGuideStep4() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep4() })
+}
 
 // OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
 // in the language of msgs.
@@ -13452,7 +16032,9 @@ func (msgs Messages) OverviewFirstGuideStep4() string {
 
 // OverviewContinuePrepBtn says "Continue setup"
 // in the language the app shows.
-func OverviewContinuePrepBtn() string { return In(i18n.Locale()).OverviewContinuePrepBtn() }
+func OverviewContinuePrepBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewContinuePrepBtn() })
+}
 
 // OverviewContinuePrepBtn says "Continue setup"
 // in the language of msgs.
@@ -13462,7 +16044,9 @@ func (msgs Messages) OverviewContinuePrepBtn() string {
 
 // CohortReclassifyNextBanner says "%s students need class assignment. Create classes or import a class roster."
 // in the language the app shows.
-func CohortReclassifyNextBanner() string { return In(i18n.Locale()).CohortReclassifyNextBanner() }
+func CohortReclassifyNextBanner() string {
+	return i18n.Say(func(l string) string { return In(l).CohortReclassifyNextBanner() })
+}
 
 // CohortReclassifyNextBanner says "%s students need class assignment. Create classes or import a class roster."
 // in the language of msgs.
@@ -13472,7 +16056,9 @@ func (msgs Messages) CohortReclassifyNextBanner() string {
 
 // CohortCreateKeepG3Option says "Keep as Grade 12 to enter historical data"
 // in the language the app shows.
-func CohortCreateKeepG3Option() string { return In(i18n.Locale()).CohortCreateKeepG3Option() }
+func CohortCreateKeepG3Option() string {
+	return i18n.Say(func(l string) string { return In(l).CohortCreateKeepG3Option() })
+}
 
 // CohortCreateKeepG3Option says "Keep as Grade 12 to enter historical data"
 // in the language of msgs.
@@ -13482,7 +16068,9 @@ func (msgs Messages) CohortCreateKeepG3Option() string {
 
 // CohortPromoteImpactSummary says "Archives %s classes, clears assignments for %s students, and ends %s active duties."
 // in the language the app shows.
-func CohortPromoteImpactSummary() string { return In(i18n.Locale()).CohortPromoteImpactSummary() }
+func CohortPromoteImpactSummary() string {
+	return i18n.Say(func(l string) string { return In(l).CohortPromoteImpactSummary() })
+}
 
 // CohortPromoteImpactSummary says "Archives %s classes, clears assignments for %s students, and ends %s active duties."
 // in the language of msgs.
@@ -13493,7 +16081,7 @@ func (msgs Messages) CohortPromoteImpactSummary() string {
 // CohortGraduateIrreversibleHint says "Graduating a cohort archives all classes and ends active duties. This cannot be undone."
 // in the language the app shows.
 func CohortGraduateIrreversibleHint() string {
-	return In(i18n.Locale()).CohortGraduateIrreversibleHint()
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateIrreversibleHint() })
 }
 
 // CohortGraduateIrreversibleHint says "Graduating a cohort archives all classes and ends active duties. This cannot be undone."
@@ -13505,7 +16093,7 @@ func (msgs Messages) CohortGraduateIrreversibleHint() string {
 // CohortGraduateIrreversibleCheck says "I understand this cannot be undone"
 // in the language the app shows.
 func CohortGraduateIrreversibleCheck() string {
-	return In(i18n.Locale()).CohortGraduateIrreversibleCheck()
+	return i18n.Say(func(l string) string { return In(l).CohortGraduateIrreversibleCheck() })
 }
 
 // CohortGraduateIrreversibleCheck says "I understand this cannot be undone"
@@ -13516,7 +16104,9 @@ func (msgs Messages) CohortGraduateIrreversibleCheck() string {
 
 // CohortDeleteEmptyClassBody says "Delete empty class %s? This cannot be undone."
 // in the language the app shows.
-func CohortDeleteEmptyClassBody() string { return In(i18n.Locale()).CohortDeleteEmptyClassBody() }
+func CohortDeleteEmptyClassBody() string {
+	return i18n.Say(func(l string) string { return In(l).CohortDeleteEmptyClassBody() })
+}
 
 // CohortDeleteEmptyClassBody says "Delete empty class %s? This cannot be undone."
 // in the language of msgs.
@@ -13526,7 +16116,9 @@ func (msgs Messages) CohortDeleteEmptyClassBody() string {
 
 // CohortDeleteClassDisabledHint says "Classes with students or teaching records cannot be deleted."
 // in the language the app shows.
-func CohortDeleteClassDisabledHint() string { return In(i18n.Locale()).CohortDeleteClassDisabledHint() }
+func CohortDeleteClassDisabledHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortDeleteClassDisabledHint() })
+}
 
 // CohortDeleteClassDisabledHint says "Classes with students or teaching records cannot be deleted."
 // in the language of msgs.
@@ -13536,7 +16128,9 @@ func (msgs Messages) CohortDeleteClassDisabledHint() string {
 
 // TeacherDeactivateActiveBody says "%s still has active duties. Deactivating excludes them from new assignments while keeping history."
 // in the language the app shows.
-func TeacherDeactivateActiveBody() string { return In(i18n.Locale()).TeacherDeactivateActiveBody() }
+func TeacherDeactivateActiveBody() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherDeactivateActiveBody() })
+}
 
 // TeacherDeactivateActiveBody says "%s still has active duties. Deactivating excludes them from new assignments while keeping history."
 // in the language of msgs.
@@ -13546,7 +16140,9 @@ func (msgs Messages) TeacherDeactivateActiveBody() string {
 
 // TeacherUnassignedToast says "Unassigned %s."
 // in the language the app shows.
-func TeacherUnassignedToast() string { return In(i18n.Locale()).TeacherUnassignedToast() }
+func TeacherUnassignedToast() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherUnassignedToast() })
+}
 
 // TeacherUnassignedToast says "Unassigned %s."
 // in the language of msgs.
@@ -13556,7 +16152,9 @@ func (msgs Messages) TeacherUnassignedToast() string {
 
 // TeacherStatusUpdatedToast says "Teacher status updated."
 // in the language the app shows.
-func TeacherStatusUpdatedToast() string { return In(i18n.Locale()).TeacherStatusUpdatedToast() }
+func TeacherStatusUpdatedToast() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherStatusUpdatedToast() })
+}
 
 // TeacherStatusUpdatedToast says "Teacher status updated."
 // in the language of msgs.
@@ -13566,7 +16164,9 @@ func (msgs Messages) TeacherStatusUpdatedToast() string {
 
 // ImportTargetCohortLabel says "Target cohort"
 // in the language the app shows.
-func ImportTargetCohortLabel() string { return In(i18n.Locale()).ImportTargetCohortLabel() }
+func ImportTargetCohortLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ImportTargetCohortLabel() })
+}
 
 // ImportTargetCohortLabel says "Target cohort"
 // in the language of msgs.
@@ -13576,7 +16176,9 @@ func (msgs Messages) ImportTargetCohortLabel() string {
 
 // ImportTargetExamCohortLabel says "Exam cohort"
 // in the language the app shows.
-func ImportTargetExamCohortLabel() string { return In(i18n.Locale()).ImportTargetExamCohortLabel() }
+func ImportTargetExamCohortLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ImportTargetExamCohortLabel() })
+}
 
 // ImportTargetExamCohortLabel says "Exam cohort"
 // in the language of msgs.
@@ -13586,7 +16188,9 @@ func (msgs Messages) ImportTargetExamCohortLabel() string {
 
 // ImportWizardReselectFile says "Choose another file"
 // in the language the app shows.
-func ImportWizardReselectFile() string { return In(i18n.Locale()).ImportWizardReselectFile() }
+func ImportWizardReselectFile() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardReselectFile() })
+}
 
 // ImportWizardReselectFile says "Choose another file"
 // in the language of msgs.
@@ -13596,7 +16200,9 @@ func (msgs Messages) ImportWizardReselectFile() string {
 
 // ImportWizardBackStep says "Back"
 // in the language the app shows.
-func ImportWizardBackStep() string { return In(i18n.Locale()).ImportWizardBackStep() }
+func ImportWizardBackStep() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardBackStep() })
+}
 
 // ImportWizardBackStep says "Back"
 // in the language of msgs.
@@ -13606,7 +16212,9 @@ func (msgs Messages) ImportWizardBackStep() string {
 
 // ImportDuplicateColumnError says "Column %s is mapped more than once."
 // in the language the app shows.
-func ImportDuplicateColumnError() string { return In(i18n.Locale()).ImportDuplicateColumnError() }
+func ImportDuplicateColumnError() string {
+	return i18n.Say(func(l string) string { return In(l).ImportDuplicateColumnError() })
+}
 
 // ImportDuplicateColumnError says "Column %s is mapped more than once."
 // in the language of msgs.
@@ -13616,7 +16224,9 @@ func (msgs Messages) ImportDuplicateColumnError() string {
 
 // ExamAutoGenerateRoster says "Auto-generate roster from current cohort"
 // in the language the app shows.
-func ExamAutoGenerateRoster() string { return In(i18n.Locale()).ExamAutoGenerateRoster() }
+func ExamAutoGenerateRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamAutoGenerateRoster() })
+}
 
 // ExamAutoGenerateRoster says "Auto-generate roster from current cohort"
 // in the language of msgs.
@@ -13626,7 +16236,9 @@ func (msgs Messages) ExamAutoGenerateRoster() string {
 
 // ExamEnterAssessmentBtn says "Open assessment"
 // in the language the app shows.
-func ExamEnterAssessmentBtn() string { return In(i18n.Locale()).ExamEnterAssessmentBtn() }
+func ExamEnterAssessmentBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ExamEnterAssessmentBtn() })
+}
 
 // ExamEnterAssessmentBtn says "Open assessment"
 // in the language of msgs.
@@ -13636,7 +16248,9 @@ func (msgs Messages) ExamEnterAssessmentBtn() string {
 
 // ExamCutoffManualTitle says "Enter cutoffs manually"
 // in the language the app shows.
-func ExamCutoffManualTitle() string { return In(i18n.Locale()).ExamCutoffManualTitle() }
+func ExamCutoffManualTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffManualTitle() })
+}
 
 // ExamCutoffManualTitle says "Enter cutoffs manually"
 // in the language of msgs.
@@ -13646,7 +16260,9 @@ func (msgs Messages) ExamCutoffManualTitle() string {
 
 // ExamCutoffSubjectLineTitle says "Subject cutoffs"
 // in the language the app shows.
-func ExamCutoffSubjectLineTitle() string { return In(i18n.Locale()).ExamCutoffSubjectLineTitle() }
+func ExamCutoffSubjectLineTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffSubjectLineTitle() })
+}
 
 // ExamCutoffSubjectLineTitle says "Subject cutoffs"
 // in the language of msgs.
@@ -13656,7 +16272,9 @@ func (msgs Messages) ExamCutoffSubjectLineTitle() string {
 
 // ExamCutoffTotalLineTitle says "Total score cutoffs"
 // in the language the app shows.
-func ExamCutoffTotalLineTitle() string { return In(i18n.Locale()).ExamCutoffTotalLineTitle() }
+func ExamCutoffTotalLineTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffTotalLineTitle() })
+}
 
 // ExamCutoffTotalLineTitle says "Total score cutoffs"
 // in the language of msgs.
@@ -13666,7 +16284,9 @@ func (msgs Messages) ExamCutoffTotalLineTitle() string {
 
 // ExamCutoffSaveBtn says "Save cutoffs"
 // in the language the app shows.
-func ExamCutoffSaveBtn() string { return In(i18n.Locale()).ExamCutoffSaveBtn() }
+func ExamCutoffSaveBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffSaveBtn() })
+}
 
 // ExamCutoffSaveBtn says "Save cutoffs"
 // in the language of msgs.
@@ -13676,7 +16296,9 @@ func (msgs Messages) ExamCutoffSaveBtn() string {
 
 // ExamCutoffSavedToast says "Cutoffs saved."
 // in the language the app shows.
-func ExamCutoffSavedToast() string { return In(i18n.Locale()).ExamCutoffSavedToast() }
+func ExamCutoffSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffSavedToast() })
+}
 
 // ExamCutoffSavedToast says "Cutoffs saved."
 // in the language of msgs.
@@ -13686,7 +16308,9 @@ func (msgs Messages) ExamCutoffSavedToast() string {
 
 // WorkbenchTrialExportHint says "Trial results are ready for preview. Run an official calculation before exporting."
 // in the language the app shows.
-func WorkbenchTrialExportHint() string { return In(i18n.Locale()).WorkbenchTrialExportHint() }
+func WorkbenchTrialExportHint() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchTrialExportHint() })
+}
 
 // WorkbenchTrialExportHint says "Trial results are ready for preview. Run an official calculation before exporting."
 // in the language of msgs.
@@ -13696,7 +16320,9 @@ func (msgs Messages) WorkbenchTrialExportHint() string {
 
 // WorkbenchTrialExportTooltip says "Run an official calculation before exporting"
 // in the language the app shows.
-func WorkbenchTrialExportTooltip() string { return In(i18n.Locale()).WorkbenchTrialExportTooltip() }
+func WorkbenchTrialExportTooltip() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchTrialExportTooltip() })
+}
 
 // WorkbenchTrialExportTooltip says "Run an official calculation before exporting"
 // in the language of msgs.
@@ -13706,7 +16332,9 @@ func (msgs Messages) WorkbenchTrialExportTooltip() string {
 
 // WorkbenchClassTotalHint says "Class total equals the sum of all subject totals (completion score is already included)."
 // in the language the app shows.
-func WorkbenchClassTotalHint() string { return In(i18n.Locale()).WorkbenchClassTotalHint() }
+func WorkbenchClassTotalHint() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchClassTotalHint() })
+}
 
 // WorkbenchClassTotalHint says "Class total equals the sum of all subject totals (completion score is already included)."
 // in the language of msgs.
@@ -13716,7 +16344,9 @@ func (msgs Messages) WorkbenchClassTotalHint() string {
 
 // WorkbenchDiffAdded says "Added"
 // in the language the app shows.
-func WorkbenchDiffAdded() string { return In(i18n.Locale()).WorkbenchDiffAdded() }
+func WorkbenchDiffAdded() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchDiffAdded() })
+}
 
 // WorkbenchDiffAdded says "Added"
 // in the language of msgs.
@@ -13726,7 +16356,9 @@ func (msgs Messages) WorkbenchDiffAdded() string {
 
 // WorkbenchDiffRemoved says "Removed"
 // in the language the app shows.
-func WorkbenchDiffRemoved() string { return In(i18n.Locale()).WorkbenchDiffRemoved() }
+func WorkbenchDiffRemoved() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchDiffRemoved() })
+}
 
 // WorkbenchDiffRemoved says "Removed"
 // in the language of msgs.
@@ -13736,7 +16368,9 @@ func (msgs Messages) WorkbenchDiffRemoved() string {
 
 // PlanSaveUpdateBtn says "Update current plan"
 // in the language the app shows.
-func PlanSaveUpdateBtn() string { return In(i18n.Locale()).PlanSaveUpdateBtn() }
+func PlanSaveUpdateBtn() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveUpdateBtn() })
+}
 
 // PlanSaveUpdateBtn says "Update current plan"
 // in the language of msgs.
@@ -13746,7 +16380,9 @@ func (msgs Messages) PlanSaveUpdateBtn() string {
 
 // PlanSaveAsNewBtn says "Save as new plan"
 // in the language the app shows.
-func PlanSaveAsNewBtn() string { return In(i18n.Locale()).PlanSaveAsNewBtn() }
+func PlanSaveAsNewBtn() string {
+	return i18n.Say(func(l string) string { return In(l).PlanSaveAsNewBtn() })
+}
 
 // PlanSaveAsNewBtn says "Save as new plan"
 // in the language of msgs.
@@ -13756,7 +16392,9 @@ func (msgs Messages) PlanSaveAsNewBtn() string {
 
 // PlanKeepOneTierTooltip says "At least one tier is required"
 // in the language the app shows.
-func PlanKeepOneTierTooltip() string { return In(i18n.Locale()).PlanKeepOneTierTooltip() }
+func PlanKeepOneTierTooltip() string {
+	return i18n.Say(func(l string) string { return In(l).PlanKeepOneTierTooltip() })
+}
 
 // PlanKeepOneTierTooltip says "At least one tier is required"
 // in the language of msgs.
@@ -13766,7 +16404,9 @@ func (msgs Messages) PlanKeepOneTierTooltip() string {
 
 // SettingsAcademicYearScopeHint says "Applies to newly created cohorts and default exam filters."
 // in the language the app shows.
-func SettingsAcademicYearScopeHint() string { return In(i18n.Locale()).SettingsAcademicYearScopeHint() }
+func SettingsAcademicYearScopeHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAcademicYearScopeHint() })
+}
 
 // SettingsAcademicYearScopeHint says "Applies to newly created cohorts and default exam filters."
 // in the language of msgs.
@@ -13776,7 +16416,9 @@ func (msgs Messages) SettingsAcademicYearScopeHint() string {
 
 // SettingsOpenFolderBtn says "Open folder"
 // in the language the app shows.
-func SettingsOpenFolderBtn() string { return In(i18n.Locale()).SettingsOpenFolderBtn() }
+func SettingsOpenFolderBtn() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsOpenFolderBtn() })
+}
 
 // SettingsOpenFolderBtn says "Open folder"
 // in the language of msgs.
@@ -13786,7 +16428,9 @@ func (msgs Messages) SettingsOpenFolderBtn() string {
 
 // ExportOpenFolderAction says "Show in folder"
 // in the language the app shows.
-func ExportOpenFolderAction() string { return In(i18n.Locale()).ExportOpenFolderAction() }
+func ExportOpenFolderAction() string {
+	return i18n.Say(func(l string) string { return In(l).ExportOpenFolderAction() })
+}
 
 // ExportOpenFolderAction says "Show in folder"
 // in the language of msgs.
@@ -13796,7 +16440,9 @@ func (msgs Messages) ExportOpenFolderAction() string {
 
 // BackupRestoreReadableBody says "Restore database from %s? Current local data will be backed up first."
 // in the language the app shows.
-func BackupRestoreReadableBody() string { return In(i18n.Locale()).BackupRestoreReadableBody() }
+func BackupRestoreReadableBody() string {
+	return i18n.Say(func(l string) string { return In(l).BackupRestoreReadableBody() })
+}
 
 // BackupRestoreReadableBody says "Restore database from %s? Current local data will be backed up first."
 // in the language of msgs.
@@ -13806,7 +16452,9 @@ func (msgs Messages) BackupRestoreReadableBody() string {
 
 // SyncUploadConflictTitle says "Cloud data has newer changes"
 // in the language the app shows.
-func SyncUploadConflictTitle() string { return In(i18n.Locale()).SyncUploadConflictTitle() }
+func SyncUploadConflictTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SyncUploadConflictTitle() })
+}
 
 // SyncUploadConflictTitle says "Cloud data has newer changes"
 // in the language of msgs.
@@ -13816,7 +16464,9 @@ func (msgs Messages) SyncUploadConflictTitle() string {
 
 // SyncUploadConflictBody says "Another device uploaded newer data to the cloud. Pull cloud changes first or force overwrite."
 // in the language the app shows.
-func SyncUploadConflictBody() string { return In(i18n.Locale()).SyncUploadConflictBody() }
+func SyncUploadConflictBody() string {
+	return i18n.Say(func(l string) string { return In(l).SyncUploadConflictBody() })
+}
 
 // SyncUploadConflictBody says "Another device uploaded newer data to the cloud. Pull cloud changes first or force overwrite."
 // in the language of msgs.
@@ -13826,7 +16476,9 @@ func (msgs Messages) SyncUploadConflictBody() string {
 
 // SyncUploadPullFirst says "Download first"
 // in the language the app shows.
-func SyncUploadPullFirst() string { return In(i18n.Locale()).SyncUploadPullFirst() }
+func SyncUploadPullFirst() string {
+	return i18n.Say(func(l string) string { return In(l).SyncUploadPullFirst() })
+}
 
 // SyncUploadPullFirst says "Download first"
 // in the language of msgs.
@@ -13836,7 +16488,9 @@ func (msgs Messages) SyncUploadPullFirst() string {
 
 // SyncUploadForceOverwrite says "Overwrite cloud"
 // in the language the app shows.
-func SyncUploadForceOverwrite() string { return In(i18n.Locale()).SyncUploadForceOverwrite() }
+func SyncUploadForceOverwrite() string {
+	return i18n.Say(func(l string) string { return In(l).SyncUploadForceOverwrite() })
+}
 
 // SyncUploadForceOverwrite says "Overwrite cloud"
 // in the language of msgs.
@@ -13846,7 +16500,9 @@ func (msgs Messages) SyncUploadForceOverwrite() string {
 
 // ProfileOpenTeacherLink says "View teacher profile"
 // in the language the app shows.
-func ProfileOpenTeacherLink() string { return In(i18n.Locale()).ProfileOpenTeacherLink() }
+func ProfileOpenTeacherLink() string {
+	return i18n.Say(func(l string) string { return In(l).ProfileOpenTeacherLink() })
+}
 
 // ProfileOpenTeacherLink says "View teacher profile"
 // in the language of msgs.
@@ -13856,7 +16512,9 @@ func (msgs Messages) ProfileOpenTeacherLink() string {
 
 // ProfileOpenStudentLink says "View student profile"
 // in the language the app shows.
-func ProfileOpenStudentLink() string { return In(i18n.Locale()).ProfileOpenStudentLink() }
+func ProfileOpenStudentLink() string {
+	return i18n.Say(func(l string) string { return In(l).ProfileOpenStudentLink() })
+}
 
 // ProfileOpenStudentLink says "View student profile"
 // in the language of msgs.
@@ -13866,7 +16524,9 @@ func (msgs Messages) ProfileOpenStudentLink() string {
 
 // AnalysisCohortLabel says "Cohort"
 // in the language the app shows.
-func AnalysisCohortLabel() string { return In(i18n.Locale()).AnalysisCohortLabel() }
+func AnalysisCohortLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisCohortLabel() })
+}
 
 // AnalysisCohortLabel says "Cohort"
 // in the language of msgs.
@@ -13876,7 +16536,9 @@ func (msgs Messages) AnalysisCohortLabel() string {
 
 // ViewDeletedToast says "View deleted."
 // in the language the app shows.
-func ViewDeletedToast() string { return In(i18n.Locale()).ViewDeletedToast() }
+func ViewDeletedToast() string {
+	return i18n.Say(func(l string) string { return In(l).ViewDeletedToast() })
+}
 
 // ViewDeletedToast says "View deleted."
 // in the language of msgs.
@@ -13886,7 +16548,9 @@ func (msgs Messages) ViewDeletedToast() string {
 
 // CohortEmptyClassHint says "No classes yet. Create a class or import a class roster."
 // in the language the app shows.
-func CohortEmptyClassHint() string { return In(i18n.Locale()).CohortEmptyClassHint() }
+func CohortEmptyClassHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortEmptyClassHint() })
+}
 
 // CohortEmptyClassHint says "No classes yet. Create a class or import a class roster."
 // in the language of msgs.
@@ -13896,7 +16560,9 @@ func (msgs Messages) CohortEmptyClassHint() string {
 
 // SettingsUnsavedTitle says "Unsaved settings"
 // in the language the app shows.
-func SettingsUnsavedTitle() string { return In(i18n.Locale()).SettingsUnsavedTitle() }
+func SettingsUnsavedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsUnsavedTitle() })
+}
 
 // SettingsUnsavedTitle says "Unsaved settings"
 // in the language of msgs.
@@ -13906,7 +16572,9 @@ func (msgs Messages) SettingsUnsavedTitle() string {
 
 // SettingsUnsavedBody says "You have unsaved changes in Settings. Save before closing?"
 // in the language the app shows.
-func SettingsUnsavedBody() string { return In(i18n.Locale()).SettingsUnsavedBody() }
+func SettingsUnsavedBody() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsUnsavedBody() })
+}
 
 // SettingsUnsavedBody says "You have unsaved changes in Settings. Save before closing?"
 // in the language of msgs.
@@ -13916,7 +16584,9 @@ func (msgs Messages) SettingsUnsavedBody() string {
 
 // SidebarToggle says "Toggle sidebar"
 // in the language the app shows.
-func SidebarToggle() string { return In(i18n.Locale()).SidebarToggle() }
+func SidebarToggle() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarToggle() })
+}
 
 // SidebarToggle says "Toggle sidebar"
 // in the language of msgs.
@@ -13926,7 +16596,9 @@ func (msgs Messages) SidebarToggle() string {
 
 // SidebarAcademicYearTooltip says "Open school and academic year settings"
 // in the language the app shows.
-func SidebarAcademicYearTooltip() string { return In(i18n.Locale()).SidebarAcademicYearTooltip() }
+func SidebarAcademicYearTooltip() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarAcademicYearTooltip() })
+}
 
 // SidebarAcademicYearTooltip says "Open school and academic year settings"
 // in the language of msgs.
@@ -13936,7 +16608,9 @@ func (msgs Messages) SidebarAcademicYearTooltip() string {
 
 // NavGroupActiveGrades says "Active grades"
 // in the language the app shows.
-func NavGroupActiveGrades() string { return In(i18n.Locale()).NavGroupActiveGrades() }
+func NavGroupActiveGrades() string {
+	return i18n.Say(func(l string) string { return In(l).NavGroupActiveGrades() })
+}
 
 // NavGroupActiveGrades says "Active grades"
 // in the language of msgs.
@@ -13946,7 +16620,9 @@ func (msgs Messages) NavGroupActiveGrades() string {
 
 // NavGroupSchool says "School"
 // in the language the app shows.
-func NavGroupSchool() string { return In(i18n.Locale()).NavGroupSchool() }
+func NavGroupSchool() string {
+	return i18n.Say(func(l string) string { return In(l).NavGroupSchool() })
+}
 
 // NavGroupSchool says "School"
 // in the language of msgs.
@@ -13956,7 +16632,9 @@ func (msgs Messages) NavGroupSchool() string {
 
 // SidebarInitGrades says "Init active grades"
 // in the language the app shows.
-func SidebarInitGrades() string { return In(i18n.Locale()).SidebarInitGrades() }
+func SidebarInitGrades() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarInitGrades() })
+}
 
 // SidebarInitGrades says "Init active grades"
 // in the language of msgs.
@@ -13966,7 +16644,9 @@ func (msgs Messages) SidebarInitGrades() string {
 
 // SidebarCohortLabel says "%s · %d"
 // in the language the app shows.
-func SidebarCohortLabel() string { return In(i18n.Locale()).SidebarCohortLabel() }
+func SidebarCohortLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarCohortLabel() })
+}
 
 // SidebarCohortLabel says "%s · %d"
 // in the language of msgs.
@@ -13976,7 +16656,9 @@ func (msgs Messages) SidebarCohortLabel() string {
 
 // SidebarCohortClassCount says "%d cls"
 // in the language the app shows.
-func SidebarCohortClassCount() string { return In(i18n.Locale()).SidebarCohortClassCount() }
+func SidebarCohortClassCount() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarCohortClassCount() })
+}
 
 // SidebarCohortClassCount says "%d cls"
 // in the language of msgs.
@@ -13986,7 +16668,9 @@ func (msgs Messages) SidebarCohortClassCount() string {
 
 // SidebarCohortPending says "Setup"
 // in the language the app shows.
-func SidebarCohortPending() string { return In(i18n.Locale()).SidebarCohortPending() }
+func SidebarCohortPending() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarCohortPending() })
+}
 
 // SidebarCohortPending says "Setup"
 // in the language of msgs.
@@ -13996,7 +16680,9 @@ func (msgs Messages) SidebarCohortPending() string {
 
 // SidebarAllGrades says "All grades (%s)"
 // in the language the app shows.
-func SidebarAllGrades() string { return In(i18n.Locale()).SidebarAllGrades() }
+func SidebarAllGrades() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarAllGrades() })
+}
 
 // SidebarAllGrades says "All grades (%s)"
 // in the language of msgs.
@@ -14006,7 +16692,9 @@ func (msgs Messages) SidebarAllGrades() string {
 
 // SidebarGraduatedArchive says "Graduated archive"
 // in the language the app shows.
-func SidebarGraduatedArchive() string { return In(i18n.Locale()).SidebarGraduatedArchive() }
+func SidebarGraduatedArchive() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarGraduatedArchive() })
+}
 
 // SidebarGraduatedArchive says "Graduated archive"
 // in the language of msgs.
@@ -14016,7 +16704,9 @@ func (msgs Messages) SidebarGraduatedArchive() string {
 
 // SidebarGradeGlyphG1 says "G1"
 // in the language the app shows.
-func SidebarGradeGlyphG1() string { return In(i18n.Locale()).SidebarGradeGlyphG1() }
+func SidebarGradeGlyphG1() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarGradeGlyphG1() })
+}
 
 // SidebarGradeGlyphG1 says "G1"
 // in the language of msgs.
@@ -14026,7 +16716,9 @@ func (msgs Messages) SidebarGradeGlyphG1() string {
 
 // SidebarGradeGlyphG2 says "G2"
 // in the language the app shows.
-func SidebarGradeGlyphG2() string { return In(i18n.Locale()).SidebarGradeGlyphG2() }
+func SidebarGradeGlyphG2() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarGradeGlyphG2() })
+}
 
 // SidebarGradeGlyphG2 says "G2"
 // in the language of msgs.
@@ -14036,7 +16728,9 @@ func (msgs Messages) SidebarGradeGlyphG2() string {
 
 // SidebarGradeGlyphG3 says "G3"
 // in the language the app shows.
-func SidebarGradeGlyphG3() string { return In(i18n.Locale()).SidebarGradeGlyphG3() }
+func SidebarGradeGlyphG3() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarGradeGlyphG3() })
+}
 
 // SidebarGradeGlyphG3 says "G3"
 // in the language of msgs.
@@ -14046,7 +16740,9 @@ func (msgs Messages) SidebarGradeGlyphG3() string {
 
 // SidebarGradeGlyphOther says "G"
 // in the language the app shows.
-func SidebarGradeGlyphOther() string { return In(i18n.Locale()).SidebarGradeGlyphOther() }
+func SidebarGradeGlyphOther() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarGradeGlyphOther() })
+}
 
 // SidebarGradeGlyphOther says "G"
 // in the language of msgs.
@@ -14056,7 +16752,9 @@ func (msgs Messages) SidebarGradeGlyphOther() string {
 
 // OverviewQuickInitGradeOption says "%s (%s)"
 // in the language the app shows.
-func OverviewQuickInitGradeOption() string { return In(i18n.Locale()).OverviewQuickInitGradeOption() }
+func OverviewQuickInitGradeOption() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewQuickInitGradeOption() })
+}
 
 // OverviewQuickInitGradeOption says "%s (%s)"
 // in the language of msgs.
@@ -14066,7 +16764,9 @@ func (msgs Messages) OverviewQuickInitGradeOption() string {
 
 // OverviewQuickInitBtn says "Initialize active grades"
 // in the language the app shows.
-func OverviewQuickInitBtn() string { return In(i18n.Locale()).OverviewQuickInitBtn() }
+func OverviewQuickInitBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewQuickInitBtn() })
+}
 
 // OverviewQuickInitBtn says "Initialize active grades"
 // in the language of msgs.
@@ -14076,7 +16776,9 @@ func (msgs Messages) OverviewQuickInitBtn() string {
 
 // OverviewCustomCohortBtn says "Custom new cohort"
 // in the language the app shows.
-func OverviewCustomCohortBtn() string { return In(i18n.Locale()).OverviewCustomCohortBtn() }
+func OverviewCustomCohortBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewCustomCohortBtn() })
+}
 
 // OverviewCustomCohortBtn says "Custom new cohort"
 // in the language of msgs.
@@ -14086,7 +16788,9 @@ func (msgs Messages) OverviewCustomCohortBtn() string {
 
 // OverviewQuickInitDoneToast says "Initialized %s active grades."
 // in the language the app shows.
-func OverviewQuickInitDoneToast() string { return In(i18n.Locale()).OverviewQuickInitDoneToast() }
+func OverviewQuickInitDoneToast() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewQuickInitDoneToast() })
+}
 
 // OverviewQuickInitDoneToast says "Initialized %s active grades."
 // in the language of msgs.
@@ -14096,7 +16800,9 @@ func (msgs Messages) OverviewQuickInitDoneToast() string {
 
 // OverviewGoImportBtn says "Go to data import"
 // in the language the app shows.
-func OverviewGoImportBtn() string { return In(i18n.Locale()).OverviewGoImportBtn() }
+func OverviewGoImportBtn() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewGoImportBtn() })
+}
 
 // OverviewGoImportBtn says "Go to data import"
 // in the language of msgs.
@@ -14106,7 +16812,9 @@ func (msgs Messages) OverviewGoImportBtn() string {
 
 // OverviewNextStepTitle says "Next step: import school base data"
 // in the language the app shows.
-func OverviewNextStepTitle() string { return In(i18n.Locale()).OverviewNextStepTitle() }
+func OverviewNextStepTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewNextStepTitle() })
+}
 
 // OverviewNextStepTitle says "Next step: import school base data"
 // in the language of msgs.
@@ -14116,7 +16824,9 @@ func (msgs Messages) OverviewNextStepTitle() string {
 
 // OverviewNextStepRosterHint says "Active grades are ready. Import a single full-school teaching roster to fill classes, head teachers, teachers and ass…"
 // in the language the app shows.
-func OverviewNextStepRosterHint() string { return In(i18n.Locale()).OverviewNextStepRosterHint() }
+func OverviewNextStepRosterHint() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewNextStepRosterHint() })
+}
 
 // OverviewNextStepRosterHint says "Active grades are ready. Import a single full-school teaching roster to fill classes, head teachers, teachers and ass…"
 // in the language of msgs.
@@ -14126,7 +16836,9 @@ func (msgs Messages) OverviewNextStepRosterHint() string {
 
 // OverviewNextStepStudentHint says "Classes are set up. Import student rosters & Zhongkao scores to finish students and auto-compute baselines."
 // in the language the app shows.
-func OverviewNextStepStudentHint() string { return In(i18n.Locale()).OverviewNextStepStudentHint() }
+func OverviewNextStepStudentHint() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewNextStepStudentHint() })
+}
 
 // OverviewNextStepStudentHint says "Classes are set up. Import student rosters & Zhongkao scores to finish students and auto-compute baselines."
 // in the language of msgs.
@@ -14136,7 +16848,9 @@ func (msgs Messages) OverviewNextStepStudentHint() string {
 
 // TeachersEmptyImportBtn says "Import teaching roster"
 // in the language the app shows.
-func TeachersEmptyImportBtn() string { return In(i18n.Locale()).TeachersEmptyImportBtn() }
+func TeachersEmptyImportBtn() string {
+	return i18n.Say(func(l string) string { return In(l).TeachersEmptyImportBtn() })
+}
 
 // TeachersEmptyImportBtn says "Import teaching roster"
 // in the language of msgs.
@@ -14146,7 +16860,9 @@ func (msgs Messages) TeachersEmptyImportBtn() string {
 
 // TeacherNoOptional says "Staff ID (optional)"
 // in the language the app shows.
-func TeacherNoOptional() string { return In(i18n.Locale()).TeacherNoOptional() }
+func TeacherNoOptional() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherNoOptional() })
+}
 
 // TeacherNoOptional says "Staff ID (optional)"
 // in the language of msgs.
@@ -14156,7 +16872,9 @@ func (msgs Messages) TeacherNoOptional() string {
 
 // TeacherNoOptionalDesc says "Leave blank unless your school tracks teachers by staff ID."
 // in the language the app shows.
-func TeacherNoOptionalDesc() string { return In(i18n.Locale()).TeacherNoOptionalDesc() }
+func TeacherNoOptionalDesc() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherNoOptionalDesc() })
+}
 
 // TeacherNoOptionalDesc says "Leave blank unless your school tracks teachers by staff ID."
 // in the language of msgs.
@@ -14166,7 +16884,9 @@ func (msgs Messages) TeacherNoOptionalDesc() string {
 
 // TeacherDuplicateNameFormat says "%s · %s"
 // in the language the app shows.
-func TeacherDuplicateNameFormat() string { return In(i18n.Locale()).TeacherDuplicateNameFormat() }
+func TeacherDuplicateNameFormat() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherDuplicateNameFormat() })
+}
 
 // TeacherDuplicateNameFormat says "%s · %s"
 // in the language of msgs.
@@ -14176,7 +16896,9 @@ func (msgs Messages) TeacherDuplicateNameFormat() string {
 
 // ImportCenterNoCohortStageHint says "No active grade yet. Switch to School-wide base to import a multi-grade teaching roster, or create a grade first."
 // in the language the app shows.
-func ImportCenterNoCohortStageHint() string { return In(i18n.Locale()).ImportCenterNoCohortStageHint() }
+func ImportCenterNoCohortStageHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterNoCohortStageHint() })
+}
 
 // ImportCenterNoCohortStageHint says "No active grade yet. Switch to School-wide base to import a multi-grade teaching roster, or create a grade first."
 // in the language of msgs.
@@ -14186,7 +16908,9 @@ func (msgs Messages) ImportCenterNoCohortStageHint() string {
 
 // ImportCenterGuideEmptyTitle says "No active grade to check"
 // in the language the app shows.
-func ImportCenterGuideEmptyTitle() string { return In(i18n.Locale()).ImportCenterGuideEmptyTitle() }
+func ImportCenterGuideEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterGuideEmptyTitle() })
+}
 
 // ImportCenterGuideEmptyTitle says "No active grade to check"
 // in the language of msgs.
@@ -14196,7 +16920,9 @@ func (msgs Messages) ImportCenterGuideEmptyTitle() string {
 
 // ImportCenterGuideEmptyHint says "Import a full-school teaching roster to create grades, classes, head teachers and assignments automatically, or creat…"
 // in the language the app shows.
-func ImportCenterGuideEmptyHint() string { return In(i18n.Locale()).ImportCenterGuideEmptyHint() }
+func ImportCenterGuideEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterGuideEmptyHint() })
+}
 
 // ImportCenterGuideEmptyHint says "Import a full-school teaching roster to create grades, classes, head teachers and assignments automatically, or creat…"
 // in the language of msgs.
@@ -14206,7 +16932,9 @@ func (msgs Messages) ImportCenterGuideEmptyHint() string {
 
 // ImportKindSchoolRoster says "Full-school teaching roster"
 // in the language the app shows.
-func ImportKindSchoolRoster() string { return In(i18n.Locale()).ImportKindSchoolRoster() }
+func ImportKindSchoolRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindSchoolRoster() })
+}
 
 // ImportKindSchoolRoster says "Full-school teaching roster"
 // in the language of msgs.
@@ -14216,7 +16944,9 @@ func (msgs Messages) ImportKindSchoolRoster() string {
 
 // ImportKindSchoolRosterPurpose says "Import classes, class types, electives, head teachers, teachers and subject assignments across G1–G3 from one table…"
 // in the language the app shows.
-func ImportKindSchoolRosterPurpose() string { return In(i18n.Locale()).ImportKindSchoolRosterPurpose() }
+func ImportKindSchoolRosterPurpose() string {
+	return i18n.Say(func(l string) string { return In(l).ImportKindSchoolRosterPurpose() })
+}
 
 // ImportKindSchoolRosterPurpose says "Import classes, class types, electives, head teachers, teachers and subject assignments across G1–G3 from one table…"
 // in the language of msgs.
@@ -14226,7 +16956,9 @@ func (msgs Messages) ImportKindSchoolRosterPurpose() string {
 
 // ImportFieldGrade says "Grade"
 // in the language the app shows.
-func ImportFieldGrade() string { return In(i18n.Locale()).ImportFieldGrade() }
+func ImportFieldGrade() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldGrade() })
+}
 
 // ImportFieldGrade says "Grade"
 // in the language of msgs.
@@ -14236,7 +16968,9 @@ func (msgs Messages) ImportFieldGrade() string {
 
 // ImportFieldClassType says "Class type"
 // in the language the app shows.
-func ImportFieldClassType() string { return In(i18n.Locale()).ImportFieldClassType() }
+func ImportFieldClassType() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldClassType() })
+}
 
 // ImportFieldClassType says "Class type"
 // in the language of msgs.
@@ -14246,7 +16980,9 @@ func (msgs Messages) ImportFieldClassType() string {
 
 // ImportFieldHeadTeacher says "Head teacher"
 // in the language the app shows.
-func ImportFieldHeadTeacher() string { return In(i18n.Locale()).ImportFieldHeadTeacher() }
+func ImportFieldHeadTeacher() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldHeadTeacher() })
+}
 
 // ImportFieldHeadTeacher says "Head teacher"
 // in the language of msgs.
@@ -14256,7 +16992,9 @@ func (msgs Messages) ImportFieldHeadTeacher() string {
 
 // SchoolRosterPreviewTitle says "Full-school teaching roster preview"
 // in the language the app shows.
-func SchoolRosterPreviewTitle() string { return In(i18n.Locale()).SchoolRosterPreviewTitle() }
+func SchoolRosterPreviewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterPreviewTitle() })
+}
 
 // SchoolRosterPreviewTitle says "Full-school teaching roster preview"
 // in the language of msgs.
@@ -14266,7 +17004,9 @@ func (msgs Messages) SchoolRosterPreviewTitle() string {
 
 // SchoolRosterStatGrades says "%s grades"
 // in the language the app shows.
-func SchoolRosterStatGrades() string { return In(i18n.Locale()).SchoolRosterStatGrades() }
+func SchoolRosterStatGrades() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatGrades() })
+}
 
 // SchoolRosterStatGrades says "%s grades"
 // in the language of msgs.
@@ -14276,7 +17016,9 @@ func (msgs Messages) SchoolRosterStatGrades() string {
 
 // SchoolRosterStatClasses says "%s classes"
 // in the language the app shows.
-func SchoolRosterStatClasses() string { return In(i18n.Locale()).SchoolRosterStatClasses() }
+func SchoolRosterStatClasses() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatClasses() })
+}
 
 // SchoolRosterStatClasses says "%s classes"
 // in the language of msgs.
@@ -14286,7 +17028,9 @@ func (msgs Messages) SchoolRosterStatClasses() string {
 
 // SchoolRosterStatHeadTeachers says "%s head teachers"
 // in the language the app shows.
-func SchoolRosterStatHeadTeachers() string { return In(i18n.Locale()).SchoolRosterStatHeadTeachers() }
+func SchoolRosterStatHeadTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatHeadTeachers() })
+}
 
 // SchoolRosterStatHeadTeachers says "%s head teachers"
 // in the language of msgs.
@@ -14296,7 +17040,9 @@ func (msgs Messages) SchoolRosterStatHeadTeachers() string {
 
 // SchoolRosterStatTeachers says "%s teachers"
 // in the language the app shows.
-func SchoolRosterStatTeachers() string { return In(i18n.Locale()).SchoolRosterStatTeachers() }
+func SchoolRosterStatTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatTeachers() })
+}
 
 // SchoolRosterStatTeachers says "%s teachers"
 // in the language of msgs.
@@ -14306,7 +17052,9 @@ func (msgs Messages) SchoolRosterStatTeachers() string {
 
 // SchoolRosterStatAssignments says "%s assignments"
 // in the language the app shows.
-func SchoolRosterStatAssignments() string { return In(i18n.Locale()).SchoolRosterStatAssignments() }
+func SchoolRosterStatAssignments() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatAssignments() })
+}
 
 // SchoolRosterStatAssignments says "%s assignments"
 // in the language of msgs.
@@ -14316,7 +17064,9 @@ func (msgs Messages) SchoolRosterStatAssignments() string {
 
 // SchoolRosterStatCrossGrade says "%s cross-grade"
 // in the language the app shows.
-func SchoolRosterStatCrossGrade() string { return In(i18n.Locale()).SchoolRosterStatCrossGrade() }
+func SchoolRosterStatCrossGrade() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterStatCrossGrade() })
+}
 
 // SchoolRosterStatCrossGrade says "%s cross-grade"
 // in the language of msgs.
@@ -14326,7 +17076,9 @@ func (msgs Messages) SchoolRosterStatCrossGrade() string {
 
 // SchoolRosterGradeExisting says "%s → %s"
 // in the language the app shows.
-func SchoolRosterGradeExisting() string { return In(i18n.Locale()).SchoolRosterGradeExisting() }
+func SchoolRosterGradeExisting() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterGradeExisting() })
+}
 
 // SchoolRosterGradeExisting says "%s → %s"
 // in the language of msgs.
@@ -14336,7 +17088,9 @@ func (msgs Messages) SchoolRosterGradeExisting() string {
 
 // SchoolRosterGradeWillCreate says "%s → will create %s"
 // in the language the app shows.
-func SchoolRosterGradeWillCreate() string { return In(i18n.Locale()).SchoolRosterGradeWillCreate() }
+func SchoolRosterGradeWillCreate() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterGradeWillCreate() })
+}
 
 // SchoolRosterGradeWillCreate says "%s → will create %s"
 // in the language of msgs.
@@ -14346,7 +17100,9 @@ func (msgs Messages) SchoolRosterGradeWillCreate() string {
 
 // SchoolRosterGradeBreakdown says "%s classes (%s new / %s update) · %s head teachers · %s assignments"
 // in the language the app shows.
-func SchoolRosterGradeBreakdown() string { return In(i18n.Locale()).SchoolRosterGradeBreakdown() }
+func SchoolRosterGradeBreakdown() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterGradeBreakdown() })
+}
 
 // SchoolRosterGradeBreakdown says "%s classes (%s new / %s update) · %s head teachers · %s assignments"
 // in the language of msgs.
@@ -14357,7 +17113,7 @@ func (msgs Messages) SchoolRosterGradeBreakdown() string {
 // SchoolRosterCreateMissingCohorts says "Automatically create missing active grades"
 // in the language the app shows.
 func SchoolRosterCreateMissingCohorts() string {
-	return In(i18n.Locale()).SchoolRosterCreateMissingCohorts()
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterCreateMissingCohorts() })
 }
 
 // SchoolRosterCreateMissingCohorts says "Automatically create missing active grades"
@@ -14368,7 +17124,9 @@ func (msgs Messages) SchoolRosterCreateMissingCohorts() string {
 
 // SchoolRosterAliasesTitle says "Recognized teacher aliases"
 // in the language the app shows.
-func SchoolRosterAliasesTitle() string { return In(i18n.Locale()).SchoolRosterAliasesTitle() }
+func SchoolRosterAliasesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterAliasesTitle() })
+}
 
 // SchoolRosterAliasesTitle says "Recognized teacher aliases"
 // in the language of msgs.
@@ -14378,7 +17136,9 @@ func (msgs Messages) SchoolRosterAliasesTitle() string {
 
 // SchoolRosterAliasItem says "%s → %s (%s) [%s]"
 // in the language the app shows.
-func SchoolRosterAliasItem() string { return In(i18n.Locale()).SchoolRosterAliasItem() }
+func SchoolRosterAliasItem() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterAliasItem() })
+}
 
 // SchoolRosterAliasItem says "%s → %s (%s) [%s]"
 // in the language of msgs.
@@ -14388,7 +17148,9 @@ func (msgs Messages) SchoolRosterAliasItem() string {
 
 // SchoolRosterTypoTitle says "Possible 1-character typo confirmation"
 // in the language the app shows.
-func SchoolRosterTypoTitle() string { return In(i18n.Locale()).SchoolRosterTypoTitle() }
+func SchoolRosterTypoTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoTitle() })
+}
 
 // SchoolRosterTypoTitle says "Possible 1-character typo confirmation"
 // in the language of msgs.
@@ -14398,7 +17160,9 @@ func (msgs Messages) SchoolRosterTypoTitle() string {
 
 // SchoolRosterTypoHint says "Head teacher and subject teacher in the same class differ by 1 character. Choose how to handle each pair before impor…"
 // in the language the app shows.
-func SchoolRosterTypoHint() string { return In(i18n.Locale()).SchoolRosterTypoHint() }
+func SchoolRosterTypoHint() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoHint() })
+}
 
 // SchoolRosterTypoHint says "Head teacher and subject teacher in the same class differ by 1 character. Choose how to handle each pair before impor…"
 // in the language of msgs.
@@ -14408,7 +17172,9 @@ func (msgs Messages) SchoolRosterTypoHint() string {
 
 // SchoolRosterTypoItem says "%s %s (Row %s): Head teacher %s vs %s %s"
 // in the language the app shows.
-func SchoolRosterTypoItem() string { return In(i18n.Locale()).SchoolRosterTypoItem() }
+func SchoolRosterTypoItem() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoItem() })
+}
 
 // SchoolRosterTypoItem says "%s %s (Row %s): Head teacher %s vs %s %s"
 // in the language of msgs.
@@ -14418,7 +17184,9 @@ func (msgs Messages) SchoolRosterTypoItem() string {
 
 // SchoolRosterTypoKeepSeparate says "Keep separate"
 // in the language the app shows.
-func SchoolRosterTypoKeepSeparate() string { return In(i18n.Locale()).SchoolRosterTypoKeepSeparate() }
+func SchoolRosterTypoKeepSeparate() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoKeepSeparate() })
+}
 
 // SchoolRosterTypoKeepSeparate says "Keep separate"
 // in the language of msgs.
@@ -14428,7 +17196,9 @@ func (msgs Messages) SchoolRosterTypoKeepSeparate() string {
 
 // SchoolRosterTypoUseSubject says "Merge as subject teacher"
 // in the language the app shows.
-func SchoolRosterTypoUseSubject() string { return In(i18n.Locale()).SchoolRosterTypoUseSubject() }
+func SchoolRosterTypoUseSubject() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoUseSubject() })
+}
 
 // SchoolRosterTypoUseSubject says "Merge as subject teacher"
 // in the language of msgs.
@@ -14438,7 +17208,9 @@ func (msgs Messages) SchoolRosterTypoUseSubject() string {
 
 // SchoolRosterTypoUseHead says "Merge as head teacher"
 // in the language the app shows.
-func SchoolRosterTypoUseHead() string { return In(i18n.Locale()).SchoolRosterTypoUseHead() }
+func SchoolRosterTypoUseHead() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterTypoUseHead() })
+}
 
 // SchoolRosterTypoUseHead says "Merge as head teacher"
 // in the language of msgs.
@@ -14448,7 +17220,9 @@ func (msgs Messages) SchoolRosterTypoUseHead() string {
 
 // SchoolRosterIgnoredColumns says "Ignored unrecognized columns: %s"
 // in the language the app shows.
-func SchoolRosterIgnoredColumns() string { return In(i18n.Locale()).SchoolRosterIgnoredColumns() }
+func SchoolRosterIgnoredColumns() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterIgnoredColumns() })
+}
 
 // SchoolRosterIgnoredColumns says "Ignored unrecognized columns: %s"
 // in the language of msgs.
@@ -14458,7 +17232,9 @@ func (msgs Messages) SchoolRosterIgnoredColumns() string {
 
 // ImportResultSchoolRoster says "Full-school teaching roster imported: %s grades created, %s classes created / %s updated, %s head teachers set, %s te…"
 // in the language the app shows.
-func ImportResultSchoolRoster() string { return In(i18n.Locale()).ImportResultSchoolRoster() }
+func ImportResultSchoolRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ImportResultSchoolRoster() })
+}
 
 // ImportResultSchoolRoster says "Full-school teaching roster imported: %s grades created, %s classes created / %s updated, %s head teachers set, %s te…"
 // in the language of msgs.
@@ -14468,7 +17244,9 @@ func (msgs Messages) ImportResultSchoolRoster() string {
 
 // SchoolRosterViewTeachers says "View teacher directory"
 // in the language the app shows.
-func SchoolRosterViewTeachers() string { return In(i18n.Locale()).SchoolRosterViewTeachers() }
+func SchoolRosterViewTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterViewTeachers() })
+}
 
 // SchoolRosterViewTeachers says "View teacher directory"
 // in the language of msgs.
@@ -14478,7 +17256,9 @@ func (msgs Messages) SchoolRosterViewTeachers() string {
 
 // SchoolRosterViewCohorts says "View grades"
 // in the language the app shows.
-func SchoolRosterViewCohorts() string { return In(i18n.Locale()).SchoolRosterViewCohorts() }
+func SchoolRosterViewCohorts() string {
+	return i18n.Say(func(l string) string { return In(l).SchoolRosterViewCohorts() })
+}
 
 // SchoolRosterViewCohorts says "View grades"
 // in the language of msgs.
@@ -14488,7 +17268,9 @@ func (msgs Messages) SchoolRosterViewCohorts() string {
 
 // ImportIssueHeadTeacherTypo says "Class %s head teacher %s differs by 1 character from %s teacher %s. Confirm whether to merge above."
 // in the language the app shows.
-func ImportIssueHeadTeacherTypo() string { return In(i18n.Locale()).ImportIssueHeadTeacherTypo() }
+func ImportIssueHeadTeacherTypo() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueHeadTeacherTypo() })
+}
 
 // ImportIssueHeadTeacherTypo says "Class %s head teacher %s differs by 1 character from %s teacher %s. Confirm whether to merge above."
 // in the language of msgs.
@@ -14499,7 +17281,7 @@ func (msgs Messages) ImportIssueHeadTeacherTypo() string {
 // ImportIssueCohortEnrollmentConflict says "Grade %s maps to %s cohort, which already exists in phase %s."
 // in the language the app shows.
 func ImportIssueCohortEnrollmentConflict() string {
-	return In(i18n.Locale()).ImportIssueCohortEnrollmentConflict()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueCohortEnrollmentConflict() })
 }
 
 // ImportIssueCohortEnrollmentConflict says "Grade %s maps to %s cohort, which already exists in phase %s."
@@ -14510,7 +17292,9 @@ func (msgs Messages) ImportIssueCohortEnrollmentConflict() string {
 
 // ImportIssueMissingCohort says "Missing %s (%s cohort). Enable auto-create missing grades or create it first."
 // in the language the app shows.
-func ImportIssueMissingCohort() string { return In(i18n.Locale()).ImportIssueMissingCohort() }
+func ImportIssueMissingCohort() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueMissingCohort() })
+}
 
 // ImportIssueMissingCohort says "Missing %s (%s cohort). Enable auto-create missing grades or create it first."
 // in the language of msgs.
@@ -14521,7 +17305,7 @@ func (msgs Messages) ImportIssueMissingCohort() string {
 // ImportIssueCohortWillBeCreated says "Grade %s (%s cohort) will be created automatically on import."
 // in the language the app shows.
 func ImportIssueCohortWillBeCreated() string {
-	return In(i18n.Locale()).ImportIssueCohortWillBeCreated()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueCohortWillBeCreated() })
 }
 
 // ImportIssueCohortWillBeCreated says "Grade %s (%s cohort) will be created automatically on import."
@@ -14532,7 +17316,9 @@ func (msgs Messages) ImportIssueCohortWillBeCreated() string {
 
 // ImportIssueMissingGrade says "Row for class %s is missing a recognizable grade (G1/G2/G3)."
 // in the language the app shows.
-func ImportIssueMissingGrade() string { return In(i18n.Locale()).ImportIssueMissingGrade() }
+func ImportIssueMissingGrade() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueMissingGrade() })
+}
 
 // ImportIssueMissingGrade says "Row for class %s is missing a recognizable grade (G1/G2/G3)."
 // in the language of msgs.
@@ -14542,7 +17328,9 @@ func (msgs Messages) ImportIssueMissingGrade() string {
 
 // ClassWalkingBadge says "Walking"
 // in the language the app shows.
-func ClassWalkingBadge() string { return In(i18n.Locale()).ClassWalkingBadge() }
+func ClassWalkingBadge() string {
+	return i18n.Say(func(l string) string { return In(l).ClassWalkingBadge() })
+}
 
 // ClassWalkingBadge says "Walking"
 // in the language of msgs.
@@ -14552,7 +17340,9 @@ func (msgs Messages) ClassWalkingBadge() string {
 
 // TeacherProfileAliasesLabel says "Import aliases"
 // in the language the app shows.
-func TeacherProfileAliasesLabel() string { return In(i18n.Locale()).TeacherProfileAliasesLabel() }
+func TeacherProfileAliasesLabel() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileAliasesLabel() })
+}
 
 // TeacherProfileAliasesLabel says "Import aliases"
 // in the language of msgs.
@@ -14562,7 +17352,9 @@ func (msgs Messages) TeacherProfileAliasesLabel() string {
 
 // CohortSubTabStudentRoster says "Student roster"
 // in the language the app shows.
-func CohortSubTabStudentRoster() string { return In(i18n.Locale()).CohortSubTabStudentRoster() }
+func CohortSubTabStudentRoster() string {
+	return i18n.Say(func(l string) string { return In(l).CohortSubTabStudentRoster() })
+}
 
 // CohortSubTabStudentRoster says "Student roster"
 // in the language of msgs.
@@ -14572,7 +17364,9 @@ func (msgs Messages) CohortSubTabStudentRoster() string {
 
 // CohortSubTabClassBaselines says "Class baselines"
 // in the language the app shows.
-func CohortSubTabClassBaselines() string { return In(i18n.Locale()).CohortSubTabClassBaselines() }
+func CohortSubTabClassBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).CohortSubTabClassBaselines() })
+}
 
 // CohortSubTabClassBaselines says "Class baselines"
 // in the language of msgs.
@@ -14582,7 +17376,9 @@ func (msgs Messages) CohortSubTabClassBaselines() string {
 
 // StudentColLangStatus says "Language / Status"
 // in the language the app shows.
-func StudentColLangStatus() string { return In(i18n.Locale()).StudentColLangStatus() }
+func StudentColLangStatus() string {
+	return i18n.Say(func(l string) string { return In(l).StudentColLangStatus() })
+}
 
 // StudentColLangStatus says "Language / Status"
 // in the language of msgs.
@@ -14592,7 +17388,9 @@ func (msgs Messages) StudentColLangStatus() string {
 
 // StudentColNote says "Note"
 // in the language the app shows.
-func StudentColNote() string { return In(i18n.Locale()).StudentColNote() }
+func StudentColNote() string {
+	return i18n.Say(func(l string) string { return In(l).StudentColNote() })
+}
 
 // StudentColNote says "Note"
 // in the language of msgs.
@@ -14602,7 +17400,9 @@ func (msgs Messages) StudentColNote() string {
 
 // StudentNoEntryScoreBadge says "No entry score"
 // in the language the app shows.
-func StudentNoEntryScoreBadge() string { return In(i18n.Locale()).StudentNoEntryScoreBadge() }
+func StudentNoEntryScoreBadge() string {
+	return i18n.Say(func(l string) string { return In(l).StudentNoEntryScoreBadge() })
+}
 
 // StudentNoEntryScoreBadge says "No entry score"
 // in the language of msgs.
@@ -14612,7 +17412,9 @@ func (msgs Messages) StudentNoEntryScoreBadge() string {
 
 // StudentNoOptional says "Student number (optional)"
 // in the language the app shows.
-func StudentNoOptional() string { return In(i18n.Locale()).StudentNoOptional() }
+func StudentNoOptional() string {
+	return i18n.Say(func(l string) string { return In(l).StudentNoOptional() })
+}
 
 // StudentNoOptional says "Student number (optional)"
 // in the language of msgs.
@@ -14622,7 +17424,9 @@ func (msgs Messages) StudentNoOptional() string {
 
 // StudentNoOptionalDesc says "Leave blank if your school roster does not use student numbers."
 // in the language the app shows.
-func StudentNoOptionalDesc() string { return In(i18n.Locale()).StudentNoOptionalDesc() }
+func StudentNoOptionalDesc() string {
+	return i18n.Say(func(l string) string { return In(l).StudentNoOptionalDesc() })
+}
 
 // StudentNoOptionalDesc says "Leave blank if your school roster does not use student numbers."
 // in the language of msgs.
@@ -14633,7 +17437,7 @@ func (msgs Messages) StudentNoOptionalDesc() string {
 // CohortBaselineAutoSourceCaption says "Auto-computed from Zhongkao scores of %s active students"
 // in the language the app shows.
 func CohortBaselineAutoSourceCaption() string {
-	return In(i18n.Locale()).CohortBaselineAutoSourceCaption()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAutoSourceCaption() })
 }
 
 // CohortBaselineAutoSourceCaption says "Auto-computed from Zhongkao scores of %s active students"
@@ -14644,7 +17448,9 @@ func (msgs Messages) CohortBaselineAutoSourceCaption() string {
 
 // CohortBaselineMissingNotice says "%s students lack Zhongkao scores and are excluded from baseline denominators: %s"
 // in the language the app shows.
-func CohortBaselineMissingNotice() string { return In(i18n.Locale()).CohortBaselineMissingNotice() }
+func CohortBaselineMissingNotice() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineMissingNotice() })
+}
 
 // CohortBaselineMissingNotice says "%s students lack Zhongkao scores and are excluded from baseline denominators: %s"
 // in the language of msgs.
@@ -14654,7 +17460,9 @@ func (msgs Messages) CohortBaselineMissingNotice() string {
 
 // CohortBaselineMissingExpand says "Show all (%s)"
 // in the language the app shows.
-func CohortBaselineMissingExpand() string { return In(i18n.Locale()).CohortBaselineMissingExpand() }
+func CohortBaselineMissingExpand() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineMissingExpand() })
+}
 
 // CohortBaselineMissingExpand says "Show all (%s)"
 // in the language of msgs.
@@ -14664,7 +17472,9 @@ func (msgs Messages) CohortBaselineMissingExpand() string {
 
 // CohortBaselineMissingCollapse says "Collapse"
 // in the language the app shows.
-func CohortBaselineMissingCollapse() string { return In(i18n.Locale()).CohortBaselineMissingCollapse() }
+func CohortBaselineMissingCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineMissingCollapse() })
+}
 
 // CohortBaselineMissingCollapse says "Collapse"
 // in the language of msgs.
@@ -14675,7 +17485,7 @@ func (msgs Messages) CohortBaselineMissingCollapse() string {
 // CohortBaselineElectiveMismatch says "Class %s elective hint (%s) differs from dominant student elective (%s): %s of %s students."
 // in the language the app shows.
 func CohortBaselineElectiveMismatch() string {
-	return In(i18n.Locale()).CohortBaselineElectiveMismatch()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineElectiveMismatch() })
 }
 
 // CohortBaselineElectiveMismatch says "Class %s elective hint (%s) differs from dominant student elective (%s): %s of %s students."
@@ -14687,7 +17497,7 @@ func (msgs Messages) CohortBaselineElectiveMismatch() string {
 // CohortBaselineWalkingPanelTitle says "Walking students & merged baselines"
 // in the language the app shows.
 func CohortBaselineWalkingPanelTitle() string {
-	return In(i18n.Locale()).CohortBaselineWalkingPanelTitle()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingPanelTitle() })
 }
 
 // CohortBaselineWalkingPanelTitle says "Walking students & merged baselines"
@@ -14699,7 +17509,7 @@ func (msgs Messages) CohortBaselineWalkingPanelTitle() string {
 // CohortBaselineWalkingBucketItem says "%s · %s (%s, main %s)"
 // in the language the app shows.
 func CohortBaselineWalkingBucketItem() string {
-	return In(i18n.Locale()).CohortBaselineWalkingBucketItem()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingBucketItem() })
 }
 
 // CohortBaselineWalkingBucketItem says "%s · %s (%s, main %s)"
@@ -14710,7 +17520,9 @@ func (msgs Messages) CohortBaselineWalkingBucketItem() string {
 
 // CohortWalkingMergeAddBtn says "Add merge rule"
 // in the language the app shows.
-func CohortWalkingMergeAddBtn() string { return In(i18n.Locale()).CohortWalkingMergeAddBtn() }
+func CohortWalkingMergeAddBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeAddBtn() })
+}
 
 // CohortWalkingMergeAddBtn says "Add merge rule"
 // in the language of msgs.
@@ -14720,7 +17532,9 @@ func (msgs Messages) CohortWalkingMergeAddBtn() string {
 
 // CohortWalkingMergeModalTitle says "Add walking baseline merge"
 // in the language the app shows.
-func CohortWalkingMergeModalTitle() string { return In(i18n.Locale()).CohortWalkingMergeModalTitle() }
+func CohortWalkingMergeModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeModalTitle() })
+}
 
 // CohortWalkingMergeModalTitle says "Add walking baseline merge"
 // in the language of msgs.
@@ -14730,7 +17544,9 @@ func (msgs Messages) CohortWalkingMergeModalTitle() string {
 
 // CohortWalkingMergeLeadClass says "Lead class"
 // in the language the app shows.
-func CohortWalkingMergeLeadClass() string { return In(i18n.Locale()).CohortWalkingMergeLeadClass() }
+func CohortWalkingMergeLeadClass() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeLeadClass() })
+}
 
 // CohortWalkingMergeLeadClass says "Lead class"
 // in the language of msgs.
@@ -14740,7 +17556,9 @@ func (msgs Messages) CohortWalkingMergeLeadClass() string {
 
 // CohortWalkingMergeMemberClass says "Member class to merge"
 // in the language the app shows.
-func CohortWalkingMergeMemberClass() string { return In(i18n.Locale()).CohortWalkingMergeMemberClass() }
+func CohortWalkingMergeMemberClass() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeMemberClass() })
+}
 
 // CohortWalkingMergeMemberClass says "Member class to merge"
 // in the language of msgs.
@@ -14750,7 +17568,9 @@ func (msgs Messages) CohortWalkingMergeMemberClass() string {
 
 // CohortWalkingMergeNote says "Note (optional)"
 // in the language the app shows.
-func CohortWalkingMergeNote() string { return In(i18n.Locale()).CohortWalkingMergeNote() }
+func CohortWalkingMergeNote() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeNote() })
+}
 
 // CohortWalkingMergeNote says "Note (optional)"
 // in the language of msgs.
@@ -14760,7 +17580,9 @@ func (msgs Messages) CohortWalkingMergeNote() string {
 
 // CohortWalkingMergeDeleteBtn says "Remove merge rule"
 // in the language the app shows.
-func CohortWalkingMergeDeleteBtn() string { return In(i18n.Locale()).CohortWalkingMergeDeleteBtn() }
+func CohortWalkingMergeDeleteBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeDeleteBtn() })
+}
 
 // CohortWalkingMergeDeleteBtn says "Remove merge rule"
 // in the language of msgs.
@@ -14770,7 +17592,9 @@ func (msgs Messages) CohortWalkingMergeDeleteBtn() string {
 
 // CohortWalkingMergeRuleLabel says "%s → %s"
 // in the language the app shows.
-func CohortWalkingMergeRuleLabel() string { return In(i18n.Locale()).CohortWalkingMergeRuleLabel() }
+func CohortWalkingMergeRuleLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeRuleLabel() })
+}
 
 // CohortWalkingMergeRuleLabel says "%s → %s"
 // in the language of msgs.
@@ -14781,7 +17605,7 @@ func (msgs Messages) CohortWalkingMergeRuleLabel() string {
 // CohortWalkingMergeSameClassErr says "Lead class and member class must be different."
 // in the language the app shows.
 func CohortWalkingMergeSameClassErr() string {
-	return In(i18n.Locale()).CohortWalkingMergeSameClassErr()
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeSameClassErr() })
 }
 
 // CohortWalkingMergeSameClassErr says "Lead class and member class must be different."
@@ -14792,7 +17616,9 @@ func (msgs Messages) CohortWalkingMergeSameClassErr() string {
 
 // CohortWalkingMergeSavedToast says "Walking baseline merge saved."
 // in the language the app shows.
-func CohortWalkingMergeSavedToast() string { return In(i18n.Locale()).CohortWalkingMergeSavedToast() }
+func CohortWalkingMergeSavedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeSavedToast() })
+}
 
 // CohortWalkingMergeSavedToast says "Walking baseline merge saved."
 // in the language of msgs.
@@ -14803,7 +17629,7 @@ func (msgs Messages) CohortWalkingMergeSavedToast() string {
 // CohortWalkingMergeDeletedToast says "Walking baseline merge removed."
 // in the language the app shows.
 func CohortWalkingMergeDeletedToast() string {
-	return In(i18n.Locale()).CohortWalkingMergeDeletedToast()
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMergeDeletedToast() })
 }
 
 // CohortWalkingMergeDeletedToast says "Walking baseline merge removed."
@@ -14814,7 +17640,9 @@ func (msgs Messages) CohortWalkingMergeDeletedToast() string {
 
 // ImportBaselinesOverrideBtn says "Import baseline table (override)"
 // in the language the app shows.
-func ImportBaselinesOverrideBtn() string { return In(i18n.Locale()).ImportBaselinesOverrideBtn() }
+func ImportBaselinesOverrideBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselinesOverrideBtn() })
+}
 
 // ImportBaselinesOverrideBtn says "Import baseline table (override)"
 // in the language of msgs.
@@ -14825,7 +17653,7 @@ func (msgs Messages) ImportBaselinesOverrideBtn() string {
 // CohortBaselineClearOverridesBtn says "Restore auto-computed"
 // in the language the app shows.
 func CohortBaselineClearOverridesBtn() string {
-	return In(i18n.Locale()).CohortBaselineClearOverridesBtn()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineClearOverridesBtn() })
 }
 
 // CohortBaselineClearOverridesBtn says "Restore auto-computed"
@@ -14837,7 +17665,7 @@ func (msgs Messages) CohortBaselineClearOverridesBtn() string {
 // CohortBaselineClearConfirmTitle says "Restore auto-computed baselines?"
 // in the language the app shows.
 func CohortBaselineClearConfirmTitle() string {
-	return In(i18n.Locale()).CohortBaselineClearConfirmTitle()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineClearConfirmTitle() })
 }
 
 // CohortBaselineClearConfirmTitle says "Restore auto-computed baselines?"
@@ -14849,7 +17677,7 @@ func (msgs Messages) CohortBaselineClearConfirmTitle() string {
 // CohortBaselineClearConfirmBody says "This clears all manual and imported baseline overrides in this cohort stage and reverts to values auto-computed from …"
 // in the language the app shows.
 func CohortBaselineClearConfirmBody() string {
-	return In(i18n.Locale()).CohortBaselineClearConfirmBody()
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineClearConfirmBody() })
 }
 
 // CohortBaselineClearConfirmBody says "This clears all manual and imported baseline overrides in this cohort stage and reverts to values auto-computed from …"
@@ -14860,7 +17688,9 @@ func (msgs Messages) CohortBaselineClearConfirmBody() string {
 
 // CohortBaselineClearedToast says "All baseline overrides cleared."
 // in the language the app shows.
-func CohortBaselineClearedToast() string { return In(i18n.Locale()).CohortBaselineClearedToast() }
+func CohortBaselineClearedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineClearedToast() })
+}
 
 // CohortBaselineClearedToast says "All baseline overrides cleared."
 // in the language of msgs.
@@ -14870,7 +17700,9 @@ func (msgs Messages) CohortBaselineClearedToast() string {
 
 // CohortBaselineRevertRowBtn says "Revert"
 // in the language the app shows.
-func CohortBaselineRevertRowBtn() string { return In(i18n.Locale()).CohortBaselineRevertRowBtn() }
+func CohortBaselineRevertRowBtn() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineRevertRowBtn() })
+}
 
 // CohortBaselineRevertRowBtn says "Revert"
 // in the language of msgs.
@@ -14880,7 +17712,9 @@ func (msgs Messages) CohortBaselineRevertRowBtn() string {
 
 // CohortBaselineRevertedToast says "Reverted %s %s baseline to auto-computed."
 // in the language the app shows.
-func CohortBaselineRevertedToast() string { return In(i18n.Locale()).CohortBaselineRevertedToast() }
+func CohortBaselineRevertedToast() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineRevertedToast() })
+}
 
 // CohortBaselineRevertedToast says "Reverted %s %s baseline to auto-computed."
 // in the language of msgs.
@@ -14890,7 +17724,9 @@ func (msgs Messages) CohortBaselineRevertedToast() string {
 
 // BaselineSourceStatus says "Source / Status"
 // in the language the app shows.
-func BaselineSourceStatus() string { return In(i18n.Locale()).BaselineSourceStatus() }
+func BaselineSourceStatus() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineSourceStatus() })
+}
 
 // BaselineSourceStatus says "Source / Status"
 // in the language of msgs.
@@ -14900,7 +17736,9 @@ func (msgs Messages) BaselineSourceStatus() string {
 
 // BaselineStatusAuto says "Auto-computed"
 // in the language the app shows.
-func BaselineStatusAuto() string { return In(i18n.Locale()).BaselineStatusAuto() }
+func BaselineStatusAuto() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineStatusAuto() })
+}
 
 // BaselineStatusAuto says "Auto-computed"
 // in the language of msgs.
@@ -14910,7 +17748,9 @@ func (msgs Messages) BaselineStatusAuto() string {
 
 // BaselineStatusOverridden says "Overridden"
 // in the language the app shows.
-func BaselineStatusOverridden() string { return In(i18n.Locale()).BaselineStatusOverridden() }
+func BaselineStatusOverridden() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineStatusOverridden() })
+}
 
 // BaselineStatusOverridden says "Overridden"
 // in the language of msgs.
@@ -14920,7 +17760,9 @@ func (msgs Messages) BaselineStatusOverridden() string {
 
 // BaselineStatusMergedFrom says "Merged from %s"
 // in the language the app shows.
-func BaselineStatusMergedFrom() string { return In(i18n.Locale()).BaselineStatusMergedFrom() }
+func BaselineStatusMergedFrom() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineStatusMergedFrom() })
+}
 
 // BaselineStatusMergedFrom says "Merged from %s"
 // in the language of msgs.
@@ -14930,7 +17772,9 @@ func (msgs Messages) BaselineStatusMergedFrom() string {
 
 // ImportFieldNote says "Note"
 // in the language the app shows.
-func ImportFieldNote() string { return In(i18n.Locale()).ImportFieldNote() }
+func ImportFieldNote() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldNote() })
+}
 
 // ImportFieldNote says "Note"
 // in the language of msgs.
@@ -14940,7 +17784,9 @@ func (msgs Messages) ImportFieldNote() string {
 
 // ImportFieldEntrySubject says "%s entry score"
 // in the language the app shows.
-func ImportFieldEntrySubject() string { return In(i18n.Locale()).ImportFieldEntrySubject() }
+func ImportFieldEntrySubject() string {
+	return i18n.Say(func(l string) string { return In(l).ImportFieldEntrySubject() })
+}
 
 // ImportFieldEntrySubject says "%s entry score"
 // in the language of msgs.
@@ -14951,7 +17797,7 @@ func (msgs Messages) ImportFieldEntrySubject() string {
 // ImportIssueDuplicateStudentNameInClass says "Class %s has multiple students named %s; confirm they are distinct students (both will be imported)."
 // in the language the app shows.
 func ImportIssueDuplicateStudentNameInClass() string {
-	return In(i18n.Locale()).ImportIssueDuplicateStudentNameInClass()
+	return i18n.Say(func(l string) string { return In(l).ImportIssueDuplicateStudentNameInClass() })
 }
 
 // ImportIssueDuplicateStudentNameInClass says "Class %s has multiple students named %s; confirm they are distinct students (both will be imported)."
@@ -14962,7 +17808,9 @@ func (msgs Messages) ImportIssueDuplicateStudentNameInClass() string {
 
 // ImportIssueMissingEntryScores says "%s %s has no Zhongkao scores; student will be imported but excluded from baseline denominators."
 // in the language the app shows.
-func ImportIssueMissingEntryScores() string { return In(i18n.Locale()).ImportIssueMissingEntryScores() }
+func ImportIssueMissingEntryScores() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueMissingEntryScores() })
+}
 
 // ImportIssueMissingEntryScores says "%s %s has no Zhongkao scores; student will be imported but excluded from baseline denominators."
 // in the language of msgs.
@@ -14972,7 +17820,9 @@ func (msgs Messages) ImportIssueMissingEntryScores() string {
 
 // ImportWizardStudentSummary says "%s students parsed: %s with Zhongkao scores, %s missing scores, %s with remarks"
 // in the language the app shows.
-func ImportWizardStudentSummary() string { return In(i18n.Locale()).ImportWizardStudentSummary() }
+func ImportWizardStudentSummary() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardStudentSummary() })
+}
 
 // ImportWizardStudentSummary says "%s students parsed: %s with Zhongkao scores, %s missing scores, %s with remarks"
 // in the language of msgs.
@@ -14983,7 +17833,7 @@ func (msgs Messages) ImportWizardStudentSummary() string {
 // ImportWizardMergeSuggestionsTitle says "Detected walking baseline merge remarks"
 // in the language the app shows.
 func ImportWizardMergeSuggestionsTitle() string {
-	return In(i18n.Locale()).ImportWizardMergeSuggestionsTitle()
+	return i18n.Say(func(l string) string { return In(l).ImportWizardMergeSuggestionsTitle() })
 }
 
 // ImportWizardMergeSuggestionsTitle says "Detected walking baseline merge remarks"
@@ -14995,7 +17845,7 @@ func (msgs Messages) ImportWizardMergeSuggestionsTitle() string {
 // ImportWizardMergeSuggestionsHint says "Checked rules will be applied automatically right after import."
 // in the language the app shows.
 func ImportWizardMergeSuggestionsHint() string {
-	return In(i18n.Locale()).ImportWizardMergeSuggestionsHint()
+	return i18n.Say(func(l string) string { return In(l).ImportWizardMergeSuggestionsHint() })
 }
 
 // ImportWizardMergeSuggestionsHint says "Checked rules will be applied automatically right after import."
@@ -15007,7 +17857,7 @@ func (msgs Messages) ImportWizardMergeSuggestionsHint() string {
 // ImportWizardMergeSuggestionItem says "%s: merge %s into %s (from %s)"
 // in the language the app shows.
 func ImportWizardMergeSuggestionItem() string {
-	return In(i18n.Locale()).ImportWizardMergeSuggestionItem()
+	return i18n.Say(func(l string) string { return In(l).ImportWizardMergeSuggestionItem() })
 }
 
 // ImportWizardMergeSuggestionItem says "%s: merge %s into %s (from %s)"
@@ -15018,7 +17868,9 @@ func (msgs Messages) ImportWizardMergeSuggestionItem() string {
 
 // ImportWizardWalkingNotesTitle says "Captured walking & baseline notes"
 // in the language the app shows.
-func ImportWizardWalkingNotesTitle() string { return In(i18n.Locale()).ImportWizardWalkingNotesTitle() }
+func ImportWizardWalkingNotesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardWalkingNotesTitle() })
+}
 
 // ImportWizardWalkingNotesTitle says "Captured walking & baseline notes"
 // in the language of msgs.
@@ -15029,7 +17881,7 @@ func (msgs Messages) ImportWizardWalkingNotesTitle() string {
 // ImportWizardStudentResultExtra says "Missing Zhongkao scores: %s · Auto-computed class baselines ready (%s rows) · Applied walking merges: %s"
 // in the language the app shows.
 func ImportWizardStudentResultExtra() string {
-	return In(i18n.Locale()).ImportWizardStudentResultExtra()
+	return i18n.Say(func(l string) string { return In(l).ImportWizardStudentResultExtra() })
 }
 
 // ImportWizardStudentResultExtra says "Missing Zhongkao scores: %s · Auto-computed class baselines ready (%s rows) · Applied walking merges: %s"
@@ -15041,7 +17893,7 @@ func (msgs Messages) ImportWizardStudentResultExtra() string {
 // ImportWizardViewStudentsAndBaselines says "View students & baselines"
 // in the language the app shows.
 func ImportWizardViewStudentsAndBaselines() string {
-	return In(i18n.Locale()).ImportWizardViewStudentsAndBaselines()
+	return i18n.Say(func(l string) string { return In(l).ImportWizardViewStudentsAndBaselines() })
 }
 
 // ImportWizardViewStudentsAndBaselines says "View students & baselines"
@@ -15052,7 +17904,9 @@ func (msgs Messages) ImportWizardViewStudentsAndBaselines() string {
 
 // ImportCenterGuideTwoFileTip says "Recommended 2-file onboarding: 1. Full-school teaching roster (classes, head teachers & assignments) → 2. Students …"
 // in the language the app shows.
-func ImportCenterGuideTwoFileTip() string { return In(i18n.Locale()).ImportCenterGuideTwoFileTip() }
+func ImportCenterGuideTwoFileTip() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterGuideTwoFileTip() })
+}
 
 // ImportCenterGuideTwoFileTip says "Recommended 2-file onboarding: 1. Full-school teaching roster (classes, head teachers & assignments) → 2. Students …"
 // in the language of msgs.
@@ -15062,7 +17916,9 @@ func (msgs Messages) ImportCenterGuideTwoFileTip() string {
 
 // ImportCenterSheetExamScope says "Exam data · %s"
 // in the language the app shows.
-func ImportCenterSheetExamScope() string { return In(i18n.Locale()).ImportCenterSheetExamScope() }
+func ImportCenterSheetExamScope() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSheetExamScope() })
+}
 
 // ImportCenterSheetExamScope says "Exam data · %s"
 // in the language of msgs.
@@ -15072,7 +17928,9 @@ func (msgs Messages) ImportCenterSheetExamScope() string {
 
 // ImportCenterSwitchToExamScope says "Switch to exam import"
 // in the language the app shows.
-func ImportCenterSwitchToExamScope() string { return In(i18n.Locale()).ImportCenterSwitchToExamScope() }
+func ImportCenterSwitchToExamScope() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCenterSwitchToExamScope() })
+}
 
 // ImportCenterSwitchToExamScope says "Switch to exam import"
 // in the language of msgs.
@@ -15082,7 +17940,9 @@ func (msgs Messages) ImportCenterSwitchToExamScope() string {
 
 // AnalysisSingleExamHint says "Trend charts appear automatically after 2 or more exams."
 // in the language the app shows.
-func AnalysisSingleExamHint() string { return In(i18n.Locale()).AnalysisSingleExamHint() }
+func AnalysisSingleExamHint() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisSingleExamHint() })
+}
 
 // AnalysisSingleExamHint says "Trend charts appear automatically after 2 or more exams."
 // in the language of msgs.
@@ -15092,7 +17952,9 @@ func (msgs Messages) AnalysisSingleExamHint() string {
 
 // ImportWizardPreviewHeading says "Data preview (first %s rows)"
 // in the language the app shows.
-func ImportWizardPreviewHeading() string { return In(i18n.Locale()).ImportWizardPreviewHeading() }
+func ImportWizardPreviewHeading() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardPreviewHeading() })
+}
 
 // ImportWizardPreviewHeading says "Data preview (first %s rows)"
 // in the language of msgs.
@@ -15102,7 +17964,9 @@ func (msgs Messages) ImportWizardPreviewHeading() string {
 
 // ImportWizardPassedHint says "No issues found. Review sample rows below before importing."
 // in the language the app shows.
-func ImportWizardPassedHint() string { return In(i18n.Locale()).ImportWizardPassedHint() }
+func ImportWizardPassedHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardPassedHint() })
+}
 
 // ImportWizardPassedHint says "No issues found. Review sample rows below before importing."
 // in the language of msgs.
@@ -15112,7 +17976,9 @@ func (msgs Messages) ImportWizardPassedHint() string {
 
 // CohortBaselineAlertsTitle says "Baseline notices (%s)"
 // in the language the app shows.
-func CohortBaselineAlertsTitle() string { return In(i18n.Locale()).CohortBaselineAlertsTitle() }
+func CohortBaselineAlertsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAlertsTitle() })
+}
 
 // CohortBaselineAlertsTitle says "Baseline notices (%s)"
 // in the language of msgs.
@@ -15122,7 +17988,9 @@ func (msgs Messages) CohortBaselineAlertsTitle() string {
 
 // CohortClassViewList says "Classes"
 // in the language the app shows.
-func CohortClassViewList() string { return In(i18n.Locale()).CohortClassViewList() }
+func CohortClassViewList() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassViewList() })
+}
 
 // CohortClassViewList says "Classes"
 // in the language of msgs.
@@ -15132,7 +18000,9 @@ func (msgs Messages) CohortClassViewList() string {
 
 // CohortClassViewMatrix says "Assignment matrix"
 // in the language the app shows.
-func CohortClassViewMatrix() string { return In(i18n.Locale()).CohortClassViewMatrix() }
+func CohortClassViewMatrix() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassViewMatrix() })
+}
 
 // CohortClassViewMatrix says "Assignment matrix"
 // in the language of msgs.
@@ -15142,7 +18012,9 @@ func (msgs Messages) CohortClassViewMatrix() string {
 
 // CohortClassDrawerTitle says "Class details"
 // in the language the app shows.
-func CohortClassDrawerTitle() string { return In(i18n.Locale()).CohortClassDrawerTitle() }
+func CohortClassDrawerTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassDrawerTitle() })
+}
 
 // CohortClassDrawerTitle says "Class details"
 // in the language of msgs.
@@ -15152,7 +18024,9 @@ func (msgs Messages) CohortClassDrawerTitle() string {
 
 // CohortClassSubjectTeachers says "Subject teachers"
 // in the language the app shows.
-func CohortClassSubjectTeachers() string { return In(i18n.Locale()).CohortClassSubjectTeachers() }
+func CohortClassSubjectTeachers() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassSubjectTeachers() })
+}
 
 // CohortClassSubjectTeachers says "Subject teachers"
 // in the language of msgs.
@@ -15162,7 +18036,9 @@ func (msgs Messages) CohortClassSubjectTeachers() string {
 
 // CohortClassOtherSubjects says "Other subjects"
 // in the language the app shows.
-func CohortClassOtherSubjects() string { return In(i18n.Locale()).CohortClassOtherSubjects() }
+func CohortClassOtherSubjects() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassOtherSubjects() })
+}
 
 // CohortClassOtherSubjects says "Other subjects"
 // in the language of msgs.
@@ -15172,7 +18048,9 @@ func (msgs Messages) CohortClassOtherSubjects() string {
 
 // CohortClassAssignedCount says "%s subjects assigned"
 // in the language the app shows.
-func CohortClassAssignedCount() string { return In(i18n.Locale()).CohortClassAssignedCount() }
+func CohortClassAssignedCount() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassAssignedCount() })
+}
 
 // CohortClassAssignedCount says "%s subjects assigned"
 // in the language of msgs.
@@ -15182,7 +18060,9 @@ func (msgs Messages) CohortClassAssignedCount() string {
 
 // CohortClassStudentCount says "%s students"
 // in the language the app shows.
-func CohortClassStudentCount() string { return In(i18n.Locale()).CohortClassStudentCount() }
+func CohortClassStudentCount() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassStudentCount() })
+}
 
 // CohortClassStudentCount says "%s students"
 // in the language of msgs.
@@ -15192,7 +18072,9 @@ func (msgs Messages) CohortClassStudentCount() string {
 
 // CohortClassChangeHead says "Change"
 // in the language the app shows.
-func CohortClassChangeHead() string { return In(i18n.Locale()).CohortClassChangeHead() }
+func CohortClassChangeHead() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassChangeHead() })
+}
 
 // CohortClassChangeHead says "Change"
 // in the language of msgs.
@@ -15202,7 +18084,9 @@ func (msgs Messages) CohortClassChangeHead() string {
 
 // CohortClassDangerZone says "Danger zone"
 // in the language the app shows.
-func CohortClassDangerZone() string { return In(i18n.Locale()).CohortClassDangerZone() }
+func CohortClassDangerZone() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassDangerZone() })
+}
 
 // CohortClassDangerZone says "Danger zone"
 // in the language of msgs.
@@ -15212,7 +18096,9 @@ func (msgs Messages) CohortClassDangerZone() string {
 
 // CohortWalkingAutoMatchTitle says "Walking students & target matching"
 // in the language the app shows.
-func CohortWalkingAutoMatchTitle() string { return In(i18n.Locale()).CohortWalkingAutoMatchTitle() }
+func CohortWalkingAutoMatchTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingAutoMatchTitle() })
+}
 
 // CohortWalkingAutoMatchTitle says "Walking students & target matching"
 // in the language of msgs.
@@ -15222,7 +18108,9 @@ func (msgs Messages) CohortWalkingAutoMatchTitle() string {
 
 // CohortWalkingSuggestedTarget says "Suggested: %s"
 // in the language the app shows.
-func CohortWalkingSuggestedTarget() string { return In(i18n.Locale()).CohortWalkingSuggestedTarget() }
+func CohortWalkingSuggestedTarget() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingSuggestedTarget() })
+}
 
 // CohortWalkingSuggestedTarget says "Suggested: %s"
 // in the language of msgs.
@@ -15232,7 +18120,9 @@ func (msgs Messages) CohortWalkingSuggestedTarget() string {
 
 // CohortWalkingMatchApply says "Match"
 // in the language the app shows.
-func CohortWalkingMatchApply() string { return In(i18n.Locale()).CohortWalkingMatchApply() }
+func CohortWalkingMatchApply() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMatchApply() })
+}
 
 // CohortWalkingMatchApply says "Match"
 // in the language of msgs.
@@ -15242,7 +18132,9 @@ func (msgs Messages) CohortWalkingMatchApply() string {
 
 // CohortWalkingMatchAll says "Apply all suggestions (%s)"
 // in the language the app shows.
-func CohortWalkingMatchAll() string { return In(i18n.Locale()).CohortWalkingMatchAll() }
+func CohortWalkingMatchAll() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMatchAll() })
+}
 
 // CohortWalkingMatchAll says "Apply all suggestions (%s)"
 // in the language of msgs.
@@ -15252,7 +18144,9 @@ func (msgs Messages) CohortWalkingMatchAll() string {
 
 // CohortWalkingMatchedBadge says "Merged into %s"
 // in the language the app shows.
-func CohortWalkingMatchedBadge() string { return In(i18n.Locale()).CohortWalkingMatchedBadge() }
+func CohortWalkingMatchedBadge() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingMatchedBadge() })
+}
 
 // CohortWalkingMatchedBadge says "Merged into %s"
 // in the language of msgs.
@@ -15262,7 +18156,9 @@ func (msgs Messages) CohortWalkingMatchedBadge() string {
 
 // CohortWalkingNoSuggestion says "Choose target class"
 // in the language the app shows.
-func CohortWalkingNoSuggestion() string { return In(i18n.Locale()).CohortWalkingNoSuggestion() }
+func CohortWalkingNoSuggestion() string {
+	return i18n.Say(func(l string) string { return In(l).CohortWalkingNoSuggestion() })
+}
 
 // CohortWalkingNoSuggestion says "Choose target class"
 // in the language of msgs.
@@ -15272,7 +18168,9 @@ func (msgs Messages) CohortWalkingNoSuggestion() string {
 
 // ExamStatGroupsOnlyMerged says "Cross-class merged only"
 // in the language the app shows.
-func ExamStatGroupsOnlyMerged() string { return In(i18n.Locale()).ExamStatGroupsOnlyMerged() }
+func ExamStatGroupsOnlyMerged() string {
+	return i18n.Say(func(l string) string { return In(l).ExamStatGroupsOnlyMerged() })
+}
 
 // ExamStatGroupsOnlyMerged says "Cross-class merged only"
 // in the language of msgs.
@@ -15283,7 +18181,7 @@ func (msgs Messages) ExamStatGroupsOnlyMerged() string {
 // ExamQualityStudentMissingScoresNoID says "%s has no scores."
 // in the language the app shows.
 func ExamQualityStudentMissingScoresNoID() string {
-	return In(i18n.Locale()).ExamQualityStudentMissingScoresNoID()
+	return i18n.Say(func(l string) string { return In(l).ExamQualityStudentMissingScoresNoID() })
 }
 
 // ExamQualityStudentMissingScoresNoID says "%s has no scores."
@@ -15295,7 +18193,7 @@ func (msgs Messages) ExamQualityStudentMissingScoresNoID() string {
 // ExamQualityStudentMissingTrackNoID says "%s has no track assigned."
 // in the language the app shows.
 func ExamQualityStudentMissingTrackNoID() string {
-	return In(i18n.Locale()).ExamQualityStudentMissingTrackNoID()
+	return i18n.Say(func(l string) string { return In(l).ExamQualityStudentMissingTrackNoID() })
 }
 
 // ExamQualityStudentMissingTrackNoID says "%s has no track assigned."
@@ -15306,7 +18204,9 @@ func (msgs Messages) ExamQualityStudentMissingTrackNoID() string {
 
 // SearchStudentsPlaceholder says "Search by name or class"
 // in the language the app shows.
-func SearchStudentsPlaceholder() string { return In(i18n.Locale()).SearchStudentsPlaceholder() }
+func SearchStudentsPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SearchStudentsPlaceholder() })
+}
 
 // SearchStudentsPlaceholder says "Search by name or class"
 // in the language of msgs.
@@ -15316,7 +18216,9 @@ func (msgs Messages) SearchStudentsPlaceholder() string {
 
 // SearchBaselinesPlaceholder says "Search by class or subject"
 // in the language the app shows.
-func SearchBaselinesPlaceholder() string { return In(i18n.Locale()).SearchBaselinesPlaceholder() }
+func SearchBaselinesPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SearchBaselinesPlaceholder() })
+}
 
 // SearchBaselinesPlaceholder says "Search by class or subject"
 // in the language of msgs.
@@ -15326,7 +18228,9 @@ func (msgs Messages) SearchBaselinesPlaceholder() string {
 
 // SearchTeachersPlaceholder says "Search by teacher name"
 // in the language the app shows.
-func SearchTeachersPlaceholder() string { return In(i18n.Locale()).SearchTeachersPlaceholder() }
+func SearchTeachersPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SearchTeachersPlaceholder() })
+}
 
 // SearchTeachersPlaceholder says "Search by teacher name"
 // in the language of msgs.
@@ -15336,7 +18240,9 @@ func (msgs Messages) SearchTeachersPlaceholder() string {
 
 // WorkbenchSelectExam says "Switch exam"
 // in the language the app shows.
-func WorkbenchSelectExam() string { return In(i18n.Locale()).WorkbenchSelectExam() }
+func WorkbenchSelectExam() string {
+	return i18n.Say(func(l string) string { return In(l).WorkbenchSelectExam() })
+}
 
 // WorkbenchSelectExam says "Switch exam"
 // in the language of msgs.
@@ -15346,7 +18252,9 @@ func (msgs Messages) WorkbenchSelectExam() string {
 
 // SubjectTotal says "Total"
 // in the language the app shows.
-func SubjectTotal() string { return In(i18n.Locale()).SubjectTotal() }
+func SubjectTotal() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectTotal() })
+}
 
 // SubjectTotal says "Total"
 // in the language of msgs.
@@ -15356,7 +18264,9 @@ func (msgs Messages) SubjectTotal() string {
 
 // CohortClassViewBaselines says "Entry baselines"
 // in the language the app shows.
-func CohortClassViewBaselines() string { return In(i18n.Locale()).CohortClassViewBaselines() }
+func CohortClassViewBaselines() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassViewBaselines() })
+}
 
 // CohortClassViewBaselines says "Entry baselines"
 // in the language of msgs.
@@ -15366,7 +18276,9 @@ func (msgs Messages) CohortClassViewBaselines() string {
 
 // CohortClassEntryTotalLabel says "Entry total"
 // in the language the app shows.
-func CohortClassEntryTotalLabel() string { return In(i18n.Locale()).CohortClassEntryTotalLabel() }
+func CohortClassEntryTotalLabel() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassEntryTotalLabel() })
+}
 
 // CohortClassEntryTotalLabel says "Entry total"
 // in the language of msgs.
@@ -15376,7 +18288,9 @@ func (msgs Messages) CohortClassEntryTotalLabel() string {
 
 // CohortClassEntryTotalShort says "Entry %s"
 // in the language the app shows.
-func CohortClassEntryTotalShort() string { return In(i18n.Locale()).CohortClassEntryTotalShort() }
+func CohortClassEntryTotalShort() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassEntryTotalShort() })
+}
 
 // CohortClassEntryTotalShort says "Entry %s"
 // in the language of msgs.
@@ -15386,7 +18300,9 @@ func (msgs Messages) CohortClassEntryTotalShort() string {
 
 // CohortClassEntryTotalSummary says "Entry total %s · Ratio %s · %s students"
 // in the language the app shows.
-func CohortClassEntryTotalSummary() string { return In(i18n.Locale()).CohortClassEntryTotalSummary() }
+func CohortClassEntryTotalSummary() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassEntryTotalSummary() })
+}
 
 // CohortClassEntryTotalSummary says "Entry total %s · Ratio %s · %s students"
 // in the language of msgs.
@@ -15397,7 +18313,7 @@ func (msgs Messages) CohortClassEntryTotalSummary() string {
 // CohortClassTeachersAndBaselines says "Teachers & entry baselines"
 // in the language the app shows.
 func CohortClassTeachersAndBaselines() string {
-	return In(i18n.Locale()).CohortClassTeachersAndBaselines()
+	return i18n.Say(func(l string) string { return In(l).CohortClassTeachersAndBaselines() })
 }
 
 // CohortClassTeachersAndBaselines says "Teachers & entry baselines"
@@ -15408,7 +18324,9 @@ func (msgs Messages) CohortClassTeachersAndBaselines() string {
 
 // CohortClassBaselineMetric says "Avg %s · ×%s · %s"
 // in the language the app shows.
-func CohortClassBaselineMetric() string { return In(i18n.Locale()).CohortClassBaselineMetric() }
+func CohortClassBaselineMetric() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassBaselineMetric() })
+}
 
 // CohortClassBaselineMetric says "Avg %s · ×%s · %s"
 // in the language of msgs.
@@ -15418,7 +18336,9 @@ func (msgs Messages) CohortClassBaselineMetric() string {
 
 // CohortClassBaselineEditAction says "Baseline"
 // in the language the app shows.
-func CohortClassBaselineEditAction() string { return In(i18n.Locale()).CohortClassBaselineEditAction() }
+func CohortClassBaselineEditAction() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassBaselineEditAction() })
+}
 
 // CohortClassBaselineEditAction says "Baseline"
 // in the language of msgs.
@@ -15428,7 +18348,9 @@ func (msgs Messages) CohortClassBaselineEditAction() string {
 
 // CohortClassBaselineMatrixHint says "Click a class row to view or edit subject baselines and overrides."
 // in the language the app shows.
-func CohortClassBaselineMatrixHint() string { return In(i18n.Locale()).CohortClassBaselineMatrixHint() }
+func CohortClassBaselineMatrixHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassBaselineMatrixHint() })
+}
 
 // CohortClassBaselineMatrixHint says "Click a class row to view or edit subject baselines and overrides."
 // in the language of msgs.

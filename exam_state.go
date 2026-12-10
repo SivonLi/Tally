@@ -62,6 +62,7 @@ func (a *app) setExamSelectionState(id, cohortID int64) {
 func (a *app) selectExam(id int64) {
 	a.setExamSelectionState(id, 0)
 	a.reloadExamData(context.Background())
+	a.bump()
 }
 
 // openExamForCohort 预设目标考试与年级后跳转至考试详情页，避免路由切换触发双次全量加载。

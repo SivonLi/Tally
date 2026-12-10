@@ -48,9 +48,7 @@ func (a *app) setPendingExportToast(message, path string) {
 	}
 	exportToastStates[wp] = pendingExportToast{message: message, path: path}
 	exportToastMu.Unlock()
-	if a.win != nil {
-		a.win.Invalidate()
-	}
+	a.bump()
 }
 
 func (a *app) takePendingExportToast() (pendingExportToast, bool) {
@@ -98,6 +96,7 @@ func (a *app) popStudentProfileStack(targetIdx int) {
 	if targetIdx < 0 || targetIdx >= len(a.studentProfileStack) {
 		a.studentProfileStack = nil
 		a.studentProfileOpen = false
+		a.bump()
 		return
 	}
 	entry := a.studentProfileStack[targetIdx]
@@ -121,6 +120,7 @@ func (a *app) closeStudentProfile() {
 	a.selectedStudentID = 0
 	a.studentSelectedExamIdx = -1
 	a.studentChartHover = -1
+	a.bump()
 }
 
 func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
@@ -139,6 +139,7 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	if a.studentProfileCache != nil {
 		if cached, ok := a.studentProfileCache[studentID]; ok {
 			a.applyLoadedStudentProfile(cached)
+			a.bump()
 			return
 		}
 	}
@@ -154,15 +155,17 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 			a.studentProfileLoading = false
 			a.studentProfile = store.StudentProfile{}
 			a.studentProfileError = err.Error()
+			a.bump()
 			return
 		}
 		a.cacheStudentProfile(prof)
 		a.applyLoadedStudentProfile(prof)
+		a.bump()
 		return
 	}
 
 	a.studentProfileLoading = true
-	a.win.Invalidate()
+	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetStudentProfile(context.Background(), id)
 		a.win.Update(func() {
@@ -173,10 +176,12 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 			if err != nil {
 				a.studentProfile = store.StudentProfile{}
 				a.studentProfileError = err.Error()
+				a.bump()
 				return
 			}
 			a.cacheStudentProfile(prof)
 			a.applyLoadedStudentProfile(prof)
+			a.bump()
 		})
 	}(studentID, reqID)
 }
@@ -407,6 +412,7 @@ func (a *app) chooseStudentProfileExport() {
 		a.win.Update(func() {
 			if err != nil {
 				a.dataError = err.Error()
+				a.bump()
 				return
 			}
 			a.setPendingExportToast(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path), path)
@@ -469,6 +475,7 @@ func (a *app) chooseTeacherProfileExport() {
 		a.win.Update(func() {
 			if err != nil {
 				a.dataError = err.Error()
+				a.bump()
 				return
 			}
 			a.setPendingExportToast(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path), path)
@@ -499,6 +506,7 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	if a.teacherProfileCache != nil {
 		if cached, ok := a.teacherProfileCache[teacherID]; ok {
 			a.applyLoadedTeacherProfile(cached)
+			a.bump()
 			return
 		}
 	}
@@ -514,15 +522,17 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 			a.teacherProfileLoading = false
 			a.teacherProfile = store.TeacherProfile{}
 			a.teacherProfileError = err.Error()
+			a.bump()
 			return
 		}
 		a.cacheTeacherProfile(prof)
 		a.applyLoadedTeacherProfile(prof)
+		a.bump()
 		return
 	}
 
 	a.teacherProfileLoading = true
-	a.win.Invalidate()
+	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetTeacherProfile(context.Background(), id)
 		a.win.Update(func() {
@@ -533,10 +543,12 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 			if err != nil {
 				a.teacherProfile = store.TeacherProfile{}
 				a.teacherProfileError = err.Error()
+				a.bump()
 				return
 			}
 			a.cacheTeacherProfile(prof)
 			a.applyLoadedTeacherProfile(prof)
+			a.bump()
 		})
 	}(teacherID, reqID)
 }

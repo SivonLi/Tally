@@ -134,6 +134,7 @@ func TestStudentWizardNoStudentNoRemarksAndUndo(t *testing.T) {
 	a.cohortDetailTab = 2
 	a.cohortStudentsSubTab = 0
 	a.mainToast = ""
+	a.bump()
 	settleTester(tt)
 	if !tt.HasText(locales.ImportStudents()) {
 		t.Fatalf("missing student import action %q in %q", locales.ImportStudents(), tt.Texts())
@@ -344,6 +345,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	}
 	a.cohortDetailTab = 1
 	a.cohortDangerState().classView = 2
+	a.bump()
 	settleTester(tt)
 
 	// B. 班级管理 → 「基数总览」：横向班级×学科对照表（无 raw total）、缺分提示、选科偏离提示、走班面板
@@ -391,6 +393,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 		}
 	}
 	a.cohortDangerState().classDrawerOpen = false
+	a.bump()
 	settleTester(tt)
 
 	// C. 删除已有的走班合并规则，再通过弹窗重新添加
@@ -399,6 +402,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 		t.Fatalf("merges = %+v, err=%v", merges, err)
 	}
 	a.deleteCohortWalkingMerge(merges[0].ID)
+	a.bump()
 	settleTester(tt)
 	if !tt.HasText(locales.CohortWalkingMergeDeletedToast()) {
 		t.Fatalf("missing deleted toast in %q", tt.Texts())
@@ -433,6 +437,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	a.baselineEditSubjectChoice = "语文"
 	a.baselineEditAverage = 119.5
 	a.baselineEditRatio = 1.12
+	a.bump()
 	settleTester(tt)
 	if err := tt.Click(locales.Save()); err != nil {
 		t.Fatal(err)
@@ -463,6 +468,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reloadCohorts(context.Background())
+	a.bump()
 	settleTester(tt)
 	if err := tt.Click(locales.CohortBaselineClearOverridesBtn()); err != nil {
 		t.Fatal(err)
@@ -481,7 +487,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	if confirmClear == nil {
 		t.Fatalf("missing confirm button %q", locales.CohortBaselineClearOverridesBtn())
 	}
-	tt.ClickAt(confirmClear.Bounds.X+confirmClear.Bounds.W/2, confirmClear.Bounds.Y+confirmClear.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: confirmClear.Bounds.X + confirmClear.Bounds.W/2, Y: confirmClear.Bounds.Y + confirmClear.Bounds.H/2})
 	settleTester(tt)
 	if !tt.HasText(locales.CohortBaselineClearedToast()) {
 		t.Fatalf("missing cleared toast in %q", tt.Texts())

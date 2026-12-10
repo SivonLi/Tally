@@ -211,6 +211,7 @@ func (a *app) chooseWorkbookImport(title string, action func(string)) {
 		}
 		a.win.Update(func() {
 			action(paths[0])
+			a.bump()
 		})
 	}()
 }
@@ -263,6 +264,7 @@ func (a *app) importStudentFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -316,6 +318,7 @@ func (a *app) importAssignmentFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -368,6 +371,7 @@ func (a *app) importBaselineFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -427,6 +431,7 @@ func (a *app) selectImportRun(id int64) {
 		a.importUndoReason[id] = why
 	}
 	a.dataError = ""
+	a.bump()
 }
 
 func (a *app) undoSelectedImport() {
@@ -452,6 +457,7 @@ func (a *app) undoSelectedImport() {
 	a.reloadAssessments(ctx)
 	a.qualityLoaded = false
 	a.reloadWorkspaceSummary(ctx)
+	a.bump()
 }
 
 func (a *app) classFilterLabels() (labels []string, ids []int64) {

@@ -1,7 +1,9 @@
 package main
 
 import (
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
+	"time"
+
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/fonts"
@@ -11,129 +13,145 @@ func init() {
 	fonts.Register()
 }
 
-// applySunbeamTheme 为当前上下文注入 Sunbeam 主题与自定义字体族（Allo + 霞鹜文楷屏幕阅读版）。
-// 所有颜色与语义均来自 Sunbeam token，组件内不写物理色值或 dark 分支。
-func applySunbeamTheme(c *ui.Context) {
+const (
+	uiRadiusSM   float32 = 4
+	uiRadiusMD   float32 = 6
+	uiRadiusLG   float32 = 8
+	uiRadiusXL   float32 = 10
+	uiRadius2XL  float32 = 12
+	uiRadiusFull float32 = 999
+
+	uiDurationFast       = 120 * time.Millisecond
+	uiDurationDialog     = 180 * time.Millisecond
+	uiDurationDialogExit = 120 * time.Millisecond
+	uiDurationDrawer     = 200 * time.Millisecond
+	uiDurationDrawerExit = 140 * time.Millisecond
+
+	baseBodySize     float32 = 14
+	baseCaptionSize  float32 = 13
+	baseSectionSize  float32 = 18
+	baseHeadlineSize float32 = 24
+)
+
+// applyNativeTheme 为当前窗口注入 MyGo 1.0 原生浅/深双色主题与内嵌字体族（Allo + 霞鹜文楷屏幕阅读版），
+// 并响应系统的 TextScale、HighContrast、Accent 等无障碍偏好。
+func applyNativeTheme() {
 	fonts.Register()
-	isDark := c.Theme().Dark
-	t := sunbeam.Theme(isDark)
-	p := sunbeam.Light()
-	if isDark {
-		p = sunbeam.Dark()
-	}
-	t.Font = fonts.UIFontFamily
-	fontScale := c.Preferences().TextScale
-	if fontScale <= 0 {
-		fontScale = 1
-	}
-	t.FontSize = sunbeam.TypeBodySM.Size * fontScale
-	t.Spacing = sunbeam.SpaceUnit
-	t.Radius = sunbeam.RadiusLG
-	t.Warning = p.AccentForeground
-	t.Scrollbar = p.Border
-	t.FocusRingWidth = 2
-	t.FocusRingOffset = 2
-	c.SetTheme(t)
+	c := ui.Current()
+	ui.Effect(func() {
+		prefs := c.Preferences()
+		light := ui.LightTheme().WithPreferences(prefs)
+		light.Font = fonts.UIFontFamily
+		dark := ui.DarkTheme().WithPreferences(prefs)
+		dark.Font = fonts.UIFontFamily
+		c.SetThemes(light, dark)
+	})
 }
 
-// uiPalette 是界面代码使用的 Sunbeam 语义调色板。
-// 浅色与深色完全由 Sunbeam token 层承载，组件本身不包含深浅分支。
+// uiPalette 是界面代码使用的 MyGo 原生语义调色板。
+// 所有颜色均使用 style.Palette 符号令牌，浅/深色切换在绘制期自动解析，组件内不包含深浅分支。
 type uiPalette struct {
 	theme        ui.Theme
-	sb           *sunbeam.Palette
-	canvas       ui.Color
-	panel        ui.Color
-	panelMuted   ui.Color
-	panelHover   ui.Color
-	fill         ui.Color
-	hover        ui.Color
-	border       ui.Color
-	borderStrong ui.Color
-	ink          ui.Color
-	inkSecondary ui.Color
-	muted        ui.Color
-	faint        ui.Color
-	accent       ui.Color
-	accentText   ui.Color
-	accentSoft   ui.Color
-	accentInk    ui.Color
-	danger       ui.Color
-	dangerSoft   ui.Color
-	dangerText   ui.Color
-	warning      ui.Color
-	warningSoft  ui.Color
-	success      ui.Color
-	successSoft  ui.Color
-	successText  ui.Color
-	info         ui.Color
-	infoSoft     ui.Color
+	canvas       s.Color
+	panel        s.Color
+	panelMuted   s.Color
+	panelHover   s.Color
+	fill         s.Color
+	hover        s.Color
+	pressed      s.Color
+	border       s.Color
+	borderStrong s.Color
+	focus        s.Color
+	ink          s.Color
+	inkSecondary s.Color
+	muted        s.Color
+	faint        s.Color
+	accent       s.Color
+	accentText   s.Color
+	accentSoft   s.Color
+	accentInk    s.Color
+	danger       s.Color
+	dangerSoft   s.Color
+	dangerText   s.Color
+	warning      s.Color
+	warningSoft  s.Color
+	success      s.Color
+	successSoft  s.Color
+	successText  s.Color
+	info         s.Color
+	infoSoft     s.Color
 }
 
-func uiPaletteFor(c *ui.Context) uiPalette {
-	applySunbeamTheme(c)
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	dangerText := ui.Hex("#b82a0e")
-	successText := ui.Hex("#147544")
-	if t.Dark {
-		dangerText = ui.Hex("#ff7a5c")
-		successText = ui.Hex("#34d382")
+func uiPaletteFor() uiPalette {
+	c := ui.Current()
+	var t ui.Theme
+	if c != nil {
+		if cur := ui.Untrack(c.Theme); cur != nil {
+			t = *cur
+		}
+	}
+	if t.Spacing <= 0 {
+		t.Spacing = 4
+	}
+	if t.FontSize <= 0 {
+		t.FontSize = baseBodySize
 	}
 	return uiPalette{
 		theme:        t,
-		sb:           sb,
-		canvas:       sb.Background,
-		panel:        sb.Card,
-		panelMuted:   sb.Canvas,
-		panelHover:   sb.FlatFaceHover,
-		fill:         sb.Secondary,
-		hover:        sb.FlatFaceHover,
-		border:       sb.Border,
-		borderStrong: sb.Input,
-		ink:          sb.Foreground,
-		inkSecondary: sb.SecondaryForeground,
-		muted:        sb.MutedForeground,
-		faint:        sb.Faint,
-		accent:       sb.Primary,
-		accentText:   sb.PrimaryForeground,
-		accentSoft:   sb.Accent,
-		accentInk:    sb.AccentForeground,
-		danger:       sb.Danger,
-		dangerSoft:   sb.Danger.Alpha(0.10),
-		dangerText:   dangerText,
-		warning:      sb.AccentForeground,
-		warningSoft:  sb.Accent,
-		success:      sb.Success,
-		successSoft:  sb.Success.Alpha(0.10),
-		successText:  successText,
-		info:         sb.Info,
-		infoSoft:     sb.Info.Alpha(0.10),
+		canvas:       s.Palette.Background,
+		panel:        s.Palette.Surface,
+		panelMuted:   s.Palette.Surface,
+		panelHover:   s.Palette.SurfaceHover,
+		fill:         s.Palette.Surface,
+		hover:        s.Palette.SurfaceHover,
+		pressed:      s.Palette.SurfacePressed,
+		border:       s.Palette.Border,
+		borderStrong: s.Palette.BorderStrong,
+		focus:        s.Palette.Focus,
+		ink:          s.Palette.Text,
+		inkSecondary: s.Palette.Text,
+		muted:        s.Palette.TextMuted,
+		faint:        s.Palette.TextMuted,
+		accent:       s.Palette.Accent,
+		accentText:   s.Palette.AccentText,
+		accentSoft:   s.Palette.Accent.Alpha(0.12),
+		accentInk:    s.Palette.Accent,
+		danger:       s.Palette.Danger,
+		dangerSoft:   s.Palette.Danger.Alpha(0.10),
+		dangerText:   s.Palette.Danger,
+		warning:      s.Palette.Warning,
+		warningSoft:  s.Palette.Warning.Alpha(0.12),
+		success:      s.Palette.Success,
+		successSoft:  s.Palette.Success.Alpha(0.10),
+		successText:  s.Palette.Success,
+		info:         s.Palette.Accent,
+		infoSoft:     s.Palette.Accent.Alpha(0.10),
 	}
 }
 
-// textScale 返回相对 Sunbeam body-sm (14 DIP) 基准字号的缩放比例，跟随系统文字缩放。
+// textScale 返回相对 14 DIP 基准字号的缩放比例，跟随系统文字缩放。
 func textScale(t ui.Theme) float32 {
 	if t.FontSize <= 0 {
 		return 1
 	}
-	return t.FontSize / sunbeam.TypeBodySM.Size
+	return t.FontSize / baseBodySize
 }
 
 func titleSize(t ui.Theme) float32 {
-	return sunbeam.TypeHeadlineMD.Size * textScale(t)
+	return baseHeadlineSize * textScale(t)
 }
 
 func sectionSize(t ui.Theme) float32 {
-	return sunbeam.TypeBodyLG.Size * textScale(t)
+	return baseSectionSize * textScale(t)
 }
 
 func bodySize(t ui.Theme) float32 {
 	if t.FontSize <= 0 {
-		return sunbeam.TypeBodySM.Size
+		return baseBodySize
 	}
 	return t.FontSize
 }
 
 func captionSize(t ui.Theme) float32 {
-	return sunbeam.TypeCaption.Size * textScale(t)
+	return baseCaptionSize * textScale(t)
 }

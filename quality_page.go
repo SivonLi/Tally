@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
@@ -143,12 +144,13 @@ func buildQualityRows(visible []qualityExamOverview) []qualityListRow {
 	return rows
 }
 
-func (a *app) qualityPage(c *ui.Context, p uiPalette) {
+func (a *app) qualityPage(p uiPalette) {
 	t := p.theme
 	if a.store == nil {
-		errorState(c, p, locales.StoreUnavailable(), locales.StoreUnavailableHint(), func() {
+		errorState(p, locales.StoreUnavailable(), locales.StoreUnavailableHint(), func() {
 			a.loadError = ""
 			a.load()
+			a.bump()
 		}, func() {
 			a.openSettings()
 		})
@@ -168,34 +170,34 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 			}
 		}
 	}
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		crumbChosen := 1
-		if ui.Breadcrumbs(c, []string{locales.NavExamHub(), locales.NavQuality()}, &crumbChosen).
-			Label(locales.NavExamHub()).Changed() && crumbChosen == 0 {
-			a.selectedExamID = 0
-			a.navigateTo(pageExams)
-			return
-		}
-		pageHeading(c, p, locales.NavQuality(), locales.QualityPageSubtitle(), func() {
-			if plainButton(c, locales.ExamRevalidate()).Clicked() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		ui.Breadcrumbs([]string{locales.NavExamHub(), locales.NavQuality()}, func(i int) {
+			if i == 0 {
+				a.selectedExamID = 0
+				a.navigateTo(pageExams)
+			}
+		}).Label(locales.NavExamHub())
+		pageHeading(p, locales.NavQuality(), locales.QualityPageSubtitle(), func() {
+			plainButton(locales.ExamRevalidate()).OnClick(func() {
 				a.reloadQuality(context.Background())
 				if a.qualityError == "" {
 					a.notifyMain(locales.QualityRevalidatedToast())
 				}
-			}
+				a.bump()
+			})
 		})
 		if a.qualityError != "" {
-			notice(c, p, noticeDanger, a.qualityError)
+			notice(p, noticeDanger, a.qualityError)
 		}
-		ui.Row(c).FillWidth().AlignItems(ui.End).Wrap().Gap(t.Space(2)).Children(func() {
-			segmentedField(c, &a.qualitySeverity,
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+			segmentedField(&a.qualitySeverity,
 				[]string{locales.ExamQualityAll(), locales.ExamQualityBlocking(),
-					locales.ExamQualityWarnings()}, locales.ExamQualitySeverity())
-			a.qualityItemFilter(c, p)
+					locales.ExamQualityWarnings()}, locales.ExamQualitySeverity(), a.bump)
+			a.qualityItemFilter(p)
 			if a.qualityImportOptions != nil {
-				a.qualityImportFilter(c, p)
+				a.qualityImportFilter(p)
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 			blockingTone := toneDanger
 			if blocking == 0 {
 				blockingTone = toneNeutral
@@ -204,56 +206,47 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 			if warnings == 0 {
 				warningTone = toneNeutral
 			}
-			badge(c, p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), blockingTone)
-			badge(c, p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), warningTone)
+			badge(p, fmt.Sprintf(locales.ExamQualityBlockingCount(), blocking), blockingTone)
+			badge(p, fmt.Sprintf(locales.ExamQualityWarningCount(), warnings), warningTone)
 		})
 		if len(visible) == 0 {
 			if a.qualitySeverity != 0 || a.qualityDataItem != "" || a.qualityImportRun != 0 {
-				emptyState(c, p, iconQuality, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-					if plainButton(c, locales.ClearFilters()).Clicked() {
+				emptyState(p, iconQuality, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+					plainButton(locales.ClearFilters()).OnClick(func() {
 						a.qualitySeverity = 0
 						a.qualityDataItem = ""
 						a.qualityImportRun = 0
-					}
+						a.bump()
+					})
 				})
 				return
 			}
-			emptyState(c, p, iconQuality, locales.ExamQualityEmpty(), locales.ExamQualityEmptyHint(), nil)
+			emptyState(p, iconQuality, locales.ExamQualityEmpty(), locales.ExamQualityEmptyHint(), nil)
 			return
 		}
 		rows := buildQualityRows(visible)
-		var openExam *qualityExamOverview
-		var openIssueExam *qualityExamOverview
-		var openIssue *store.ExamQualityIssue
-		var fixExam *qualityExamOverview
-		var fixIssue *store.ExamQualityIssue
-		a.qualityListState.Key = func(row int) any { return rows[row].Key }
-		ui.List(c, &a.qualityListState, len(rows), func(row int) {
-			entry := rows[row]
+		ui.List(rows, func(entry qualityListRow) string { return entry.Key }, func(entry qualityListRow, _ ui.ListRow) {
 			switch entry.Kind {
 			case qualityRowExam:
 				overview := entry.Overview
-				ui.Column(c).FillWidth().Gap(t.Space(1)).Padding(t.Space(1), 0).Children(func() {
-					rule(c)
-					btn := linkRow(c, p, overview.ExamLabel, func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
-							ui.Text(c, overview.ExamLabel).FontSize(bodySize(t)).FontWeight(600).
-								SingleLine().MinWidth(0).Shrink(1).Tooltip(overview.ExamLabel)
-							ui.Textf(c, locales.ExamQualityCohortMeta(), overview.CohortName,
-								a.stageName(overview.GradeLevel)).FontSize(captionSize(t)).
-								TextColor(p.muted).SingleLine().MinWidth(0).Shrink(1)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1)), s.Padding(t.Space(1), 0)).Children(func() {
+					rule()
+					btn := linkRow(p, overview.ExamLabel, func() {
+						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(0)).Children(func() {
+							ui.Text(overview.ExamLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.SingleLine(true), s.MinWidth(0), s.Shrink(1)).Tooltip(overview.ExamLabel)
+							ui.Textf(locales.ExamQualityCohortMeta(), overview.CohortName,
+								a.stageName(overview.GradeLevel)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
 						})
-						ui.Text(c, locales.View()).FontSize(captionSize(t)).FontWeight(500).TextColor(p.ink).Shrink(0)
-						ui.Icon(c, iconArrowRight).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).Shrink(0)
+						ui.Text(locales.View()).Style(s.FontSize(captionSize(t)), s.FontWeight(500), s.TextColor(p.ink), s.NoShrink(true))
+						ui.Icon(iconArrowRight).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(p.muted), s.NoShrink(true))
 					})
-					if btn.Clicked() {
-						copied := overview
-						openExam = &copied
-					}
+					btn.OnClick(func() {
+						a.openQualityExam(overview)
+					})
 				})
 			case qualityRowGroup:
-				ui.Column(c).FillWidth().Padding(t.Space(2), 0, t.Space(1), 0).Children(func() {
-					sectionHeading(c, p, a.qualityDataItemName(entry.GroupKey), entry.Count)
+				ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space(2), 0, t.Space(1), 0)).Children(func() {
+					sectionHeading(p, a.qualityDataItemName(entry.GroupKey), entry.Count)
 				})
 			case qualityRowIssue:
 				overview := entry.Overview
@@ -261,31 +254,18 @@ func (a *app) qualityPage(c *ui.Context, p uiPalette) {
 				var onFix func()
 				if qualityIssueInlineFixable(issue) {
 					onFix = func() {
-						copiedOverview := overview
-						copiedIssue := issue
-						fixExam = &copiedOverview
-						fixIssue = &copiedIssue
+						a.openQualityFix(overview, issue)
 					}
 				}
-				a.qualityIssueRow(c, p, issue, func() {
-					copiedOverview := overview
-					copiedIssue := issue
-					openIssueExam = &copiedOverview
-					openIssue = &copiedIssue
+				a.qualityIssueRow(p, issue, func() {
+					a.openQualityIssue(overview, issue)
 				}, onFix)
 			}
-		}).Label(locales.NavQuality()).Grow(1).Shrink(1).MinHeight(0).Fill()
-		if fixExam != nil && fixIssue != nil {
-			a.openQualityFix(*fixExam, *fixIssue)
-		} else if openExam != nil {
-			a.openQualityExam(*openExam)
-		} else if openIssueExam != nil && openIssue != nil {
-			a.openQualityIssue(*openIssueExam, *openIssue)
-		}
+		}).Label(locales.NavQuality()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 	})
 }
 
-func (a *app) qualityItemFilter(c *ui.Context, p uiPalette) {
+func (a *app) qualityItemFilter(p uiPalette) {
 	t := p.theme
 	keys := []string{"", "roster", "scores", "cutoffs", "targets", "groups"}
 	labels := make([]string, 0, len(keys))
@@ -303,18 +283,20 @@ func (a *app) qualityItemFilter(c *ui.Context, p uiPalette) {
 		}
 	}
 	next := chosen
-	selectField(c, "quality-data-item", &next, labels, locales.ExamQualityDataItem()).Width(t.Space(40))
-	if next != chosen {
+	selectField("quality-data-item", &next, labels, locales.ExamQualityDataItem(), func() {
 		for index, label := range labels {
 			if label == next {
-				a.qualityDataItem = keys[index]
+				if a.qualityDataItem != keys[index] {
+					a.qualityDataItem = keys[index]
+					a.bump()
+				}
 				break
 			}
 		}
-	}
+	}).Style(s.Width(t.Space(40)))
 }
 
-func (a *app) qualityImportFilter(c *ui.Context, p uiPalette) {
+func (a *app) qualityImportFilter(p uiPalette) {
 	t := p.theme
 	ids := make([]int64, 0, len(a.qualityImportOptions))
 	for id := range a.qualityImportOptions {
@@ -333,19 +315,21 @@ func (a *app) qualityImportFilter(c *ui.Context, p uiPalette) {
 		}
 	}
 	next := chosen
-	selectField(c, "quality-import", &next, labels, locales.ExamQualityImport()).Width(t.Space(48))
-	if next != chosen {
+	selectField("quality-import", &next, labels, locales.ExamQualityImport(), func() {
 		for index, label := range labels {
 			if label == next {
-				if index == 0 {
-					a.qualityImportRun = 0
-				} else {
-					a.qualityImportRun = ids[index-1]
+				var target int64
+				if index > 0 {
+					target = ids[index-1]
+				}
+				if a.qualityImportRun != target {
+					a.qualityImportRun = target
+					a.bump()
 				}
 				break
 			}
 		}
-	}
+	}).Style(s.Width(t.Space(48)))
 }
 
 func qualityIssueInlineFixable(issue store.ExamQualityIssue) bool {
@@ -360,38 +344,37 @@ func qualityIssueInlineFixable(issue store.ExamQualityIssue) bool {
 	}
 }
 
-func (a *app) qualityIssueRow(c *ui.Context, p uiPalette, issue store.ExamQualityIssue, open func(), onFix func()) {
+func (a *app) qualityIssueRow(p uiPalette, issue store.ExamQualityIssue, open func(), onFix func()) {
 	t := p.theme
 	tone := toneWarning
 	if issue.Severity == "blocking" {
 		tone = toneDanger
 	}
 	label := a.examQualityText(issue)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		element := listRowButton(c, label).
-			Height(0).MinHeight(t.Space(14)).Padding(t.Space(3), t.Space(3)).Grow(1).Shrink(1).MinWidth(0)
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		element := listRowButton(label).
+			Style(s.Height(0), s.MinHeight(t.Space(14)), s.Padding(t.Space(3), t.Space(3)), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		element.Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Start).Gap(t.Space(2)).Children(func() {
-				badge(c, p, a.examSeverityName(issue.Severity), tone)
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(0).Children(func() {
-					ui.Text(c, label).FontSize(bodySize(t)).Pretty()
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(t.Space(2))).Children(func() {
+				badge(p, a.examSeverityName(issue.Severity), tone)
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(0)).Children(func() {
+					ui.Text(label).Style(s.FontSize(bodySize(t)), s.Pretty(true))
 					if meta := a.qualityIssueMeta(issue); meta != "" {
-						ui.Text(c, meta).FontSize(captionSize(t)).TextColor(p.muted).
-							SingleLine().MinWidth(0).Shrink(1).Tooltip(meta)
+						ui.Text(meta).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true), s.MinWidth(0), s.Shrink(1)).Tooltip(meta)
 					}
 				})
-				ui.Icon(c, iconArrowRight).Size(iconSizeSM, iconSizeSM).TextColor(p.muted).Shrink(0)
+				ui.Icon(iconArrowRight).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(p.muted), s.NoShrink(true))
 			})
 		})
-		if element.Clicked() {
+		element.OnClick(func() {
 			open()
-		}
+		})
 		if onFix != nil {
-			fixBtn := labelledButton(c, locales.QualityFixInline(), iconEdit, false)
+			fixBtn := labelledButton(locales.QualityFixInline(), iconEdit, false)
 			fixBtn.Label(locales.QualityFixInline() + " " + issue.StudentNo)
-			if fixBtn.Clicked() {
+			fixBtn.OnClick(func() {
 				onFix()
-			}
+			})
 		}
 	})
 }
@@ -409,6 +392,7 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 	})
 	if err != nil {
 		a.qualityError = err.Error()
+		a.bump()
 		return
 	}
 	var matched *store.ExamRosterEntry
@@ -451,20 +435,21 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 	a.qualityFixFlag = ""
 	a.qualityFixError = ""
 	a.qualityFixOpen = true
+	a.bump()
 }
 
-func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
+func (a *app) qualityFixDrawer(p uiPalette) {
 	subtitle := fmt.Sprintf("%s · %s", a.qualityFixExamName,
 		fmt.Sprintf(locales.LabelQualifier(), a.qualityFixStudentName, a.qualityFixStudentNo))
-	sideDrawer(c, &a.qualityFixOpen, sideDrawerProps{
+	sideDrawer(&a.qualityFixOpen, sideDrawerProps{
 		Key:      "quality-fix",
 		Title:    locales.QualityFixInline(),
 		Subtitle: subtitle,
 		Width:    460,
 	}, func() {
-		notice(c, p, noticeWarning, a.examQualityText(a.qualityFixIssue))
+		notice(p, noticeWarning, a.examQualityText(a.qualityFixIssue))
 		if a.qualityFixError != "" {
-			notice(c, p, noticeDanger, a.qualityFixError)
+			notice(p, noticeDanger, a.qualityFixError)
 		}
 		if a.qualityFixIssue.Code == "missing_track" {
 			trackLabels := make([]string, 0, len(a.tracks))
@@ -485,17 +470,16 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 				chosen = trackLabels[0]
 				a.qualityFixTrack = trackKeys[0]
 			}
-			formFieldItem(c, p, locales.QualityFixTrackLabel(), "", false, func() {
+			formFieldItem(p, locales.QualityFixTrackLabel(), "", false, func() {
 				next := chosen
-				selectField(c, "quality-fix-track", &next, trackLabels, locales.QualityFixTrackLabel()).FillWidth()
-				if next != chosen {
+				selectField("quality-fix-track", &next, trackLabels, locales.QualityFixTrackLabel(), func() {
 					for idx, lbl := range trackLabels {
 						if lbl == next {
 							a.qualityFixTrack = trackKeys[idx]
 							break
 						}
 					}
-				}
+				}).Style(s.Width(s.Fill))
 			})
 			return
 		}
@@ -517,17 +501,19 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 			chosenSubj = subjLabels[0]
 			a.qualityFixSubject = subjKeys[0]
 		}
-		formFieldItem(c, p, locales.ColumnSubject(), "", false, func() {
+		formFieldItem(p, locales.ColumnSubject(), "", false, func() {
 			next := chosenSubj
-			selectField(c, "quality-fix-subject", &next, subjLabels, locales.ColumnSubject()).FillWidth()
-			if next != chosenSubj {
+			selectField("quality-fix-subject", &next, subjLabels, locales.ColumnSubject(), func() {
 				for idx, lbl := range subjLabels {
 					if lbl == next {
-						a.qualityFixSubject = subjKeys[idx]
+						if a.qualityFixSubject != subjKeys[idx] {
+							a.qualityFixSubject = subjKeys[idx]
+							a.bump()
+						}
 						break
 					}
 				}
-			}
+			}).Style(s.Width(s.Fill))
 		})
 		flagKeys := []string{"", "absent", "violation", "cheating", "invalid"}
 		flagLabels := []string{
@@ -544,17 +530,19 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 				break
 			}
 		}
-		formFieldItem(c, p, locales.QualityFixFlagLabel(), "", false, func() {
+		formFieldItem(p, locales.QualityFixFlagLabel(), "", false, func() {
 			next := chosenFlag
-			selectField(c, "quality-fix-flag", &next, flagLabels, locales.QualityFixFlagLabel()).FillWidth()
-			if next != chosenFlag {
+			selectField("quality-fix-flag", &next, flagLabels, locales.QualityFixFlagLabel(), func() {
 				for idx, lbl := range flagLabels {
 					if lbl == next {
-						a.qualityFixFlag = flagKeys[idx]
+						if a.qualityFixFlag != flagKeys[idx] {
+							a.qualityFixFlag = flagKeys[idx]
+							a.bump()
+						}
 						break
 					}
 				}
-			}
+			}).Style(s.Width(s.Fill))
 		})
 		if a.qualityFixFlag == "" {
 			maxMark := 150.0
@@ -564,18 +552,19 @@ func (a *app) qualityFixDrawer(c *ui.Context, p uiPalette) {
 					break
 				}
 			}
-			formFieldItem(c, p, locales.QualityFixScoreLabel(), "", false, func() {
-				numberField(c, &a.qualityFixScore, 0, maxMark, 0.5, locales.QualityFixScoreLabel()).FillWidth()
+			formFieldItem(p, locales.QualityFixScoreLabel(), "", false, func() {
+				numberField(&a.qualityFixScore, 0, maxMark, 0.5, locales.QualityFixScoreLabel()).Style(s.Width(s.Fill))
 			})
 		}
 	}, func() {
-		if plainButton(c, locales.PlanCancel()).Clicked() {
+		plainButton(locales.PlanCancel()).OnClick(func() {
 			a.qualityFixOpen = false
-		}
-		if primaryButton(c, locales.Save()).Clicked() {
+			a.bump()
+		})
+		primaryButton(locales.Save()).OnClick(func() {
 			a.saveQualityFix()
-		}
-	})
+		})
+	}, a.bump)
 }
 
 func (a *app) saveQualityFix() {
@@ -598,6 +587,7 @@ func (a *app) saveQualityFix() {
 	}
 	if err != nil {
 		a.qualityFixError = err.Error()
+		a.bump()
 		return
 	}
 	a.qualityFixOpen = false
@@ -609,6 +599,7 @@ func (a *app) saveQualityFix() {
 	}
 	a.reloadAssessments(ctx)
 	a.reloadWorkspaceSummary(ctx)
+	a.bump()
 }
 
 func (a *app) qualityIssueMeta(issue store.ExamQualityIssue) string {
@@ -704,6 +695,7 @@ func (a *app) openQualityExam(overview qualityExamOverview) {
 	a.page = pageExams
 	a.lastPage = pageExams
 	a.reloadExamData(context.Background())
+	a.bump()
 }
 
 func (a *app) openQualityIssue(overview qualityExamOverview, issue store.ExamQualityIssue) {
@@ -719,6 +711,7 @@ func (a *app) openQualityIssue(overview qualityExamOverview, issue store.ExamQua
 	a.page = pageExams
 	a.lastPage = pageExams
 	a.reloadExamData(context.Background())
+	a.bump()
 }
 
 func qualityIssueTab(code string) int {

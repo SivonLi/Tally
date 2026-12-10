@@ -139,6 +139,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 	// 仅修改切片内部元素，验证深拷贝生效：不污染已保存版本且能触发脏状态与放弃还原。
 	a.planConfig.Indicators[0].Points = origIndicatorPoints + 5
 	a.planConfig.Tiers[0].Weight = origTierWeight + 0.5
+	a.bumpDirty()
 	tt.Frame()
 
 	if version.Config.Indicators[0].Points != origIndicatorPoints || version.Config.Tiers[0].Weight != origTierWeight {
@@ -154,6 +155,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 
 	a.planConfig.Description = origDesc + " (modified)"
 	a.planError = "validation notice"
+	a.bump()
 	tt.Frame()
 
 	if err := tt.Click(locales.UnsavedGuardDiscard()); err != nil {

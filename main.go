@@ -23,6 +23,11 @@ import (
 
 type app struct {
 	win                 *mygo.Window
+	mainCtx             *ui.Context
+	settingsCtx         *ui.Context
+	rev                 *ui.Signal[uint64]
+	dirtyRev            *ui.Signal[uint64]
+	settingsRev         *ui.Signal[uint64]
 	dataDir             string
 	language            string
 	store               *store.Store
@@ -53,17 +58,14 @@ type app struct {
 	batchSidebarWidth            float32
 	assessmentResultTab          int
 	assessmentSubjectFilter      string
-	resultTable                  ui.ListState
-	classResultTable             ui.ListState
-	teacherResultTable           ui.ListState
 	assessmentRuns               []store.AssessmentRunSummary
 	assessmentRunID              int64
 	assessmentRunChosen          bool
 	assessmentOfficialStale      bool
 	assessmentOfficialStaleItems []string
-	resultSelection              ui.Selection[string]
-	classSelection               ui.Selection[string]
-	teacherSelection             ui.Selection[string]
+	resultSelection              *ui.Set[string]
+	classSelection               *ui.Set[string]
+	teacherSelection             *ui.Set[string]
 	resultDetailOpen             bool
 	resultDetail                 resultDetail
 	calculateVersion             string
@@ -154,18 +156,6 @@ type app struct {
 	studentsTotal            int
 	studentPage              int
 	studentPageSize          int
-	studentTable             ui.ListState
-	classTable               ui.ListState
-	teacherTable             ui.ListState
-	groupTable               ui.ListState
-	baselineTable            ui.ListState
-	examRosterTable          ui.ListState
-	examScoresTable          ui.ListState
-	examTargetsTable         ui.ListState
-	importsListState         ui.ListState
-	qualityListState         ui.ListState
-	examQualityListState     ui.ListState
-	wizardIssuesList         ui.ListState
 	selectedStudentID        int64
 	studentDetail            store.DataStudent
 	studentDetailOpen        bool
@@ -319,7 +309,6 @@ type app struct {
 	teacherOccupancy               []store.TeacherOccupancy
 	teacherOccupancyFilter         string
 	teacherSubjectFilter           string
-	teacherDirectoryTable          ui.ListState
 	selectedTeacherID              int64
 	teacherProfile                 store.TeacherProfile
 	teacherProfileOpen             bool
@@ -359,9 +348,6 @@ type app struct {
 	cohortAssignments              []store.TeachingAssignmentRow
 	cohortExams                    []store.Exam
 	cohortAssessments              []store.AssessmentOverview
-	cohortAssignmentTable          ui.ListState
-	cohortWalkingGroupTable        ui.ListState
-	cohortExamTable                ui.ListState
 	promoteOpen                    bool
 	promoteToPhase                 string
 	promoteYear                    float64
@@ -386,7 +372,6 @@ type app struct {
 	classTrendNodes                []store.ClassChainNode
 	classTrendResult               store.ClassTrendResult
 	classTrendError                string
-	classTrendTable                ui.ListState
 	newWalkingGroupOpen            bool
 	newWalkingSubject              string
 	newWalkingName                 string
@@ -422,7 +407,6 @@ type app struct {
 	studentChartMetric             int
 	studentChartSubjects           []string
 	studentChartHover              int
-	studentProfileExamTable        ui.ListState
 	studentEventModalOpen          bool
 	studentEventClasses            []store.SchoolClass
 	studentEventType               string
@@ -442,14 +426,83 @@ type app struct {
 	baselineEditError              string
 }
 
+func (a *app) ensureSignals() {
+	if a.rev == nil {
+		a.rev = ui.NewSignal[uint64](0)
+	}
+	if a.dirtyRev == nil {
+		a.dirtyRev = ui.NewSignal[uint64](0)
+	}
+	if a.settingsRev == nil {
+		a.settingsRev = ui.NewSignal[uint64](0)
+	}
+	if a.resultSelection == nil {
+		a.resultSelection = ui.NewSet[string]()
+	}
+	if a.classSelection == nil {
+		a.classSelection = ui.NewSet[string]()
+	}
+	if a.teacherSelection == nil {
+		a.teacherSelection = ui.NewSet[string]()
+	}
+}
+
+func (a *app) bump() {
+	a.ensureSignals()
+	a.rev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) bumpDirty() {
+	a.ensureSignals()
+	a.dirtyRev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) bumpSettings() {
+	a.ensureSignals()
+	a.settingsRev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) postMain(fn func()) {
+	if fn == nil {
+		return
+	}
+	if a.mainCtx != nil {
+		a.mainCtx.Post(fn)
+		return
+	}
+	if a.win != nil {
+		a.win.Update(fn)
+		return
+	}
+	fn()
+}
+
+func (a *app) postSettings(fn func()) {
+	if fn == nil {
+		return
+	}
+	if a.settingsCtx != nil {
+		a.settingsCtx.Post(fn)
+		return
+	}
+	if a.settingsWin != nil {
+		a.settingsWin.Update(fn)
+		return
+	}
+	fn()
+}
+
 func (a *app) notifyMain(message string) {
 	if message == "" {
 		return
 	}
 	a.mainToast = message
-	if a.win != nil {
-		a.win.Invalidate()
+	if a.mainCtx != nil {
+		msg := message
+		a.mainToast = ""
+		a.mainCtx.AddToast(ui.Toast{Title: msg})
 	}
+	a.bump()
 }
 
 func (a *app) notifySettings(message string) {
@@ -457,7 +510,12 @@ func (a *app) notifySettings(message string) {
 		return
 	}
 	a.settingsToast = message
-	a.invalidateSettings()
+	if a.settingsCtx != nil {
+		msg := message
+		a.settingsToast = ""
+		a.settingsCtx.AddToast(ui.Toast{Title: msg})
+	}
+	a.bumpSettings()
 }
 
 func (a *app) initProfileState() {
@@ -676,7 +734,6 @@ func main() {
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TitleBarHeight:       int(topStripHeight),
 			TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-			BackgroundColor:      "light-dark(#faf8f5, #090706)",
 			Content:              ui.View(a.view),
 		})
 		mygo.App.OnLocaleChanged(func(string) {

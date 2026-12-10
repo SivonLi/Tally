@@ -120,6 +120,7 @@ func TestExamPagesShowRosterScoresAndStatistics(t *testing.T) {
 		}
 	}
 	f.App.examTab = 1
+	f.App.bump()
 	tt.Frame()
 	if !tt.HasText("Score distribution and class averages") {
 		t.Fatalf("missing collapsible stats toggle in %q", tt.Texts())
@@ -142,6 +143,7 @@ func TestExamTargetsSaveAndStatGroupDeleteConfirm(t *testing.T) {
 	f := newExamPageFixture(t)
 	tt := f.open(t, pageExams)
 	f.App.examTab = 3
+	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("Save targets"); err != nil {
 		t.Fatal(err)
@@ -151,12 +153,14 @@ func TestExamTargetsSaveAndStatGroupDeleteConfirm(t *testing.T) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	f.App.examTab = 4
+	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("New merged group"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	f.App.statGroupName = "语文合并组"
+	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("1班 (1班)"); err != nil {
 		t.Fatal(err)
@@ -205,6 +209,7 @@ func TestExamQualityPageGroupsAndNavigates(t *testing.T) {
 		t.Fatalf("texts after filter = %q", tt.Texts())
 	}
 	f.App.qualityDataItem = ""
+	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("All data items"); err != nil {
 		t.Fatal(err)
@@ -337,7 +342,7 @@ func TestExamCohortSwitchAndQualityImportFilter(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing radio pill %q in %q", targetPill, tt.Texts())
 	}
-	tt.ClickAt(targetNode.Bounds.X+targetNode.Bounds.W/2, targetNode.Bounds.Y+targetNode.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: targetNode.Bounds.X + targetNode.Bounds.W/2, Y: targetNode.Bounds.Y + targetNode.Bounds.H/2})
 	tt.Frame()
 	if f.App.examCohort.CohortID != exam.Cohorts[1].CohortID {
 		t.Fatalf("cohort = %+v", f.App.examCohort)
@@ -422,6 +427,7 @@ func TestExamPagesAtMinimumSizeInChineseAndDarkTheme(t *testing.T) {
 		}
 	}
 	f.App.examTab = 1
+	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("分数分布与班级均分"); err != nil {
 		t.Fatal(err)
@@ -477,6 +483,7 @@ func TestExamManualCutoffsAndNewExamAutoRoster(t *testing.T) {
 
 	// 2. 切到分数线页签，手工保存合法分数线与拦截超满分分数线。
 	a.examTab = 2
+	a.bump()
 	settleTester(tt)
 	if !tt.HasText(locales.ExamCutoffManualTitle()) {
 		t.Fatalf("missing manual cutoff form in %q", tt.Texts())

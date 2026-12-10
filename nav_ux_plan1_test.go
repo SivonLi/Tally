@@ -146,6 +146,7 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 	// 7. 验证侧栏收起后完全隐藏（避免 macOS 红绿灯溢出），点击顶栏按钮可重新展开。
 	compact := true
 	a.sidebarManualCompact = &compact
+	a.bump()
 	settleTester(tt)
 	if tt.HasText(g1Label) {
 		t.Fatalf("hidden sidebar should not render cohort row %q", g1Label)
@@ -167,6 +168,7 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 		}
 	}
 	a.reloadCohorts(ctx)
+	a.bump()
 	settleTester(tt)
 	allGradesLabel := fmt.Sprintf(locales.SidebarAllGrades(), formatInt(len(a.sidebarActiveCohorts())))
 	if !tt.HasText(allGradesLabel) {
@@ -267,7 +269,7 @@ func TestExamDetailMultiCohortPillSwitcherAndDirtyGuard(t *testing.T) {
 		t.Fatalf("expected radio cohort pills %q & %q, texts=%q", p0Label, p1Label, tt.Texts())
 	}
 	if diff := p0.Bounds.W - p1.Bounds.W; diff < -1 || diff > 1 {
-		t.Fatalf("cohort pills should be equal width per Sunbeam: p0=%.1f p1=%.1f", p0.Bounds.W, p1.Bounds.W)
+		t.Fatalf("cohort pills should be equal width: p0=%.1f p1=%.1f", p0.Bounds.W, p1.Bounds.W)
 	}
 
 	clickPill := func(label string) {
@@ -276,7 +278,7 @@ func TestExamDetailMultiCohortPillSwitcherAndDirtyGuard(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing radio cohort pill %q in %q", label, tt.Texts())
 		}
-		tt.ClickAt(node.Bounds.X+node.Bounds.W/2, node.Bounds.Y+node.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
 		settleTester(tt)
 	}
 
@@ -376,6 +378,7 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 
 	// 4. 验证新建与编辑教师弹窗字段顺序：姓名 -> 主学科 -> 工号（选填）。
 	a.newTeacherOpen = true
+	a.bump()
 	settleTester(tt)
 	nameBox, okN := tt.AccessByRole(ui.RoleTextField, locales.ColumnName())
 	noBox, okNo := tt.AccessByRole(ui.RoleTextField, locales.TeacherNoOptional())
@@ -386,9 +389,11 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 		t.Fatalf("expected Name field above optional TeacherNo field in newTeacherModal: nameY=%.1f noY=%.1f", nameBox.Bounds.Y, noBox.Bounds.Y)
 	}
 	a.newTeacherOpen = false
+	a.bump()
 	settleTester(tt)
 
 	a.editTeacherOpen = true
+	a.bump()
 	settleTester(tt)
 	editNameBox, okEN := tt.AccessByRole(ui.RoleTextField, locales.ColumnName())
 	editNoBox, okENo := tt.AccessByRole(ui.RoleTextField, locales.TeacherNoOptional())
@@ -399,6 +404,7 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 		t.Fatalf("expected Name field above optional TeacherNo field in editTeacherModal: nameY=%.1f noY=%.1f", editNameBox.Bounds.Y, editNoBox.Bounds.Y)
 	}
 	a.editTeacherOpen = false
+	a.bump()
 	settleTester(tt)
 
 	// 5. 添加一名带工号的教师后，工号列恢复显示。
@@ -406,6 +412,7 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 		t.Fatal(err)
 	}
 	a.reloadTeacherDirectory(ctx)
+	a.bump()
 	settleTester(tt)
 	if !hasExactText(locales.TeacherNo()) || !tt.HasText("T2026") {
 		t.Fatalf("expected %q column when a teacher has TeacherNo, texts=%q", locales.TeacherNo(), tt.Texts())

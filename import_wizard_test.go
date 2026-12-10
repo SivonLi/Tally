@@ -184,29 +184,21 @@ func TestGuidedImportSheetDropdownScrollsLongList(t *testing.T) {
 	}
 	tt.Frame()
 	last := "S24"
-	lastBox, ok := tt.Find(last)
+	lastInfo, ok := tt.AccessNamed(last)
 	if !ok {
 		t.Fatalf("dropdown missing the last option: %q", tt.Texts())
 	}
-	if lastBox.W > 0 && lastBox.H > 0 {
-		t.Fatal("the last sheet shows without scrolling")
+	if !lastInfo.Offscreen && lastInfo.Bounds.W > 0 && lastInfo.Bounds.H > 0 {
+		t.Fatalf("the last sheet shows without scrolling: %+v", lastInfo)
 	}
 	box, ok := tt.Find(first)
 	if !ok {
 		t.Fatalf("dropdown option missing: %q", tt.Texts())
 	}
-	t.Log("trigger:", box)
-	s02, _ := tt.Find("S02")
-	t.Log("S02 before:", s02)
-	t.Log("S24 before:", lastBox)
-	tt.Scroll(box.X+box.W/2, box.Y+40, 0, 800)
+	tt.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + 40}, 0, 800)
 	tt.Frame()
-	s02, _ = tt.Find("S02")
-	s24, _ := tt.Find(last)
-	t.Log("S02 after:", s02)
-	t.Log("S24 after:", s24)
-	if lastBox, ok = tt.Find(last); !ok || lastBox.W <= 0 || lastBox.H <= 0 {
-		t.Fatalf("last sheet still hidden after scroll: %+v %v", lastBox, ok)
+	if lastInfo, ok = tt.AccessNamed(last); !ok || lastInfo.Offscreen || lastInfo.Bounds.W <= 0 || lastInfo.Bounds.H <= 0 {
+		t.Fatalf("last sheet still hidden after scroll: %+v %v", lastInfo, ok)
 	}
 	if err := tt.Click(last); err != nil {
 		t.Fatal(err)
@@ -261,6 +253,7 @@ func TestGuidedImportMappingShowsSubjectNames(t *testing.T) {
 	a.openImportWizard(importer.KindBaselines)
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
 	a.importWizard.Step = wizardStepMapping
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"语文", "语文比值", "数学", "数学比值", "102.5"} {
 		if !tt.HasText(text) {
@@ -304,6 +297,7 @@ func TestStageReviewBannerShowsChanges(t *testing.T) {
 		t.Fatalf("prepOpen = %v, stageReviewOpen = %v", a.prepOpen, a.stageReviewOpen)
 	}
 	a.page = pageOverview
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("Prepare cohort data") {
 		t.Fatalf("prep texts = %q", tt.Texts())
@@ -488,6 +482,7 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 		}
 	}
 	a.reloadSelectedCohort(context.Background())
+	a.bump()
 	tt.Frame()
 	if err := tt.Click(locales.ImportStudents()); err != nil {
 		t.Fatal(err)
@@ -610,6 +605,7 @@ func TestImportWizardBackAndDuplicateColumnValidation(t *testing.T) {
 	}
 	a.importWizard.Mapping["student_no"] = "姓名"
 	a.importWizard.Mapping["name"] = "姓名"
+	a.bump()
 	settleTester(tt)
 	dupMsg := fmt.Sprintf(locales.ImportDuplicateColumnError(), "姓名")
 	if !tt.HasText(dupMsg) {

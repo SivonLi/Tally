@@ -96,6 +96,7 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	}
 	a.dataQuery = "002"
 	a.reloadStudents(context.Background())
+	a.bump()
 	tt.Frame()
 	if a.dataQuery != "002" {
 		t.Fatalf("query = %q", a.dataQuery)
@@ -105,6 +106,7 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	}
 	a.dataQuery = ""
 	a.reloadStudents(context.Background())
+	a.bump()
 	tt.Frame()
 	if a.dataQuery != "" {
 		t.Fatalf("query after escape = %q", a.dataQuery)
@@ -140,6 +142,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	a.page = pageFaculty
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"张老师", "李老师", "Single cohort", "2026 cohort 1班"} {
 		if !tt.HasText(text) {
@@ -154,19 +157,23 @@ func TestStageDataPagesShowSources(t *testing.T) {
 		t.Fatalf("teacher profile did not open: open=%v texts=%q", a.teacherProfileOpen, tt.Texts())
 	}
 	a.teacherProfileOpen = false
+	a.bump()
 	tt.Frame()
 	a.page = pageGroups
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("数学") || !tt.HasText("李老师") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	a.groupQuery = "语文"
 	a.reloadDataPages(context.Background())
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("张老师") || tt.HasText("李老师") {
 		t.Fatalf("texts after group search = %q", tt.Texts())
 	}
 	a.page = pageBaseline
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"82.5", "90.0", "基数"} {
 		if !tt.HasText(text) {
@@ -175,6 +182,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 	}
 	a.page = pageImports
 	a.importCenterTab = 2
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"roster.xlsx", "assignments.xlsx", "baseline.xlsx"} {
 		if !tt.HasText(text) {
@@ -182,6 +190,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 		}
 	}
 	a.importQuery = "assignments"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("assignments.xlsx") || tt.HasText("roster.xlsx") {
 		t.Fatalf("texts after import search = %q", tt.Texts())

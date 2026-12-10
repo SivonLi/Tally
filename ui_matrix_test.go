@@ -840,11 +840,11 @@ func TestSecondBatchMinimumSizeViews(t *testing.T) {
 			useChineseUI(t)
 			tt.SetLocale("zh-Hans")
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s did not settle", tc.name)
 			}
 			captureDualSnapshot(t, tt, tc.name)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s did not settle in dark mode", tc.name)
 			}
 		})
@@ -932,11 +932,11 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 			useChineseUI(t)
 			tt.SetLocale("zh-Hans")
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s did not settle", tc.name)
 			}
 			captureDualSnapshot(t, tt, tc.name)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s did not settle in dark mode", tc.name)
 			}
 		})
@@ -992,15 +992,15 @@ func TestThirdBatchMinimumSizeViews(t *testing.T) {
 				view = a.settingsView
 				width, height = 640, 440
 			}
-			tt := ui.NewTester(view, width, height)
+			tt := ui.NewTester(view, float32(width), float32(height))
 			useChineseUI(t)
 			tt.SetLocale("zh-Hans")
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s 未稳定", tc.name)
 			}
 			captureDualSnapshot(t, tt, tc.name)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s 深色模式未稳定", tc.name)
 			}
 		})
@@ -1043,12 +1043,12 @@ func TestThirdBatchMinimumSizeModals(t *testing.T) {
 			useChineseUI(t)
 			tt.SetLocale("zh-Hans")
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s 未稳定", tc.name)
 			}
 			assertAccessibleWithin(t, tt, 1024, 640)
 			captureDualSnapshot(t, tt, tc.name)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("%s 深色模式未稳定", tc.name)
 			}
 		})

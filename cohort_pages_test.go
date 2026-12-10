@@ -90,7 +90,7 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	clickedClass := false
 	for _, info := range tt.AccessAll() {
 		if info.Role == ui.RoleButton && info.Name == a.classes[0].Name && info.Bounds.X > sidebarWidth {
-			tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+			tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 			clickedClass = true
 			break
 		}
@@ -254,7 +254,7 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing subnav tab %q", locales.ExamHubTabWorkbench())
 	}
-	tt.ClickAt(wbTab.Bounds.X+wbTab.Bounds.W/2, wbTab.Bounds.Y+wbTab.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: wbTab.Bounds.X + wbTab.Bounds.W/2, Y: wbTab.Bounds.Y + wbTab.Bounds.H/2})
 	settleTester(tt)
 	if a.page != pageAssessments {
 		t.Fatalf("expected pageAssessments, got %q", a.page)
@@ -411,5 +411,5 @@ func clickLastModalButton(t *testing.T, tt *ui.Tester, label string) {
 	}
 	cx := target.Bounds.X + target.Bounds.W/2
 	cy := target.Bounds.Y + target.Bounds.H/2
-	tt.ClickAt(cx, cy)
+	tt.ClickAt(ui.Point{X: cx, Y: cy})
 }

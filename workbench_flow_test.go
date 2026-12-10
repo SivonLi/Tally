@@ -108,7 +108,7 @@ func TestAssessmentOpenExamData(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing secondary menu button %q", locales.AssessmentStepPrepare())
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	if err := tt.Click(locales.AssessmentFixExamShort()); err != nil {
 		t.Fatal(err)
@@ -142,6 +142,7 @@ func TestAssessmentNewExamFromEmptyState(t *testing.T) {
 }
 
 func TestLabelHelpers(t *testing.T) {
+	ui.NewTester(func() {}, 1, 1)
 	a := newTestApp(t)
 	i18n.SetLocaleFunc(func() string { return "en" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
@@ -312,6 +313,7 @@ func TestAssessmentDetailWithoutSelection(t *testing.T) {
 	}
 	a.assessments = []store.AssessmentOverview{{AssessmentID: 1}}
 	a.selectedAssessmentID = 0
+	a.bump()
 	tt.Frame()
 	if !tt.HasText(locales.AssessmentSelectHint()) {
 		t.Fatalf("texts = %q", tt.Texts())
@@ -367,7 +369,7 @@ func TestAssessmentStaleReqIDIgnoredAndDrawerSettles(t *testing.T) {
 	a.runCompareOpen = false
 	tt.Frame()
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("expected runCompareDrawer exit animation to settle with FramePending() == false")
 	}
 }

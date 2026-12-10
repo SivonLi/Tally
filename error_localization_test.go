@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
 	"tally/locales"
 )
 
@@ -43,6 +44,7 @@ func TestErrorLocalization(t *testing.T) {
 
 	// 1. 测试英文环境映射
 	t.Run("English locale", func(t *testing.T) {
+		ui.NewTester(func() {}, 1, 1)
 		i18n.SetLocaleFunc(func() string { return "en" })
 		defer i18n.SetLocaleFunc(nil)
 
@@ -64,6 +66,7 @@ func TestErrorLocalization(t *testing.T) {
 
 	// 2. 测试中文环境原样保留
 	t.Run("Chinese locale", func(t *testing.T) {
+		ui.NewTester(func() {}, 1, 1)
 		i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 		defer i18n.SetLocaleFunc(nil)
 
@@ -199,6 +202,7 @@ func TestErrorLocalizationBilingualActionable(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			ui.NewTester(func() {}, 1, 1)
 			i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 			defer i18n.SetLocaleFunc(nil)
 			zhGot := localizeErrorMessage(tc.input)

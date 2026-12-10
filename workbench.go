@@ -12,8 +12,8 @@ import (
 	"sync"
 	"weak"
 
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/assessment"
@@ -116,6 +116,7 @@ func (a *app) selectAssessmentRun(id int64) {
 	a.assessmentRunChosen = true
 	a.assessmentRunID = id
 	a.loadAssessmentDetail(context.Background())
+	a.bump()
 }
 
 func (a *app) reloadAssessments(ctx context.Context) {
@@ -173,6 +174,7 @@ func (a *app) selectAssessment(id int64) {
 	st.staleIssues = nil
 	a.closeResultDetail()
 	a.loadAssessmentDetail(context.Background())
+	a.bump()
 }
 
 func (a *app) loadAssessmentDetail(ctx context.Context) {
@@ -350,105 +352,119 @@ func (a *app) staleInputItems(ctx context.Context, run store.ResultRun) ([]strin
 	return nil, run.InputHash != hash, nil
 }
 
-func (a *app) assessmentPage(c *ui.Context, p uiPalette) {
-	a.consumeExportToast(c)
+func (a *app) assessmentPage(p uiPalette) {
+	c := ui.Current()
+	a.consumeExportToast()
 	if a.studentProfileOpen && a.selectedStudentID > 0 {
-		a.studentProfilePage(c, p)
+		a.studentProfilePage(p)
 		return
 	}
 	if a.teacherProfileOpen && a.selectedTeacherID > 0 {
-		a.teacherProfilePage(c, p)
+		a.teacherProfilePage(p)
 		return
 	}
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(3)).Children(func() {
-		a.examHubSubnav(c, p, 1)
-		pageHeading(c, p, locales.AssessmentTitle(), "", func() {
-			if labelledButton(c, locales.AssessmentNewExam(), iconPlus, len(a.assessments) == 0).Clicked() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
+		a.examHubSubnav(p, 1)
+		pageHeading(p, locales.AssessmentTitle(), "", func() {
+			labelledButton(locales.AssessmentNewExam(), iconPlus, len(a.assessments) == 0).OnClick(func() {
 				a.page = pageExams
 				a.openNewExam()
-			}
+				a.bump()
+			})
 		})
 		if a.assessmentError != "" {
-			notice(c, p, noticeDanger, a.assessmentError)
+			notice(p, noticeDanger, a.assessmentError)
 			if st := a.boundaryState(); len(st.staleIssues) > 0 {
 				if overview := a.selectedAssessmentOverview(); overview != nil && !overview.Archived {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-						if labelledButton(c, locales.BoundaryReviewButton(), iconSliders, false).Clicked() {
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+						labelledButton(locales.BoundaryReviewButton(), iconSliders, false).OnClick(func() {
 							a.openBoundaryModal()
-						}
+							a.bump()
+						})
 					})
 				}
 			}
 		}
 		if len(a.assessments) == 0 {
-			emptyState(c, p, iconEmptyBatch, locales.AssessmentEmpty(), locales.AssessmentEmptyHint(), func() {
-				if labelledButton(c, locales.AssessmentNewExam(), iconPlus, true).Clicked() {
+			emptyState(p, iconEmptyBatch, locales.AssessmentEmpty(), locales.AssessmentEmptyHint(), func() {
+				labelledButton(locales.AssessmentNewExam(), iconPlus, true).OnClick(func() {
 					a.page = pageExams
 					a.openNewExam()
-				}
+					a.bump()
+				})
 			})
 			return
 		}
 		if len(a.assessments) <= 1 {
-			ui.Column(c).Fill().MinWidth(0).MinHeight(0).Clip().Children(func() {
-				a.assessmentDetail(c, p)
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip)).Children(func() {
+				a.assessmentDetail(p)
 			})
 		} else {
-			winW, _ := c.Size()
-			availW := max(0, winW-a.effectiveSidebarWidth(c, t)-2*pagePadding)
+			winW := c.Size().Peek().Width
+			availW := max(0, winW-a.effectiveSidebarWidth(t)-2*pagePadding)
 			if availW > 0 {
 				maxSidebar := min(210, availW*0.24)
 				if a.batchSidebarWidth == 0 || a.batchSidebarWidth > maxSidebar {
 					a.batchSidebarWidth = maxSidebar
 				}
 			}
-			ui.Split(c, &a.batchSidebarWidth, func() {
-				ui.Column(c).Fill().MinWidth(0).MinHeight(0).Clip().Padding(0, t.Space(4), 0, 0).Children(func() {
-					a.assessmentList(c, p)
+			widthSig := ui.NewSignal(a.batchSidebarWidth)
+			ui.Watch(widthSig.Get, func(w, _ float32) {
+				a.batchSidebarWidth = w
+			})
+			ui.Split(widthSig, func() {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip), style.Padding(0, t.Space(5), 0, 0)).Children(func() {
+					a.assessmentList(p)
 				})
 			}, func() {
-				ui.Column(c).Fill().MinWidth(0).MinHeight(0).Clip().Padding(0, 0, 0, t.Space(4)).Children(func() {
-					a.assessmentDetail(c, p)
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Overflow(style.Clip), style.Padding(0, 0, 0, t.Space(5))).Children(func() {
+					a.assessmentDetail(p)
 				})
-			}).Grow(1).MinHeight(0)
+			}).Limits(ui.SplitLimits{FirstMin: 120, SecondMin: 320}).Style(style.Grow(1), style.MinHeight(0))
 		}
 	})
-	a.boundaryModal(c, p)
+	a.boundaryModal(p)
 }
 
-func (a *app) assessmentList(c *ui.Context, p uiPalette) {
+func (a *app) assessmentList(p uiPalette) {
 	t := p.theme
 	if a.batchSidebarWidth == 0 {
 		a.batchSidebarWidth = t.Space(64)
 	}
-	listPanel(c, p, locales.AssessmentListTitle(), len(a.assessments), func() {
-		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
+	listPanel(p, locales.AssessmentListTitle(), len(a.assessments), func() {
+		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1))).Children(func() {
 				for _, item := range a.assessments {
 					item := item
 					selected := item.AssessmentID == a.selectedAssessmentID
 					label := a.assessmentOverviewLabel(item)
-					row := listRowButton(c.Key("assessment-row-"+strconv.FormatInt(item.AssessmentID, 10)), label).
-						Height(0).MinHeight(t.Space(14)).Padding(t.Space(3), t.Space(3)).
-						AlignItems(ui.Start)
-					if selected {
-						row.Background(p.fill)
+					rowStyle := []style.Attr{
+						style.Height(0),
+						style.MinHeight(t.Space(14)),
+						style.Padding(t.Space(3), t.Space(3)),
+						style.Align(style.Start),
 					}
+					if selected {
+						rowStyle = append(rowStyle, style.Background(p.fill))
+					}
+					row := listRowButton(label).
+						Key("assessment-item-" + strconv.FormatInt(item.AssessmentID, 10)).
+						Style(rowStyle...)
 					row.Children(func() {
-						ui.Column(c).FillWidth().MinWidth(0).Gap(t.Space(0.5)).Children(func() {
-							ui.Text(c, label).FontSize(bodySize(t)).
-								FontWeight(500).SingleLine().MinWidth(0).Shrink(1).Tooltip(label)
+						ui.Column().Style(style.Width(style.Fill), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
+							ui.Text(label).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(label)
 							meta := fmt.Sprintf(locales.AssessmentListMeta(), a.academicYearLabel(item.AcademicYearStart),
 								a.examTermName(item.Term),
 								fmt.Sprintf(locales.AssessmentStudentCount(), formatInt(item.RosterCount)))
-							ui.Text(c, meta).
-								FontSize(captionSize(t)).TextColor(p.muted).SingleLine().MinWidth(0).Shrink(1).Tooltip(meta)
+							ui.Text(meta).
+								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(meta)
 						})
 					})
-					if row.Clicked() {
+					row.OnClick(func() {
 						a.selectAssessment(item.AssessmentID)
-					}
+						a.bump()
+					})
 				}
 			})
 		})
@@ -487,10 +503,10 @@ func (a *app) assessmentReady(overview store.AssessmentOverview) bool {
 	return len(a.assessmentMissingItems(overview)) == 0
 }
 
-func (a *app) assessmentDetail(c *ui.Context, p uiPalette) {
+func (a *app) assessmentDetail(p uiPalette) {
 	overview := a.selectedAssessmentOverview()
 	if overview == nil {
-		emptyState(c, p, iconEmptyBatch, locales.AssessmentSelectHint(), "", nil)
+		emptyState(p, iconEmptyBatch, locales.AssessmentSelectHint(), "", nil)
 		return
 	}
 	t := p.theme
@@ -507,50 +523,48 @@ func (a *app) assessmentDetail(c *ui.Context, p uiPalette) {
 	default:
 		stage = 1
 	}
-	ui.Column(c).Fill().MinHeight(0).Gap(t.Space(1.5)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
-				ui.Text(c, overview.ExamName).FontSize(titleSize(t)).FontWeight(500).
-					SingleLine().MinWidth(0).Shrink(1).Tooltip(overview.ExamName).
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(1.5))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.End), style.Gap(t.Space(3))).Children(func() {
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
+				ui.Text(overview.ExamName).Style(style.FontSize(titleSize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(overview.ExamName).
 					Role(ui.RoleHeading).Level(1)
-				ui.Row(c).FillWidth().Wrap().Gap(t.Space(1)).Children(func() {
-					badge(c, p, a.examTypeName(overview.ExamType), toneAccent)
-					badge(c, p, overview.CohortName, toneNeutral)
-					badge(c, p, a.stageName(overview.GradeLevel), toneNeutral)
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
+					badge(p, a.examTypeName(overview.ExamType), toneAccent)
+					badge(p, overview.CohortName, toneNeutral)
+					badge(p, a.stageName(overview.GradeLevel), toneNeutral)
 					if overview.Archived {
-						badge(c, p, locales.ExamArchivedBadge(), toneWarning)
+						badge(p, locales.ExamArchivedBadge(), toneWarning)
 					}
 				})
-				ui.Textf(c, locales.AssessmentDetailMeta(), a.academicYearLabel(overview.AcademicYearStart),
-					a.examTermName(overview.Term), overview.ExamDate).FontSize(captionSize(t)).
-					TextColor(p.muted).FontFeatures("tnum").SingleLine()
+				ui.Textf(locales.AssessmentDetailMeta(), a.academicYearLabel(overview.AcademicYearStart),
+					a.examTermName(overview.Term), overview.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			})
 			status, statusLabel := a.assessmentStatusDisplay(*overview)
-			statusBadge(c, p, status, statusLabel)
+			statusBadge(p, status, statusLabel)
 		})
-		a.assessmentSteps(c, p, stage)
-		a.assessmentActions(c, p, *overview)
+		a.assessmentSteps(p, stage)
+		a.assessmentActions(p, *overview)
 		if len(a.assessmentRows) == 0 {
-			ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
-				ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-					a.assessmentChecklist(c, p, *overview)
+			ui.ScrollView().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
+					a.assessmentChecklist(p, *overview)
 				})
 			})
 		} else {
-			ui.Column(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
-				a.assessmentResults(c, p)
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+				a.assessmentResults(p)
 			})
 		}
 	})
 }
 
-func (a *app) assessmentSteps(c *ui.Context, p uiPalette, current int) {
+func (a *app) assessmentSteps(p uiPalette, current int) {
 	labels := []string{
 		locales.AssessmentStepPrepare(),
 		locales.AssessmentStepCalculate(),
 		locales.AssessmentStepExport(),
 	}
-	stepsBar(c, p, labels, current)
+	stepsBar(p, labels, current)
 }
 
 // assessmentStatusDisplay 返回状态徽标的取值与文字；
@@ -615,7 +629,7 @@ func (a *app) officialExportReady() bool {
 	return a.latestOfficialRun().ID != 0 && !a.assessmentOfficialStale
 }
 
-func (a *app) assessmentChecklist(c *ui.Context, p uiPalette, overview store.AssessmentOverview) {
+func (a *app) assessmentChecklist(p uiPalette, overview store.AssessmentOverview) {
 	t := p.theme
 	items := []struct {
 		Label string
@@ -634,33 +648,32 @@ func (a *app) assessmentChecklist(c *ui.Context, p uiPalette, overview store.Ass
 		{locales.ExamTabGroups(), overview.GroupCount,
 			fmt.Sprintf(locales.AssessmentCountGroups(), formatInt(overview.GroupCount)), 4},
 	}
-	ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			sectionHeading(c, p, locales.AssessmentChecklistTitle(), -1)
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1))).Children(func() {
+		ui.Row().Style(style.Align(style.Center)).Children(func() {
+			sectionHeading(p, locales.AssessmentChecklistTitle(), -1)
 		})
-		rule(c)
+		rule()
 		for _, item := range items {
 			item := item
 			missing := item.Count == 0
-			row := listRowButton(c, item.Label).
-				MinHeight(t.Space(9)).Padding(t.Space(2), t.Space(3)).
-				AlignItems(ui.Center)
+			row := listRowButton(item.Label).
+				Key("checklist-"+strconv.Itoa(item.Tab)).
+				Style(style.MinHeight(t.Space(9)), style.Padding(t.Space(2), t.Space(3)), style.Align(style.Center))
 			row.Children(func() {
 				if missing {
-					ui.Icon(c, iconAlert).Size(iconSizeSM, iconSizeSM).TextColor(p.warning)
+					ui.Icon(iconAlert).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.warning))
 				} else {
-					ui.Icon(c, iconCheck).Size(iconSizeSM, iconSizeSM).TextColor(p.success)
+					ui.Icon(iconCheck).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.success))
 				}
-				ui.Text(c, item.Label).FontSize(bodySize(t)).Grow(1).SingleLine().
-					TextAlign(ui.Start)
-				ui.Text(c, item.Meta).FontSize(captionSize(t)).
-					TextColor(p.muted).SingleLine().FontFeatures("tnum")
-				ui.Icon(c, iconArrowRight).Size(iconSizeSM, iconSizeSM).TextColor(p.muted)
+				ui.Text(item.Label).Style(style.FontSize(bodySize(t)), style.Grow(1), style.SingleLine(true), style.TextAlign(style.Start))
+				ui.Text(item.Meta).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.FontFeatures("tnum"))
+				ui.Icon(iconArrowRight).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.muted))
 			})
-			if row.Clicked() {
+			row.OnClick(func() {
 				a.openExamTab(overview, item.Tab)
-			}
-			rule(c)
+				a.bump()
+			})
+			rule()
 		}
 	})
 }
@@ -674,108 +687,119 @@ func (a *app) openExamTab(overview store.AssessmentOverview, tab int) {
 	a.reloadExamData(context.Background())
 }
 
-func (a *app) assessmentActions(c *ui.Context, p uiPalette, overview store.AssessmentOverview) {
+func (a *app) assessmentActions(p uiPalette, overview store.AssessmentOverview) {
 	t := p.theme
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		rule(c)
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
+		rule()
 		if overview.Archived {
-			notice(c, p, noticeInfo, locales.ExamArchivedNotice())
+			notice(p, noticeInfo, locales.ExamArchivedNotice())
 		} else {
 			missing := a.assessmentMissingItems(overview)
 			if len(missing) > 0 {
-				notice(c, p, noticeWarning, fmt.Sprintf(locales.AssessmentPrepareRequired(),
+				notice(p, noticeWarning, fmt.Sprintf(locales.AssessmentPrepareRequired(),
 					strings.Join(missing, locales.ListSeparator())))
 			}
 			if a.assessmentOfficialStale {
-				notice(c, p, noticeWarning, a.staleNoticeText())
+				notice(p, noticeWarning, a.staleNoticeText())
 			}
 		}
-		ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+		ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			if len(a.published) == 0 {
-				inlineNotice(c, p, noticeWarning, locales.BatchSelectVersion())
+				inlineNotice(p, noticeWarning, locales.BatchSelectVersion())
 			} else {
-				selectField(c, "workbench-version", &a.calculateVersion, a.versionOptions(), locales.AssessmentPlanVersion()).
-					Width(t.Space(52)).Label(locales.AssessmentPlanVersion())
+				selectField("workbench-version", &a.calculateVersion, a.versionOptions(), locales.AssessmentPlanVersion(), a.bump).
+					Style(style.Width(t.Space(52))).Label(locales.AssessmentPlanVersion())
 			}
-			ui.Spacer(c)
-			ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
+			ui.Spacer()
+			ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 				secondaryLabel := locales.AssessmentStepPrepare()
 				if count := a.boundaryState().overrideCount; count > 0 && !overview.Archived {
 					secondaryLabel = fmt.Sprintf(locales.LabelQualifier(), secondaryLabel, formatInt(count))
 				}
-				ui.PopoverMenuButton(c.Key("workbench-secondary-actions"), secondaryLabel, func(m *ui.Menu) {
-					if m.Item(locales.AssessmentFixExamShort()).Chosen() {
+				ui.PopoverMenuButton(secondaryLabel, func(m *ui.Menu) {
+					m.Item(locales.AssessmentFixExamShort()).OnClick(func() {
 						a.openExamTab(overview, 0)
-					}
+						a.bump()
+					})
 					if !overview.Archived {
 						bItem := m.Item(locales.BoundaryAdjustButton())
 						if a.assessmentBusy {
 							bItem.Disabled(true)
 						}
-						if bItem.Chosen() {
+						bItem.OnClick(func() {
 							a.openBoundaryModal()
-						}
+							a.bump()
+						})
 					}
-				}).Height(controlHeight(t)).Radius(sunbeam.RadiusFull).Role(ui.RoleButton).
+				}).Key("workbench-secondary-actions").
+					Style(style.Height(controlHeight(t)), style.Radius(uiRadiusFull)).Role(ui.RoleButton).
 					Label(secondaryLabel).Tooltip(locales.AssessmentFixExamShort())
-				trial := labelledButton(c, locales.AssessmentTrial(), iconCalculate, false)
+				trial := labelledButton(locales.AssessmentTrial(), iconCalculate, false)
 				trial.Disabled(a.assessmentBusy || (!overview.Archived && (len(a.published) == 0 || !a.assessmentReady(overview))))
-				if trial.Clicked() {
+				trial.OnClick(func() {
 					a.startAssessmentTrial()
-				}
+					a.bump()
+				})
 				exportPrimary := overview.Archived || a.officialExportReady()
-				calculate := labelledButton(c, locales.AssessmentCalculate(), iconCalculate, !overview.Archived && !exportPrimary)
+				calculate := labelledButton(locales.AssessmentCalculate(), iconCalculate, !overview.Archived && !exportPrimary)
 				calculate.Disabled(a.assessmentBusy || (!overview.Archived && (len(a.published) == 0 || !a.assessmentReady(overview))))
-				if calculate.Clicked() {
+				calculate.OnClick(func() {
 					a.startAssessmentCalculate()
-				}
+					a.bump()
+				})
 				exportDisabled := a.assessmentBusy || !a.officialExportReady()
-				export := labelledButton(c, locales.AssessmentExport(), iconExport, exportPrimary)
+				export := labelledButton(locales.AssessmentExport(), iconExport, exportPrimary)
 				export.Disabled(exportDisabled)
 				if exportDisabled {
 					export.Tooltip(locales.WorkbenchTrialExportTooltip())
 				}
-				if export.Clicked() {
+				export.OnClick(func() {
 					a.chooseAssessmentExport()
-				}
+				})
 			})
 		})
-		if showDelayedBusy(c, "assessment-busy", a.assessmentBusy) {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Spinner(c).Label(locales.BatchWorking())
-				ui.Text(c, locales.BatchWorking()).FontSize(bodySize(t)).TextColor(p.muted)
+		delayedBusy(a.assessmentBusy, func() {
+			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+				ui.Spinner().Label(locales.BatchWorking())
+				ui.Text(locales.BatchWorking()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
 			})
-		}
+		})
 		if a.assessmentMessage != "" {
-			notice(c, p, noticeSuccess, a.assessmentMessage)
+			notice(p, noticeSuccess, a.assessmentMessage)
 		}
 		if len(a.assessmentRows) == 0 {
-			ui.Text(c, locales.AssessmentNotCalculated()).FontSize(bodySize(t)).
-				TextColor(p.muted).Pretty()
+			ui.Text(locales.AssessmentNotCalculated()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
 		}
 	})
 }
 
-func (a *app) assessmentResults(c *ui.Context, p uiPalette) {
+func (a *app) assessmentResults(p uiPalette) {
+	a.ensureSignals()
 	t := p.theme
-	ui.Column(c).Grow(1).Shrink(1).MinHeight(0).FillWidth().Gap(t.Space(1.5)).Children(func() {
-		a.assessmentResultsHeader(c, p)
+	ui.Watch(func() int {
+		return a.resultSelection.Len() + a.classSelection.Len() + a.teacherSelection.Len()
+	}, func(n, _ int) {
+		if n > 0 {
+			a.consumeResultRowSelection()
+		}
+	})
+	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+		a.assessmentResultsHeader(p)
 		if len(a.assessmentRows) == 0 {
-			smallEmptyState(c, p, locales.AssessmentNoResults())
+			smallEmptyState(p, locales.AssessmentNoResults())
 			return
 		}
 		if a.assessmentRun.ID != 0 && !a.assessmentRun.IsOfficial && a.latestOfficialRun().ID == 0 {
-			inlineNotice(c, p, noticeInfo, locales.WorkbenchTrialExportHint())
+			inlineNotice(p, noticeInfo, locales.WorkbenchTrialExportHint())
 		}
 		switch a.assessmentResultTab {
 		case 1:
-			a.assessmentClassResults(c, p)
+			a.assessmentClassResults(p)
 		case 2:
-			a.assessmentTeacherResults(c, p)
+			a.assessmentTeacherResults(p)
 		default:
-			a.assessmentSubjectResults(c, p)
+			a.assessmentSubjectResults(p)
 		}
-		a.consumeResultRowSelection()
 	})
 }
 
@@ -815,7 +839,8 @@ func (a *app) filteredAssessmentRows() []store.StoredResultRow {
 	return res
 }
 
-func (a *app) assessmentSubjectResults(c *ui.Context, p uiPalette) {
+func (a *app) assessmentSubjectResults(p uiPalette) {
+	a.ensureSignals()
 	t := p.theme
 	subjects := a.distinctAssessmentSubjects()
 	if len(subjects) > 1 {
@@ -828,84 +853,88 @@ func (a *app) assessmentSubjectResults(c *ui.Context, p uiPalette) {
 			chosen = subjectLabel(a.assessmentSubjectFilter)
 		}
 		next := chosen
-		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			selectField(c, "workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects()).
-				Width(t.Space(48)).Label(locales.ColumnSubject())
-		})
-		if next != chosen {
-			if next == locales.AssessmentFilterAllSubjects() {
-				a.assessmentSubjectFilter = "all"
-			} else {
-				for _, s := range subjects {
-					if subjectLabel(s) == next {
-						a.assessmentSubjectFilter = s
-						break
+		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			selectField("workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects(), func() {
+				if next != chosen {
+					if next == locales.AssessmentFilterAllSubjects() {
+						a.assessmentSubjectFilter = "all"
+					} else {
+						for _, s := range subjects {
+							if subjectLabel(s) == next {
+								a.assessmentSubjectFilter = s
+								break
+							}
+						}
 					}
+					a.bump()
 				}
-			}
-		}
+			}).Style(style.Width(t.Space(48))).Label(locales.ColumnSubject())
+		})
 	}
 	rawRows := a.filteredAssessmentRows()
-	rows := make([]store.StoredResultRow, len(rawRows))
-	copy(rows, rawRows)
 	st := a.boundaryState()
-	a.resultTable.Sort = &st.subjectResultSort
-	if st.subjectResultSort.Column != "" {
-		desc := st.subjectResultSort.Descending
-		sort.SliceStable(rows, func(i, j int) bool {
-			var less bool
-			switch st.subjectResultSort.Column {
-			case "class":
-				less = rows[i].LeadClassName < rows[j].LeadClassName
-			case "total":
-				less = rows[i].Total < rows[j].Total
-			case "rank":
-				less = rows[i].Rank < rows[j].Rank
-			case "tier":
-				less = rows[i].TierIndex < rows[j].TierIndex
-			case "points":
-				less = rows[i].Points < rows[j].Points
-			default:
-				return false
-			}
-			if desc {
-				return !less
-			}
-			return less
-		})
+	sortSig := ui.NewSignal(st.subjectResultSort)
+	ui.Watch(sortSig.Get, func(order, _ ui.SortOrder) {
+		st.subjectResultSort = order
+	})
+	sortedRows := func() []store.StoredResultRow {
+		rows := make([]store.StoredResultRow, len(rawRows))
+		copy(rows, rawRows)
+		order := sortSig.Get()
+		if order.Column != "" {
+			desc := order.Descending
+			sort.SliceStable(rows, func(i, j int) bool {
+				var less bool
+				switch order.Column {
+				case "class":
+					less = rows[i].LeadClassName < rows[j].LeadClassName
+				case "total":
+					less = rows[i].Total < rows[j].Total
+				case "rank":
+					less = rows[i].Rank < rows[j].Rank
+				case "tier":
+					less = rows[i].TierIndex < rows[j].TierIndex
+				case "points":
+					less = rows[i].Points < rows[j].Points
+				default:
+					return false
+				}
+				if desc {
+					return !less
+				}
+				return less
+			})
+		}
+		return rows
 	}
-	a.resultTable.Key = func(row int) any {
-		r := rows[row]
+	rowKey := func(r store.StoredResultRow) string {
 		return fmt.Sprintf("%d:%d:%s:%s:%s", r.ID, r.StatGroupID, r.Subject, r.LeadClassName, r.StatGroupName)
 	}
-	a.resultTable.Selection = &a.resultSelection
-	a.resultTable.RowHeight = tableRowHeight(t)
 	columns := []ui.TableColumn{
-		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(16), locales.ColumnClass(), "高一10班", 0)},
-		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(c, t.Space(18), locales.ColumnSubject(), "思想政治", 0)},
-		{ID: "group", Title: locales.ColumnStatGroup(), Width: tableColWidth(c, t.Space(18), locales.ColumnStatGroup(), "1班+2班", 0)},
-		{ID: "teachers", Title: locales.ColumnTeachers(), Width: 0, MinWidth: tableColWidth(c, t.Space(20), locales.ColumnTeachers(), "张老师", 0)},
-		{ID: "total", Title: locales.ColumnTotal(), Width: tableColWidth(c, t.Space(22), locales.ColumnTotal(), "100.0", 12), Align: ui.End, Sortable: true},
-		{ID: "rank", Title: locales.ColumnRank(), Width: tableColWidth(c, t.Space(16), locales.ColumnRank(), "999", 12), Align: ui.End, Sortable: true},
-		{ID: "tier", Title: locales.ColumnTier(), Width: tableColWidth(c, t.Space(18), locales.ColumnTier(), locales.LevelFirst(), 12)},
-		{ID: "points", Title: locales.ColumnPoints(), Width: tableColWidth(c, t.Space(16), locales.ColumnPoints(), "100.0", 12), Align: ui.End, Sortable: true},
+		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 0)},
+		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(18), locales.ColumnSubject(), "思想政治", 0)},
+		{ID: "group", Title: locales.ColumnStatGroup(), Width: tableColWidth(t.Space(18), locales.ColumnStatGroup(), "1班+2班", 0)},
+		{ID: "teachers", Title: locales.ColumnTeachers(), Width: 0, MinWidth: tableColWidth(t.Space(20), locales.ColumnTeachers(), "张老师", 0)},
+		{ID: "total", Title: locales.ColumnTotal(), Width: tableColWidth(t.Space(22), locales.ColumnTotal(), "100.0", 12), Align: style.End, Sortable: true},
+		{ID: "rank", Title: locales.ColumnRank(), Width: tableColWidth(t.Space(16), locales.ColumnRank(), "999", 12), Align: style.End, Sortable: true},
+		{ID: "tier", Title: locales.ColumnTier(), Width: tableColWidth(t.Space(18), locales.ColumnTier(), locales.LevelFirst(), 12)},
+		{ID: "points", Title: locales.ColumnPoints(), Width: tableColWidth(t.Space(16), locales.ColumnPoints(), "100.0", 12), Align: style.End, Sortable: true},
 	}
-	rule(c)
-	ui.Table(c, &a.resultTable, columns, len(rows), func(row, col int) {
-		item := rows[row]
+	rule()
+	ui.Table(sortedRows, rowKey, columns, func(item store.StoredResultRow, col int) {
 		switch col {
 		case 0:
-			cellText(c, p, item.LeadClassName)
+			cellText(p, item.LeadClassName)
 		case 1:
-			cellText(c, p, subjectLabel(item.Subject))
+			cellText(p, subjectLabel(item.Subject))
 		case 2:
-			cellText(c, p, item.StatGroupName)
+			cellText(p, item.StatGroupName)
 		case 3:
-			cellText(c, p, decodeNames(item.TeacherNames))
+			cellText(p, decodeNames(item.TeacherNames))
 		case 4:
-			ui.Text(c, formatScore(item.Total)).FontWeight(600).FontFeatures("tnum")
+			ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 		case 5:
-			ui.Text(c, formatRank(item.Rank)).FontWeight(600).FontFeatures("tnum")
+			ui.Text(formatRank(item.Rank)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 		case 6:
 			tierTone := toneNeutral
 			switch item.TierIndex {
@@ -914,11 +943,19 @@ func (a *app) assessmentSubjectResults(c *ui.Context, p uiPalette) {
 			case 2:
 				tierTone = toneWarning
 			}
-			badge(c, p, levelLabel(item.TierIndex), tierTone)
+			badge(p, levelLabel(item.TierIndex), tierTone)
 		case 7:
-			ui.Text(c, formatScore(item.Points)).FontFeatures("tnum")
+			ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"))
 		}
-	}).Label(locales.AssessmentViewBySubject()).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	}).RowHeight(tableRowHeight(t)).
+		Sort(sortSig).
+		SelectMany(a.resultSelection).
+		OnActivate(func(item store.StoredResultRow) {
+			a.openResultDetail(item)
+			a.bump()
+		}).
+		Label(locales.AssessmentViewBySubject()).
+		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
 }
 
 type classSummaryItem struct {
@@ -981,160 +1018,196 @@ func (a *app) classSummaryData() ([]string, []classSummaryItem) {
 	return subjects, items
 }
 
-func (a *app) assessmentClassResults(c *ui.Context, p uiPalette) {
+func (a *app) assessmentClassResults(p uiPalette) {
+	a.ensureSignals()
 	t := p.theme
 	subjects, rawItems := a.classSummaryData()
 	if len(rawItems) == 0 {
-		smallEmptyState(c, p, locales.AssessmentNoResults())
+		smallEmptyState(p, locales.AssessmentNoResults())
 		return
 	}
-	items := make([]classSummaryItem, len(rawItems))
-	copy(items, rawItems)
 	st := a.boundaryState()
-	a.classResultTable.Sort = &st.classResultSort
-	if st.classResultSort.Column != "" {
-		desc := st.classResultSort.Descending
-		sort.SliceStable(items, func(i, j int) bool {
-			var less bool
-			switch st.classResultSort.Column {
-			case "class":
-				less = items[i].ClassName < items[j].ClassName
-			case "completion":
-				less = items[i].CompletionScore < items[j].CompletionScore
-			case "total":
-				less = items[i].Total < items[j].Total
-			default:
-				if strings.HasPrefix(st.classResultSort.Column, "sub:") {
-					s := strings.TrimPrefix(st.classResultSort.Column, "sub:")
-					less = items[i].SubjectScores[s] < items[j].SubjectScores[s]
-				} else {
-					return false
+	sortSig := ui.NewSignal(st.classResultSort)
+	ui.Watch(sortSig.Get, func(order, _ ui.SortOrder) {
+		st.classResultSort = order
+	})
+	sortedItems := func() []classSummaryItem {
+		items := make([]classSummaryItem, len(rawItems))
+		copy(items, rawItems)
+		order := sortSig.Get()
+		if order.Column != "" {
+			desc := order.Descending
+			sort.SliceStable(items, func(i, j int) bool {
+				var less bool
+				switch order.Column {
+				case "class":
+					less = items[i].ClassName < items[j].ClassName
+				case "completion":
+					less = items[i].CompletionScore < items[j].CompletionScore
+				case "total":
+					less = items[i].Total < items[j].Total
+				default:
+					if strings.HasPrefix(order.Column, "sub:") {
+						s := strings.TrimPrefix(order.Column, "sub:")
+						less = items[i].SubjectScores[s] < items[j].SubjectScores[s]
+					} else {
+						return false
+					}
 				}
-			}
-			if desc {
-				return !less
-			}
-			return less
-		})
+				if desc {
+					return !less
+				}
+				return less
+			})
+		}
+		return items
 	}
-	a.classResultTable.Key = func(row int) any {
-		return items[row].ClassName
+	itemKey := func(item classSummaryItem) string {
+		return item.ClassName
 	}
-	a.classResultTable.Selection = &a.classSelection
-	a.classResultTable.RowHeight = tableRowHeight(t)
 	columns := []ui.TableColumn{
-		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(20), locales.ColumnClass(), "高一10班", 16), Fixed: true, Sortable: true},
-		{ID: "completion", Title: locales.ColumnClassCompletionScore(), Width: tableColWidth(c, t.Space(26), locales.ColumnClassCompletionScore(), "100.0", 16), Align: ui.End, Sortable: true},
+		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(20), locales.ColumnClass(), "高一10班", 16), Fixed: true, Sortable: true},
+		{ID: "completion", Title: locales.ColumnClassCompletionScore(), Width: tableColWidth(t.Space(26), locales.ColumnClassCompletionScore(), "100.0", 16), Align: style.End, Sortable: true},
 	}
 	for _, s := range subjects {
 		lbl := subjectLabel(s)
 		columns = append(columns, ui.TableColumn{
 			ID:       "sub:" + s,
 			Title:    lbl,
-			Width:    tableColWidth(c, t.Space(22), lbl, "欧阳老师", 16),
-			Align:    ui.End,
+			Width:    tableColWidth(t.Space(22), lbl, "欧阳老师", 16),
+			Align:    style.End,
 			Sortable: true,
 		})
 	}
 	columns = append(columns, ui.TableColumn{
 		ID:       "total",
 		Title:    locales.ColumnClassTotal(),
-		Width:    tableColWidth(c, t.Space(24), locales.ColumnClassTotal(), "1000.0", 16),
-		Align:    ui.End,
+		Width:    tableColWidth(t.Space(24), locales.ColumnClassTotal(), "1000.0", 16),
+		Align:    style.End,
 		Sortable: true,
 	})
-	ui.Text(c, locales.WorkbenchClassTotalHint()).FontSize(captionSize(t)).TextColor(p.muted)
-	rule(c)
-	ui.Table(c, &a.classResultTable, columns, len(items), func(row, col int) {
-		item := items[row]
+	ui.Text(locales.WorkbenchClassTotalHint()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+	rule()
+	ui.Table(sortedItems, itemKey, columns, func(item classSummaryItem, col int) {
 		switch {
 		case col == 0:
-			ui.Text(c, dashOr(item.ClassName)).FontWeight(500).SingleLine()
+			ui.Text(dashOr(item.ClassName)).Style(style.FontWeight(500), style.SingleLine(true))
 		case col == 1:
 			if item.HasCompletion {
-				ui.Text(c, formatScore(item.CompletionScore)).FontWeight(500).FontFeatures("tnum")
+				ui.Text(formatScore(item.CompletionScore)).Style(style.FontWeight(500), style.FontFeatures("tnum"))
 			} else {
-				ui.Text(c, "-").TextColor(p.muted)
+				ui.Text("-").Style(style.TextColor(p.muted))
 			}
 		case col < len(columns)-1:
 			s := subjects[col-2]
 			score, ok := item.SubjectScores[s]
 			teacher := strings.TrimSpace(item.SubjectTeachers[s])
-			ui.Column(c).AlignItems(ui.End).Gap(0).Children(func() {
+			ui.Column().Style(style.Align(style.End), style.Gap(0)).Children(func() {
 				if ok {
-					ui.Text(c, formatScore(score)).FontSize(bodySize(t)).LineHeight(1.15).FontWeight(600).FontFeatures("tnum").SingleLine()
+					ui.Text(formatScore(score)).Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
 				} else {
-					ui.Text(c, "-").FontSize(bodySize(t)).LineHeight(1.15).TextColor(p.muted).SingleLine()
+					ui.Text("-").Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.TextColor(p.muted), style.SingleLine(true))
 				}
 				if teacher != "" {
-					ui.Text(c, teacher).FontSize(max(10, captionSize(t)-1)).LineHeight(1.1).TextColor(p.muted).SingleLine().Tooltip(teacher)
+					ui.Text(teacher).Style(style.FontSize(max(10, captionSize(t)-1)), style.LineHeight(1.1), style.TextColor(p.muted), style.SingleLine(true)).Tooltip(teacher)
 				}
 			})
 		case col == len(columns)-1:
-			ui.Text(c, formatScore(item.Total)).FontWeight(600).FontFeatures("tnum")
+			ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 		}
-	}).Label(locales.AssessmentViewByClass()).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	}).RowHeight(tableRowHeight(t)).
+		Sort(sortSig).
+		SelectMany(a.classSelection).
+		OnActivate(func(item classSummaryItem) {
+			for _, row := range a.assessmentRows {
+				if row.LeadClassName == item.ClassName {
+					a.openResultDetail(row)
+					a.bump()
+					break
+				}
+			}
+		}).
+		Label(locales.AssessmentViewByClass()).
+		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
 }
 
-func (a *app) assessmentTeacherResults(c *ui.Context, p uiPalette) {
+func (a *app) assessmentTeacherResults(p uiPalette) {
+	a.ensureSignals()
 	t := p.theme
 	rawScores := a.assessmentPersonal
 	if len(rawScores) == 0 {
-		smallEmptyState(c, p, locales.AssessmentNoResults())
+		smallEmptyState(p, locales.AssessmentNoResults())
 		return
 	}
-	scores := make([]store.StoredPersonalScore, len(rawScores))
-	copy(scores, rawScores)
 	st := a.boundaryState()
-	a.teacherResultTable.Sort = &st.teacherResultSort
-	if st.teacherResultSort.Column != "" {
-		desc := st.teacherResultSort.Descending
-		sort.SliceStable(scores, func(i, j int) bool {
-			var less bool
-			switch st.teacherResultSort.Column {
-			case "teacher":
-				less = scores[i].TeacherName < scores[j].TeacherName
-			case "subject":
-				less = scores[i].Subject < scores[j].Subject
-			case "score":
-				less = scores[i].Score < scores[j].Score
-			default:
-				return false
-			}
-			if desc {
-				return !less
-			}
-			return less
-		})
+	sortSig := ui.NewSignal(st.teacherResultSort)
+	ui.Watch(sortSig.Get, func(order, _ ui.SortOrder) {
+		st.teacherResultSort = order
+	})
+	sortedScores := func() []store.StoredPersonalScore {
+		scores := make([]store.StoredPersonalScore, len(rawScores))
+		copy(scores, rawScores)
+		order := sortSig.Get()
+		if order.Column != "" {
+			desc := order.Descending
+			sort.SliceStable(scores, func(i, j int) bool {
+				var less bool
+				switch order.Column {
+				case "teacher":
+					less = scores[i].TeacherName < scores[j].TeacherName
+				case "subject":
+					less = scores[i].Subject < scores[j].Subject
+				case "score":
+					less = scores[i].Score < scores[j].Score
+				default:
+					return false
+				}
+				if desc {
+					return !less
+				}
+				return less
+			})
+		}
+		return scores
 	}
-	a.teacherResultTable.Key = func(row int) any {
-		return fmt.Sprintf("%s:%s", scores[row].TeacherName, scores[row].Subject)
+	scoreKey := func(item store.StoredPersonalScore) string {
+		return fmt.Sprintf("%s:%s", item.TeacherName, item.Subject)
 	}
-	a.teacherResultTable.Selection = &a.teacherSelection
-	a.teacherResultTable.RowHeight = tableRowHeight(t)
 	columns := []ui.TableColumn{
-		{ID: "teacher", Title: locales.ColumnTeacherName(), Width: tableColWidth(c, t.Space(28), locales.ColumnTeacherName(), "张老师", 16), Sortable: true},
-		{ID: "grade", Title: locales.ColumnGrade(), Width: tableColWidth(c, t.Space(18), locales.ColumnGrade(), locales.GradeG1(), 0)},
-		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(c, t.Space(20), locales.ColumnSubject(), "思想政治", 16), Sortable: true},
+		{ID: "teacher", Title: locales.ColumnTeacherName(), Width: tableColWidth(t.Space(28), locales.ColumnTeacherName(), "张老师", 16), Sortable: true},
+		{ID: "grade", Title: locales.ColumnGrade(), Width: tableColWidth(t.Space(18), locales.ColumnGrade(), locales.GradeG1(), 0)},
+		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(20), locales.ColumnSubject(), "思想政治", 16), Sortable: true},
 		{ID: "points", Title: locales.ColumnGroupPoints(), Width: 0},
-		{ID: "score", Title: locales.ColumnPersonalScore(), Width: tableColWidth(c, t.Space(26), locales.ColumnPersonalScore(), "100.0", 16), Align: ui.End, Sortable: true},
+		{ID: "score", Title: locales.ColumnPersonalScore(), Width: tableColWidth(t.Space(26), locales.ColumnPersonalScore(), "100.0", 16), Align: style.End, Sortable: true},
 	}
-	rule(c)
-	ui.Table(c, &a.teacherResultTable, columns, len(scores), func(row, col int) {
-		item := scores[row]
+	rule()
+	ui.Table(sortedScores, scoreKey, columns, func(item store.StoredPersonalScore, col int) {
 		switch col {
 		case 0:
-			cellText(c, p, item.TeacherName)
+			cellText(p, item.TeacherName)
 		case 1:
-			cellText(c, p, gradeLabel(item.Grade))
+			cellText(p, gradeLabel(item.Grade))
 		case 2:
-			cellText(c, p, subjectLabel(item.Subject))
+			cellText(p, subjectLabel(item.Subject))
 		case 3:
-			cellText(c, p, formatPoints(item.GroupPoints))
+			cellText(p, formatPoints(item.GroupPoints))
 		case 4:
-			ui.Text(c, formatScore(item.Score)).FontWeight(600).FontFeatures("tnum")
+			ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 		}
-	}).Label(locales.AssessmentViewByTeacher()).Grow(1).Shrink(1).MinHeight(0).FillWidth()
+	}).RowHeight(tableRowHeight(t)).
+		Sort(sortSig).
+		SelectMany(a.teacherSelection).
+		OnActivate(func(item store.StoredPersonalScore) {
+			for _, row := range a.assessmentRows {
+				if (item.Subject == "" || row.Subject == item.Subject) && strings.Contains(decodeNames(row.TeacherNames), item.TeacherName) {
+					a.openResultDetail(row)
+					a.bump()
+					break
+				}
+			}
+		}).
+		Label(locales.AssessmentViewByTeacher()).
+		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
 }
 
 func gradeLabel(grade string) string {
@@ -1162,14 +1235,13 @@ func formatPoints(value string) string {
 	return strings.Join(parts, locales.ListSeparator())
 }
 
-func (a *app) assessmentResultsHeader(c *ui.Context, p uiPalette) {
+func (a *app) assessmentResultsHeader(p uiPalette) {
 	t := p.theme
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Shrink(0).Children(func() {
-				ui.Text(c, locales.AssessmentResults()).FontSize(sectionSize(t)).FontWeight(500).SingleLine()
-				ui.Text(c, formatInt(len(a.assessmentRows))).FontSize(captionSize(t)).TextColor(p.muted).
-					FontFeatures("tnum").Shrink(0)
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.NoShrink(true)).Children(func() {
+				ui.Text(locales.AssessmentResults()).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true))
+				ui.Text(formatInt(len(a.assessmentRows))).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 			})
 			if a.assessmentRun.ID != 0 {
 				kind := locales.AssessmentTrialResults()
@@ -1178,35 +1250,35 @@ func (a *app) assessmentResultsHeader(c *ui.Context, p uiPalette) {
 					kind = locales.AssessmentOfficialResults()
 					tone = toneAccent
 				}
-				badge(c, p, kind, tone)
+				badge(p, kind, tone)
 			}
 			if len(a.assessmentRuns) > 1 {
 				chosen := a.runOptionLabelForID(a.assessmentRunID)
 				next := chosen
-				selectField(c, "workbench-runs", &next, a.runOptions(), locales.AssessmentRunSelect()).
-					MinWidth(240).MaxWidth(380).Grow(1).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
-				if next != chosen {
-					if id, ok := a.runIDForLabel(next); ok {
-						a.selectAssessmentRun(id)
+				selectField("workbench-runs", &next, a.runOptions(), locales.AssessmentRunSelect(), func() {
+					if next != chosen {
+						if id, ok := a.runIDForLabel(next); ok {
+							a.selectAssessmentRun(id)
+							a.bump()
+						}
 					}
-				}
-				if labelledButton(c, locales.WorkbenchCompareRuns(), iconDiff, false).Clicked() {
+				}).Style(style.MinWidth(240), style.MaxWidth(380), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
+				labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
 					a.openRunCompare()
-				}
+				})
 			}
-			ui.Spacer(c)
+			ui.Spacer()
 			if a.assessmentRun.ID != 0 {
-				ui.Textf(c, locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
-					FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").
-					SingleLine().Shrink(0)
+				ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
 			}
 		})
-		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			segmentedField(c, &a.assessmentResultTab, []string{
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			segmentedField(&a.assessmentResultTab, []string{
 				locales.AssessmentViewBySubject(),
 				locales.AssessmentViewByClass(),
 				locales.AssessmentViewByTeacher(),
-			}, locales.AssessmentViewMode())
+			}, locales.AssessmentViewMode(), a.bump)
 		})
 	})
 }
@@ -1220,14 +1292,14 @@ func (a *app) runOptionLabelForID(id int64) string {
 	return ""
 }
 
-// consumeResultRowSelection 消费行点击产生的选中：
-// 选中在下一帧出现，这里打开对应行的详情并清空选中。
+// consumeResultRowSelection 消费行点击产生的选中：打开对应行的详情并清空选中。
 func (a *app) consumeResultRowSelection() {
+	a.ensureSignals()
 	if a.resultDetailOpen {
 		return
 	}
-	if a.resultSelection.Len() > 0 {
-		for key := range a.resultSelection.All() {
+	if a.resultSelection.PeekLen() > 0 {
+		for _, key := range a.resultSelection.PeekKeys() {
 			row := a.resultRowByKey(key)
 			if row != nil {
 				a.openResultDetail(*row)
@@ -1235,10 +1307,11 @@ func (a *app) consumeResultRowSelection() {
 			break
 		}
 		a.resultSelection.Clear()
+		a.bump()
 		return
 	}
-	if a.classSelection.Len() > 0 {
-		for className := range a.classSelection.All() {
+	if a.classSelection.PeekLen() > 0 {
+		for _, className := range a.classSelection.PeekKeys() {
 			for _, row := range a.assessmentRows {
 				if row.LeadClassName == className {
 					a.openResultDetail(row)
@@ -1248,10 +1321,11 @@ func (a *app) consumeResultRowSelection() {
 			break
 		}
 		a.classSelection.Clear()
+		a.bump()
 		return
 	}
-	if a.teacherSelection.Len() > 0 {
-		for key := range a.teacherSelection.All() {
+	if a.teacherSelection.PeekLen() > 0 {
+		for _, key := range a.teacherSelection.PeekKeys() {
 			teacherName, subject, _ := strings.Cut(key, ":")
 			for _, row := range a.assessmentRows {
 				if (subject == "" || row.Subject == subject) && strings.Contains(decodeNames(row.TeacherNames), teacherName) {
@@ -1262,6 +1336,7 @@ func (a *app) consumeResultRowSelection() {
 			break
 		}
 		a.teacherSelection.Clear()
+		a.bump()
 		return
 	}
 }
@@ -1325,14 +1400,17 @@ type resultDetail struct {
 }
 
 func (a *app) closeResultDetail() {
+	a.ensureSignals()
 	a.resultDetailOpen = false
 	a.resultSelection.Clear()
 	a.classSelection.Clear()
 	a.teacherSelection.Clear()
+	a.bump()
 }
 
 // openResultDetail 为一条结果行收集详情并打开抽屉。
 func (a *app) openResultDetail(row store.StoredResultRow) {
+	a.ensureSignals()
 	a.resultSelection.Clear()
 	a.classSelection.Clear()
 	a.teacherSelection.Clear()
@@ -1403,6 +1481,7 @@ func (a *app) openResultDetail(row store.StoredResultRow) {
 		Boundary:  boundaryPtr,
 	}
 	a.resultDetailOpen = true
+	a.bump()
 }
 
 // startAssessmentTrial 用当前考核数据试算：
@@ -1455,6 +1534,7 @@ func (a *app) runAssessmentCalculate(trial bool) {
 		}
 		a.win.Update(func() {
 			a.finishAssessmentCalculate(reqID, result, err, trial)
+			a.bump()
 		})
 	}
 	if a.win == nil {
@@ -1521,6 +1601,7 @@ func (a *app) chooseAssessmentExport() {
 		}
 		a.win.Update(func() {
 			a.startAssessmentExport(path)
+			a.bump()
 		})
 	}()
 }
@@ -1542,6 +1623,7 @@ func (a *app) startAssessmentExport(path string) {
 		}
 		a.win.Update(func() {
 			a.finishAssessmentExport(reqID, path, err)
+			a.bump()
 		})
 	}
 	if a.win == nil {
@@ -1567,7 +1649,8 @@ func (a *app) finishAssessmentExport(reqID uint64, path string, err error) {
 	st.exportToastPending = true
 }
 
-func (a *app) consumeExportToast(c *ui.Context) {
+func (a *app) consumeExportToast() {
+	c := ui.Current()
 	st := a.boundaryState()
 	if !st.exportToastPending {
 		return
@@ -1607,67 +1690,62 @@ func (a *app) initZeroValues() {
 	}
 }
 
-func (a *app) zeroModal(c *ui.Context, p uiPalette) {
+func (a *app) zeroModal(p uiPalette) {
 	t := p.theme
-	fill := false
-	if modal(c, &a.zeroOpen, modalProps{
+	modal(&a.zeroOpen, modalProps{
 		Key:        "zero-target",
 		Title:      locales.ZeroTitle(),
 		OkText:     locales.ZeroFill(),
 		CancelText: locales.ZeroClose(),
 		Width:      modalWidthWide,
+		OnOk: func() {
+			a.startFillZero()
+			a.bump()
+		},
+		OnClose: a.bump,
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			ui.Row(c).AlignItems(ui.Start).Gap(t.Space(3)).Children(func() {
-				ui.Box(c).Size(t.Space(11), t.Space(11)).Radius(t.Space(3)).
-					Background(p.warningSoft).Center().Children(func() {
-					ui.Icon(c, iconAlert).Size(iconSizeMD, iconSizeMD).TextColor(p.warning)
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
+			ui.Row().Style(style.Align(style.Start), style.Gap(t.Space(3))).Children(func() {
+				ui.Box().Style(style.Width(t.Space(11)), style.Height(t.Space(11)), style.Radius(t.Space(3)), style.Background(p.warningSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(iconAlert).Style(style.Width(iconSizeMD), style.Height(iconSizeMD), style.TextColor(p.warning))
 				})
-				ui.Column(c).Grow(1).Gap(t.Space(1)).Children(func() {
-					ui.Text(c, locales.ZeroIntro()).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
+				ui.Column().Style(style.Grow(1), style.Gap(t.Space(1))).Children(func() {
+					ui.Text(locales.ZeroIntro()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
 				})
 			})
-			ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 				for index := range a.zeroIssues {
 					if index > 0 {
-						rule(c)
+						rule()
 					}
-					a.zeroIssueCard(c, p, index)
+					a.zeroIssueCard(p, index)
 				}
 			})
-			a.dialogField(c, "zero-reason", locales.ZeroReason(), "", func() {
-				textField(c, &a.zeroReason, locales.ZeroReason(), "")
+			a.dialogField("zero-reason", locales.ZeroReason(), "", func() {
+				textField(&a.zeroReason, locales.ZeroReason(), "")
 			})
 			if a.zeroError != "" {
-				inlineNotice(c, p, noticeDanger, a.zeroError)
+				inlineNotice(p, noticeDanger, a.zeroError)
 			}
 		})
-	}) {
-		fill = true
-	}
-	if fill {
-		a.startFillZero()
-	}
+	})
 }
 
-func (a *app) zeroIssueCard(c *ui.Context, p uiPalette, index int) {
+func (a *app) zeroIssueCard(p uiPalette, index int) {
 	t := p.theme
 	issue := a.zeroIssues[index]
 	if a.zeroExcluded == nil {
 		a.zeroExcluded = map[string]bool{}
 	}
 	excluded := a.zeroExcluded[issue.ClassID]
-	ui.Column(c).FillWidth().Padding(t.Space(2), 0).Gap(t.Space(2)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, issue.ClassName).FontSize(bodySize(t)).FontWeight(600).
-				Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(issue.ClassName)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Text(issue.ClassName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(issue.ClassName)
 			nextExcluded := excluded
-			checkboxField(c, &nextExcluded, locales.ZeroTargetBatchExclude()).
-				Label(issue.ClassName + " " + locales.ZeroTargetBatchExclude())
-			if nextExcluded != excluded {
+			checkboxField(&nextExcluded, locales.ZeroTargetBatchExclude(), func() {
 				a.zeroExcluded[issue.ClassID] = nextExcluded
-				excluded = nextExcluded
-			}
+				a.bump()
+			}).Label(issue.ClassName + " " + locales.ZeroTargetBatchExclude())
 		})
 		if excluded {
 			return
@@ -1675,15 +1753,15 @@ func (a *app) zeroIssueCard(c *ui.Context, p uiPalette, index int) {
 		tiers := issue.MissingTiers
 		if len(tiers) == 0 {
 			tiers = issue.AllTiers
-			ui.Text(c, locales.ZeroExplicitZero()).FontSize(captionSize(t)).TextColor(p.muted)
+			ui.Text(locales.ZeroExplicitZero()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 		}
 		for _, tier := range tiers {
 			key := issue.ClassID + ":" + tier
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Text(c, a.tierLabel(tier)).MinWidth(116)
+			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+				ui.Text(a.tierLabel(tier)).Style(style.MinWidth(116))
 				name := issue.ClassName + " " + a.tierLabel(tier)
-				numberField(c, a.zeroValues[key], 0, 100000, 1, key).
-					Width(t.Space(36)).Label(name)
+				numberField(a.zeroValues[key], 0, 100000, 1, key).
+					Style(style.Width(t.Space(36))).Label(name)
 			})
 		}
 	})
@@ -1703,59 +1781,56 @@ type detailOperand struct {
 
 // resultDetailModal 是右侧滑出的结果行穿透详情抽屉：
 // 保留主表视野的同时展示指标公式明细、合并组成员与每位参与学生的实考成绩、分科方向与达线状态。
-func (a *app) resultDetailModal(c *ui.Context, p uiPalette) {
+func (a *app) resultDetailModal(p uiPalette) {
 	t := p.theme
 	detail := a.resultDetail
-	wasOpen := a.resultDetailOpen
 	row := detail.Row
 	subtitle := ""
 	if row.LeadClassName != "" || row.Subject != "" {
 		subtitle = row.LeadClassName + " · " + subjectLabel(row.Subject)
 	}
-	var openTeacherID int64
-	var openStudentID int64
-	sideDrawer(c, &a.resultDetailOpen, sideDrawerProps{
+	sideDrawer(&a.resultDetailOpen, sideDrawerProps{
 		Key:      "result-detail",
 		Title:    locales.AssessmentDetailTitle(),
 		Subtitle: subtitle,
 		Width:    560,
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 			if row.StatGroupName != "" {
-				ui.Row(c).FillWidth().Wrap().Gap(t.Space(1)).Children(func() {
-					badge(c, p, row.StatGroupName, toneNeutral)
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
+					badge(p, row.StatGroupName, toneNeutral)
 				})
 			}
-			sectionHeading(c, p, locales.AssessmentDetailIndicators(), -1)
-			rule(c)
-			a.detailIndicator(c, p, locales.PlanIndicatorImprovement(), detail.Formulas["improvement"],
+			sectionHeading(p, locales.AssessmentDetailIndicators(), -1)
+			rule()
+			a.detailIndicator(p, locales.PlanIndicatorImprovement(), detail.Formulas["improvement"],
 				[]detailOperand{
 					{Label: locales.AssessmentDetailClassAverage(), Value: formatScore(row.ClassAverage)},
 					{Label: locales.AssessmentDetailGradeAverage(), Value: formatScore(row.GradeAverage)},
 					{Label: locales.AssessmentDetailBaselineRatio(), Value: formatBaselineRatio(row.BaselineRatio)},
 				},
 				formatScore(row.ImprovementRaw), formatScore(row.ImprovementScore))
-			a.detailIndicator(c, p, locales.PlanIndicatorPass(), detail.Formulas["pass"],
+			a.detailIndicator(p, locales.PlanIndicatorPass(), detail.Formulas["pass"],
 				[]detailOperand{
 					{Label: locales.AssessmentDetailPassCount(), Value: formatInt(row.PassCount)},
 					{Label: locales.AssessmentDetailPassTarget(), Value: formatTargetCount(row.PassTarget)},
 				},
 				formatScore(row.PassRaw), formatScore(row.PassScore))
 			if row.CompletionParticipate {
-				a.detailIndicator(c, p, locales.PlanIndicatorCompletion(), detail.Formulas["completion"],
+				a.detailIndicator(p, locales.PlanIndicatorCompletion(), detail.Formulas["completion"],
 					[]detailOperand{
 						{Label: locales.AssessmentDetailCompletionActual(), Value: formatScore(row.CompletionActual)},
 						{Label: locales.AssessmentDetailCompletionBase(), Value: formatScore(row.CompletionBase)},
 					},
 					formatScore(row.CompletionRaw), formatScore(row.CompletionScore))
 			} else {
-				ui.Row(c).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, locales.PlanIndicatorCompletion()).FontSize(bodySize(t))
-					ui.Spacer(c)
-					ui.Text(c, locales.AssessmentDetailNoCompletion()).FontSize(bodySize(t)).TextColor(p.muted)
+				ui.Row().Style(style.Align(style.Center)).Children(func() {
+					ui.Text(locales.PlanIndicatorCompletion()).Style(style.FontSize(bodySize(t)))
+					ui.Spacer()
+					ui.Text(locales.AssessmentDetailNoCompletion()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
 				})
 			}
-			a.detailRow(c, p, locales.AssessmentDetailBasis(), detail.PlanLabel)
+			a.detailRow(p, locales.AssessmentDetailBasis(), detail.PlanLabel)
 			if detail.Boundary != nil {
 				b := detail.Boundary
 				src := locales.AssessmentDetailBoundarySourceDefault()
@@ -1765,144 +1840,133 @@ func (a *app) resultDetailModal(c *ui.Context, p uiPalette) {
 					srcTone = toneAccent
 				}
 				boundText := fmt.Sprintf(locales.AssessmentDetailBoundaryFormat(), b.FirstRank, b.SecondRank, b.SecondRank, b.GroupCount)
-				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Text(c, locales.AssessmentDetailBoundary()).FontSize(captionSize(t)).TextColor(p.muted)
-					ui.Spacer(c)
-					ui.Text(c, boundText).FontSize(bodySize(t)).FontFeatures("tnum")
-					badge(c, p, src, srcTone)
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+					ui.Text(locales.AssessmentDetailBoundary()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+					ui.Spacer()
+					ui.Text(boundText).Style(style.FontSize(bodySize(t)), style.FontFeatures("tnum"))
+					badge(p, src, srcTone)
 				})
 				if b.Source == "override" && strings.TrimSpace(b.Reason) != "" {
-					a.detailRow(c, p, locales.BoundaryReason(), b.Reason)
+					a.detailRow(p, locales.BoundaryReason(), b.Reason)
 				}
 			}
-			a.detailRow(c, p, locales.AssessmentDetailGroup(), a.detailGroupMembers(detail))
-			a.detailRow(c, p, locales.AssessmentDetailLeadClass(), row.LeadClassName)
+			a.detailRow(p, locales.AssessmentDetailGroup(), a.detailGroupMembers(detail))
+			a.detailRow(p, locales.AssessmentDetailLeadClass(), row.LeadClassName)
 			if len(detail.Teachers) == 0 {
-				a.detailRow(c, p, locales.AssessmentDetailTeachers(), decodeNames(row.TeacherNames))
+				a.detailRow(p, locales.AssessmentDetailTeachers(), decodeNames(row.TeacherNames))
 			} else {
-				ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Text(c, locales.AssessmentDetailTeachers()).FontSize(captionSize(t)).TextColor(p.muted)
-					ui.Spacer(c)
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+					ui.Text(locales.AssessmentDetailTeachers()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+					ui.Spacer()
 					for idx, tc := range detail.Teachers {
+						tc := tc
 						if idx > 0 {
-							ui.Text(c, locales.ListSeparator()).FontSize(captionSize(t)).TextColor(p.muted)
+							ui.Text(locales.ListSeparator()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 						}
 						if tc.ID > 0 {
-							btn := ui.ButtonBase(c.Key("detail-teacher-"+strconv.FormatInt(tc.ID, 10))).
+							btn := ui.ButtonBase().Key("detail-teacher-"+strconv.FormatInt(tc.ID, 10)).
 								Label(tc.Name+" "+locales.ProfileOpenTeacherLink()).
 								Tooltip(locales.ProfileOpenTeacherLink()).
-								Padding(t.Space(0.5), t.Space(2)).Radius(sunbeam.RadiusMD).
-								Cursor(ui.CursorPointer)
-							if btn.Pressed() {
-								btn.Background(p.sb.FlatFacePressed)
-							} else if btn.Hovered() {
-								btn.Background(p.hover)
-							}
+								Style(
+									style.Padding(t.Space(0.5), t.Space(2)),
+									style.Radius(uiRadiusMD),
+									style.Cursor(style.CursorPointer),
+									style.Hover(style.Background(p.hover)),
+									style.Pressed(style.Background(p.pressed)),
+								)
 							btn.Children(func() {
-								ui.Text(c, tc.Name).FontSize(bodySize(t)).FontWeight(500).TextColor(p.info).SingleLine()
+								ui.Text(tc.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.info), style.SingleLine(true))
 							})
-							if btn.Clicked() {
-								openTeacherID = tc.ID
-							}
+							btn.OnClick(func() {
+								a.closeResultDetail()
+								a.openTeacherProfile(tc.ID)
+								a.bump()
+							})
 						} else {
-							ui.Text(c, tc.Name).FontSize(bodySize(t))
+							ui.Text(tc.Name).Style(style.FontSize(bodySize(t)))
 						}
 					}
 				})
 			}
-			sectionHeading(c, p, locales.AssessmentDetailStudents(), len(detail.Students))
-			rule(c)
-			ui.Column(c).FillWidth().Gap(t.Space(1)).Padding(0, 0, t.Space(4), 0).Children(func() {
+			sectionHeading(p, locales.AssessmentDetailStudents(), len(detail.Students))
+			rule()
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				for _, student := range detail.Students {
 					student := student
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Padding(t.Space(1), 0).Children(func() {
-						ui.Text(c, dashOr(student.StudentNo)).FontSize(captionSize(t)).TextColor(p.muted).
-							Width(t.Space(20)).Shrink(0).SingleLine().FontFeatures("tnum")
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0)).Children(func() {
+						ui.Text(dashOr(student.StudentNo)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Width(t.Space(20)), style.NoShrink(true), style.SingleLine(true), style.FontFeatures("tnum"))
 						if student.StudentID > 0 {
-							stuBtn := ui.ButtonBase(c.Key("detail-student-" + strconv.FormatInt(student.StudentID, 10))).
-								Label(dashOr(student.Name) + " " + locales.ProfileOpenStudentLink()).
+							stuBtn := ui.ButtonBase().Key("detail-student-"+strconv.FormatInt(student.StudentID, 10)).
+								Label(dashOr(student.Name)+" "+locales.ProfileOpenStudentLink()).
 								Tooltip(locales.ProfileOpenStudentLink()).
-								Cursor(ui.CursorPointer).Grow(1).Shrink(1).MinWidth(0).Justify(ui.Start)
+								Style(style.Cursor(style.CursorPointer), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Justify(style.Start))
 							stuBtn.Children(func() {
-								ui.Text(c, dashOr(student.Name)).FontSize(bodySize(t)).TextColor(p.info).
-									SingleLine().MinWidth(0).Shrink(1)
+								ui.Text(dashOr(student.Name)).Style(style.FontSize(bodySize(t)), style.TextColor(p.info), style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 							})
-							if stuBtn.Clicked() {
-								openStudentID = student.StudentID
-							}
+							stuBtn.OnClick(func() {
+								a.closeResultDetail()
+								a.openStudentProfile(student.StudentID)
+								a.bump()
+							})
 						} else {
-							ui.Text(c, dashOr(student.Name)).FontSize(bodySize(t)).
-								Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(student.Name)
+							ui.Text(dashOr(student.Name)).Style(style.FontSize(bodySize(t)), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(student.Name)
 						}
 						if student.Track != "" {
-							badge(c, p, a.trackName(student.Track, student.Track), toneNeutral)
+							badge(p, a.trackName(student.Track, student.Track), toneNeutral)
 						}
 						switch {
 						case student.Score != nil:
-							ui.Text(c, formatScore(*student.Score)).FontSize(bodySize(t)).FontWeight(600).
-								FontFeatures("tnum").TextColor(p.ink).Width(t.Space(14)).TextAlign(ui.End).Shrink(0)
+							ui.Text(formatScore(*student.Score)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.Width(t.Space(14)), style.TextAlign(style.End), style.NoShrink(true))
 							if student.Cutoff > 0 {
 								if student.Passed {
-									badge(c, p, locales.DrilldownPassed(), toneSuccess)
+									badge(p, locales.DrilldownPassed(), toneSuccess)
 								} else {
-									badge(c, p, locales.DrilldownNotPassed(), toneNeutral)
+									badge(p, locales.DrilldownNotPassed(), toneNeutral)
 								}
 							}
 						case student.Flag != "":
-							badge(c, p, a.examFlagName(student.Flag), toneWarning)
+							badge(p, a.examFlagName(student.Flag), toneWarning)
 						default:
-							ui.Text(c, locales.DrilldownMissingScore()).FontSize(captionSize(t)).
-								TextColor(p.muted).Shrink(0)
+							ui.Text(locales.DrilldownMissingScore()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
 						}
 					})
 				}
 			})
 		})
 	}, func() {
-		if plainButton(c, locales.AssessmentDetailClose()).Clicked() {
-			a.resultDetailOpen = false
-		}
-	})
-	if openTeacherID > 0 {
-		a.resultDetailOpen = false
-		a.openTeacherProfile(openTeacherID)
-		return
-	}
-	if openStudentID > 0 {
-		a.resultDetailOpen = false
-		a.openStudentProfile(openStudentID)
-		return
-	}
-	if wasOpen && !a.resultDetailOpen {
+		plainButton(locales.AssessmentDetailClose()).OnClick(func() {
+			a.closeResultDetail()
+			a.bump()
+		})
+	}, func() {
 		a.closeResultDetail()
-	}
+		a.bump()
+	})
 }
 
 // detailIndicator 渲染一个指标的公式、操作数、未封顶值与得分。
-func (a *app) detailIndicator(c *ui.Context, p uiPalette, name, formulaText string,
+func (a *app) detailIndicator(p uiPalette, name, formulaText string,
 	operands []detailOperand, raw, score string) {
 	t := p.theme
-	ui.Column(c).FillWidth().Padding(t.Space(2), 0).Gap(t.Space(1.5)).Children(func() {
-		ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, name).FontSize(bodySize(t)).FontWeight(600).
-				Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(name)
-			ui.Text(c, locales.AssessmentDetailUncapped()).FontSize(captionSize(t)).TextColor(p.muted).Shrink(0)
-			ui.Text(c, raw).FontSize(bodySize(t)).FontFeatures("tnum").Shrink(0)
-			ui.Text(c, locales.AssessmentDetailScore()).FontSize(captionSize(t)).TextColor(p.muted).Shrink(0)
-			ui.Text(c, score).FontSize(bodySize(t)).FontWeight(600).FontFeatures("tnum").Shrink(0)
+	ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(1.5))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Text(name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(name)
+			ui.Text(locales.AssessmentDetailUncapped()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
+			ui.Text(raw).Style(style.FontSize(bodySize(t)), style.FontFeatures("tnum"), style.NoShrink(true))
+			ui.Text(locales.AssessmentDetailScore()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
+			ui.Text(score).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.FontFeatures("tnum"), style.NoShrink(true))
 		})
 		if formulaText != "" {
-			ui.Text(c, formulaText).FontSize(captionSize(t)).TextColor(p.muted).Pretty().Selectable()
+			ui.Text(formulaText).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Pretty(true)).Selectable()
 		}
 		for _, operand := range operands {
 			operand := operand
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Text(c, operand.Label).FontSize(captionSize(t)).TextColor(p.muted).
-					Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(operand.Label)
-				ui.Text(c, operand.Value).FontSize(captionSize(t)).FontFeatures("tnum").Shrink(0)
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+				ui.Text(operand.Label).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(operand.Label)
+				ui.Text(operand.Value).Style(style.FontSize(captionSize(t)), style.FontFeatures("tnum"), style.NoShrink(true))
 			})
 		}
-		rule(c)
+		rule()
 	})
 }
 
@@ -2018,6 +2082,7 @@ func (a *app) runZeroWork(work func(ctx context.Context, assessmentID int64) err
 		}
 		a.win.Update(func() {
 			a.finishZeroWork(reqID, result, err)
+			a.bump()
 		})
 	}
 	if a.win == nil {
@@ -2058,41 +2123,43 @@ func (a *app) finishZeroWork(reqID uint64, result calc.Result, err error) {
 	a.reloadWorkspaceSummary(ctx)
 }
 
-func (a *app) resultsPage(c *ui.Context, p uiPalette) {
-	a.consumeExportToast(c)
+func (a *app) resultsPage(p uiPalette) {
+	a.consumeExportToast()
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.NavResults(), locales.ResultsSubtitle(), func() {
-			export := labelledButton(c, locales.AssessmentExport(), iconExport, false)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.NavResults(), locales.ResultsSubtitle(), func() {
+			export := labelledButton(locales.AssessmentExport(), iconExport, false)
 			export.Disabled(a.assessmentBusy || !a.officialExportReady())
-			if export.Clicked() {
+			export.OnClick(func() {
 				a.chooseAssessmentExport()
-			}
+			})
 		})
 		if a.assessmentError != "" {
-			notice(c, p, noticeDanger, a.assessmentError)
+			notice(p, noticeDanger, a.assessmentError)
 			if st := a.boundaryState(); len(st.staleIssues) > 0 {
 				if overview := a.selectedAssessmentOverview(); overview != nil && !overview.Archived {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-						if labelledButton(c, locales.BoundaryReviewButton(), iconSliders, false).Clicked() {
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
+						labelledButton(locales.BoundaryReviewButton(), iconSliders, false).OnClick(func() {
 							a.openBoundaryModal()
-						}
+							a.bump()
+						})
 					})
 				}
 			}
 		}
 		if a.assessmentOfficialStale {
-			notice(c, p, noticeWarning, a.staleNoticeText())
+			notice(p, noticeWarning, a.staleNoticeText())
 		}
 		if a.assessmentMessage != "" {
-			notice(c, p, noticeSuccess, a.assessmentMessage)
+			notice(p, noticeSuccess, a.assessmentMessage)
 		}
 		if len(a.assessments) == 0 {
-			emptyState(c, p, iconResults, locales.ResultsEmpty(), locales.ResultsEmptyHint(), func() {
-				if labelledButton(c, locales.AssessmentNewExam(), iconPlus, true).Clicked() {
+			emptyState(p, iconResults, locales.ResultsEmpty(), locales.ResultsEmptyHint(), func() {
+				labelledButton(locales.AssessmentNewExam(), iconPlus, true).OnClick(func() {
 					a.page = pageExams
 					a.openNewExam()
-				}
+					a.bump()
+				})
 			})
 			return
 		}
@@ -2106,26 +2173,29 @@ func (a *app) resultsPage(c *ui.Context, p uiPalette) {
 			}
 		}
 		next := chosen
-		selectField(c, "workbench-results", &next, labels, locales.AssessmentResultsSelect()).Width(t.Space(72))
-		if next != chosen {
-			for _, item := range a.assessments {
-				if a.assessmentOverviewLabel(item) == next {
-					a.selectAssessment(item.AssessmentID)
-					break
+		selectField("workbench-results", &next, labels, locales.AssessmentResultsSelect(), func() {
+			if next != chosen {
+				for _, item := range a.assessments {
+					if a.assessmentOverviewLabel(item) == next {
+						a.selectAssessment(item.AssessmentID)
+						a.bump()
+						break
+					}
 				}
 			}
-		}
+		}).Style(style.Width(t.Space(72)))
 		if len(a.assessmentRows) == 0 {
-			emptyState(c, p, iconResults, locales.AssessmentNoResults(), locales.AssessmentNoResultsHint(), func() {
-				if labelledButton(c, locales.AssessmentOpenAssessment(), iconBatches, false).Clicked() {
+			emptyState(p, iconResults, locales.AssessmentNoResults(), locales.AssessmentNoResultsHint(), func() {
+				labelledButton(locales.AssessmentOpenAssessment(), iconBatches, false).OnClick(func() {
 					a.page = pageAssessments
-				}
+					a.bump()
+				})
 			})
 			return
 		}
-		a.assessmentResults(c, p)
+		a.assessmentResults(p)
 	})
-	a.boundaryModal(c, p)
+	a.boundaryModal(p)
 }
 
 type boundaryModalRow struct {
@@ -2319,74 +2389,67 @@ func (a *app) openBoundaryModal() {
 	st.open = true
 }
 
-func (a *app) boundaryModal(c *ui.Context, p uiPalette) {
+func (a *app) boundaryModal(p uiPalette) {
+	a.ensureSignals()
 	t := p.theme
 	st := a.boundaryState()
-	resetSubj := ""
-	resetAll := false
-	save := false
 
-	if modal(c, &st.open, modalProps{
+	modal(&st.open, modalProps{
 		Key:        "boundary-overrides",
 		Title:      locales.BoundaryModalTitle(),
 		OkText:     locales.BoundarySave(),
 		CancelText: locales.BoundaryCancel(),
 		Width:      modalWidthWide,
+		OnOk: func() {
+			a.saveBoundaryOverrides()
+			a.bump()
+		},
+		OnClose: a.bump,
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Text(c, locales.BoundaryModalIntro()).FontSize(bodySize(t)).TextColor(p.muted).
-					Grow(1).Shrink(1).Pretty()
-				hasAny := false
-				for _, r := range st.rows {
-					if r.HasOverride || r.First != r.DefaultFirst || r.Second != r.DefaultSecond || strings.TrimSpace(r.Reason) != "" {
-						hasAny = true
-						break
-					}
-				}
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
+			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+				ui.Text(locales.BoundaryModalIntro()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.Pretty(true))
 				if len(st.rows) > 0 {
-					btn := plainButton(c, locales.BoundaryResetAll())
-					btn.Disabled(!hasAny)
-					if btn.Clicked() {
-						resetAll = true
-					}
+					btn := plainButton(locales.BoundaryResetAll())
+					btn.Disabled(func() bool {
+						a.dirtyRev.Get()
+						for _, r := range st.rows {
+							if r.HasOverride || r.First != r.DefaultFirst || r.Second != r.DefaultSecond || strings.TrimSpace(r.Reason) != "" {
+								return false
+							}
+						}
+						return true
+					})
+					btn.OnClick(func() {
+						a.resetAllBoundaries()
+						a.bump()
+					})
 				}
 			})
 			if len(st.rows) == 0 {
-				emptyState(c, p, iconSliders, locales.BoundaryModalEmpty(), "", nil)
+				emptyState(p, iconSliders, locales.BoundaryModalEmpty(), "", nil)
 			} else {
-				ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 					for i := range st.rows {
 						if i > 0 {
-							rule(c)
+							rule()
 						}
-						rowCtx := c.Key("boundary-row-" + st.rows[i].Subject)
-						a.boundaryRowCard(rowCtx, p, &st.rows[i], func(subj string) {
-							resetSubj = subj
+						a.boundaryRowCard(p, &st.rows[i], func(subj string) {
+							a.resetBoundarySubject(subj)
+							a.bump()
 						})
 					}
 				})
 			}
 			if st.errorText != "" {
-				inlineNotice(c, p, noticeDanger, st.errorText)
+				inlineNotice(p, noticeDanger, st.errorText)
 			}
 		})
-	}) {
-		save = true
-	}
-
-	if resetSubj != "" {
-		a.resetBoundarySubject(resetSubj)
-	}
-	if resetAll {
-		a.resetAllBoundaries()
-	}
-	if save {
-		a.saveBoundaryOverrides()
-	}
+	})
 }
 
-func (a *app) boundaryRowCard(c *ui.Context, p uiPalette, row *boundaryModalRow, onReset func(string)) {
+func (a *app) boundaryRowCard(p uiPalette, row *boundaryModalRow, onReset func(string)) {
+	a.ensureSignals()
 	t := p.theme
 	statusText := locales.BoundaryStatusDefault()
 	statusTone := toneNeutral
@@ -2398,15 +2461,16 @@ func (a *app) boundaryRowCard(c *ui.Context, p uiPalette, row *boundaryModalRow,
 		statusTone = toneAccent
 	}
 
-	ui.Column(c).FillWidth().Padding(t.Space(2), 0).Gap(t.Space(2)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, subjectLabel(row.Subject)).FontSize(bodySize(t)).FontWeight(600).Shrink(0)
-			badge(c, p, fmt.Sprintf(locales.BoundaryGroupCount(), row.GroupCount), toneNeutral)
-			badge(c, p, statusText, statusTone)
-			ui.Spacer(c)
+	ui.Column().Key("boundary-row-"+row.Subject).Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Text(subjectLabel(row.Subject)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.NoShrink(true))
+			badge(p, fmt.Sprintf(locales.BoundaryGroupCount(), row.GroupCount), toneNeutral)
+			badge(p, statusText, statusTone)
+			ui.Spacer()
 			if row.Stale && row.GroupCount > 0 {
-				if plainButton(c.Key("keep"), locales.BoundaryKeepCurrentCount()).
-					Label(subjectLabel(row.Subject) + " " + locales.BoundaryKeepCurrentCount()).Clicked() {
+				plainButton(locales.BoundaryKeepCurrentCount()).
+					Key("boundary-keep-" + row.Subject).
+					Label(subjectLabel(row.Subject) + " " + locales.BoundaryKeepCurrentCount()).OnClick(func() {
 					if row.First < 1 {
 						row.First = 1
 					}
@@ -2421,39 +2485,47 @@ func (a *app) boundaryRowCard(c *ui.Context, p uiPalette, row *boundaryModalRow,
 					}
 					row.SavedGroupCount = row.GroupCount
 					row.Stale = false
-				}
+					a.bump()
+				})
 			}
-			isModified := row.HasOverride || row.First != row.DefaultFirst || row.Second != row.DefaultSecond || strings.TrimSpace(row.Reason) != ""
-			resetBtn := plainButton(c.Key("reset"), locales.BoundaryResetSubject()).
+			resetBtn := plainButton(locales.BoundaryResetSubject()).
+				Key("boundary-reset-" + row.Subject).
 				Label(subjectLabel(row.Subject) + " " + locales.BoundaryResetSubject())
-			resetBtn.Disabled(!isModified)
-			if resetBtn.Clicked() {
+			resetBtn.Disabled(func() bool {
+				a.dirtyRev.Get()
+				return !(row.HasOverride || row.First != row.DefaultFirst || row.Second != row.DefaultSecond || strings.TrimSpace(row.Reason) != "")
+			})
+			resetBtn.OnClick(func() {
 				onReset(row.Subject)
-			}
+			})
 		})
 		if row.Stale && row.SavedGroupCount > 0 {
-			inlineNotice(c, p, noticeWarning, fmt.Sprintf(locales.BoundaryStaleDetail(), row.SavedGroupCount, row.GroupCount))
+			inlineNotice(p, noticeWarning, fmt.Sprintf(locales.BoundaryStaleDetail(), row.SavedGroupCount, row.GroupCount))
 		}
 		if row.GroupCount > 0 {
-			ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-					ui.Text(c, locales.BoundaryFirstRank()).FontSize(captionSize(t)).TextColor(p.muted)
-					intField(c.Key("first"), &row.First, 1, row.GroupCount,
-						subjectLabel(row.Subject)+" "+locales.BoundaryFirstRank()).Width(t.Space(28))
+			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+					ui.Text(locales.BoundaryFirstRank()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+					intField(&row.First, 1, row.GroupCount,
+						subjectLabel(row.Subject)+" "+locales.BoundaryFirstRank(), a.bumpDirty).
+						Key("boundary-first-" + row.Subject)
 				})
-				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-					ui.Text(c, locales.BoundarySecondRank()).FontSize(captionSize(t)).TextColor(p.muted)
-					intField(c.Key("second"), &row.Second, 1, row.GroupCount,
-						subjectLabel(row.Subject)+" "+locales.BoundarySecondRank()).Width(t.Space(28))
+				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+					ui.Text(locales.BoundarySecondRank()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+					intField(&row.Second, 1, row.GroupCount,
+						subjectLabel(row.Subject)+" "+locales.BoundarySecondRank(), a.bumpDirty).
+						Key("boundary-second-" + row.Subject)
 				})
-				thirdText := locales.BoundaryThirdTierNone()
-				if row.Second < row.GroupCount {
-					thirdText = fmt.Sprintf(locales.BoundaryThirdTierRange(), row.Second+1, row.GroupCount)
-				}
-				ui.Text(c, thirdText).FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
+				ui.Text(func() string {
+					a.dirtyRev.Get()
+					if row.Second < row.GroupCount {
+						return fmt.Sprintf(locales.BoundaryThirdTierRange(), row.Second+1, row.GroupCount)
+					}
+					return locales.BoundaryThirdTierNone()
+				}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 			})
-			textField(c.Key("reason"), &row.Reason, subjectLabel(row.Subject)+" "+locales.BoundaryReason(), locales.BoundaryReasonPlaceholder()).
-				FillWidth()
+			textField(&row.Reason, subjectLabel(row.Subject)+" "+locales.BoundaryReason(), locales.BoundaryReasonPlaceholder(), a.bumpDirty).
+				Key("boundary-reason-" + row.Subject).Style(style.Width(style.Fill))
 		}
 	})
 }

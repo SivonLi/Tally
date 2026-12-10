@@ -219,6 +219,7 @@ func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
 			Total:         160,
 		}},
 	}
+	a.bump()
 	tt.Frame()
 	if !tt.HasText(locales.AnalysisAvgPassScore()) {
 		t.Fatalf("expected %q in %q", locales.AnalysisAvgPassScore(), tt.Texts())

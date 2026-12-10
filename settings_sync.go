@@ -13,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/sqlite"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
@@ -667,45 +668,46 @@ func (a *app) startSyncPull(force bool) {
 	})
 }
 
-func (a *app) syncConflictDialog(c *ui.Context, p uiPalette) {
-	if confirmDangerModal(c, p, "sync-conflict", &a.syncConflictOpen, locales.SettingsSyncConflictModalTitle(),
+func (a *app) syncConflictDialog(p uiPalette) {
+	confirmDangerModal(p, "sync-conflict", &a.syncConflictOpen, locales.SettingsSyncConflictModalTitle(),
 		locales.SettingsSyncConflictModalBody(),
-		locales.SettingsSyncConflictCancel(), locales.SettingsSyncConflictOverwrite()) {
-		a.startSyncPull(true)
-		a.invalidateSettings()
-	}
+		locales.SettingsSyncConflictCancel(), locales.SettingsSyncConflictOverwrite(), func() {
+			a.startSyncPull(true)
+			a.invalidateSettings()
+		}, a.invalidateSettings)
 }
 
-func (a *app) syncUploadConflictDialog(c *ui.Context, p uiPalette) {
+func (a *app) syncUploadConflictDialog(p uiPalette) {
 	t := p.theme
-	confirmed := modal(c, &a.syncUploadConflictOpen, modalProps{
+	modal(&a.syncUploadConflictOpen, modalProps{
 		Key:        "sync-upload-conflict",
 		Title:      locales.SyncUploadConflictTitle(),
 		OkText:     locales.SyncUploadForceOverwrite(),
 		CancelText: locales.PlanCancel(),
+		OnClose:    a.invalidateSettings,
+		OnOk: func() {
+			a.syncUploadConflictOpen = false
+			a.startSyncUpload(true)
+			a.invalidateSettings()
+		},
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-			ui.Text(c, locales.SyncUploadConflictBody()).FontSize(bodySize(t)).
-				TextColor(p.muted).Pretty()
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+			ui.Text(locales.SyncUploadConflictBody()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
 			if a.syncUploadConflictDevice != "" {
-				keyValueRow(c, p, locales.SettingsDeviceName(), a.syncUploadConflictDevice)
+				keyValueRow(p, locales.SettingsDeviceName(), a.syncUploadConflictDevice)
 			}
 			if a.syncUploadConflictTime != "" {
-				keyValueRow(c, p, locales.SettingsSyncStatusTitle(), a.syncUploadConflictTime)
+				keyValueRow(p, locales.SettingsSyncStatusTitle(), a.syncUploadConflictTime)
 			}
-			ui.Row(c).FillWidth().Justify(ui.Start).Children(func() {
-				if plainButton(c, locales.SyncUploadPullFirst()).Clicked() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Start)).Children(func() {
+				plainButton(locales.SyncUploadPullFirst()).OnClick(func() {
 					a.syncUploadConflictOpen = false
 					a.startSyncPull(false)
 					a.invalidateSettings()
-				}
+				})
 			})
 		})
 	})
-	if confirmed {
-		a.startSyncUpload(true)
-		a.invalidateSettings()
-	}
 }
 
 func syncStatusDisplay(status *syncpkg.RemoteStatus) (noticeTone, string) {
@@ -733,122 +735,115 @@ func syncStatusDisplay(status *syncpkg.RemoteStatus) (noticeTone, string) {
 	}
 }
 
-func (a *app) settingsSyncSection(c *ui.Context, p uiPalette) {
+func (a *app) settingsSyncSection(p uiPalette) {
 	t := p.theme
-	ui.Column(c).FillWidth().MaxWidth(t.Space(170)).Gap(t.Space(5)).Children(func() {
-		formGroup(c, p, "", locales.SettingsSyncHint(), nil, func() {
+	insecureHTTP := ui.NewSignal(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
+		formGroup(p, "", locales.SettingsSyncHint(), nil, func() {
 			// 1. WebDAV 服务器地址
-			formFieldItem(c, p, locales.SettingsWebDAVURL(), locales.SettingsWebDAVURLHint(), false, func() {
-				textField(c, &a.syncSettings.WebDAVURL, locales.SettingsWebDAVURL(), "https://dav.example.com/dav/")
+			formFieldItem(p, locales.SettingsWebDAVURL(), locales.SettingsWebDAVURLHint(), false, func() {
+				textField(&a.syncSettings.WebDAVURL, locales.SettingsWebDAVURL(), "https://dav.example.com/dav/", func() {
+					insecureHTTP.Set(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
+				})
 			})
 
 			// 内网 HTTP 提示
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://") {
-				inlineNotice(c, p, noticeWarning, locales.SettingsInsecureHTTPWarning())
-			}
-
-			// 2. 账号与密码
-			formFieldItem(c, p, locales.SettingsWebDAVUsername(), "", false, func() {
-				textField(c, &a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
+			ui.Show(insecureHTTP, func() {
+				inlineNotice(p, noticeWarning, locales.SettingsInsecureHTTPWarning())
 			})
 
-			formFieldItem(c, p, locales.SettingsWebDAVPassword(), locales.SettingsWebDAVPasswordHint(), false, func() {
-				passwordField(c, &a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
+			// 2. 账号与密码
+			formFieldItem(p, locales.SettingsWebDAVUsername(), "", false, func() {
+				textField(&a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
+			})
+
+			formFieldItem(p, locales.SettingsWebDAVPassword(), locales.SettingsWebDAVPasswordHint(), false, func() {
+				passwordField(&a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
 			})
 
 			// 3. 远端目录与设备名称
-			formFieldItem(c, p, locales.SettingsRemoteDir(), locales.SettingsRemoteDirHint(), false, func() {
-				textField(c, &a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
+			formFieldItem(p, locales.SettingsRemoteDir(), locales.SettingsRemoteDirHint(), false, func() {
+				textField(&a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
 			})
 
-			formFieldItem(c, p, locales.SettingsDeviceName(), locales.SettingsDeviceNameHint(), false, func() {
-				textField(c, &a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
+			formFieldItem(p, locales.SettingsDeviceName(), locales.SettingsDeviceNameHint(), false, func() {
+				textField(&a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
 			})
 
 			// 4. 数据包加密开关与同步密码
-			formFieldItem(c, p, locales.SettingsEncryptSync(), locales.SettingsEncryptSyncHint(), true, func() {
-				switchField(c, &a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync())
+			formFieldItem(p, locales.SettingsEncryptSync(), locales.SettingsEncryptSyncHint(), true, func() {
+				switchField(&a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync(), a.invalidateSettings)
 			})
 
 			if a.syncSettings.EncryptEnabled {
-				formFieldItem(c, p, locales.SettingsSyncPassword(), locales.SettingsSyncPasswordHint(), false, func() {
-					passwordField(c, &a.syncPackagePassword, locales.SettingsSyncPassword(), "")
+				formFieldItem(p, locales.SettingsSyncPassword(), locales.SettingsSyncPasswordHint(), false, func() {
+					passwordField(&a.syncPackagePassword, locales.SettingsSyncPassword(), "")
 				})
 			}
 		})
 
-		// 按钮行: 保存与测试连接（Sunbeam 单屏唯一明黄主动作）
-		ui.Row(c).FillWidth().Wrap().Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-			saveBtn := labelledButton(c, locales.SettingsSaveSync(), nil, true)
-			saveBtn.Disabled(a.syncBusy)
-			if saveBtn.Clicked() {
+		// 按钮行: 保存与测试连接
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2)), s.Align(s.Center)).Children(func() {
+			labelledButton(locales.SettingsSaveSync(), nil, true).Disabled(a.syncBusy).OnClick(func() {
 				a.saveSyncSettings()
-			}
-			testBtn := plainButton(c, locales.SettingsTestConnection())
-			testBtn.Disabled(a.syncBusy)
-			if testBtn.Clicked() {
+			})
+			plainButton(locales.SettingsTestConnection()).Disabled(a.syncBusy).OnClick(func() {
 				a.testWebDAVConnection()
-			}
+			})
 		})
 
 		// 5. 同步状态卡片与操作
-		formGroup(c, p, locales.SettingsSyncStatusTitle(), "", func() {
-			checkBtn := plainButton(c, locales.SettingsSyncCheckRemote())
-			checkBtn.Disabled(a.syncBusy)
-			if checkBtn.Clicked() {
+		formGroup(p, locales.SettingsSyncStatusTitle(), "", func() {
+			plainButton(locales.SettingsSyncCheckRemote()).Disabled(a.syncBusy).OnClick(func() {
 				a.checkRemoteSync()
-			}
+			})
 		}, func() {
-			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
 				if a.syncSettings.LastSyncTime != "" {
-					ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncTime(), a.syncSettings.LastSyncTime)).
-						FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum")
+					ui.Text(fmt.Sprintf(locales.SettingsLastSyncTime(), a.syncSettings.LastSyncTime)).
+						Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
 				}
 				if a.syncSettings.LastSyncDevice != "" {
-					ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncSettings.LastSyncDevice)).
-						FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(a.syncSettings.LastSyncDevice)
+					ui.Text(fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncSettings.LastSyncDevice)).
+						Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(a.syncSettings.LastSyncDevice)
 				}
 
 				if a.syncBusy {
-					ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Spinner(c).Label(locales.SettingsSyncBusy())
-						ui.Text(c, locales.SettingsSyncBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+						ui.Spinner().Label(locales.SettingsSyncBusy())
+						ui.Text(locales.SettingsSyncBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 					})
 				}
 
 				if a.syncRemoteStatus != nil {
 					tone, statusText := syncStatusDisplay(a.syncRemoteStatus)
-					inlineNotice(c, p, tone, statusText)
+					inlineNotice(p, tone, statusText)
 					if a.syncRemoteStatus.RemoteDevice != "" {
-						ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncRemoteStatus.RemoteDevice)).
-							FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(a.syncRemoteStatus.RemoteDevice)
+						ui.Text(fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncRemoteStatus.RemoteDevice)).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(a.syncRemoteStatus.RemoteDevice)
 					}
 					if !a.syncRemoteStatus.RemoteExportedAt.IsZero() {
-						ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncTime(), formatDateTime(a.syncRemoteStatus.RemoteExportedAt))).
-							FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
+						ui.Text(fmt.Sprintf(locales.SettingsLastSyncTime(), formatDateTime(a.syncRemoteStatus.RemoteExportedAt))).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					}
 				}
 
-				ui.Row(c).FillWidth().Wrap().Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-					uploadBtn := labelledButton(c, locales.SettingsSyncNow(), iconSync, false)
-					uploadBtn.Disabled(a.syncBusy)
-					if uploadBtn.Clicked() {
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2)), s.Align(s.Center)).Children(func() {
+					labelledButton(locales.SettingsSyncNow(), iconSync, false).Disabled(a.syncBusy).OnClick(func() {
 						a.startSyncUpload(false)
-					}
-					pullBtn := plainButton(c, locales.SettingsPullNow())
-					pullBtn.Disabled(a.syncBusy)
-					if pullBtn.Clicked() {
+					})
+					plainButton(locales.SettingsPullNow()).Disabled(a.syncBusy).OnClick(func() {
 						a.startSyncPull(false)
-					}
+					})
 				})
 			})
 		})
 
 		if a.syncMessage != "" {
-			notice(c, p, noticeSuccess, a.syncMessage)
+			notice(p, noticeSuccess, a.syncMessage)
 		}
 		if a.syncError != "" {
-			notice(c, p, noticeDanger, a.syncError)
+			notice(p, noticeDanger, a.syncError)
 		}
 	})
 }

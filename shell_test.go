@@ -213,7 +213,7 @@ func TestSettingsWindowCategories(t *testing.T) {
 	}
 }
 
-// 设置窗口与主窗口一致：采用 Sunbeam 深色暖墨画布与 Flat 暖灰侧栏（无毛玻璃）。
+// 设置窗口与主窗口一致：采用 MyGo 原生深色主题画布与 Liquid Glass 侧栏（减少透明度时退化为不透明 Surface）。
 func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	a := newTestApp(t)
 	tt := ui.NewTester(a.settingsView, 760, 620)
@@ -223,14 +223,30 @@ func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	img := tt.Image()
-	if got := img.RGBAAt(600, 400); got != (color.RGBA{R: 0x09, G: 0x07, B: 0x06, A: 0xff}) {
-		t.Fatalf("content background = %v, want Sunbeam dark background #090706", got)
+	dark := ui.DarkTheme()
+	wantBg := color.RGBA{R: dark.Background.R, G: dark.Background.G, B: dark.Background.B, A: dark.Background.A}
+	if got := img.RGBAAt(600, 400); got != wantBg {
+		t.Fatalf("content background = %v, want dark theme background %v", got, wantBg)
 	}
-	if got := img.RGBAAt(40, 400); got != (color.RGBA{R: 0x11, G: 0x0f, B: 0x0d, A: 0xff}) {
-		t.Fatalf("sidebar background = %v, want Sunbeam dark canvas #110f0d", got)
+	if got := img.RGBAAt(40, 400); got == wantBg {
+		t.Fatalf("sidebar glass background = %v, should differ from dark canvas %v", got, wantBg)
 	}
 	if _, ok := tt.Find("Subjects"); !ok {
 		t.Errorf("texts = %q", tt.Texts())
+	}
+
+	// 开启 ReduceTransparency 时侧栏退化为不透明 dark.Surface。
+	ttOpaque := ui.NewTesterWith(a.settingsView, 760, 620, ui.TesterOptions{
+		Dark:        true,
+		Preferences: ui.Preferences{ReduceTransparency: true},
+	})
+	ttOpaque.SetLocale("en")
+	ttOpaque.Frame()
+	ttOpaque.Advance(2 * time.Second)
+	ttOpaque.Frame()
+	wantSidebar := color.RGBA{R: dark.Surface.R, G: dark.Surface.G, B: dark.Surface.B, A: dark.Surface.A}
+	if got := ttOpaque.Image().RGBAAt(40, 400); got != wantSidebar {
+		t.Fatalf("reduce-transparency sidebar background = %v, want dark theme surface %v", got, wantSidebar)
 	}
 }
 

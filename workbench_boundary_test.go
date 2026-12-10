@@ -138,7 +138,10 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 
 func typeIntoField(t *testing.T, tt *ui.Tester, label, value string) {
 	t.Helper()
-	if err := tt.Click(label); err != nil {
+	if info, ok := tt.AccessByRole(ui.RoleTextField, label); ok && info.Bounds.W > 0 && info.Bounds.H > 0 {
+		b := info.Bounds
+		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	} else if err := tt.Click(label); err != nil {
 		t.Fatalf("click field %q: %v", label, err)
 	}
 	tt.Command("select_all")
@@ -157,7 +160,7 @@ func clickWorkbenchButton(t *testing.T, tt *ui.Tester, label string) {
 		t.Fatalf("missing button %q in texts=%q", label, tt.Texts())
 	}
 	b := info.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	settleTester(tt)
 }
 
@@ -301,6 +304,7 @@ func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reloadAssessments(ctx)
+	a.bump()
 	tt.Frame()
 	openBoundaryFromMenu(t, a, tt)
 	if err := tt.Click(locales.BoundaryResetAll()); err != nil {

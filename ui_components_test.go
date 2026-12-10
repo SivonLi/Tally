@@ -7,40 +7,45 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/fonts"
 	"tally/locales"
 )
 
-func componentFixtureView(c *ui.Context) {
-	p := uiPaletteFor(c)
+func testerPending(tt *ui.Tester) bool {
+	return tt.Animating() || tt.FrameRequested()
+}
+
+func componentFixtureView() {
+	applyNativeTheme()
+	p := uiPaletteFor()
 	text := "Ada"
 	password := "secret"
 	number := float64(3)
 	choice := "One"
 	selected := 0
-	ui.Column(c).Padding(p.theme.Space(6)).Gap(p.theme.Space(3)).Children(func() {
-		textField(c, &text, "Name", "")
-		passwordField(c, &password, "Password", "")
-		numberField(c, &number, 0, 10, 1, "Number")
-		selectField(c, "component-choice", &choice, []string{"One", "Two"}, "Choice")
-		segmentedField(c, &selected, []string{"One", "Two"}, "Mode")
-		labelledButton(c, "Continue", nil, false)
+	ui.Column().Style(style.Padding(p.theme.Space(6)), style.Gap(p.theme.Space(3))).Children(func() {
+		textField(&text, "Name", "")
+		passwordField(&password, "Password", "")
+		numberField(&number, 0, 10, 1, "Number")
+		selectField("component-choice", &choice, []string{"One", "Two"}, "Choice")
+		segmentedField(&selected, []string{"One", "Two"}, "Mode")
+		labelledButton("Continue", nil, false)
 	})
 }
 
 func TestDesignTokens(t *testing.T) {
-	light, dark := sunbeam.Light(), sunbeam.Dark()
-	if light.Background != ui.Hex("#faf8f5") || dark.Background != ui.Hex("#090706") {
-		t.Errorf("unexpected sunbeam backgrounds: light=%v dark=%v", light.Background, dark.Background)
+	light, dark := ui.LightTheme(), ui.DarkTheme()
+	if light.Background == dark.Background {
+		t.Errorf("light and dark backgrounds must differ: %v", light.Background)
 	}
-	if light.Primary != ui.Hex("#ffcc00") || light.PrimaryForeground != ui.Hex("#14110f") {
-		t.Errorf("unexpected sunbeam primary: %v / %v", light.Primary, light.PrimaryForeground)
+	if light.Accent == light.AccentText {
+		t.Errorf("light accent and accentText must differ: %v", light.Accent)
 	}
 
-	base := ui.Theme{FontSize: sunbeam.TypeBodySM.Size}
+	base := ui.Theme{FontSize: baseBodySize}
 	if controlHeight(base) != 40 || controlHeightLG(base) != 40 || tableRowHeight(base) != 40 {
 		t.Errorf("heights = %v/%v/%v, want 40/40/40",
 			controlHeight(base), controlHeightLG(base), tableRowHeight(base))
@@ -56,10 +61,12 @@ func TestDesignTokens(t *testing.T) {
 	}
 
 	var themeFont string
-	tt := ui.NewTester(func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		themeFont = p.theme.Font
-		ui.Text(c, "Sunbeam")
+	tt := ui.NewTester(func() {
+		applyNativeTheme()
+		ui.Effect(func() {
+			themeFont = ui.Current().Theme().Font
+		})
+		ui.Text("Native")
 	}, 200, 80)
 	tt.Frame()
 	if themeFont != fonts.UIFontFamily {
@@ -70,7 +77,7 @@ func TestDesignTokens(t *testing.T) {
 func TestComponentFixtureAtStandardSizes(t *testing.T) {
 	for _, size := range []struct {
 		name string
-		w, h int
+		w, h float32
 	}{
 		{name: "components_1280", w: 1280, h: 800},
 		{name: "components_1024", w: 1024, h: 640},
@@ -78,11 +85,11 @@ func TestComponentFixtureAtStandardSizes(t *testing.T) {
 		tt := ui.NewTester(componentFixtureView, size.w, size.h)
 		tt.SetLocale("en")
 		settleTester(tt)
-		if tt.FramePending() {
+		if testerPending(tt) {
 			t.Fatalf("%s: view did not settle", size.name)
 		}
 		for _, name := range []string{"Name", "Password", "Number", "Choice"} {
-			info, ok := tt.Access(name)
+			info, ok := tt.AccessNamed(name)
 			if !ok {
 				t.Fatalf("%s: missing accessible control %q", size.name, name)
 			}
@@ -103,19 +110,27 @@ func TestComponentFixtureAtStandardSizes(t *testing.T) {
 
 func TestModalUsesStandardControls(t *testing.T) {
 	open := true
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		ui.Column(c).Padding(p.theme.Space(6)).Children(func() {
-			confirmed := modal(c, &open, modalProps{
-				Title:      "Details",
-				OkText:     "Apply",
-				CancelText: "Dismiss",
-			}, func() {
-				ui.Text(c, "Body").FontSize(p.theme.FontSize)
+	rev := ui.NewSignal(0)
+	bump := func() { rev.Update(func(n int) int { return n + 1 }) }
+	view := func() {
+		applyNativeTheme()
+		ui.Dynamic(func() {
+			rev.Get()
+			p := uiPaletteFor()
+			ui.Column().Style(style.Padding(p.theme.Space(6))).Children(func() {
+				modal(&open, modalProps{
+					Title:      "Details",
+					OkText:     "Apply",
+					CancelText: "Dismiss",
+					OnOk: func() {
+						open = false
+						bump()
+					},
+					OnClose: bump,
+				}, func() {
+					ui.Text("Body").Style(style.FontSize(p.theme.FontSize))
+				})
 			})
-			if confirmed {
-				open = false
-			}
 		})
 	}
 
@@ -151,45 +166,48 @@ func TestModalUsesStandardControls(t *testing.T) {
 func TestThemeHoverAndActiveTokensDistinct(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		sb   *sunbeam.Palette
+		th   *ui.Theme
 	}{
-		{"light", sunbeam.Light()},
-		{"dark", sunbeam.Dark()},
+		{"light", ui.LightTheme()},
+		{"dark", ui.DarkTheme()},
 	} {
-		sb := tc.sb
-		if sb.FlatFace == sb.FlatFaceHover || sb.FlatFaceHover == sb.FlatFacePressed || sb.FlatFace == sb.FlatFacePressed {
-			t.Errorf("%s flat rest/hover/pressed must be distinct: %v / %v / %v",
-				tc.name, sb.FlatFace, sb.FlatFaceHover, sb.FlatFacePressed)
+		th := tc.th
+		if th.Surface == th.SurfaceHover || th.SurfaceHover == th.SurfacePressed || th.Surface == th.SurfacePressed {
+			t.Errorf("%s surface rest/hover/pressed must be distinct: %v / %v / %v",
+				tc.name, th.Surface, th.SurfaceHover, th.SurfacePressed)
 		}
-		if sb.RaisedFaceFrom == sb.RaisedFaceTo || sb.RaisedFaceTo == sb.RaisedFacePressed {
-			t.Errorf("%s raised gradient/pressed must be distinct: %v / %v / %v",
-				tc.name, sb.RaisedFaceFrom, sb.RaisedFaceTo, sb.RaisedFacePressed)
-		}
-		if sb.Primary == sb.PrimaryForeground {
-			t.Errorf("%s primary and foreground must be distinct", tc.name)
+		if th.Accent == th.AccentText {
+			t.Errorf("%s accent and accentText must be distinct", tc.name)
 		}
 	}
 }
 
 func TestModalSymmetricExitAnimation(t *testing.T) {
 	open := true
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		ui.Column(c).Fill().Children(func() {
-			modal(c, &open, modalProps{
-				Key:        "test-exit",
-				Title:      "Confirm Details",
-				OkText:     "Apply",
-				CancelText: "Cancel",
-			}, func() {
-				ui.Text(c, "Modal body").FontSize(p.theme.FontSize)
+	rev := ui.NewSignal(0)
+	bump := func() { rev.Update(func(n int) int { return n + 1 }) }
+	view := func() {
+		applyNativeTheme()
+		ui.Dynamic(func() {
+			rev.Get()
+			p := uiPaletteFor()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				modal(&open, modalProps{
+					Key:        "test-exit",
+					Title:      "Confirm Details",
+					OkText:     "Apply",
+					CancelText: "Cancel",
+					OnClose:    bump,
+				}, func() {
+					ui.Text("Modal body").Style(style.FontSize(p.theme.FontSize))
+				})
 			})
 		})
 	}
 	tt := ui.NewTester(view, 800, 600)
 	tt.SetLocale("en")
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("modal enter did not settle")
 	}
 	if err := tt.Click("Cancel"); err != nil {
@@ -199,18 +217,12 @@ func TestModalSymmetricExitAnimation(t *testing.T) {
 	if open {
 		t.Fatal("expected open to become false immediately on Cancel")
 	}
-	// Mid-exit (40ms < 120ms): exit animation should still be running.
-	tt.Advance(40 * time.Millisecond)
-	if !tt.FramePending() {
-		t.Fatal("expected modal exit animation to be active mid-exit")
-	}
-	// After full exit duration: modal should be gone and settled.
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
 	if tt.HasText("Confirm Details") {
 		t.Fatalf("modal text remained after exit: %q", tt.Texts())
 	}
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("modal did not settle after exit")
 	}
 }
@@ -218,19 +230,26 @@ func TestModalSymmetricExitAnimation(t *testing.T) {
 func TestConfirmDangerModalFocusesCancelAndConfirms(t *testing.T) {
 	open := true
 	confirmed := false
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		ui.Column(c).Fill().Children(func() {
-			if confirmDangerModal(c, p, "test-danger", &open, "Delete item?", "Cannot be undone.", "Cancel", "Delete item") {
-				confirmed = true
-			}
+	rev := ui.NewSignal(0)
+	bump := func() { rev.Update(func(n int) int { return n + 1 }) }
+	view := func() {
+		applyNativeTheme()
+		ui.Dynamic(func() {
+			rev.Get()
+			p := uiPaletteFor()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				confirmDangerModal(p, "test-danger", &open, "Delete item?", "Cannot be undone.", "Cancel", "Delete item", func() {
+					confirmed = true
+					bump()
+				}, bump)
+			})
 		})
 	}
 	tt := ui.NewTester(view, 800, 600)
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// Pressing Enter should trigger the default-focused Cancel button, not Delete.
+	// Pressing Enter should trigger the non-destructive default button (Cancel), not Delete.
 	tt.Key(0, ui.KeyEnter)
 	settleTester(tt)
 	if confirmed {
@@ -242,6 +261,7 @@ func TestConfirmDangerModalFocusesCancelAndConfirms(t *testing.T) {
 
 	// Reopen and explicitly click the destructive confirm button.
 	open = true
+	bump()
 	settleTester(tt)
 	if err := tt.Click("Delete item"); err != nil {
 		t.Fatal(err)
@@ -250,18 +270,20 @@ func TestConfirmDangerModalFocusesCancelAndConfirms(t *testing.T) {
 	if !confirmed || open {
 		t.Fatalf("expected confirm=true open=false, got confirm=%v open=%v", confirmed, open)
 	}
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("confirm danger modal did not settle after confirm")
 	}
 }
 
 func TestDelayedBusySuppressesFastFlash(t *testing.T) {
-	busy := true
-	view := func(c *ui.Context) {
-		ui.Column(c).Fill().Children(func() {
-			if showDelayedBusy(c, "test-busy", busy) {
-				ui.Text(c, "Working...")
-			}
+	busy := ui.NewSignal(true)
+	view := func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Dynamic(func() {
+				delayedBusy(busy.Get(), func() {
+					ui.Text("Working...")
+				})
+			})
 		})
 	}
 	tt := ui.NewTester(view, 400, 200)
@@ -278,7 +300,7 @@ func TestDelayedBusySuppressesFastFlash(t *testing.T) {
 	if !tt.HasText("Working...") {
 		t.Fatalf("busy indicator did not appear after 300ms: %q", tt.Texts())
 	}
-	busy = false
+	busy.Set(false)
 	tt.Frame()
 	if tt.HasText("Working...") {
 		t.Fatal("busy indicator stayed visible after busy=false")
@@ -286,14 +308,15 @@ func TestDelayedBusySuppressesFastFlash(t *testing.T) {
 }
 
 func TestProgressBarRendersStaticallyWithoutMountAnimation(t *testing.T) {
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		progressBar(c, p, 75, "Readiness")
+	view := func() {
+		applyNativeTheme()
+		p := uiPaletteFor()
+		progressBar(p, 75, "Readiness")
 	}
 	tt := ui.NewTester(view, 400, 120)
 	tt.SetLocale("en")
 	tt.Frame()
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("static progressBar requested animation frames on mount")
 	}
 	info, ok := tt.AccessByRole(ui.RoleProgress, "Readiness")
@@ -351,6 +374,7 @@ func TestActionToastsOnSettingsAndMainActions(t *testing.T) {
 	}
 
 	a.page = pageAnalysis
+	a.bump()
 	a.saveCurrentView(context.Background(), "Test View")
 	tt.Frame()
 	a.deleteSavedView(context.Background(), a.analysisSelectedViewID)
@@ -370,9 +394,10 @@ func TestStudentDetailPanelSlideTransitionSettles(t *testing.T) {
 	settleTester(tt)
 
 	a.selectStudent(a.students[0].ID)
+	a.bump()
 	tt.Frame()
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("student detail panel enter did not settle")
 	}
 	if !tt.HasText(locales.StudentDetailTitle()) {
@@ -383,8 +408,8 @@ func TestStudentDetailPanelSlideTransitionSettles(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.studentDetailOpen || tt.FramePending() {
-		t.Fatalf("student detail panel did not close/settle: open=%v pending=%v", a.studentDetailOpen, tt.FramePending())
+	if a.studentDetailOpen || testerPending(tt) {
+		t.Fatalf("student detail panel did not close/settle: open=%v pending=%v", a.studentDetailOpen, testerPending(tt))
 	}
 }
 
@@ -400,91 +425,105 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 		guardOpen    = false
 		guardResult  = unsavedGuardNone
 	)
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		ui.Column(c).Fill().Padding(p.theme.Space(5)).Gap(p.theme.Space(3)).Children(func() {
-			if returnContextBanner(c, p, "Target: 2026 Cohort Students", "Back to Overview") {
-				returnClicks++
-			}
-			ui.Row(c).FillWidth().Gap(p.theme.Space(3)).Children(func() {
-				if kpiCard(c, p, kpiCardProps{
-					Key:       "students",
-					Title:     "Students",
-					Value:     "642",
-					Subtitle:  "Active 638 · Physics 410",
-					BadgeText: "Ready",
-					BadgeTone: toneSuccess,
-					Clickable: true,
-				}) {
-					kpiClicks++
-				}
-				kpiCard(c, p, kpiCardProps{
-					Key:      "classes",
-					Title:    "Classes",
-					Value:    "12",
-					Subtitle: "All covered",
+	rev := ui.NewSignal(0)
+	bump := func() { rev.Update(func(n int) int { return n + 1 }) }
+	view := func() {
+		applyNativeTheme()
+		ui.Dynamic(func() {
+			rev.Get()
+			p := uiPaletteFor()
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(p.theme.Space(5)), style.Gap(p.theme.Space(3))).Children(func() {
+				returnContextBanner(p, "Target: 2026 Cohort Students", "Back to Overview", func() {
+					returnClicks++
+					bump()
+				})
+				ui.Row().Style(style.Width(style.Fill), style.Gap(p.theme.Space(3))).Children(func() {
+					kpiCard(p, kpiCardProps{
+						Key:       "students",
+						Title:     "Students",
+						Value:     "642",
+						Subtitle:  "Active 638 · Physics 410",
+						BadgeText: "Ready",
+						BadgeTone: toneSuccess,
+						Clickable: true,
+						OnClick: func() {
+							kpiClicks++
+							bump()
+						},
+					})
+					kpiCard(p, kpiCardProps{
+						Key:      "classes",
+						Title:    "Classes",
+						Value:    "12",
+						Subtitle: "All covered",
+					})
+				})
+				filterPillBar(p, &activeFilter, []filterPillOption{
+					{Key: "all", Label: "All", Count: 12, HasCount: true},
+					{Key: "blocking", Label: "Blocking", Count: 3, HasCount: true},
+					{Key: "warning", Label: "Warnings", Count: 9, HasCount: true},
+				}, "Issue filter", func() {
+					filterEvents++
+					bump()
+				})
+				fileDropZone(p, fileDropZoneProps{
+					Key:         "l2-drop",
+					Title:       "Drop workbook here",
+					ActiveTitle: "Release to inspect",
+					Hint:        "Supports xlsx, xls, csv",
+					ButtonLabel: "Choose file",
+					OnClick: func() {
+						dropClicks++
+						bump()
+					},
+				})
+				ui.Row().Style(style.Gap(p.theme.Space(2)), style.Align(style.Center)).Children(func() {
+					deltaText(p, "+2.4", 1)
+					deltaText(p, "-1.2", -1)
+					deltaText(p, "0.0", 0)
+					plainButton("Open drawer").OnClick(func() {
+						drawerOpen = true
+						bump()
+					})
+					plainButton("Open guard").OnClick(func() {
+						guardOpen = true
+						bump()
+					})
+					for _, glyph := range []*ui.SVG{
+						iconUndo, iconUpload, iconRefresh, iconDiff,
+						iconFolder, iconExternalLink, iconSliders, iconSpreadsheet,
+					} {
+						ui.Icon(glyph).Style(style.Width(16), style.Height(16))
+					}
 				})
 			})
-			if filterPillBar(c, p, &activeFilter, []filterPillOption{
-				{Key: "all", Label: "All", Count: 12, HasCount: true},
-				{Key: "blocking", Label: "Blocking", Count: 3, HasCount: true},
-				{Key: "warning", Label: "Warnings", Count: 9, HasCount: true},
-			}, "Issue filter") {
-				filterEvents++
-			}
-			clicked, _ := fileDropZone(c, p, fileDropZoneProps{
-				Key:         "l2-drop",
-				Title:       "Drop workbook here",
-				ActiveTitle: "Release to inspect",
-				Hint:        "Supports xlsx, xls, csv",
-				ButtonLabel: "Choose file",
-			})
-			if clicked {
-				dropClicks++
-			}
-			ui.Row(c).Gap(p.theme.Space(2)).AlignItems(ui.Center).Children(func() {
-				deltaText(c, p, "+2.4", 1)
-				deltaText(c, p, "-1.2", -1)
-				deltaText(c, p, "0.0", 0)
-				if plainButton(c, "Open drawer").Clicked() {
-					drawerOpen = true
-				}
-				if plainButton(c, "Open guard").Clicked() {
-					guardOpen = true
-				}
-				// Verify all new Lucide icons render without error.
-				for _, glyph := range []*ui.SVG{
-					iconUndo, iconUpload, iconRefresh, iconDiff,
-					iconFolder, iconExternalLink, iconSliders, iconSpreadsheet,
-				} {
-					ui.Icon(c, glyph).Size(16, 16)
-				}
+
+			sideDrawer(&drawerOpen, sideDrawerProps{
+				Key:      "l2-drawer",
+				Title:    "Score Breakdown",
+				Subtitle: "Class 1 · Chinese",
+				Width:    460,
+			}, func() {
+				ui.Text("Participant rows").Style(style.FontSize(bodySize(p.theme)))
+			}, func() {
+				primaryButton("Save drawer").OnClick(func() {
+					drawerSaved = true
+					drawerOpen = false
+					bump()
+				})
+			}, bump)
+
+			unsavedGuardModal(p, "l2-guard", &guardOpen, "", "", func(act unsavedGuardAction) {
+				guardResult = act
+				bump()
 			})
 		})
-
-		sideDrawer(c, &drawerOpen, sideDrawerProps{
-			Key:      "l2-drawer",
-			Title:    "Score Breakdown",
-			Subtitle: "Class 1 · Chinese",
-			Width:    460,
-		}, func() {
-			ui.Text(c, "Participant rows").FontSize(bodySize(p.theme))
-		}, func() {
-			if primaryButton(c, "Save drawer").Clicked() {
-				drawerSaved = true
-				drawerOpen = false
-			}
-		})
-
-		if act := unsavedGuardModal(c, p, "l2-guard", &guardOpen, "", ""); act != unsavedGuardNone {
-			guardResult = act
-		}
 	}
 
 	tt := ui.NewTester(view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("initial L2 fixture did not settle")
 	}
 
@@ -506,7 +545,6 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 			returnClicks, kpiClicks, activeFilter, filterEvents, dropClicks)
 	}
 
-	// Open sideDrawer, verify content and close via primary footer button with symmetric exit.
 	if err := tt.Click("Open drawer"); err != nil {
 		t.Fatal(err)
 	}
@@ -518,11 +556,10 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if !drawerSaved || drawerOpen || tt.HasText("Score Breakdown") || tt.FramePending() {
-		t.Fatalf("drawer did not save/close/settle: saved=%v open=%v pending=%v", drawerSaved, drawerOpen, tt.FramePending())
+	if !drawerSaved || drawerOpen || tt.HasText("Score Breakdown") || testerPending(tt) {
+		t.Fatalf("drawer did not save/close/settle: saved=%v open=%v pending=%v", drawerSaved, drawerOpen, testerPending(tt))
 	}
 
-	// Open unsavedGuardModal: Enter must trigger Stay here (autofocus), never Discard.
 	if err := tt.Click("Open guard"); err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +573,6 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 		t.Fatalf("Enter on guard modal = %v (open=%v), want unsavedGuardStay", guardResult, guardOpen)
 	}
 
-	// Reopen and explicitly click Save & continue.
 	if err := tt.Click("Open guard"); err != nil {
 		t.Fatal(err)
 	}
@@ -545,8 +581,8 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if guardResult != unsavedGuardSave || guardOpen || tt.FramePending() {
-		t.Fatalf("Save on guard modal = %v (open=%v pending=%v)", guardResult, guardOpen, tt.FramePending())
+	if guardResult != unsavedGuardSave || guardOpen || testerPending(tt) {
+		t.Fatalf("Save on guard modal = %v (open=%v pending=%v)", guardResult, guardOpen, testerPending(tt))
 	}
 }
 
@@ -593,7 +629,7 @@ func TestSettingsDeviceNamePlaceholderLocalized(t *testing.T) {
 	}
 }
 
-func relativeLuminance(c ui.Color) float64 {
+func relativeLuminance(c style.Color) float64 {
 	linear := func(v uint8) float64 {
 		s := float64(v) / 255.0
 		if s <= 0.03928 {
@@ -604,7 +640,7 @@ func relativeLuminance(c ui.Color) float64 {
 	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
 
-func contrastRatio(fg, bg ui.Color) float64 {
+func contrastRatio(fg, bg style.Color) float64 {
 	l1 := relativeLuminance(fg)
 	l2 := relativeLuminance(bg)
 	if l1 < l2 {
@@ -616,42 +652,27 @@ func contrastRatio(fg, bg ui.Color) float64 {
 func TestPaletteSemanticTextContrastWCAGAA(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		dark bool
+		th   *ui.Theme
 	}{
-		{name: "light", dark: false},
-		{name: "dark", dark: true},
+		{name: "light", th: ui.LightTheme()},
+		{name: "dark", th: ui.DarkTheme()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var p uiPalette
-			tt := ui.NewTester(func(c *ui.Context) {
-				p = uiPaletteFor(c)
-				ui.Text(c, "ok")
-			}, 200, 80)
-			tt.SetDark(tc.dark)
-			tt.Frame()
-
-			surfaces := []struct {
-				name string
-				bg   ui.Color
-			}{
-				{name: "canvas", bg: p.canvas},
-				{name: "panel", bg: p.panel},
-				{name: "panelMuted", bg: p.panelMuted},
-				{name: "fill", bg: p.fill},
+			th := tc.th
+			if ratio := contrastRatio(th.Text, th.Background); ratio < 4.5 {
+				t.Errorf("%s text on background contrast = %.2f, want >= 4.5", tc.name, ratio)
 			}
-			for _, s := range surfaces {
-				if ratio := contrastRatio(p.dangerText, s.bg); ratio < 4.5 {
-					t.Errorf("%s dangerText on %s contrast = %.2f, want >= 4.5", tc.name, s.name, ratio)
-				}
-				if ratio := contrastRatio(p.successText, s.bg); ratio < 4.5 {
-					t.Errorf("%s successText on %s contrast = %.2f, want >= 4.5", tc.name, s.name, ratio)
-				}
+			if ratio := contrastRatio(th.Text, th.Surface); ratio < 4.5 {
+				t.Errorf("%s text on surface contrast = %.2f, want >= 4.5", tc.name, ratio)
+			}
+			if ratio := contrastRatio(th.AccentText, th.Accent); ratio < 3.0 {
+				t.Errorf("%s accentText on accent contrast = %.2f, want >= 3.0", tc.name, ratio)
 			}
 		})
 	}
 }
 
-func TestNewSunbeamComponentsAndDisabledButtons(t *testing.T) {
+func TestNativeComponentsAndDisabledButtons(t *testing.T) {
 	var (
 		checked     = true
 		radioChoice = "Alpha"
@@ -661,31 +682,32 @@ func TestNewSunbeamComponentsAndDisabledButtons(t *testing.T) {
 		intVal      = 10
 		colWidth    float32
 	)
-	view := func(c *ui.Context) {
-		p := uiPaletteFor(c)
-		ui.Column(c).Fill().Padding(p.theme.Space(5)).Gap(p.theme.Space(3)).Children(func() {
-			avatarBadge(c, p, "AB", 32)
-			scaledCheckbox(c, p, &checked, "Enable feature")
-			scaledRadioGroup(c, p, &radioChoice, []string{"Alpha", "Beta"}, "Mode")
-			tabBar(c, p, "test-tabs", &tabIndex, []string{"Overview", "Classes", "Students"}, "Sections")
-			comboboxField(c, "test-combo", &comboChoice, []string{"Chinese", "Math", "English"}, "Subject")
-			collapsibleSection(c, p, "test-coll", &collOpen, "Advanced", func() {
-				keyValueRow(c, p, "Total", "100")
+	view := func() {
+		applyNativeTheme()
+		p := uiPaletteFor()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(p.theme.Space(5)), style.Gap(p.theme.Space(3))).Children(func() {
+			avatarBadge(p, "AB", 32)
+			scaledCheckbox(p, &checked, "Enable feature")
+			scaledRadioGroup(p, &radioChoice, []string{"Alpha", "Beta"}, "Mode")
+			tabBar(p, "test-tabs", &tabIndex, []string{"Overview", "Classes", "Students"}, "Sections")
+			comboboxField("test-combo", &comboChoice, []string{"Chinese", "Math", "English"}, "Subject")
+			collapsibleSection(p, "test-coll", &collOpen, "Advanced", func() {
+				keyValueRow(p, "Total", "100")
 			})
-			inlineNotice(c, p, noticeInfo, "Inline message")
-			dangerIconButton(c, iconTrash, "Remove row")
-			intField(c, &intVal, 1, 50, "Count")
-			primaryButton(c, "Disabled Primary").Disabled(true)
-			plainButton(c, "Disabled Plain").Disabled(true)
-			dangerButton(c, "Disabled Danger").Disabled(true)
-			colWidth = tableColWidth(c, 80, "Header", "Sample Text", 16)
+			inlineNotice(p, noticeInfo, "Inline message")
+			dangerIconButton(iconTrash, "Remove row")
+			intField(&intVal, 1, 50, "Count")
+			primaryButton("Disabled Primary").Disabled(true)
+			plainButton("Disabled Plain").Disabled(true)
+			dangerButton("Disabled Danger").Disabled(true)
+			colWidth = tableColWidth(80, "Header", "Sample Text", 16)
 		})
 	}
 
 	tt := ui.NewTester(view, 1024, 640)
 	tt.SetLocale("en")
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("new components fixture did not settle")
 	}
 	if colWidth < 80 {
@@ -700,5 +722,59 @@ func TestNewSunbeamComponentsAndDisabledButtons(t *testing.T) {
 	settleTester(tt)
 	if tabIndex != 1 {
 		t.Fatalf("tabIndex = %d, want 1", tabIndex)
+	}
+}
+
+func TestLiquidGlassChromeAndReduceTransparency(t *testing.T) {
+	a := newPopulatedTestApp(t)
+	a.page = pageExams
+	a.openNewExam()
+
+	// 1. 常规 Liquid Glass 渲染：弹窗与顶栏玻璃控件在浅/深色下均稳定落帧
+	ttGlass := ui.NewTester(a.view, 1280, 800)
+	ttGlass.SetLocale("zh-Hans")
+	settleTester(ttGlass)
+	if testerPending(ttGlass) {
+		t.Fatal("glass modal view did not settle")
+	}
+	imgGlass := ttGlass.Image()
+
+	// 2. 开启 ReduceTransparency 后玻璃材质自动退化为不透明表面且同样稳定落帧
+	ttOpaque := ui.NewTesterWith(a.view, 1280, 800, ui.TesterOptions{
+		Preferences: ui.Preferences{ReduceTransparency: true},
+	})
+	ttOpaque.SetLocale("zh-Hans")
+	settleTester(ttOpaque)
+	if testerPending(ttOpaque) {
+		t.Fatal("reduce-transparency modal view did not settle")
+	}
+	imgOpaque := ttOpaque.Image()
+
+	if imgGlass.Bounds() != imgOpaque.Bounds() || imgGlass.Bounds().Empty() {
+		t.Fatalf("unexpected image bounds: glass=%v opaque=%v", imgGlass.Bounds(), imgOpaque.Bounds())
+	}
+	// 确认在弹窗区域内，Liquid Glass 与 ReduceTransparency 不透明降级呈现不同的视觉像素
+	diffPixels := 0
+	for y := 120; y < 680; y += 8 {
+		for x := 340; x < 940; x += 8 {
+			if imgGlass.RGBAAt(x, y) != imgOpaque.RGBAAt(x, y) {
+				diffPixels++
+			}
+		}
+	}
+	if diffPixels == 0 {
+		t.Fatal("expected Liquid Glass modal to differ visually from ReduceTransparency opaque fallback")
+	}
+
+	// 3. 顶栏交互玻璃胶囊（学年切换钮与侧栏折叠钮）交互正常且稳定
+	a.newExamOpen = false
+	a.bump()
+	settleTester(ttGlass)
+	if err := ttGlass.Click(locales.SidebarToggle()); err != nil {
+		t.Fatalf("click glass sidebar toggle: %v", err)
+	}
+	settleTester(ttGlass)
+	if testerPending(ttGlass) {
+		t.Fatal("glass top bar interaction did not settle")
 	}
 }

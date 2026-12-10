@@ -92,6 +92,7 @@ func (a *app) openCohortDetail(cohortID int64) {
 	a.cohortDetailOpen = true
 	ctx := context.Background()
 	a.reloadSelectedCohort(ctx)
+	a.bump()
 }
 
 func (a *app) reloadSelectedCohort(ctx context.Context) {
@@ -306,6 +307,7 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	if a.normalizedPage() == pageAnalysis {
 		a.reloadAnalysis(ctx)
 	}
+	a.bump()
 }
 
 func (a *app) selectStage(label string) {
@@ -316,6 +318,7 @@ func (a *app) selectStage(label string) {
 		}
 		a.selectedStageID = ids[index]
 		a.reloadSelectedCohort(context.Background())
+		a.bump()
 		return
 	}
 }
@@ -333,12 +336,14 @@ func (a *app) setAcademicYear(start int) {
 	a.selectedStageID = 0
 	a.reloadCohorts(context.Background())
 	a.notifySettings(locales.SettingsAcademicYearSaved())
+	a.bump()
 }
 
 func (a *app) openNewCohort() {
 	a.newCohortOpen = true
 	a.newCohortYear = float64(a.academicYearStart)
 	a.newCohortError = ""
+	a.bump()
 }
 
 func (a *app) createCohort() {
@@ -354,6 +359,7 @@ func (a *app) createCohort() {
 		default:
 			a.newCohortError = err.Error()
 		}
+		a.bump()
 		return
 	}
 	a.newCohortOpen = false
@@ -363,6 +369,7 @@ func (a *app) createCohort() {
 	a.selectedStageID = 0
 	a.reloadCohorts(context.Background())
 	a.notifyMain(fmt.Sprintf(locales.CohortCreatedToast(), a.cohortName(cohort.EnrollmentYear)))
+	a.bump()
 }
 
 func (a *app) cohortName(enrollmentYear int) string {

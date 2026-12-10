@@ -16,7 +16,7 @@ func scrollPlanTo(t *testing.T, tt *ui.Tester, label string) {
 			box.X > 0 && box.Y > 0 && box.X < 1280 && box.Y < 800 && box.W > 0 && box.H > 0 {
 			return
 		}
-		tt.Scroll(640, 400, 0, 500)
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 500)
 		tt.Frame()
 	}
 	t.Fatalf("%q is not visible in the plan page", label)
@@ -67,6 +67,7 @@ func TestPlanBoundaryPartsField(t *testing.T) {
 		t.Fatalf("custom echo shown for the default boundary: %q", tt.Texts())
 	}
 	boundary.First = "ceil(n / 3)"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("The boundary expressions are custom") {
 		t.Fatalf("missing custom echo: %q", tt.Texts())
@@ -126,21 +127,26 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 		locales.PlanOverrideSecond():  1,
 	}
 	seen := map[string]int{}
-	for _, info := range tt.AccessAll() {
-		switch info.Role {
-		case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton:
-		default:
-			continue
-		}
-		_, ok := want[info.Name]
-		if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
-			continue
-		}
-		seen[info.Name]++
-		if info.Bounds.H != 40 {
-			t.Errorf("%s height = %v, want 40", info.Name, info.Bounds.H)
+	inspectVisible := func() {
+		for _, info := range tt.AccessAll() {
+			switch info.Role {
+			case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton:
+			default:
+				continue
+			}
+			_, ok := want[info.Name]
+			if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+				continue
+			}
+			seen[info.Name]++
+			if info.Bounds.H != 40 {
+				t.Errorf("%s height = %v, want 40", info.Name, info.Bounds.H)
+			}
 		}
 	}
+	inspectVisible()
+	scrollPlanTo(t, tt, locales.PlanOverrideSubject())
+	inspectVisible()
 	for name, count := range want {
 		if seen[name] < count {
 			t.Errorf("%s controls = %d, want at least %d", name, seen[name], count)

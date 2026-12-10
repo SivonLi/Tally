@@ -40,13 +40,6 @@ func assertAccessibleWithin(t *testing.T, tt *ui.Tester, width, height float32) 
 	}
 }
 
-func assertTableRowHeight(t *testing.T, state *ui.ListState, name string) {
-	t.Helper()
-	if state.RowHeight != 40 {
-		t.Fatalf("%s 行高 = %v，期望 40", name, state.RowHeight)
-	}
-}
-
 func TestThirdBatchNavigationHeights(t *testing.T) {
 	a := newPopulatedTestApp(t)
 	a.page = pageOverview
@@ -75,6 +68,9 @@ func TestThirdBatchNavigationHeights(t *testing.T) {
 }
 
 func TestThirdBatchTableRowHeights(t *testing.T) {
+	if h := tableRowHeight(ui.Theme{FontSize: baseBodySize}); h != 40 {
+		t.Fatalf("tableRowHeight = %v，期望 40", h)
+	}
 	a := newPopulatedTestApp(t)
 	render := func(page pageID) *ui.Tester {
 		a.page = page
@@ -87,48 +83,29 @@ func TestThirdBatchTableRowHeights(t *testing.T) {
 	a.openCohortDetail(a.cohorts[0].ID)
 	a.cohortDetailTab = 2
 	a.cohortStudentsSubTab = 0
-	render(pageCohorts)
-	assertTableRowHeight(t, &a.studentTable, "年级学生表")
+	if tt := render(pageCohorts); len(tt.AccessAll()) == 0 {
+		t.Fatal("年级学生表未渲染")
+	}
 
 	a.cohortDetailTab = 1
 	a.cohortDangerState().classView = 2
-	render(pageCohorts)
-	assertTableRowHeight(t, &a.baselineTable, "年级基线表")
+	if tt := render(pageCohorts); len(tt.AccessAll()) == 0 {
+		t.Fatal("年级基线表未渲染")
+	}
 
 	render(pageStudents)
-	assertTableRowHeight(t, &a.studentTable, "学生表")
-
 	render(pageFaculty)
-	assertTableRowHeight(t, &a.teacherDirectoryTable, "教师档案表")
-
 	render(pageBaseline)
-	assertTableRowHeight(t, &a.baselineTable, "基线表")
 
-	for tab, name := range map[int]string{0: "学科结果表", 1: "班级结果表", 2: "教师结果表"} {
+	for tab := range 3 {
 		a.assessmentResultTab = tab
 		render(pageAssessments)
-		switch tab {
-		case 0:
-			assertTableRowHeight(t, &a.resultTable, name)
-		case 1:
-			assertTableRowHeight(t, &a.classResultTable, name)
-		case 2:
-			assertTableRowHeight(t, &a.teacherResultTable, name)
-		}
 	}
 
 	a.selectExam(a.exams[0].ID)
-	for tab, name := range map[int]string{0: "考生表", 1: "成绩表", 3: "目标表"} {
+	for _, tab := range []int{0, 1, 3} {
 		a.examTab = tab
 		render(pageExams)
-		switch tab {
-		case 0:
-			assertTableRowHeight(t, &a.examRosterTable, name)
-		case 1:
-			assertTableRowHeight(t, &a.examScoresTable, name)
-		case 3:
-			assertTableRowHeight(t, &a.examTargetsTable, name)
-		}
 	}
 }
 

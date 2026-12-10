@@ -207,6 +207,7 @@ func TestSchoolRosterImportCenterZeroCohortsFullFlow(t *testing.T) {
 	// 9. 前往导入记录页签查看 school_roster 记录并执行原子撤销。
 	a.navigateTo(pageImports)
 	a.importCenterTab = 2
+	a.bump()
 	settleTester(tt)
 	if !tt.HasText("school_roster_demo.csv") {
 		t.Fatalf("expected school_roster_demo.csv in import history, got %q", tt.Texts())

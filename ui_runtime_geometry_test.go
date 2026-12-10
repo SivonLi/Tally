@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
@@ -22,12 +23,12 @@ func useChineseUI(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 }
 
-func newChineseTester(t *testing.T, view func(*ui.Context), width, height int) *ui.Tester {
+func newChineseTester(t *testing.T, view func(), width, height int) *ui.Tester {
 	t.Helper()
-	tt := ui.NewTester(view, width, height)
+	tt := ui.NewTester(view, float32(width), float32(height))
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatalf("界面未稳定：%v", tt.Texts())
 	}
 	return tt
@@ -48,12 +49,12 @@ func rectBottom(r ui.Rect) float32 {
 	return r.Y + r.H
 }
 
-func findNode(tt *ui.Tester, role ui.Role, name string) (ui.AccessInfo, bool) {
+func findNode(tt *ui.Tester, role ui.AccessRole, name string) (ui.AccessInfo, bool) {
 	return tt.AccessByRole(role, name)
 }
 
 func contentNodes(tt *ui.Tester, minX, minY float32) []ui.AccessInfo {
-	roles := map[ui.Role]bool{
+	roles := map[ui.AccessRole]bool{
 		ui.RoleText:        true,
 		ui.RoleButton:      true,
 		ui.RoleTextField:   true,
@@ -89,12 +90,13 @@ func measureTextWidth(t *testing.T, text string, size float32) float32 {
 func measureTextWidthWithWeight(t *testing.T, text string, size float32, weight int) float32 {
 	t.Helper()
 	width := float32(-1)
-	view := func(c *ui.Context) {
-		applySunbeamTheme(c)
+	view := func() {
+		applyNativeTheme()
 		if width < 0 {
-			width, _ = c.MeasureText(0, ui.Span{Text: text, Font: c.Theme().Font, Size: size, Weight: weight})
+			p := uiPaletteFor()
+			width = ui.ShapeText(text, s.Of(s.Font(p.theme.Font), s.FontSize(size), s.FontWeight(s.Weight(weight))), 0).Width
 		}
-		ui.Text(c, "measure")
+		ui.Text("measure")
 	}
 	tt := ui.NewTester(view, 200, 80)
 	tt.SetLocale("zh-Hans")
@@ -153,7 +155,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 			}
 		}
 
-		tt.Scroll(500, 450, 0, 200)
+		tt.Scroll(ui.Point{X: 500, Y: 450}, 0, 200)
 		settleTester(tt)
 
 		table, ok := findNode(tt, ui.RoleTable, locales.NavStudents())
@@ -188,7 +190,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 			a.settingsPageID = tc.page
 			tt := newChineseTester(t, a.settingsView, 760, 620)
 
-			tt.Scroll(500, 400, 0, 200)
+			tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 200)
 			settleTester(tt)
 
 			var contentScroll *ui.AccessInfo
@@ -242,7 +244,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 				"表格底边 %.1f 超出窗口高度 640", rectBottom(table.Bounds)))
 		}
 
-		tt.Scroll(table.Bounds.X+50, table.Bounds.Y+50, 0, 100)
+		tt.Scroll(ui.Point{X: table.Bounds.X + 50, Y: table.Bounds.Y + 50}, 0, 100)
 		settleTester(tt)
 		if rectBottom(table.Bounds) > 640 {
 			failGeometry(t, tt, "教师档案表滚动后溢出窗口", fmt.Sprintf(
@@ -271,7 +273,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 				"表格底边 %.1f 超出窗口高度 640", rectBottom(table.Bounds)))
 		}
 
-		tt.Scroll(table.Bounds.X+50, table.Bounds.Y+50, 0, 100)
+		tt.Scroll(ui.Point{X: table.Bounds.X + 50, Y: table.Bounds.Y + 50}, 0, 100)
 		settleTester(tt)
 		if rectBottom(table.Bounds) > 640 {
 			failGeometry(t, tt, "考核结果表滚动后溢出窗口", fmt.Sprintf(
@@ -415,13 +417,22 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 		a.settingsPageID = "subjects"
 		tt := newChineseTester(t, a.settingsView, 760, 620)
 
+		group, ok := findNode(tt, ui.RoleGroup, locales.SubjectFullMark())
+		if !ok {
+			t.Fatalf("找不到设置学科满分步进框")
+		}
+		if group.Bounds.W < 112 {
+			failGeometry(t, tt, "设置学科满分宽度", fmt.Sprintf(
+				"设置学科满分步进框宽 %.1f，低于 112", group.Bounds.W))
+		}
 		field, ok := findNode(tt, ui.RoleTextField, locales.SubjectFullMark())
 		if !ok {
 			t.Fatalf("找不到设置学科满分输入框")
 		}
-		if field.Bounds.W < 112 {
+		needW := measureTextWidth(t, "300", 16)
+		if field.Bounds.W < needW {
 			failGeometry(t, tt, "设置学科满分宽度", fmt.Sprintf(
-				"设置学科满分输入框宽 %.1f，低于 112", field.Bounds.W))
+				"设置学科满分输入框宽 %.1f，容纳不下 \"300\" 所需的 %.1f", field.Bounds.W, needW))
 		}
 	})
 }
@@ -796,7 +807,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			tt := ui.NewTester(a.view, 1024, 640)
 			tt.SetLocale(lang)
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("分析页未稳定 (%s)", lang)
 			}
 
@@ -828,7 +839,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			tt := ui.NewTester(a.view, 1024, 640)
 			tt.SetLocale(lang)
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("工作台未稳定 (%s)", lang)
 			}
 
@@ -850,7 +861,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			badgeNode, ok := findNode(tt, ui.RoleText, locales.AssessmentOfficialResults())
 			if !ok {
 				failGeometry(t, tt, "工作台正式徽标_"+lang, "找不到正式结果徽标")
-			} else if badgeNode.Bounds.W+1 < measureTextWidthWithWeight(t, locales.AssessmentOfficialResults(), captionSize(ui.Theme{FontSize: 14}), 500) {
+			} else if badgeNode.Bounds.W+1 < measureTextWidthWithWeight(t, locales.AssessmentOfficialResults(), max(ui.LightTheme().FontSize-2, 1), 400) {
 				failGeometry(t, tt, "工作台正式徽标_"+lang, fmt.Sprintf(
 					"徽标宽度 %.1f 小于文字所需宽度", badgeNode.Bounds.W))
 			} else if rectRight(badgeNode.Bounds) > 1024-pagePadding+1 {
@@ -901,22 +912,24 @@ func TestRuntimeTabBarBoundaryAndSelection(t *testing.T) {
 	}
 
 	palette := lightPalette(t)
+	accent := ui.LightTheme().Accent
 	img := tt.Image()
 	selectedBg := img.RGBAAt(int(selected.Bounds.X+selected.Bounds.W/2), int(rectBottom(selected.Bounds)-1))
-	if !nearColor(selectedBg, palette.ink, 12) {
+	if !nearColor(selectedBg, accent, 12) {
 		failGeometry(t, tt, "页签选中指示条颜色", fmt.Sprintf(
-			"选中页签 %q 底部指示条颜色 #%02X%02X%02X 与 Sunbeam Ink #%02X%02X%02X 不符",
+			"选中页签 %q 底部指示条颜色 #%02X%02X%02X 与主题强调色 #%02X%02X%02X 不符",
 			selected.Name, selectedBg.R, selectedBg.G, selectedBg.B,
-			palette.ink.R, palette.ink.G, palette.ink.B))
+			accent.R, accent.G, accent.B))
 	}
+	_ = palette
 }
 
 func lightPalette(t *testing.T) uiPalette {
 	t.Helper()
 	var palette uiPalette
-	view := func(c *ui.Context) {
-		palette = uiPaletteFor(c)
-		ui.Text(c, "palette")
+	view := func() {
+		palette = uiPaletteFor()
+		ui.Text("palette")
 	}
 	tt := ui.NewTester(view, 120, 80)
 	tt.SetDark(false)
@@ -924,7 +937,7 @@ func lightPalette(t *testing.T) uiPalette {
 	return palette
 }
 
-func nearColor(got color.RGBA, want ui.Color, tolerance int) bool {
+func nearColor(got color.RGBA, want s.Color, tolerance int) bool {
 	diff := func(a, b uint8) int {
 		if a > b {
 			return int(a - b)
@@ -951,17 +964,13 @@ func measureTextScaled(t *testing.T, cache map[textMeasureKey]float32, lang, tex
 		return w
 	}
 	width := float32(-1)
-	view := func(c *ui.Context) {
-		applySunbeamTheme(c)
+	view := func() {
+		applyNativeTheme()
 		if width < 0 {
-			width, _ = c.MeasureText(0, ui.Span{
-				Text:   text,
-				Font:   c.Theme().Font,
-				Size:   baseSize * scale,
-				Weight: weight,
-			})
+			p := uiPaletteFor()
+			width = ui.ShapeText(text, s.Of(s.Font(p.theme.Font), s.FontSize(baseSize*scale), s.FontWeight(s.Weight(weight))), 0).Width
 		}
-		ui.Text(c, "m")
+		ui.Text("m")
 	}
 	tt := ui.NewTester(view, 320, 80)
 	tt.SetLocale(lang)
@@ -976,15 +985,15 @@ func measureTextScaled(t *testing.T, cache map[textMeasureKey]float32, lang, tex
 	return width
 }
 
-func assertNoBilingualTruncation(t *testing.T, cache map[textMeasureKey]float32, view func(*ui.Context), lang string, width, height int, scale float32, name string) {
+func assertNoBilingualTruncation(t *testing.T, cache map[textMeasureKey]float32, view func(), lang string, width, height int, scale float32, name string) {
 	t.Helper()
-	tt := ui.NewTester(view, width, height)
+	tt := ui.NewTester(view, float32(width), float32(height))
 	tt.SetLocale(lang)
 	if scale != 1 {
 		tt.SetPreferences(ui.Preferences{TextScale: scale})
 	}
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatalf("%s 未稳定 (%s, %dx%d, scale=%.2f)", name, lang, width, height, scale)
 	}
 

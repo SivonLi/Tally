@@ -152,7 +152,7 @@ func TestSaveAsNewPlanRejectsTakenName(t *testing.T) {
 	if confirmBtn == nil {
 		t.Fatalf("missing confirm button %q", locales.PlanSaveAsNewBtn())
 	}
-	tt.ClickAt(confirmBtn.Bounds.X+confirmBtn.Bounds.W/2, confirmBtn.Bounds.Y+confirmBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: confirmBtn.Bounds.X + confirmBtn.Bounds.W/2, Y: confirmBtn.Bounds.Y + confirmBtn.Bounds.H/2})
 	tt.Frame()
 	if a.planError != locales.PlanNameTaken() {
 		t.Fatalf("planError = %q", a.planError)
@@ -222,6 +222,7 @@ func TestDerivedPlanVersionIsPublishedOnSave(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	a.planConfig.Ranking.TieMode = "ordinal"
+	a.bumpDirty()
 	tt.Frame()
 	if err := tt.Click(locales.PlanSaveUpdateBtn()); err != nil {
 		t.Fatal(err)
@@ -327,7 +328,7 @@ func TestPlanPageAtMinimumSize(t *testing.T) {
 			t.Fatalf("%q is outside the window: %+v", text, box)
 		}
 	}
-	tt.Scroll(600, 400, 0, 900)
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 900)
 	tt.Frame()
 	if !tt.HasText("Indicators") {
 		t.Fatalf("texts = %q", tt.Texts())
@@ -340,6 +341,7 @@ func TestUpdateSystemPlanFromConfigPage(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	a.planConfig.Ranking.TieMode = "dense"
+	a.bumpDirty()
 	tt.Frame()
 	if err := tt.Click(locales.PlanSaveUpdateBtn()); err != nil {
 		t.Fatal(err)
@@ -370,6 +372,7 @@ func TestSaveAsNewPlanFromConfigPage(t *testing.T) {
 	tt.Frame()
 	a.planConfig.Name = "Derived plan"
 	a.planConfig.Ranking.TieMode = "dense"
+	a.bumpDirty()
 	tt.Frame()
 	if err := tt.Click(locales.PlanSaveAsNewBtn()); err != nil {
 		t.Fatal(err)
@@ -385,7 +388,7 @@ func TestSaveAsNewPlanFromConfigPage(t *testing.T) {
 	if confirmBtn == nil {
 		t.Fatalf("missing confirm button %q", locales.PlanSaveAsNewBtn())
 	}
-	tt.ClickAt(confirmBtn.Bounds.X+confirmBtn.Bounds.W/2, confirmBtn.Bounds.Y+confirmBtn.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: confirmBtn.Bounds.X + confirmBtn.Bounds.W/2, Y: confirmBtn.Bounds.Y + confirmBtn.Bounds.H/2})
 	tt.Frame()
 	if a.loadError != "" || a.planError != "" {
 		t.Fatalf("loadError=%q planError=%q", a.loadError, a.planError)

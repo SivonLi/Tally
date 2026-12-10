@@ -23,6 +23,7 @@ func TestNewCohortModalKeepG3Option(t *testing.T) {
 	}
 
 	a.newCohortYear = float64(a.academicYearStart - 5)
+	a.bump()
 	tt.Frame()
 	if !tt.HasText(locales.CohortCreateKeepG3Option()) {
 		t.Fatalf("往届级应显示保留高三选项：%q", tt.Texts())

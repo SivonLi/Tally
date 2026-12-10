@@ -45,7 +45,7 @@ func TestBaseDataStudentDetailCardAndSnapshots(t *testing.T) {
 	if !tt.HasText(firstStudent.Name) || !tt.HasText(firstStudent.StudentNo) {
 		t.Fatalf("student profile shell missing expected text: %q", tt.Texts())
 	}
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatal("student profile shell did not settle")
 	}
 
@@ -55,8 +55,8 @@ func TestBaseDataStudentDetailCardAndSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.studentProfileOpen || tt.FramePending() {
+	if a.studentProfileOpen || testerPending(tt) {
 		t.Fatalf("student profile shell did not close cleanly: open=%v pending=%v",
-			a.studentProfileOpen, tt.FramePending())
+			a.studentProfileOpen, testerPending(tt))
 	}
 }

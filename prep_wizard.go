@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/importer"
@@ -28,7 +29,7 @@ func (a *app) prepSteps() []prepStep {
 	}
 }
 
-func (a *app) prepPage(c *ui.Context, p uiPalette) {
+func (a *app) prepPage(p uiPalette) {
 	t := p.theme
 	steps := a.prepSteps()
 	done := 0
@@ -41,70 +42,68 @@ func (a *app) prepPage(c *ui.Context, p uiPalette) {
 		}
 	}
 	editable := a.stageEditable()
-	ui.Column(c).Fill().Gap(t.Space(5)).Children(func() {
-		ui.Row(c).AlignItems(ui.End).Gap(t.Space(3)).Children(func() {
-			if backButton(c, p).Clicked() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(5))).Children(func() {
+		ui.Row().Style(s.Align(s.End), s.Gap(t.Space(3))).Children(func() {
+			backButton(p).OnClick(func() {
 				a.prepOpen = false
-			}
-			ui.Column(c).Grow(1).Gap(0).Children(func() {
-				ui.Text(c, locales.PrepTitle()).FontSize(titleSize(t)).FontWeight(500).
-					Role(ui.RoleHeading).Level(1)
-				ui.Text(c, locales.PrepSubtitle()).FontSize(bodySize(t)).TextColor(p.muted)
+				a.bump()
 			})
-			ui.Textf(c, locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).FontSize(bodySize(t)).
-				TextColor(p.inkSecondary).FontFeatures("tnum")
+			ui.Column().Style(s.Grow(1), s.Gap(0)).Children(func() {
+				ui.Text(locales.PrepTitle()).Style(s.FontSize(titleSize(t)), s.FontWeight(500)).
+					Role(ui.RoleHeading).Level(1)
+				ui.Text(locales.PrepSubtitle()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
+			})
+			ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"))
 		})
 		percent := float32(0)
 		if len(steps) > 0 {
 			percent = float32(done) / float32(len(steps)) * 100
 		}
-		progressBar(c, p, percent, locales.ReadinessTitle()).FillWidth()
+		progressBar(p, percent, locales.ReadinessTitle()).Style(s.Width(s.Fill))
 		if !editable {
-			notice(c, p, noticeInfo, locales.StageReadOnly())
+			notice(p, noticeInfo, locales.StageReadOnly())
 		}
-		notice(c, p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
-		ui.Scroll(c).Fill().Children(func() {
-			ui.Column(c).FillWidth().Gap(0).Children(func() {
+		notice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 				for index, step := range steps {
 					index := index
 					step := step
-					a.prepRow(c, p, step, index, next, editable)
+					a.prepRow(p, step, index, next, editable)
 				}
 			})
 		})
 	})
 }
 
-func (a *app) prepRow(c *ui.Context, p uiPalette, step prepStep, index, next int, editable bool) {
+func (a *app) prepRow(p uiPalette, step prepStep, index, next int, editable bool) {
 	t := p.theme
-	rule(c)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).
-		Padding(t.Space(3), 0).Children(func() {
-		ui.Textf(c, "%d", index+1).FontSize(captionSize(t)).
-			TextColor(p.muted).FontFeatures("tnum").Width(t.Space(4))
-		ui.Column(c).Grow(1).MinWidth(0).Gap(t.Space(0.5)).Children(func() {
-			ui.Text(c, step.Title).FontSize(bodySize(t)).FontWeight(600)
-			ui.Text(c, step.Body).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+	rule()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), 0)).Children(func() {
+		ui.Textf("%d", index+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
+			ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600))
+			ui.Text(step.Body).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
 		})
 		switch {
 		case step.Count > 0:
-			ui.Text(c, formatInt(step.Count)).FontSize(captionSize(t)).
-				TextColor(p.muted).FontFeatures("tnum")
-			view := plainButton(c, locales.PrepView())
+			ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+			view := plainButton(locales.PrepView())
 			view.Label(locales.PrepView() + " " + step.Title)
-			if view.Clicked() {
+			view.OnClick(func() {
 				a.prepOpen = false
 				a.openBaseDataTabForKind(step.Kind)
-			}
+				a.bump()
+			})
 		case !editable:
-			ui.Text(c, locales.ReadinessMissing()).FontSize(captionSize(t)).TextColor(p.muted)
+			ui.Text(locales.ReadinessMissing()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 		default:
 			primary := index == next
-			button := labelledButton(c, locales.PrepImport(), iconImports, primary)
+			button := labelledButton(locales.PrepImport(), iconImports, primary)
 			button.Label(locales.PrepImport() + " " + step.Title)
-			if button.Clicked() {
+			button.OnClick(func() {
 				a.openDataImport(step.Kind, 0, 0)
-			}
+			})
 		}
 	})
 }

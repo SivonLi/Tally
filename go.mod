@@ -5,8 +5,7 @@ go 1.27.4
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
-	github.com/AstraFoundry/design/packages/mygo v0.2.0
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.10
 	github.com/klauspost/compress v1.18.6
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/crypto v0.58.0

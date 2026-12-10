@@ -16,6 +16,10 @@ import (
 func setFixedLocale(t *testing.T, tt *ui.Tester, tag string) {
 	t.Helper()
 	t.Setenv("MYGO_LOCALE", tag)
+	if tt == nil {
+		// MyGo 1.0 clears process-wide TesterLocale when a new Tester is constructed.
+		ui.NewTester(func() {}, 1, 1)
+	}
 	i18n.SetLocaleFunc(func() string { return tag })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	if tt != nil {
@@ -174,7 +178,7 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing 计算 button in %q", tt.Texts())
 	}
-	tt.ClickAt(calcInfo.Bounds.X+calcInfo.Bounds.W/2, calcInfo.Bounds.Y+calcInfo.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: calcInfo.Bounds.X + calcInfo.Bounds.W/2, Y: calcInfo.Bounds.Y + calcInfo.Bounds.H/2})
 	settleTester(tt)
 	if !strings.Contains(a.assessmentError, store.ErrAssessmentArchived.Error()) {
 		t.Fatalf("expected archived error after calculate click, got %q", a.assessmentError)

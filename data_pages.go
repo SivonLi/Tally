@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/importer"
@@ -17,7 +18,7 @@ func (a *app) dataStageReady() bool {
 	return a.selectedCohort() != nil && a.selectedStage() != nil
 }
 
-func (a *app) noStageState(c *ui.Context, p uiPalette, icon *ui.SVG) {
+func (a *app) noStageState(p uiPalette, icon *ui.SVG) {
 	title := locales.CohortEmptyActive()
 	body := locales.CohortEmptyActiveHint()
 	actionLabel := locales.NewCohort()
@@ -25,164 +26,175 @@ func (a *app) noStageState(c *ui.Context, p uiPalette, icon *ui.SVG) {
 		title = locales.DataNoStage()
 		body = locales.DataNoStageHint()
 	}
-	emptyState(c, p, icon, title, body, func() {
-		if labelledButton(c, actionLabel, iconPlus, true).Clicked() {
+	emptyState(p, icon, title, body, func() {
+		labelledButton(actionLabel, iconPlus, true).OnClick(func() {
 			a.openNewCohort()
-		}
+			a.bump()
+		})
 	})
 }
 
-func (a *app) studentsPage(c *ui.Context, p uiPalette) {
+func (a *app) studentsPage(p uiPalette) {
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.NavStudents(), locales.StudentsPageSubtitle(), func() {
-			button := labelledButton(c, locales.ImportStudents(), iconImports, false)
+	filterRev := ui.NewSignal[uint64](0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.NavStudents(), locales.StudentsPageSubtitle(), func() {
+			button := labelledButton(locales.ImportStudents(), iconImports, false)
 			button.Disabled(a.dataBusy || !a.stageEditable())
-			if button.Clicked() {
+			button.OnClick(func() {
 				a.openDataImport(importer.KindStudents, 0, 0)
-			}
+			})
 		})
 		if !a.dataStageReady() {
-			a.noStageState(c, p, iconStudents)
+			a.noStageState(p, iconStudents)
 			return
 		}
 		if !a.stageEditable() {
-			notice(c, p, noticeInfo, locales.StageReadOnly())
+			notice(p, noticeInfo, locales.StageReadOnly())
 		}
-		a.studentFilters(c, p)
+		a.studentFilters(p, filterRev)
 		if a.dataError != "" {
-			notice(c, p, noticeDanger, a.dataError)
+			notice(p, noticeDanger, a.dataError)
 		}
-		if showDelayedBusy(c, "students-busy", a.dataBusy) {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Spinner(c).Label(locales.ImportBusy())
-				ui.Text(c, locales.ImportBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+		delayedBusy(a.dataBusy, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				ui.Spinner().Label(locales.ImportBusy())
+				ui.Text(locales.ImportBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 			})
-		}
+		})
 		if a.dataMessage != "" {
-			notice(c, p, noticeSuccess, a.dataMessage)
+			notice(p, noticeSuccess, a.dataMessage)
 		}
-		mainRow := ui.Row(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Gap(t.Space(3))
-		narrowDrawer := mainRow.Bounds().W > 0 && mainRow.Bounds().W < 900
-		mainRow.Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinHeight(0).MinWidth(0).FillHeight().Gap(t.Space(2)).Children(func() {
-				a.studentTable.RowHeight = tableRowHeight(t)
-				selected := -1
-				for index, student := range a.students {
-					if student.ID == a.selectedStudentID {
-						selected = index
-						break
-					}
-				}
-				if len(a.students) == 0 {
-					hasFilter := strings.TrimSpace(a.dataQuery) != "" || a.dataClassFilter != 0 ||
-						a.dataTrackFilter != "" || a.dataStatusFilter != ""
-					if hasFilter {
-						emptyState(c, p, iconStudents, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-							if plainButton(c, locales.ClearFilters()).Clicked() {
-								a.dataQuery = ""
-								a.dataClassFilter = 0
-								a.dataTrackFilter = ""
-								a.dataStatusFilter = ""
-								a.studentPage = 0
-								a.reloadStudents(context.Background())
-							}
+		mainW := a.mainContentWidth(t)
+		narrowDrawer := mainW > 0 && mainW < 900
+		ui.Dynamic(func() {
+			filterRev.Get()
+			ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Align(s.Stretch), s.Gap(t.Space(3))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill), s.Gap(t.Space(2))).Children(func() {
+					if len(a.students) == 0 {
+						hasFilter := strings.TrimSpace(a.dataQuery) != "" || a.dataClassFilter != 0 ||
+							a.dataTrackFilter != "" || a.dataStatusFilter != ""
+						if hasFilter {
+							emptyState(p, iconStudents, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+								plainButton(locales.ClearFilters()).OnClick(func() {
+									a.dataQuery = ""
+									a.dataClassFilter = 0
+									a.dataTrackFilter = ""
+									a.dataStatusFilter = ""
+									a.studentPage = 0
+									a.reloadStudents(context.Background())
+									a.bump()
+								})
+							})
+							return
+						}
+						emptyState(p, iconStudents, locales.StudentsEmpty(), locales.StudentsEmptyHint(), func() {
+							btn := labelledButton(locales.ImportStudents(), iconImports, true)
+							btn.Disabled(a.dataBusy || !a.stageEditable())
+							btn.OnClick(func() {
+								a.openDataImport(importer.KindStudents, 0, 0)
+							})
 						})
 						return
 					}
-					emptyState(c, p, iconStudents, locales.StudentsEmpty(), locales.StudentsEmptyHint(), func() {
-						btn := labelledButton(c, locales.ImportStudents(), iconImports, true)
-						btn.Disabled(a.dataBusy || !a.stageEditable())
-						if btn.Clicked() {
-							a.openDataImport(importer.KindStudents, 0, 0)
+					selSig := ui.NewSignal(a.selectedStudentID)
+					table := ui.Table(a.students, func(student store.DataStudent) int64 { return student.ID }, studentColumns(t), func(student store.DataStudent, col int) {
+						switch col {
+						case 0:
+							cellText(p, student.StudentNo).Style(s.FontFeatures("tnum"))
+						case 1:
+							cellText(p, student.Name)
+						case 2:
+							cellText(p, student.ClassName)
+						case 3:
+							cellText(p, a.trackName(student.Track, student.Track))
+						case 4:
+							cellText(p, a.statusName(student.Status))
+						case 5:
+							if student.TotalScore == nil {
+								ui.Text("-").Style(s.TextColor(p.muted))
+							} else {
+								ui.Text(formatScore(*student.TotalScore)).Style(s.FontFeatures("tnum"))
+							}
+						}
+					}).RowHeight(tableRowHeight(t)).Select(selSig).Label(locales.NavStudents()).
+						Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+					table.OnChange(func() {
+						if id := selSig.Peek(); id != 0 {
+							a.selectStudent(id)
+							a.bump()
 						}
 					})
-					return
-				}
-				a.studentTable.Selected = &selected
-				a.studentTable.Key = func(row int) any { return a.students[row].ID }
-				table := ui.Table(c, &a.studentTable, studentColumns(c, t), len(a.students), func(row, col int) {
-					student := a.students[row]
-					switch col {
-					case 0:
-						cellText(c, p, student.StudentNo).FontFeatures("tnum")
-					case 1:
-						cellText(c, p, student.Name)
-					case 2:
-						cellText(c, p, student.ClassName)
-					case 3:
-						cellText(c, p, a.trackName(student.Track, student.Track))
-					case 4:
-						cellText(c, p, a.statusName(student.Status))
-					case 5:
-						if student.TotalScore == nil {
-							ui.Text(c, "-").TextColor(p.muted)
-						} else {
-							ui.Text(c, formatScore(*student.TotalScore)).FontFeatures("tnum")
-						}
-					}
-				}).Label(locales.NavStudents()).Grow(1).Shrink(1).MinHeight(0).Fill()
-				if table.Changed() && selected >= 0 {
-					a.selectStudent(a.students[selected].ID)
-				}
-				paginationBar(c, p, "students", &a.studentPage, &a.studentPageSize, a.studentsTotal, func() {
-					a.selectedStudentID = 0
-					a.reloadStudents(context.Background())
+					paginationBar(p, "students", &a.studentPage, &a.studentPageSize, a.studentsTotal, func() {
+						a.selectedStudentID = 0
+						a.reloadStudents(context.Background())
+						a.bump()
+					})
 				})
+				if a.studentDetailOpen && !narrowDrawer {
+					ui.Column().Key("student-detail-panel").Style(
+						s.Width(t.Space(80)),
+						s.NoShrink(true),
+						s.Height(s.Fill),
+						s.MinHeight(0),
+						s.Enter(s.X(24), s.Opacity(0)),
+						s.Exit(s.X(24), s.Opacity(0)),
+						ui.Animate(&ui.Transition{
+							Pose:      true,
+							Opacity:   true,
+							Animation: ui.Animation{Duration: uiDurationDrawer, Ease: ui.EaseOut},
+						}),
+					).Children(func() {
+						a.studentPanel(p)
+					})
+				}
 			})
-			if a.studentDetailOpen && !narrowDrawer {
-				ui.Column(c.Key("student-detail-panel")).Width(t.Space(80)).Shrink(0).FillHeight().MinHeight(0).
-					Transition(drawerTransition).Children(func() {
-					a.studentPanel(c, p)
+			if narrowDrawer {
+				sideDrawer(&a.studentDetailOpen, sideDrawerProps{
+					Key:      "student-detail-drawer",
+					Title:    locales.StudentDetailTitle(),
+					Subtitle: a.studentDetail.StudentNo,
+				}, func() {
+					a.studentDetailBody(p)
+				}, func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+						plainButton(locales.StudentCloseDetail()).OnClick(func() {
+							a.studentDetailOpen = false
+							a.selectedStudentID = 0
+							a.bump()
+						})
+					})
+				}, func() {
+					a.selectedStudentID = 0
+					a.bump()
 				})
 			}
 		})
-		if narrowDrawer {
-			wasDrawerOpen := a.studentDetailOpen
-			sideDrawer(c, &a.studentDetailOpen, sideDrawerProps{
-				Key:      "student-detail-drawer",
-				Title:    locales.StudentDetailTitle(),
-				Subtitle: a.studentDetail.StudentNo,
-			}, func() {
-				a.studentDetailBody(c, p)
-			}, func() {
-				ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-					if plainButton(c, locales.StudentCloseDetail()).Clicked() {
-						a.studentDetailOpen = false
-						a.selectedStudentID = 0
-					}
-				})
-			})
-			if wasDrawerOpen && !a.studentDetailOpen {
-				a.selectedStudentID = 0
-			}
-		}
 	})
 }
 
-func studentColumns(c *ui.Context, t ui.Theme) []ui.TableColumn {
+func studentColumns(t ui.Theme) []ui.TableColumn {
 	return []ui.TableColumn{
-		{Title: locales.ColumnStudentNo(), Width: tableColWidth(c, t.Space(24), locales.ColumnStudentNo(), "20260001", 0)},
-		{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(28), locales.ColumnName(), "欧阳同学", 0)},
-		{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(24), locales.ColumnClass(), "高三(12)班", 0)},
-		{Title: locales.ColumnTrack(), Width: tableColWidth(c, t.Space(24), locales.ColumnTrack(), locales.TrackPhysics(), 0)},
-		{Title: locales.ColumnStatus(), Width: tableColWidth(c, t.Space(28), locales.ColumnStatus(), locales.StudentStatusTransferred(), 0)},
-		{Title: locales.ColumnStudentTotal(), Width: 0, Align: ui.End},
+		{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(24), locales.ColumnStudentNo(), "20260001", 0)},
+		{Title: locales.ColumnName(), Width: tableColWidth(t.Space(28), locales.ColumnName(), "欧阳同学", 0)},
+		{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(24), locales.ColumnClass(), "高三(12)班", 0)},
+		{Title: locales.ColumnTrack(), Width: tableColWidth(t.Space(24), locales.ColumnTrack(), locales.TrackPhysics(), 0)},
+		{Title: locales.ColumnStatus(), Width: tableColWidth(t.Space(28), locales.ColumnStatus(), locales.StudentStatusTransferred(), 0)},
+		{Title: locales.ColumnStudentTotal(), Width: 0, Align: s.End},
 	}
 }
 
-func (a *app) studentFilters(c *ui.Context, p uiPalette) {
+func (a *app) studentFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Gap(0).Children(func() {
-			nextQuery := a.dataQuery
-			searchField(c, &nextQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder())
-			if nextQuery != a.dataQuery {
-				a.dataQuery = nextQuery
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1), s.Gap(0)).Children(func() {
+			searchField(&a.dataQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder(), func() {
 				a.studentPage = 0
 				a.selectedStudentID = 0
+				a.studentDetailOpen = false
 				a.reloadStudents(context.Background())
-			}
+				filterRev.Update(func(n uint64) uint64 { return n + 1 })
+			})
 		})
 		labels, ids := a.classFilterLabels()
 		chosenClass := labels[0]
@@ -193,8 +205,7 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			}
 		}
 		nextClass := chosenClass
-		selectField(c, "students-class", &nextClass, labels, locales.DataFilterClass()).Width(t.Space(40))
-		if nextClass != chosenClass {
+		selectField("students-class", &nextClass, labels, locales.DataFilterClass(), func() {
 			for index, label := range labels {
 				if label == nextClass {
 					a.dataClassFilter = ids[index]
@@ -204,7 +215,8 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			a.studentPage = 0
 			a.selectedStudentID = 0
 			a.reloadStudents(context.Background())
-		}
+			a.bump()
+		}).Style(s.Width(t.Space(40)))
 		trackLabels := a.trackLabels()
 		chosenTrack := trackLabels[0]
 		for index, track := range a.tracks {
@@ -214,8 +226,7 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			}
 		}
 		nextTrack := chosenTrack
-		selectField(c, "students-track", &nextTrack, trackLabels, locales.DataFilterTrack()).Width(t.Space(32))
-		if nextTrack != chosenTrack {
+		selectField("students-track", &nextTrack, trackLabels, locales.DataFilterTrack(), func() {
 			a.dataTrackFilter = ""
 			for index, track := range a.tracks {
 				if trackLabels[index+1] == nextTrack {
@@ -226,7 +237,8 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			a.studentPage = 0
 			a.selectedStudentID = 0
 			a.reloadStudents(context.Background())
-		}
+			a.bump()
+		}).Style(s.Width(t.Space(32)))
 		statusLabels := a.statusLabels()
 		statusCodes := []string{"", "active", "transferred", "suspended", "borrowed", "left_school"}
 		chosenStatus := statusLabels[0]
@@ -237,8 +249,7 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			}
 		}
 		nextStatus := chosenStatus
-		selectField(c, "students-status", &nextStatus, statusLabels, locales.DataFilterStatus()).Width(t.Space(40))
-		if nextStatus != chosenStatus {
+		selectField("students-status", &nextStatus, statusLabels, locales.DataFilterStatus(), func() {
 			for index, label := range statusLabels {
 				if label == nextStatus {
 					a.dataStatusFilter = statusCodes[index]
@@ -248,10 +259,13 @@ func (a *app) studentFilters(c *ui.Context, p uiPalette) {
 			a.studentPage = 0
 			a.selectedStudentID = 0
 			a.reloadStudents(context.Background())
-		}
-		ui.Spacer(c)
-		ui.Text(c, pluralCount(a.studentsTotal, locales.DataStudentCountOne(), locales.DataStudentCount())).
-			FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
+			a.bump()
+		}).Style(s.Width(t.Space(40)))
+		ui.Spacer()
+		ui.Text(func() string {
+			filterRev.Get()
+			return pluralCount(a.studentsTotal, locales.DataStudentCountOne(), locales.DataStudentCount())
+		}).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
 	})
 }
 
@@ -270,49 +284,47 @@ func (a *app) selectStudent(id int64) {
 	a.studentDetailOpen = true
 }
 
-func (a *app) studentPanel(c *ui.Context, p uiPalette) {
+func (a *app) studentPanel(p uiPalette) {
 	t := p.theme
 	student := a.studentDetail
-	panel(c, p).Fill().MinWidth(0).MinHeight(0).
-		Padding(t.Space(4)).Gap(t.Space(3)).
+	panel(p).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Padding(t.Space(4)), s.Gap(t.Space(3))).
 		Role(ui.RoleComplementary).Label(locales.StudentDetailTitle()).
 		Children(func() {
-			detailInspectorHeader(c, p, locales.StudentDetailTitle(), student.StudentNo, func() {
+			detailInspectorHeader(p, locales.StudentDetailTitle(), student.StudentNo, func() {
 				a.studentDetailOpen = false
 				a.selectedStudentID = 0
+				a.bump()
 			})
-			rule(c)
-			ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).FillWidth().Children(func() {
-				ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-					a.studentDetailBody(c, p)
+			rule()
+			ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+					a.studentDetailBody(p)
 				})
 			})
-			ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
-				if plainButton(c, locales.StudentCloseDetail()).Clicked() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+				plainButton(locales.StudentCloseDetail()).OnClick(func() {
 					a.studentDetailOpen = false
 					a.selectedStudentID = 0
-				}
+					a.bump()
+				})
 			})
 		})
 }
 
-func (a *app) studentDetailBody(c *ui.Context, p uiPalette) {
+func (a *app) studentDetailBody(p uiPalette) {
 	t := p.theme
 	student := a.studentDetail
-	ui.Text(c, student.Name).FontSize(sectionSize(t)).FontWeight(600).
-		SingleLine().Tooltip(student.Name)
-	a.detailRow(c, p, locales.ColumnClass(), student.ClassName)
-	a.detailRow(c, p, locales.ColumnTrack(), a.trackName(student.Track, student.Track))
-	a.detailRow(c, p, locales.ColumnStatus(), a.statusName(student.Status))
+	ui.Text(student.Name).Style(s.FontSize(sectionSize(t)), s.FontWeight(600), s.SingleLine(true)).Tooltip(student.Name)
+	a.detailRow(p, locales.ColumnClass(), student.ClassName)
+	a.detailRow(p, locales.ColumnTrack(), a.trackName(student.Track, student.Track))
+	a.detailRow(p, locales.ColumnStatus(), a.statusName(student.Status))
 	if student.TotalScore != nil {
-		a.detailRow(c, p, locales.ColumnTotal(), formatScore(*student.TotalScore))
+		a.detailRow(p, locales.ColumnTotal(), formatScore(*student.TotalScore))
 	}
-	rule(c)
-	ui.Text(c, locales.StudentTeachingGroups()).FontSize(captionSize(t)).
-		TextColor(p.muted)
+	rule()
+	ui.Text(locales.StudentTeachingGroups()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 	if len(student.TeachingGroups) == 0 {
-		ui.Text(c, locales.StudentNoGroups()).FontSize(bodySize(t)).
-			TextColor(p.muted).Pretty()
+		ui.Text(locales.StudentNoGroups()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
 	}
 	for _, group := range student.TeachingGroups {
 		parts := strings.SplitN(group, ":", 2)
@@ -320,56 +332,54 @@ func (a *app) studentDetailBody(c *ui.Context, p uiPalette) {
 		if len(parts) == 2 {
 			label = fmt.Sprintf(locales.LabelQualifier(), a.subjectName(parts[0], parts[0]), parts[1])
 		}
-		ui.Text(c, label).FontSize(bodySize(t))
+		ui.Text(label).Style(s.FontSize(bodySize(t)))
 	}
-	rule(c)
-	ui.Text(c, locales.StudentSource()).FontSize(captionSize(t)).TextColor(p.muted)
-	ui.Text(c, a.studentSource(student)).FontSize(bodySize(t)).
-		TextColor(p.inkSecondary).Selectable().Pretty()
+	rule()
+	ui.Text(locales.StudentSource()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+	ui.Text(a.studentSource(student)).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Pretty(true)).Selectable()
 }
 
-func (a *app) detailRow(c *ui.Context, p uiPalette, label, value string) {
+func (a *app) detailRow(p uiPalette, label, value string) {
 	t := p.theme
 	shown := dashOr(value)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).
-			Width(t.Space(30)).Shrink(0).SingleLine().Tooltip(label)
-		text := ui.Text(c, shown).FontSize(bodySize(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Width(t.Space(30)), s.NoShrink(true), s.SingleLine(true)).Tooltip(label)
+		attrs := []s.Attr{s.FontSize(bodySize(t)), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)}
 		if strings.TrimSpace(value) == "" {
-			text.TextColor(p.muted)
-		} else {
+			attrs = append(attrs, s.TextColor(p.muted))
+		}
+		text := ui.Text(shown).Style(attrs...)
+		if strings.TrimSpace(value) != "" {
 			text.Tooltip(value)
 		}
 	})
 }
 
 // summaryMetricRow 渲染左右对齐的弹性键值汇总行：左侧标签按剩余宽度自适应，右侧数值不收缩且等宽对齐，避免窄列截断长标签。
-func (a *app) summaryMetricRow(c *ui.Context, p uiPalette, label, value string) {
+func (a *app) summaryMetricRow(p uiPalette, label, value string) {
 	t := p.theme
 	shown := dashOr(value)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-		ui.Text(c, label).FontSize(bodySize(t)).TextColor(p.inkSecondary).
-			Grow(1).Shrink(1).MinWidth(0).Pretty()
-		text := ui.Text(c, shown).FontSize(bodySize(t)).FontWeight(600).
-			FontFeatures("tnum").Shrink(0).SingleLine()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+		ui.Text(label).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
+		textColor := p.ink
 		if strings.TrimSpace(value) == "" {
-			text.TextColor(p.muted)
-		} else {
-			text.TextColor(p.ink)
+			textColor = p.muted
 		}
+		ui.Text(shown).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(textColor), s.NoShrink(true), s.SingleLine(true))
 	})
 }
 
-func (a *app) detailPathRow(c *ui.Context, p uiPalette, label, path string) {
+func (a *app) detailPathRow(p uiPalette, label, path string) {
 	t := p.theme
 	shown := dashOr(path)
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).
-			Width(t.Space(30)).Shrink(0).SingleLine().Tooltip(label)
-		text := ui.Text(c, shown).FontSize(bodySize(t)).Grow(1).Shrink(1).MinWidth(0).SingleLine().TruncateMiddle()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Width(t.Space(30)), s.NoShrink(true), s.SingleLine(true)).Tooltip(label)
+		attrs := []s.Attr{s.FontSize(bodySize(t)), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true)}
 		if strings.TrimSpace(path) == "" {
-			text.TextColor(p.muted)
-		} else {
+			attrs = append(attrs, s.TextColor(p.muted))
+		}
+		text := ui.Text(shown).Style(attrs...).TruncateMiddle()
+		if strings.TrimSpace(path) != "" {
 			text.Tooltip(path)
 		}
 	})
@@ -385,213 +395,216 @@ func (a *app) studentSource(student store.DataStudent) string {
 	return fmt.Sprintf(locales.StudentSourceSheet(), student.SourceSheet, student.SourceRow)
 }
 
-func (a *app) facultyPage(c *ui.Context, p uiPalette) {
+func (a *app) facultyPage(p uiPalette) {
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.NavFaculty(), locales.FacultyPageSubtitle(), func() {
-			teacherButton := plainButton(c, locales.ImportTeachers())
+	filterRev := ui.NewSignal[uint64](0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.NavFaculty(), locales.FacultyPageSubtitle(), func() {
+			teacherButton := plainButton(locales.ImportTeachers())
 			teacherButton.Disabled(a.dataBusy || !a.stageEditable())
-			if teacherButton.Clicked() {
+			teacherButton.OnClick(func() {
 				a.openDataImport(importer.KindTeachers, 0, 0)
-			}
-			button := labelledButton(c, locales.ImportAssignments(), iconImports, false)
+			})
+			button := labelledButton(locales.ImportAssignments(), iconImports, false)
 			button.Disabled(a.dataBusy || !a.stageEditable())
-			if button.Clicked() {
+			button.OnClick(func() {
 				a.openDataImport(importer.KindAssignments, 0, 0)
-			}
+			})
 		})
 		if !a.dataStageReady() {
-			a.noStageState(c, p, iconFaculty)
+			a.noStageState(p, iconFaculty)
 			return
 		}
 		if !a.stageEditable() {
-			notice(c, p, noticeInfo, locales.StageReadOnly())
+			notice(p, noticeInfo, locales.StageReadOnly())
 		}
 		if a.dataError != "" {
-			notice(c, p, noticeDanger, a.dataError)
+			notice(p, noticeDanger, a.dataError)
 		}
-		if showDelayedBusy(c, "students-busy", a.dataBusy) {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Spinner(c).Label(locales.ImportBusy())
-				ui.Text(c, locales.ImportBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+		delayedBusy(a.dataBusy, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				ui.Spinner().Label(locales.ImportBusy())
+				ui.Text(locales.ImportBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 			})
-		}
-		if a.dataMessage != "" {
-			notice(c, p, noticeSuccess, a.dataMessage)
-		}
-		ui.Row(c).Children(func() {
-			segmentedField(c, &a.facultyTab,
-				[]string{locales.FacultyTabTeachers(), locales.FacultyTabAssignments()},
-				locales.FacultyViewLabel())
 		})
-		a.facultyFilters(c, p)
-		if a.facultyTab == 1 {
-			a.teachingGroupTable(c, p, locales.FacultyAssignmentsTitle())
-			return
+		if a.dataMessage != "" {
+			notice(p, noticeSuccess, a.dataMessage)
 		}
-		if len(a.teachers) == 0 {
-			if strings.TrimSpace(a.teacherQuery) != "" {
-				emptyState(c, p, iconFaculty, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-					if plainButton(c, locales.ClearFilters()).Clicked() {
-						a.teacherQuery = ""
-						a.reloadDataPages(context.Background())
-					}
+		ui.Row().Children(func() {
+			segmentedField(&a.facultyTab,
+				[]string{locales.FacultyTabTeachers(), locales.FacultyTabAssignments()},
+				locales.FacultyViewLabel(), a.bump)
+		})
+		a.facultyFilters(p, filterRev)
+		ui.Dynamic(func() {
+			filterRev.Get()
+			if a.facultyTab == 1 {
+				a.teachingGroupTable(p, locales.FacultyAssignmentsTitle())
+				return
+			}
+			if len(a.teachers) == 0 {
+				if strings.TrimSpace(a.teacherQuery) != "" {
+					emptyState(p, iconFaculty, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+						plainButton(locales.ClearFilters()).OnClick(func() {
+							a.teacherQuery = ""
+							a.reloadDataPages(context.Background())
+							a.bump()
+						})
+					})
+					return
+				}
+				emptyState(p, iconFaculty, locales.FacultyEmpty(), locales.FacultyEmptyHint(), func() {
+					btn := labelledButton(locales.ImportAssignments(), iconImports, true)
+					btn.Disabled(a.dataBusy || !a.stageEditable())
+					btn.OnClick(func() {
+						a.openDataImport(importer.KindAssignments, 0, 0)
+					})
 				})
 				return
 			}
-			emptyState(c, p, iconFaculty, locales.FacultyEmpty(), locales.FacultyEmptyHint(), func() {
-				btn := labelledButton(c, locales.ImportAssignments(), iconImports, true)
-				btn.Disabled(a.dataBusy || !a.stageEditable())
-				if btn.Clicked() {
-					a.openDataImport(importer.KindAssignments, 0, 0)
-				}
-			})
-			return
-		}
-		a.teacherTable.RowHeight = tableRowHeight(t)
-		a.teacherTable.Key = func(row int) any { return a.teachers[row].ID }
-		columns := []ui.TableColumn{
-			{Title: locales.ColumnName(), Width: tableColWidth(c, t.Space(24), locales.ColumnName(), "欧阳老师", 0)},
-			{Title: locales.TeacherNo(), Width: tableColWidth(c, t.Space(18), locales.TeacherNo(), "T2026001", 0)},
-			{Title: locales.TeacherSubject(), Width: tableColWidth(c, t.Space(18), locales.TeacherSubject(), "思想政治", 0)},
-			{Title: locales.TeacherGroups(), Width: 0, Align: ui.End},
-			{Title: locales.TeacherAssignments(), Width: 0, Align: ui.End},
-			{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
-		}
-		ui.Table(c, &a.teacherTable, columns, len(a.teachers), func(row, col int) {
-			teacher := a.teachers[row]
-			switch col {
-			case 0:
-				cellText(c, p, teacher.Name)
-			case 1:
-				mutedCellText(c, p, teacher.TeacherNo).FontFeatures("tnum")
-			case 2:
-				cellText(c, p, a.subjectName(teacher.Subject, teacher.Subject))
-			case 3:
-				ui.Text(c, formatInt(teacher.Groups)).FontFeatures("tnum")
-			case 4:
-				ui.Text(c, formatInt(teacher.Assignments)).FontFeatures("tnum")
-			case 5:
-				mutedCellText(c, p, dataSourceLabel(teacher.ImportRunID, teacher.SourceSheet, teacher.SourceRow))
+			columns := []ui.TableColumn{
+				{Title: locales.ColumnName(), Width: tableColWidth(t.Space(24), locales.ColumnName(), "欧阳老师", 0)},
+				{Title: locales.TeacherNo(), Width: tableColWidth(t.Space(18), locales.TeacherNo(), "T2026001", 0)},
+				{Title: locales.TeacherSubject(), Width: tableColWidth(t.Space(18), locales.TeacherSubject(), "思想政治", 0)},
+				{Title: locales.TeacherGroups(), Width: 0, Align: s.End},
+				{Title: locales.TeacherAssignments(), Width: 0, Align: s.End},
+				{Title: locales.ColumnSource(), Width: tableColWidth(t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 			}
-		}).Label(locales.NavFaculty()).Grow(1).Shrink(1).MinHeight(0).Fill()
+			ui.Table(a.teachers, func(teacher store.DataTeacher) int64 { return teacher.ID }, columns, func(teacher store.DataTeacher, col int) {
+				switch col {
+				case 0:
+					cellText(p, teacher.Name)
+				case 1:
+					mutedCellText(p, teacher.TeacherNo).Style(s.FontFeatures("tnum"))
+				case 2:
+					cellText(p, a.subjectName(teacher.Subject, teacher.Subject))
+				case 3:
+					ui.Text(formatInt(teacher.Groups)).Style(s.FontFeatures("tnum"))
+				case 4:
+					ui.Text(formatInt(teacher.Assignments)).Style(s.FontFeatures("tnum"))
+				case 5:
+					mutedCellText(p, dataSourceLabel(teacher.ImportRunID, teacher.SourceSheet, teacher.SourceRow))
+				}
+			}).RowHeight(tableRowHeight(t)).Label(locales.NavFaculty()).
+				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+		})
 	})
 }
 
-func (a *app) facultyFilters(c *ui.Context, p uiPalette) {
+func (a *app) facultyFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 			if a.facultyTab == 1 {
-				nextQuery := a.groupQuery
-				searchField(c, &nextQuery, locales.DataSearchGroups(), "")
-				if nextQuery != a.groupQuery {
-					a.groupQuery = nextQuery
+				searchField(&a.groupQuery, locales.DataSearchGroups(), "", func() {
 					a.reloadDataPages(context.Background())
-				}
+					filterRev.Update(func(n uint64) uint64 { return n + 1 })
+				})
 				return
 			}
-			nextQuery := a.teacherQuery
-			searchField(c, &nextQuery, locales.DataSearchFaculty(), "")
-			if nextQuery != a.teacherQuery {
-				a.teacherQuery = nextQuery
+			searchField(&a.teacherQuery, locales.DataSearchFaculty(), "", func() {
 				a.reloadDataPages(context.Background())
-			}
+				filterRev.Update(func(n uint64) uint64 { return n + 1 })
+			})
 		})
-		ui.Spacer(c)
-		if a.facultyTab == 1 {
-			ui.Text(c, pluralCount(len(a.teachingGroups), locales.DataRecordCountOne(), locales.DataRecordCount())).
-				FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-		} else {
-			ui.Text(c, pluralCount(len(a.teachers), locales.DataRecordCountOne(), locales.DataRecordCount())).
-				FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
-		}
+		ui.Spacer()
+		ui.Text(func() string {
+			filterRev.Get()
+			if a.facultyTab == 1 {
+				return pluralCount(len(a.teachingGroups), locales.DataRecordCountOne(), locales.DataRecordCount())
+			}
+			return pluralCount(len(a.teachers), locales.DataRecordCountOne(), locales.DataRecordCount())
+		}).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
 	})
 }
 
-func (a *app) teachingGroupTable(c *ui.Context, p uiPalette, label string) {
+func (a *app) teachingGroupTable(p uiPalette, label string) {
 	if len(a.teachingGroups) == 0 {
 		if strings.TrimSpace(a.groupQuery) != "" {
-			emptyState(c, p, iconGroups, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-				if plainButton(c, locales.ClearFilters()).Clicked() {
+			emptyState(p, iconGroups, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+				plainButton(locales.ClearFilters()).OnClick(func() {
 					a.groupQuery = ""
 					a.reloadDataPages(context.Background())
-				}
+					a.bump()
+				})
 			})
 			return
 		}
-		emptyState(c, p, iconGroups, locales.GroupsEmpty(), locales.GroupsEmptyHint(), func() {
-			btn := labelledButton(c, locales.ImportAssignments(), iconImports, true)
+		emptyState(p, iconGroups, locales.GroupsEmpty(), locales.GroupsEmptyHint(), func() {
+			btn := labelledButton(locales.ImportAssignments(), iconImports, true)
 			btn.Disabled(a.dataBusy || !a.stageEditable())
-			if btn.Clicked() {
+			btn.OnClick(func() {
 				a.openDataImport(importer.KindAssignments, 0, 0)
-			}
+			})
 		})
 		return
 	}
-	a.groupTableWith(c, p, label, a.teachingGroups)
+	a.groupTableWith(p, label, a.teachingGroups)
 }
 
-func (a *app) groupsPage(c *ui.Context, p uiPalette) {
+func (a *app) groupsPage(p uiPalette) {
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.NavGroups(), locales.GroupsPageSubtitle(), nil)
+	filterRev := ui.NewSignal[uint64](0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.NavGroups(), locales.GroupsPageSubtitle(), nil)
 		if !a.dataStageReady() {
-			a.noStageState(c, p, iconGroups)
+			a.noStageState(p, iconGroups)
 			return
 		}
 		if a.dataError != "" {
-			notice(c, p, noticeDanger, a.dataError)
+			notice(p, noticeDanger, a.dataError)
 		}
-		if showDelayedBusy(c, "students-busy", a.dataBusy) {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Spinner(c).Label(locales.ImportBusy())
-				ui.Text(c, locales.ImportBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+		delayedBusy(a.dataBusy, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				ui.Spinner().Label(locales.ImportBusy())
+				ui.Text(locales.ImportBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 			})
-		}
+		})
 		if a.dataMessage != "" {
-			notice(c, p, noticeSuccess, a.dataMessage)
+			notice(p, noticeSuccess, a.dataMessage)
 		}
 		if len(a.teachingGroups) == 0 && strings.TrimSpace(a.groupQuery) == "" {
-			emptyState(c, p, iconGroups, locales.GroupsEmpty(), locales.GroupsEmptyHint(), func() {
-				btn := labelledButton(c, locales.ImportAssignments(), iconImports, true)
+			emptyState(p, iconGroups, locales.GroupsEmpty(), locales.GroupsEmptyHint(), func() {
+				btn := labelledButton(locales.ImportAssignments(), iconImports, true)
 				btn.Disabled(a.dataBusy || !a.stageEditable())
-				if btn.Clicked() {
+				btn.OnClick(func() {
 					a.openDataImport(importer.KindAssignments, 0, 0)
-				}
+				})
 			})
 			return
 		}
-		a.groupFilters(c, p)
-		groups := a.visibleTeachingGroups()
-		if len(groups) == 0 {
-			emptyState(c, p, iconGroups, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-				if plainButton(c, locales.ClearFilters()).Clicked() {
-					a.groupQuery = ""
-					a.groupSubjectFilter = ""
-					a.reloadDataPages(context.Background())
-				}
+		a.groupFilters(p, filterRev)
+		ui.Dynamic(func() {
+			filterRev.Get()
+			groups := a.visibleTeachingGroups()
+			if len(groups) == 0 {
+				emptyState(p, iconGroups, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+					plainButton(locales.ClearFilters()).OnClick(func() {
+						a.groupQuery = ""
+						a.groupSubjectFilter = ""
+						a.reloadDataPages(context.Background())
+						a.bump()
+					})
+				})
+				return
+			}
+			ui.Row().Style(s.Align(s.Center)).Children(func() {
+				ui.Text(pluralCount(len(groups), locales.GroupsCountOne(), locales.GroupsCount())).
+					Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
 			})
-			return
-		}
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, pluralCount(len(groups), locales.GroupsCountOne(), locales.GroupsCount())).
-				FontSize(bodySize(t)).TextColor(p.muted).FontFeatures("tnum")
+			a.groupTableWith(p, locales.NavGroups(), groups)
 		})
-		a.groupTableWith(c, p, locales.NavGroups(), groups)
 	})
 }
 
-func (a *app) groupFilters(c *ui.Context, p uiPalette) {
+func (a *app) groupFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
-			nextQuery := a.groupQuery
-			searchField(c, &nextQuery, locales.DataSearchGroups(), "")
-			if nextQuery != a.groupQuery {
-				a.groupQuery = nextQuery
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
+			searchField(&a.groupQuery, locales.DataSearchGroups(), "", func() {
 				a.reloadDataPages(context.Background())
-			}
+				filterRev.Update(func(n uint64) uint64 { return n + 1 })
+			})
 		})
 		labels := []string{locales.DataAllSubjects()}
 		codes := []string{""}
@@ -604,15 +617,15 @@ func (a *app) groupFilters(c *ui.Context, p uiPalette) {
 			}
 		}
 		next := chosen
-		selectField(c, "groups-subject", &next, labels, locales.DataFilterSubject()).Width(t.Space(40))
-		if next != chosen {
+		selectField("groups-subject", &next, labels, locales.DataFilterSubject(), func() {
 			for index, label := range labels {
 				if label == next {
 					a.groupSubjectFilter = codes[index]
+					a.bump()
 					break
 				}
 			}
-		}
+		}).Style(s.Width(t.Space(40)))
 	})
 }
 
@@ -629,133 +642,131 @@ func (a *app) visibleTeachingGroups() []store.DataTeachingGroup {
 	return groups
 }
 
-func (a *app) groupTableWith(c *ui.Context, p uiPalette, label string, groups []store.DataTeachingGroup) {
+func (a *app) groupTableWith(p uiPalette, label string, groups []store.DataTeachingGroup) {
 	t := p.theme
-	a.groupTable.RowHeight = tableRowHeight(t)
-	a.groupTable.Key = func(row int) any { return groups[row].ID }
 	columns := []ui.TableColumn{
-		{Title: locales.GroupSubject(), Width: tableColWidth(c, t.Space(18), locales.GroupSubject(), "思想政治", 0)},
-		{Title: locales.GroupName(), Width: tableColWidth(c, t.Space(20), locales.GroupName(), "高三(12)班", 0)},
+		{Title: locales.GroupSubject(), Width: tableColWidth(t.Space(18), locales.GroupSubject(), "思想政治", 0)},
+		{Title: locales.GroupName(), Width: tableColWidth(t.Space(20), locales.GroupName(), "高三(12)班", 0)},
 		{Title: locales.GroupClasses(), Width: 0},
 		{Title: locales.GroupTeachers(), Width: 0},
-		{Title: locales.GroupStudents(), Width: tableColWidth(c, t.Space(18), locales.GroupStudents(), "1,000", 0), Align: ui.End},
-		{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
+		{Title: locales.GroupStudents(), Width: tableColWidth(t.Space(18), locales.GroupStudents(), "1,000", 0), Align: s.End},
+		{Title: locales.ColumnSource(), Width: tableColWidth(t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 	}
-	ui.Table(c, &a.groupTable, columns, len(groups), func(row, col int) {
-		group := groups[row]
+	ui.Table(groups, func(group store.DataTeachingGroup) int64 { return group.ID }, columns, func(group store.DataTeachingGroup, col int) {
 		switch col {
 		case 0:
-			cellText(c, p, a.subjectName(group.Subject, group.Subject))
+			cellText(p, a.subjectName(group.Subject, group.Subject))
 		case 1:
-			cellText(c, p, group.Name)
+			cellText(p, group.Name)
 		case 2:
-			mutedCellText(c, p, group.ClassNames)
+			mutedCellText(p, group.ClassNames)
 		case 3:
-			mutedCellText(c, p, group.Teachers)
+			mutedCellText(p, group.Teachers)
 		case 4:
-			ui.Text(c, formatInt(group.Students)).FontFeatures("tnum")
+			ui.Text(formatInt(group.Students)).Style(s.FontFeatures("tnum"))
 		case 5:
-			mutedCellText(c, p, dataSourceLabel(group.ImportRunID, group.SourceSheet, group.SourceRow))
+			mutedCellText(p, dataSourceLabel(group.ImportRunID, group.SourceSheet, group.SourceRow))
 		}
-	}).Label(label).Grow(1).Shrink(1).MinHeight(0).Fill()
+	}).RowHeight(tableRowHeight(t)).Label(label).
+		Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 }
 
-func (a *app) baselinePage(c *ui.Context, p uiPalette) {
+func (a *app) baselinePage(p uiPalette) {
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.NavBaseline(), locales.BaselinePageSubtitle(), func() {
-			button := labelledButton(c, locales.ImportBaselines(), iconImports, false)
+	filterRev := ui.NewSignal[uint64](0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.NavBaseline(), locales.BaselinePageSubtitle(), func() {
+			button := labelledButton(locales.ImportBaselines(), iconImports, false)
 			button.Disabled(a.dataBusy || !a.stageEditable())
-			if button.Clicked() {
+			button.OnClick(func() {
 				a.openDataImport(importer.KindBaselines, 0, 0)
-			}
+			})
 		})
 		if !a.dataStageReady() {
-			a.noStageState(c, p, iconBaseline)
+			a.noStageState(p, iconBaseline)
 			return
 		}
 		if !a.stageEditable() {
-			notice(c, p, noticeInfo, locales.StageReadOnly())
+			notice(p, noticeInfo, locales.StageReadOnly())
 		}
 		if a.dataError != "" {
-			notice(c, p, noticeDanger, a.dataError)
+			notice(p, noticeDanger, a.dataError)
 		}
-		if showDelayedBusy(c, "students-busy", a.dataBusy) {
-			ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				ui.Spinner(c).Label(locales.ImportBusy())
-				ui.Text(c, locales.ImportBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+		delayedBusy(a.dataBusy, func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				ui.Spinner().Label(locales.ImportBusy())
+				ui.Text(locales.ImportBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 			})
-		}
+		})
 		if a.dataMessage != "" {
-			notice(c, p, noticeSuccess, a.dataMessage)
+			notice(p, noticeSuccess, a.dataMessage)
 		}
-		a.baselineFilters(c, p)
-		if len(a.baselines) == 0 {
-			if strings.TrimSpace(a.baselineQuery) != "" || a.baselineClassFilter != 0 {
-				emptyState(c, p, iconBaseline, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-					if plainButton(c, locales.ClearFilters()).Clicked() {
-						a.baselineQuery = ""
-						a.baselineClassFilter = 0
-						a.reloadDataPages(context.Background())
-					}
+		a.baselineFilters(p, filterRev)
+		ui.Dynamic(func() {
+			filterRev.Get()
+			if len(a.baselines) == 0 {
+				if strings.TrimSpace(a.baselineQuery) != "" || a.baselineClassFilter != 0 {
+					emptyState(p, iconBaseline, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+						plainButton(locales.ClearFilters()).OnClick(func() {
+							a.baselineQuery = ""
+							a.baselineClassFilter = 0
+							a.reloadDataPages(context.Background())
+							a.bump()
+						})
+					})
+					return
+				}
+				emptyState(p, iconBaseline, locales.BaselineEmpty(), locales.BaselineEmptyHint(), func() {
+					btn := labelledButton(locales.ImportBaselines(), iconImports, true)
+					btn.Disabled(a.dataBusy || !a.stageEditable())
+					btn.OnClick(func() {
+						a.openDataImport(importer.KindBaselines, 0, 0)
+					})
 				})
 				return
 			}
-			emptyState(c, p, iconBaseline, locales.BaselineEmpty(), locales.BaselineEmptyHint(), func() {
-				btn := labelledButton(c, locales.ImportBaselines(), iconImports, true)
-				btn.Disabled(a.dataBusy || !a.stageEditable())
-				if btn.Clicked() {
-					a.openDataImport(importer.KindBaselines, 0, 0)
-				}
-			})
-			return
-		}
-		a.baselineTable.RowHeight = tableRowHeight(t)
-		a.baselineTable.Key = func(row int) any {
-			item := a.baselines[row]
-			return fmt.Sprintf("%s:%s:%s", item.ClassName, item.Subject, item.SetName)
-		}
-		columns := []ui.TableColumn{
-			{Title: locales.ColumnClass(), Width: tableColWidth(c, t.Space(18), locales.ColumnClass(), "高三(12)班", 0)},
-			{Title: locales.BaselineSubject(), Width: tableColWidth(c, t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
-			{Title: locales.BaselineAverage(), Width: 0, Align: ui.End},
-			{Title: locales.BaselineCount(), Width: tableColWidth(c, t.Space(18), locales.BaselineCount(), "1,000", 0), Align: ui.End},
-			{Title: locales.BaselineRatio(), Width: tableColWidth(c, t.Space(18), locales.BaselineRatio(), "1.0000", 0), Align: ui.End},
-			{Title: locales.BaselineSet(), Width: 0},
-			{Title: locales.ColumnSource(), Width: tableColWidth(c, t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
-		}
-		ui.Table(c, &a.baselineTable, columns, len(a.baselines), func(row, col int) {
-			item := a.baselines[row]
-			switch col {
-			case 0:
-				cellText(c, p, item.ClassName)
-			case 1:
-				cellText(c, p, a.subjectName(item.Subject, item.Subject))
-			case 2:
-				ui.Text(c, formatScore(item.Average)).FontFeatures("tnum")
-			case 3:
-				ui.Text(c, formatInt(item.Count)).FontFeatures("tnum")
-			case 4:
-				ui.Text(c, formatBaselineRatio(item.Ratio)).FontFeatures("tnum")
-			case 5:
-				mutedCellText(c, p, item.SetName)
-			case 6:
-				mutedCellText(c, p, dataSourceLabel(item.ImportRunID, item.SourceSheet, item.SourceRow))
+			columns := []ui.TableColumn{
+				{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(18), locales.ColumnClass(), "高三(12)班", 0)},
+				{Title: locales.BaselineSubject(), Width: tableColWidth(t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
+				{Title: locales.BaselineAverage(), Width: 0, Align: s.End},
+				{Title: locales.BaselineCount(), Width: tableColWidth(t.Space(18), locales.BaselineCount(), "1,000", 0), Align: s.End},
+				{Title: locales.BaselineRatio(), Width: tableColWidth(t.Space(18), locales.BaselineRatio(), "1.0000", 0), Align: s.End},
+				{Title: locales.BaselineSet(), Width: 0},
+				{Title: locales.ColumnSource(), Width: tableColWidth(t.Space(28), locales.ColumnSource(), "Sheet1 #999", 0)},
 			}
-		}).Label(locales.NavBaseline()).Grow(1).Shrink(1).MinHeight(0).Fill()
+			ui.Table(a.baselines, func(item store.BaselineRow) string {
+				return fmt.Sprintf("%s:%s:%s", item.ClassName, item.Subject, item.SetName)
+			}, columns, func(item store.BaselineRow, col int) {
+				switch col {
+				case 0:
+					cellText(p, item.ClassName)
+				case 1:
+					cellText(p, a.subjectName(item.Subject, item.Subject))
+				case 2:
+					ui.Text(formatScore(item.Average)).Style(s.FontFeatures("tnum"))
+				case 3:
+					ui.Text(formatInt(item.Count)).Style(s.FontFeatures("tnum"))
+				case 4:
+					ui.Text(formatBaselineRatio(item.Ratio)).Style(s.FontFeatures("tnum"))
+				case 5:
+					mutedCellText(p, item.SetName)
+				case 6:
+					mutedCellText(p, dataSourceLabel(item.ImportRunID, item.SourceSheet, item.SourceRow))
+				}
+			}).RowHeight(tableRowHeight(t)).Label(locales.NavBaseline()).
+				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+		})
 	})
 }
 
-func (a *app) baselineFilters(c *ui.Context, p uiPalette) {
+func (a *app) baselineFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(2)).Children(func() {
-		ui.Column(c).MinWidth(240).MaxWidth(360).Grow(1).Children(func() {
-			nextQuery := a.baselineQuery
-			searchField(c, &nextQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder())
-			if nextQuery != a.baselineQuery {
-				a.baselineQuery = nextQuery
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
+			searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
 				a.reloadDataPages(context.Background())
-			}
+				filterRev.Update(func(n uint64) uint64 { return n + 1 })
+			})
 		})
 		labels, ids := a.classFilterLabels()
 		chosen := labels[0]
@@ -766,19 +777,21 @@ func (a *app) baselineFilters(c *ui.Context, p uiPalette) {
 			}
 		}
 		next := chosen
-		selectField(c, "baseline-class", &next, labels, locales.DataFilterClass()).Width(t.Space(40))
-		if next != chosen {
+		selectField("baseline-class", &next, labels, locales.DataFilterClass(), func() {
 			for index, label := range labels {
 				if label == next {
 					a.baselineClassFilter = ids[index]
 					a.reloadDataPages(context.Background())
+					a.bump()
 					break
 				}
 			}
-		}
-		ui.Spacer(c)
-		ui.Text(c, pluralCount(len(a.baselines), locales.DataRecordCountOne(), locales.DataRecordCount())).
-			FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").Shrink(0)
+		}).Style(s.Width(t.Space(40)))
+		ui.Spacer()
+		ui.Text(func() string {
+			filterRev.Get()
+			return pluralCount(len(a.baselines), locales.DataRecordCountOne(), locales.DataRecordCount())
+		}).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
 	})
 }
 

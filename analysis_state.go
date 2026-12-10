@@ -124,6 +124,7 @@ func (a *app) reloadAnalysis(ctx context.Context) {
 	case 4:
 		a.queryAssessmentComparison(ctx)
 	}
+	a.bump()
 }
 
 func (a *app) ensureAnalysisDefaults() {
@@ -374,6 +375,7 @@ func (a *app) chooseAnalysisExport() {
 		}
 		a.win.Update(func() {
 			a.performAnalysisExport(path)
+			a.bump()
 		})
 	}()
 }

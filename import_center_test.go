@@ -119,6 +119,7 @@ func TestImportCenterExamImportUndoAndReturnToOrigin(t *testing.T) {
 	a.reloadSelectedCohort(ctx)
 	a.page = pageImports
 	a.importCenterTab = 2
+	a.bump()
 	settleTester(tt)
 
 	if !tt.HasText("cutoffs.xlsx") {
@@ -199,6 +200,7 @@ func TestImportCenterAutoSelectsCohortAndExamCohortSelector(t *testing.T) {
 	// 切换到考试范围并选择目标年级，验证向导接收对应 ExamCohortID。
 	a.importCenterScope = importScopeExam
 	a.importCenterExamID = exam.ID
+	a.bump()
 	settleTester(tt)
 	if !tt.HasText(locales.ImportTargetExamCohortLabel()) {
 		t.Fatalf("missing exam target cohort label in %q", tt.Texts())
