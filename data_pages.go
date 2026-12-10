@@ -186,7 +186,7 @@ func studentColumns(t ui.Theme) []ui.TableColumn {
 
 func (a *app) studentFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1), s.Gap(0)).Children(func() {
 			searchField(&a.dataQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder(), func() {
 				a.studentPage = 0
@@ -493,7 +493,7 @@ func (a *app) facultyPage(p uiPalette) {
 
 func (a *app) facultyFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 			if a.facultyTab == 1 {
 				searchField(&a.groupQuery, locales.DataSearchGroups(), "", func() {
@@ -599,7 +599,7 @@ func (a *app) groupsPage(p uiPalette) {
 
 func (a *app) groupFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 			searchField(&a.groupQuery, locales.DataSearchGroups(), "", func() {
 				a.reloadDataPages(context.Background())
@@ -761,7 +761,7 @@ func (a *app) baselinePage(p uiPalette) {
 
 func (a *app) baselineFilters(p uiPalette, filterRev *ui.Signal[uint64]) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 		ui.Column().Style(s.MinWidth(240), s.MaxWidth(360), s.Grow(1)).Children(func() {
 			searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
 				a.reloadDataPages(context.Background())

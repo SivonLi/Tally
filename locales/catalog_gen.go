@@ -18357,3 +18357,39 @@ func CohortClassBaselineMatrixHint() string {
 func (msgs Messages) CohortClassBaselineMatrixHint() string {
 	return Catalog.Format(msgs.locale, "cohortClassBaselineMatrixHint", nil)
 }
+
+// ExamIssueMissingSubjectScore says "%s is missing %s score."
+// in the language the app shows.
+func ExamIssueMissingSubjectScore() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueMissingSubjectScore() })
+}
+
+// ExamIssueMissingSubjectScore says "%s is missing %s score."
+// in the language of msgs.
+func (msgs Messages) ExamIssueMissingSubjectScore() string {
+	return Catalog.Format(msgs.locale, "examIssueMissingSubjectScore", nil)
+}
+
+// ExamIssueUnknown says "Data quality issue requires review."
+// in the language the app shows.
+func ExamIssueUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).ExamIssueUnknown() })
+}
+
+// ExamIssueUnknown says "Data quality issue requires review."
+// in the language of msgs.
+func (msgs Messages) ExamIssueUnknown() string {
+	return Catalog.Format(msgs.locale, "examIssueUnknown", nil)
+}
+
+// OverviewOccupancyAssigned says "Assigned"
+// in the language the app shows.
+func OverviewOccupancyAssigned() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOccupancyAssigned() })
+}
+
+// OverviewOccupancyAssigned says "Assigned"
+// in the language of msgs.
+func (msgs Messages) OverviewOccupancyAssigned() string {
+	return Catalog.Format(msgs.locale, "overviewOccupancyAssigned", nil)
+}

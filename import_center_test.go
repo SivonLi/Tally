@@ -213,3 +213,43 @@ func TestImportCenterAutoSelectsCohortAndExamCohortSelector(t *testing.T) {
 		t.Fatalf("expected wizard with ExamCohortID, got %+v", a.importWizard)
 	}
 }
+
+func TestImportCenterTabBarAndZeroScopeJump(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageImports
+	a.importCenterTab = 0
+	a.importCenterScope = importScopeSchool
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 一级 3 标签应为 RoleTab（tabBar），而非分段控制器。
+	for _, lbl := range []string{
+		locales.ImportCenterTabNew(),
+		locales.ImportCenterTabGuide(),
+		locales.ImportCenterTabHistory(),
+	} {
+		if _, ok := tt.AccessByRole(ui.RoleTab, lbl); !ok {
+			t.Fatalf("expected RoleTab %q on import center", lbl)
+		}
+	}
+
+	dropSchool, ok := tt.Find(locales.ImportCenterDropTitle())
+	if !ok {
+		t.Fatalf("missing drop zone in school scope: %q", tt.Texts())
+	}
+
+	// 切换到「单年级数据」，出现年级/阶段选择器后，下方上传区 Y 坐标应保持不变（无 8px 跳动）。
+	if err := tt.Click(locales.ImportCenterScopeStage()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	dropStage, ok := tt.Find(locales.ImportCenterDropTitle())
+	if !ok {
+		t.Fatalf("missing drop zone in stage scope: %q", tt.Texts())
+	}
+	if dropStage.Y != dropSchool.Y {
+		t.Fatalf("drop zone vertical jump on scope switch: school Y=%v stage Y=%v", dropSchool.Y, dropStage.Y)
+	}
+}

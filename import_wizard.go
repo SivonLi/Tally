@@ -1248,22 +1248,11 @@ func (a *app) importWizardPage(p uiPalette) {
 	}
 	t := p.theme
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(4))).Children(func() {
-		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-			backButton(p).OnClick(func() {
-				if a.importReturn != nil {
-					a.returnFromImport()
-					return
-				}
-				a.closeImportWizard()
-			})
-			ui.Column().Style(style.Grow(1), style.Gap(0)).Children(func() {
-				ui.Text(locales.ImportWizardTitle()).Style(style.FontSize(titleSize(t)), style.FontWeight(500)).
-					Level(1).Role(ui.RoleHeading)
-				if wizard.Kind != "" {
-					ui.Text(importKindName(wizard.Kind)).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
-				}
-			})
-		})
+		subtitle := ""
+		if wizard.Kind != "" {
+			subtitle = importKindName(wizard.Kind)
+		}
+		pageHeading(p, locales.ImportWizardTitle(), subtitle, nil)
 		a.wizardSteps(p, wizard.Step)
 		if wizard.Error != "" {
 			notice(p, noticeDanger, wizard.Error)
@@ -1477,7 +1466,7 @@ func (a *app) wizardMappingStep(p uiPalette, wizard *importWizardState) {
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
 		ui.ScrollView().Key("wizard-mapping-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				if len(fields) == 0 {
 					ui.Text(locales.ImportWizardAutoColumns()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
 				}
@@ -1538,7 +1527,8 @@ func (a *app) wizardMappingStep(p uiPalette, wizard *importWizardState) {
 			notice(p, noticeDanger, fmt.Sprintf(locales.ImportDuplicateColumnError(),
 				strings.Join(dupCols, locales.ListSeparator())))
 		}
-		ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
+		rule()
+		ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0, 0, 0)).Children(func() {
 			plainButton(locales.ImportWizardBackStep()).OnClick(func() {
 				wizard.Step = wizardStepSheet
 				a.bump()
@@ -1557,7 +1547,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 	panel(p).Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
 		if wizard.Kind == importer.KindSchoolRoster && wizard.SchoolRosterPreview != nil {
 			ui.ScrollView().Key("school-roster-validate-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
-				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 					a.schoolRosterPreviewPanel(p, wizard, wizard.SchoolRosterPreview)
 					rule()
 					a.wizardPreviewCountBadges(p, wizard)
@@ -1657,7 +1647,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					len(wizard.WorkbookRemarks.BaselineNotes) > 0)
 			if hasRemarks {
 				ui.ScrollView().Key("student-validate-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
-					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 						renderBody(false)
 					})
 				})
@@ -1665,7 +1655,8 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 				renderBody(true)
 			}
 		}
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+		rule()
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0, 0, 0)).Children(func() {
 			if wizard.Kind == importer.KindArchivedResults {
 				plainButton(locales.Back()).OnClick(func() {
 					wizard.Step = wizardStepFile

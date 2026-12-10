@@ -43,17 +43,9 @@ func (a *app) prepPage(p uiPalette) {
 	}
 	editable := a.stageEditable()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(5))).Children(func() {
-		ui.Row().Style(s.Align(s.End), s.Gap(t.Space(3))).Children(func() {
-			backButton(p).OnClick(func() {
-				a.prepOpen = false
-				a.bump()
-			})
-			ui.Column().Style(s.Grow(1), s.Gap(0)).Children(func() {
-				ui.Text(locales.PrepTitle()).Style(s.FontSize(titleSize(t)), s.FontWeight(500)).
-					Role(ui.RoleHeading).Level(1)
-				ui.Text(locales.PrepSubtitle()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
-			})
-			ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"))
+		pageHeading(p, locales.PrepTitle(), locales.PrepSubtitle(), func() {
+			ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
+				Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
 		})
 		percent := float32(0)
 		if len(steps) > 0 {
@@ -64,8 +56,8 @@ func (a *app) prepPage(p uiPalette) {
 			notice(p, noticeInfo, locales.StageReadOnly())
 		}
 		notice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				for index, step := range steps {
 					index := index
 					step := step

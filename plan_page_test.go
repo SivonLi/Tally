@@ -127,6 +127,7 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 		locales.PlanOverrideSecond():  1,
 	}
 	seen := map[string]int{}
+	wantH := controlHeight(ui.Theme{FontSize: baseBodySize})
 	inspectVisible := func() {
 		for _, info := range tt.AccessAll() {
 			switch info.Role {
@@ -139,8 +140,8 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 				continue
 			}
 			seen[info.Name]++
-			if info.Bounds.H != 40 {
-				t.Errorf("%s height = %v, want 40", info.Name, info.Bounds.H)
+			if info.Bounds.H != wantH {
+				t.Errorf("%s height = %v, want %v", info.Name, info.Bounds.H, wantH)
 			}
 		}
 	}
@@ -178,5 +179,28 @@ func TestPlanProgramOverridePreservesSpacesUntilSave(t *testing.T) {
 	}
 	if a.planConfigDirty() {
 		t.Fatal("expected planConfigDirty() == false right after save")
+	}
+}
+
+func TestPlanPageMaxWidthAndSaveBarVisible(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pagePlans
+	tt := ui.NewTester(a.view, 1440, 900)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	nameField, ok := tt.AccessByRole(ui.RoleTextField, locales.PlanNameLabel())
+	if !ok {
+		t.Fatalf("missing plan name field in %q", tt.Texts())
+	}
+	if nameField.Bounds.W > 820 {
+		t.Fatalf("plan name field too wide on 1440px window: width=%v, want <= 820", nameField.Bounds.W)
+	}
+	saveBtn, ok := tt.AccessByRole(ui.RoleButton, locales.PlanSaveUpdateBtn())
+	if !ok {
+		t.Fatalf("missing save button in %q", tt.Texts())
+	}
+	if saveBtn.Bounds.Y+saveBtn.Bounds.H > 900 {
+		t.Fatalf("save button clipped outside 900px viewport: %+v", saveBtn.Bounds)
 	}
 }

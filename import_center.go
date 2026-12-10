@@ -89,58 +89,7 @@ func (a *app) importsPage(p uiPalette) {
 		if a.importCenterTab < 0 || a.importCenterTab >= len(tabs) {
 			a.importCenterTab = 0
 		}
-		showCohortPicker := len(a.cohorts) > 0 &&
-			((a.importCenterTab == 0 && a.importCenterScope == importScopeStage) ||
-				a.importCenterTab == 1 ||
-				a.importCenterTab == 2)
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
-			segmentedField(&a.importCenterTab, tabs, locales.ImportCenterTitle(), a.bump)
-			ui.Spacer()
-			if showCohortPicker {
-				cohortLabels := make([]string, 0, len(a.cohorts))
-				chosenCohort := ""
-				curCohort := a.selectedCohort()
-				for _, cohort := range a.cohorts {
-					lbl := a.cohortName(cohort.EnrollmentYear)
-					cohortLabels = append(cohortLabels, lbl)
-					if curCohort != nil && cohort.ID == curCohort.ID {
-						chosenCohort = lbl
-					}
-				}
-				if chosenCohort == "" {
-					chosenCohort = cohortLabels[0]
-				}
-				nextCohort := chosenCohort
-				selectField("import-center-cohort", &nextCohort, cohortLabels, locales.ImportTargetCohortLabel(), func() {
-					if nextCohort != chosenCohort {
-						a.selectCohort(nextCohort)
-						a.bump()
-					}
-				}).Style(s.Width(t.Space(36)))
-				stageLabels, _ := a.stageOptions()
-				if len(stageLabels) > 0 {
-					chosenStage := ""
-					curStage := a.selectedStage()
-					for _, st := range a.cohortStages {
-						if curStage != nil && st.ID == curStage.ID {
-							chosenStage = fmt.Sprintf(locales.StageOption(), a.stageName(st.GradeLevel),
-								school.AcademicYearLabel(st.AcademicYearStart))
-							break
-						}
-					}
-					if chosenStage == "" {
-						chosenStage = stageLabels[0]
-					}
-					nextStage := chosenStage
-					selectField("import-center-stage", &nextStage, stageLabels, locales.HelpTermStage(), func() {
-						if nextStage != chosenStage {
-							a.selectStage(nextStage)
-							a.bump()
-						}
-					}).Style(s.Width(t.Space(48)))
-				}
-			}
-		})
+		tabBar(p, "import-center-tabs", &a.importCenterTab, tabs, locales.ImportCenterTitle(), a.bump)
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			switch a.importCenterTab {
 			case 1:
@@ -152,6 +101,55 @@ func (a *app) importsPage(p uiPalette) {
 			}
 		})
 	})
+}
+
+func (a *app) importCenterCohortStagePickers(p uiPalette) {
+	if len(a.cohorts) == 0 {
+		return
+	}
+	t := p.theme
+	cohortLabels := make([]string, 0, len(a.cohorts))
+	chosenCohort := ""
+	curCohort := a.selectedCohort()
+	for _, cohort := range a.cohorts {
+		lbl := a.cohortName(cohort.EnrollmentYear)
+		cohortLabels = append(cohortLabels, lbl)
+		if curCohort != nil && cohort.ID == curCohort.ID {
+			chosenCohort = lbl
+		}
+	}
+	if chosenCohort == "" {
+		chosenCohort = cohortLabels[0]
+	}
+	nextCohort := chosenCohort
+	selectField("import-center-cohort", &nextCohort, cohortLabels, locales.ImportTargetCohortLabel(), func() {
+		if nextCohort != chosenCohort {
+			a.selectCohort(nextCohort)
+			a.bump()
+		}
+	}).Style(s.Width(t.Space(36)))
+	stageLabels, _ := a.stageOptions()
+	if len(stageLabels) > 0 {
+		chosenStage := ""
+		curStage := a.selectedStage()
+		for _, st := range a.cohortStages {
+			if curStage != nil && st.ID == curStage.ID {
+				chosenStage = fmt.Sprintf(locales.StageOption(), a.stageName(st.GradeLevel),
+					school.AcademicYearLabel(st.AcademicYearStart))
+				break
+			}
+		}
+		if chosenStage == "" {
+			chosenStage = stageLabels[0]
+		}
+		nextStage := chosenStage
+		selectField("import-center-stage", &nextStage, stageLabels, locales.HelpTermStage(), func() {
+			if nextStage != chosenStage {
+				a.selectStage(nextStage)
+				a.bump()
+			}
+		}).Style(s.Width(t.Space(48)))
+	}
 }
 
 func (a *app) importCenterNewTab(p uiPalette) {
@@ -172,150 +170,156 @@ func (a *app) importCenterNewTab(p uiPalette) {
 	}
 	icState := a.importCenterState()
 
-	ui.ScrollView().Key("import-center-new").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
-				segmentedField(&a.importCenterScope, []string{
-					locales.ImportCenterScopeSchool(),
-					locales.ImportCenterScopeStage(),
-					locales.ImportCenterScopeExam(),
-				}, locales.ImportCenterTitle(), func() {
-					if a.importCenterWorkbook != nil {
-						a.reclassifyCenterWorkbook()
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+			segmentedField(&a.importCenterScope, []string{
+				locales.ImportCenterScopeSchool(),
+				locales.ImportCenterScopeStage(),
+				locales.ImportCenterScopeExam(),
+			}, locales.ImportCenterTitle(), func() {
+				if a.importCenterWorkbook != nil {
+					a.reclassifyCenterWorkbook()
+				}
+				a.bump()
+			})
+			ui.Spacer()
+			if a.importCenterScope == importScopeStage {
+				a.importCenterCohortStagePickers(p)
+			}
+			if a.importCenterScope == importScopeExam {
+				if len(a.exams) == 0 {
+					labelledButton(locales.OverviewQuickNewExam(), iconPlus, false).OnClick(func() {
+						a.navigateTo(pageExams)
+						a.openNewExam()
+						a.bump()
+					})
+				} else {
+					labels := make([]string, 0, len(a.exams))
+					chosen := ""
+					var selectedExam store.Exam
+					for _, exam := range a.exams {
+						lbl := a.examBatchLabel(exam)
+						labels = append(labels, lbl)
+						if exam.ID == a.importCenterExamID {
+							chosen = lbl
+							selectedExam = exam
+						}
 					}
-					a.bump()
-				})
-				if a.importCenterScope == importScopeExam {
-					if len(a.exams) == 0 {
-						labelledButton(locales.OverviewQuickNewExam(), iconPlus, false).OnClick(func() {
-							a.navigateTo(pageExams)
-							a.openNewExam()
-							a.bump()
-						})
-					} else {
-						labels := make([]string, 0, len(a.exams))
-						chosen := ""
-						var selectedExam store.Exam
-						for _, exam := range a.exams {
-							lbl := a.examBatchLabel(exam)
-							labels = append(labels, lbl)
-							if exam.ID == a.importCenterExamID {
-								chosen = lbl
-								selectedExam = exam
+					if chosen == "" && len(labels) > 0 {
+						chosen = labels[0]
+						a.importCenterExamID = a.exams[0].ID
+						selectedExam = a.exams[0]
+					}
+					next := chosen
+					selectField("import-center-exam", &next, labels, locales.NavExamHub(), func() {
+						if next != chosen {
+							for idx, lbl := range labels {
+								if lbl == next {
+									a.importCenterExamID = a.exams[idx].ID
+									a.bump()
+									break
+								}
 							}
 						}
-						if chosen == "" && len(labels) > 0 {
-							chosen = labels[0]
-							a.importCenterExamID = a.exams[0].ID
-							selectedExam = a.exams[0]
+					}).Style(s.Width(t.Space(64)))
+					if len(selectedExam.Cohorts) > 0 {
+						if icState.examCohortID == 0 {
+							icState.examCohortID = selectedExam.Cohorts[0].CohortID
 						}
-						next := chosen
-						selectField("import-center-exam", &next, labels, locales.NavExamHub(), func() {
-							if next != chosen {
-								for idx, lbl := range labels {
-									if lbl == next {
-										a.importCenterExamID = a.exams[idx].ID
-										a.bump()
+						cohortLabels := make([]string, 0, len(selectedExam.Cohorts))
+						chosenCohortLbl := ""
+						matched := false
+						for _, ec := range selectedExam.Cohorts {
+							lbl := a.examCohortLabel(ec)
+							cohortLabels = append(cohortLabels, lbl)
+							if ec.CohortID == icState.examCohortID {
+								chosenCohortLbl = lbl
+								matched = true
+							}
+						}
+						if !matched {
+							icState.examCohortID = selectedExam.Cohorts[0].CohortID
+							if cur := a.selectedCohort(); cur != nil {
+								for idx, ec := range selectedExam.Cohorts {
+									if ec.CohortID == cur.ID {
+										icState.examCohortID = ec.CohortID
+										chosenCohortLbl = cohortLabels[idx]
+										matched = true
 										break
 									}
 								}
 							}
-						}).Style(s.Width(t.Space(64)))
-						if len(selectedExam.Cohorts) > 0 {
-							if icState.examCohortID == 0 {
-								icState.examCohortID = selectedExam.Cohorts[0].CohortID
-							}
-							cohortLabels := make([]string, 0, len(selectedExam.Cohorts))
-							chosenCohortLbl := ""
-							matched := false
-							for _, ec := range selectedExam.Cohorts {
-								lbl := a.examCohortLabel(ec)
-								cohortLabels = append(cohortLabels, lbl)
-								if ec.CohortID == icState.examCohortID {
-									chosenCohortLbl = lbl
-									matched = true
-								}
-							}
 							if !matched {
-								icState.examCohortID = selectedExam.Cohorts[0].CohortID
-								if cur := a.selectedCohort(); cur != nil {
-									for idx, ec := range selectedExam.Cohorts {
-										if ec.CohortID == cur.ID {
-											icState.examCohortID = ec.CohortID
-											chosenCohortLbl = cohortLabels[idx]
-											matched = true
+								chosenCohortLbl = cohortLabels[0]
+							}
+						}
+						targetExamCohortID = icState.examCohortID
+						nextCohortLbl := chosenCohortLbl
+						examCohorts := selectedExam.Cohorts
+						sel := selectField("import-center-exam-cohort", &nextCohortLbl, cohortLabels,
+							locales.ImportTargetExamCohortLabel(), func() {
+								if nextCohortLbl != chosenCohortLbl {
+									for idx, lbl := range cohortLabels {
+										if lbl == nextCohortLbl {
+											icState.examCohortID = examCohorts[idx].CohortID
+											a.bump()
 											break
 										}
 									}
 								}
-								if !matched {
-									chosenCohortLbl = cohortLabels[0]
-								}
-							}
-							targetExamCohortID = icState.examCohortID
-							nextCohortLbl := chosenCohortLbl
-							examCohorts := selectedExam.Cohorts
-							sel := selectField("import-center-exam-cohort", &nextCohortLbl, cohortLabels,
-								locales.ImportTargetExamCohortLabel(), func() {
-									if nextCohortLbl != chosenCohortLbl {
-										for idx, lbl := range cohortLabels {
-											if lbl == nextCohortLbl {
-												icState.examCohortID = examCohorts[idx].CohortID
-												a.bump()
-												break
-											}
-										}
-									}
-								}).Style(s.Width(t.Space(56)))
-							sel.Disabled(len(selectedExam.Cohorts) == 1)
-						}
+							}).Style(s.Width(t.Space(56)))
+						sel.Disabled(len(selectedExam.Cohorts) == 1)
 					}
 				}
-			})
+			}
+		})
 
-			if a.importCenterScope == importScopeStage {
-				if !a.dataStageReady() {
-					notice(p, noticeInfo, locales.ImportCenterNoCohortStageHint())
-				} else if !a.stageEditable() {
-					notice(p, noticeInfo, locales.StageReadOnly())
+		ui.ScrollView().Key("import-center-new").Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
+				if a.importCenterScope == importScopeStage {
+					if !a.dataStageReady() {
+						notice(p, noticeInfo, locales.ImportCenterNoCohortStageHint())
+					} else if !a.stageEditable() {
+						notice(p, noticeInfo, locales.StageReadOnly())
+					}
 				}
-			}
-			if a.importCenterError != "" {
-				notice(p, noticeDanger, a.importCenterError)
-			}
-			delayedBusy(a.importCenterReading, func() {
-				ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-					ui.Spinner().Label(locales.ImportWizardReadingFile())
-					ui.Text(locales.ImportWizardReadingFile()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
+				if a.importCenterError != "" {
+					notice(p, noticeDanger, a.importCenterError)
+				}
+				delayedBusy(a.importCenterReading, func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+						ui.Spinner().Label(locales.ImportWizardReadingFile())
+						ui.Text(locales.ImportWizardReadingFile()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
+					})
 				})
+
+				canDrop := a.importCenterScope == importScopeSchool ||
+					(a.importCenterScope == importScopeStage && (a.stageEditable() || !a.dataStageReady())) ||
+					(a.importCenterScope == importScopeExam && a.importCenterExamID != 0 && targetExamCohortID != 0)
+				if canDrop {
+					fileDropZone(p, fileDropZoneProps{
+						Key:         "import-center-drop",
+						Title:       locales.ImportCenterDropTitle(),
+						ActiveTitle: locales.ImportCenterDropActive(),
+						Hint:        locales.ImportCenterDropHint(),
+						ButtonLabel: locales.ImportCenterBrowseFile(),
+						OnClick: func() {
+							a.chooseImportCenterFile()
+						},
+						OnDrop: func(files []string) {
+							if len(files) > 0 {
+								a.loadImportCenterWorkbook(files[0])
+							}
+						},
+					})
+				}
+
+				if a.importCenterWorkbook != nil && len(a.importCenterSheets) > 0 {
+					a.importCenterDetectedSheets(p, targetExamCohortID)
+				}
+
+				a.importCenterKindGrid(p, scope, targetExamCohortID)
 			})
-
-			canDrop := a.importCenterScope == importScopeSchool ||
-				(a.importCenterScope == importScopeStage && (a.stageEditable() || !a.dataStageReady())) ||
-				(a.importCenterScope == importScopeExam && a.importCenterExamID != 0 && targetExamCohortID != 0)
-			if canDrop {
-				fileDropZone(p, fileDropZoneProps{
-					Key:         "import-center-drop",
-					Title:       locales.ImportCenterDropTitle(),
-					ActiveTitle: locales.ImportCenterDropActive(),
-					Hint:        locales.ImportCenterDropHint(),
-					ButtonLabel: locales.ImportCenterBrowseFile(),
-					OnClick: func() {
-						a.chooseImportCenterFile()
-					},
-					OnDrop: func(files []string) {
-						if len(files) > 0 {
-							a.loadImportCenterWorkbook(files[0])
-						}
-					},
-				})
-			}
-
-			if a.importCenterWorkbook != nil && len(a.importCenterSheets) > 0 {
-				a.importCenterDetectedSheets(p, targetExamCohortID)
-			}
-
-			a.importCenterKindGrid(p, scope, targetExamCohortID)
 		})
 	})
 }
@@ -677,61 +681,68 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 		hint = fmt.Sprintf(locales.ImportCenterChecklistHint(), a.cohortName(cohort.EnrollmentYear))
 	}
 
-	ui.ScrollView().Key("import-center-guide").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
-			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
-						sectionHeading(p, locales.ImportCenterChecklistTitle(), -1)
-						ui.Text(hint).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
-					})
-					ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
-						Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
-				})
-				percent := float32(0)
-				if len(steps) > 0 {
-					percent = float32(done) / float32(len(steps)) * 100
-				}
-				progressBar(p, percent, locales.ReadinessTitle()).Style(s.Width(s.Fill))
-				if !editable {
-					inlineNotice(p, noticeInfo, locales.StageReadOnly())
-				}
-				inlineNotice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
-				for idx, step := range steps {
-					idx := idx
-					step := step
-					rule()
-					ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
-						ui.Textf("%d", idx+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
-						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(48)), s.Gap(t.Space(0.5))).Children(func() {
-							ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-								ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-								if step.Count > 0 {
-									badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
-								} else {
-									badge(p, locales.ImportCenterChecklistMissing(), toneWarning)
-								}
-							})
-							ui.Text(step.Body).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		if len(a.cohorts) > 0 {
+			ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(t.Space(2))).Children(func() {
+				a.importCenterCohortStagePickers(p)
+			})
+		}
+		ui.ScrollView().Key("import-center-guide").Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
+				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
+							sectionHeading(p, locales.ImportCenterChecklistTitle(), -1)
+							ui.Text(hint).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
 						})
-						if step.Count > 0 {
-							ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
-							viewBtn := plainButton(locales.PrepView())
-							viewBtn.Label(locales.PrepView() + " " + step.Title)
-							viewBtn.OnClick(func() {
-								a.openBaseDataTabForKind(step.Kind)
-							})
-						}
-						if editable {
-							primary := step.Count == 0 && idx == next
-							impBtn := labelledButton(locales.ImportCenterGoImport(), iconImport, primary)
-							impBtn.Label(locales.ImportCenterGoImport() + " " + step.Title)
-							impBtn.OnClick(func() {
-								a.openImportWizard(step.Kind)
-							})
-						}
+						ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
+							Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
 					})
-				}
+					percent := float32(0)
+					if len(steps) > 0 {
+						percent = float32(done) / float32(len(steps)) * 100
+					}
+					progressBar(p, percent, locales.ReadinessTitle()).Style(s.Width(s.Fill))
+					if !editable {
+						inlineNotice(p, noticeInfo, locales.StageReadOnly())
+					}
+					inlineNotice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
+					for idx, step := range steps {
+						idx := idx
+						step := step
+						rule()
+						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+							ui.Textf("%d", idx+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
+							ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(48)), s.Gap(t.Space(0.5))).Children(func() {
+								ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+									ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
+									if step.Count > 0 {
+										badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
+									} else {
+										badge(p, locales.ImportCenterChecklistMissing(), toneWarning)
+									}
+								})
+								ui.Text(step.Body).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
+							})
+							if step.Count > 0 {
+								ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+								viewBtn := plainButton(locales.PrepView())
+								viewBtn.Label(locales.PrepView() + " " + step.Title)
+								viewBtn.OnClick(func() {
+									a.openBaseDataTabForKind(step.Kind)
+								})
+							}
+							if editable {
+								primary := step.Count == 0 && idx == next
+								impBtn := labelledButton(locales.ImportCenterGoImport(), iconImport, primary)
+								impBtn.Label(locales.ImportCenterGoImport() + " " + step.Title)
+								impBtn.OnClick(func() {
+									a.openImportWizard(step.Kind)
+								})
+							}
+						})
+					}
+				})
 			})
 		})
 	})
@@ -791,65 +802,70 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 	contentW := ui.Current().Size().Peek().Width - a.effectiveSidebarWidth(t) - pagePadding*2
 	useDrawer := contentW > 0 && contentW < 900
 
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(2))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		a.importFilters(p, querySig)
 		ui.Dynamic(func() {
 			query := querySig.Get()
 			runs := a.visibleImportRuns()
 			if len(runs) == 0 {
-				if strings.TrimSpace(query) != "" {
-					emptyState(p, iconImports, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
-						plainButton(locales.ClearFilters()).OnClick(func() {
-							a.importQuery = ""
-							querySig.Set("")
+				panel(p).Style(s.Width(s.Fill), s.Grow(1), s.Padding(t.Space(5))).Children(func() {
+					if strings.TrimSpace(query) != "" {
+						emptyState(p, iconImports, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
+							plainButton(locales.ClearFilters()).OnClick(func() {
+								a.importQuery = ""
+								querySig.Set("")
+								a.bump()
+							})
+						})
+						return
+					}
+					emptyState(p, iconImports, locales.ImportsEmpty(), locales.ImportCenterHistoryEmpty(), func() {
+						labelledButton(locales.ImportCenterTabNew(), iconImport, true).OnClick(func() {
+							a.importCenterTab = 0
 							a.bump()
 						})
-					})
-					return
-				}
-				emptyState(p, iconImports, locales.ImportsEmpty(), locales.ImportCenterHistoryEmpty(), func() {
-					labelledButton(locales.ImportCenterTabNew(), iconImport, true).OnClick(func() {
-						a.importCenterTab = 0
-						a.bump()
 					})
 				})
 				return
 			}
 			ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Align(s.Stretch), s.Gap(t.Space(3))).Children(func() {
-				ui.List(runs, func(run store.ImportRun) int64 { return run.ID }, func(run store.ImportRun, r ui.ListRow) {
-					fileLabel := importFileLabel(run)
-					ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-						if r.Index() > 0 {
-							rule()
-						}
-						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
-							ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
-								ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-									ui.Text(fileLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TruncateMiddle().
-										Tooltip(fileLabel)
-									badge(p, importKindName(run.DataKind), toneNeutral)
-									if run.Status == "undone" {
-										badge(p, locales.ImportStatusUndone(), toneNeutral)
-									}
-								})
-								ui.Textf(locales.ImportRunMeta(), formatTime(run.CreatedAt),
-									formatInt(run.RowCount)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
-							})
-							if run.Warnings > 0 {
-								badge(p, pluralCount(run.Warnings, locales.ImportWarningCountOne(), locales.ImportWarningCount()), toneWarning)
+				panel(p).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill), s.Padding(t.Space(1), t.Space(4)), s.Gap(0)).Children(func() {
+					ui.List(runs, func(run store.ImportRun) int64 { return run.ID }, func(run store.ImportRun, r ui.ListRow) {
+						fileLabel := importFileLabel(run)
+						ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+							if r.Index() > 0 {
+								rule()
 							}
-							detailButton := plainButton(locales.ImportViewDetail()).
-								Label(locales.ImportViewDetail() + " " + importKindName(run.DataKind))
-							detailButton.OnClick(func() {
-								a.selectImportRun(run.ID)
-								a.bump()
+							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+								ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
+									ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+										ui.Text(fileLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TruncateMiddle().
+											Tooltip(fileLabel)
+										badge(p, importKindName(run.DataKind), toneNeutral)
+										if run.Status == "undone" {
+											badge(p, locales.ImportStatusUndone(), toneNeutral)
+										}
+									})
+									ui.Textf(locales.ImportRunMeta(), formatTime(run.CreatedAt),
+										formatInt(run.RowCount)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
+								})
+								if run.Warnings > 0 {
+									badge(p, pluralCount(run.Warnings, locales.ImportWarningCountOne(), locales.ImportWarningCount()), toneWarning)
+								}
+								detailButton := plainButton(locales.ImportViewDetail()).
+									Label(locales.ImportViewDetail() + " " + importKindName(run.DataKind))
+								detailButton.OnClick(func() {
+									a.selectImportRun(run.ID)
+									a.bump()
+								})
 							})
 						})
-					})
-				}).Label(locales.NavImports()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Height(s.Fill))
+					}).Label(locales.NavImports()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Height(s.Fill))
+				})
 				if a.importDetail != nil && !useDrawer {
-					ui.Column().Key("import-detail-panel").Style(
+					panel(p).Key("import-detail-panel").Style(
 						s.Width(t.Space(84)), s.NoShrink(true), s.Height(s.Fill), s.MinHeight(0),
+						s.Padding(t.Space(4)),
 						s.Enter(s.X(24), s.Opacity(0)),
 						s.Exit(s.X(24), s.Opacity(0)),
 						ui.Animate(&ui.Transition{
@@ -966,12 +982,13 @@ func (a *app) importUndoConfirmModal(p uiPalette) {
 
 func (a *app) importFilters(p uiPalette, querySig *ui.Signal[string]) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(t.Space(2))).Children(func() {
-		ui.Column().Style(s.Width(t.Space(72))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		ui.Column().Style(s.MinWidth(200), s.MaxWidth(t.Space(72)), s.Grow(1)).Children(func() {
 			searchField(&a.importQuery, locales.DataSearchImports(), locales.DataSearchImports(), func() {
 				querySig.Set(a.importQuery)
 			})
 		})
+		a.importCenterCohortStagePickers(p)
 		ui.Spacer()
 		ui.Text(func() string {
 			querySig.Get()

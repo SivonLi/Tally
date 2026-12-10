@@ -1526,5 +1526,8 @@
   "cohortClassTeachersAndBaselines": "Teachers & entry baselines",
   "cohortClassBaselineMetric": "Avg %s · ×%s · %s",
   "cohortClassBaselineEditAction": "Baseline",
-  "cohortClassBaselineMatrixHint": "Click a class row to view or edit subject baselines and overrides."
+  "cohortClassBaselineMatrixHint": "Click a class row to view or edit subject baselines and overrides.",
+  "examIssueMissingSubjectScore": "%s is missing %s score.",
+  "examIssueUnknown": "Data quality issue requires review.",
+  "overviewOccupancyAssigned": "Assigned"
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -294,5 +295,79 @@ func TestStudentFilterSelectHasAccessibleLabel(t *testing.T) {
 	}
 	if info.Value != locales.In("zh-Hans").DataAllClasses() {
 		t.Fatalf("select value = %q", info.Value)
+	}
+}
+
+func TestQualityPageLocalizesCodesAndAlignsToolbar(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	a.qualityLoaded = true
+	a.qualityExams = []qualityExamOverview{
+		{
+			ExamID:     1,
+			ExamLabel:  "高一期中考试",
+			CohortID:   1,
+			CohortName: "2026 届",
+			GradeLevel: "g1",
+			Issues: []store.ExamQualityIssue{
+				{Severity: "warning", Code: "missing_score", ClassName: "2班", Subject: "math"},
+				{Severity: "warning", Code: "unknown_internal_code"},
+			},
+		},
+	}
+	a.page = pageQuality
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	if tt.HasText("missing_score") || tt.HasText("unknown_internal_code") {
+		t.Fatalf("raw internal issue codes leaked into quality page: %q", tt.Texts())
+	}
+	if !tt.HasText("2班缺少数学成绩。") {
+		t.Fatalf("expected localized missing_score text in %q", tt.Texts())
+	}
+	if !tt.HasText(locales.ExamIssueUnknown()) {
+		t.Fatalf("expected localized unknown issue fallback in %q", tt.Texts())
+	}
+
+	// 工具栏中下拉选择框与右侧提醒计数徽章垂直居中对齐。
+	itemSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.ExamQualityDataItem())
+	if !ok {
+		t.Fatalf("missing quality data item selector")
+	}
+	warnText := fmt.Sprintf(locales.ExamQualityWarningCount(), 2)
+	warnBox, ok := tt.Find(warnText)
+	if !ok {
+		t.Fatalf("missing warning badge %q in %q", warnText, tt.Texts())
+	}
+	selMid := itemSel.Bounds.Y + itemSel.Bounds.H/2
+	warnMid := warnBox.Y + warnBox.H/2
+	diff := selMid - warnMid
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > 2.5 {
+		t.Fatalf("quality toolbar misaligned: select mid=%.1f badge mid=%.1f", selMid, warnMid)
+	}
+}
+
+func TestHelpPageGroupedCardsAndBottomVisible(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	a.page = pageHelp
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+	if !tt.HasText(locales.HelpImportGuide()) || !tt.HasText(locales.HelpGlossary()) {
+		t.Fatalf("missing help sections in %q", tt.Texts())
+	}
+	for range 12 {
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 400)
+		tt.Frame()
+	}
+	lastBox, ok := tt.Find(locales.HelpTermMergedBody())
+	if !ok {
+		t.Fatalf("missing last help glossary item in %q", tt.Texts())
+	}
+	if lastBox.Y+lastBox.H > 800 {
+		t.Fatalf("help page last item clipped at bottom: %+v", lastBox)
 	}
 }

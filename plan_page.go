@@ -194,14 +194,14 @@ func (a *app) planPage(p uiPalette) {
 		} else if a.planConfigVersionID != version.ID || a.planConfigBaseline != a.selectedPlanID {
 			a.loadPlanConfig()
 		}
-		ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
 			a.planConfigBar(p)
 			if a.planError != "" {
 				notice(p, noticeWarning, a.planError)
 			}
-			// 负边距抵消滚动条占位，左右补偿统一为 8。
-			ui.ScrollView().Key("plan-config").Style(s.Grow(1), s.MinHeight(0), s.Margin(0, -t.Space(2)), s.Padding(0, t.Space(2))).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
+			// 负边距抵消滚动条占位，右侧多留 4px 防止窄屏时卡片贴近滚动条。
+			ui.ScrollView().Key("plan-config").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Margin(0, -t.Space(2)), s.Padding(0, t.Space(3), 0, t.Space(2))).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 					a.planFieldSeq = 0
 					a.planBasicsSection(p)
 					a.planScopeSection(p)
@@ -215,7 +215,10 @@ func (a *app) planPage(p uiPalette) {
 					a.planValidationSection(p)
 				})
 			})
-			a.planSaveBar(p)
+			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(t.Space(2))).Children(func() {
+				rule()
+				a.planSaveBar(p)
+			})
 		})
 	})
 }
@@ -1104,7 +1107,7 @@ func (a *app) planSaveBar(p uiPalette) {
 	ui.Dynamic(func() {
 		a.dirtyRev.Get()
 		dirty := a.planConfigDirty()
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(t.Space(2)), s.Padding(t.Space(2), 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(t.Space(2)), s.Padding(t.Space(1), 0, 0, 0)).Children(func() {
 			if dirty {
 				badge(p, locales.UnsavedGuardTitle(), toneWarning)
 				ui.Spacer()

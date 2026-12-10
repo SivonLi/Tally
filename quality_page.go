@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -171,12 +172,6 @@ func (a *app) qualityPage(p uiPalette) {
 		}
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		ui.Breadcrumbs([]string{locales.NavExamHub(), locales.NavQuality()}, func(i int) {
-			if i == 0 {
-				a.selectedExamID = 0
-				a.navigateTo(pageExams)
-			}
-		}).Label(locales.NavExamHub())
 		pageHeading(p, locales.NavQuality(), locales.QualityPageSubtitle(), func() {
 			plainButton(locales.ExamRevalidate()).OnClick(func() {
 				a.reloadQuality(context.Background())
@@ -189,7 +184,7 @@ func (a *app) qualityPage(p uiPalette) {
 		if a.qualityError != "" {
 			notice(p, noticeDanger, a.qualityError)
 		}
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.End), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 			segmentedField(&a.qualitySeverity,
 				[]string{locales.ExamQualityAll(), locales.ExamQualityBlocking(),
 					locales.ExamQualityWarnings()}, locales.ExamQualitySeverity(), a.bump)
@@ -337,10 +332,33 @@ func qualityIssueInlineFixable(issue store.ExamQualityIssue) bool {
 		return false
 	}
 	switch issue.Code {
-	case "missing_track", "score_out_of_range", "missing_scores":
+	case "missing_track", "score_out_of_range", "missing_scores", "missing_score":
 		return true
 	default:
 		return false
+	}
+}
+
+func (a *app) qualityIssueText(issue store.ExamQualityIssue) string {
+	switch issue.Code {
+	case "missing_score":
+		who := strings.TrimSpace(issue.ClassName + " " + issue.Name)
+		if strings.TrimSpace(issue.StudentNo) != "" {
+			who = fmt.Sprintf(locales.LabelQualifier(), issue.Name, issue.StudentNo)
+		}
+		if issue.Subject != "" && who != "" {
+			return fmt.Sprintf(locales.ExamIssueMissingSubjectScore(), who, a.subjectName(issue.Subject, issue.Subject))
+		}
+		if who != "" {
+			return fmt.Sprintf(locales.ExamQualityStudentMissingScoresNoID(), who)
+		}
+		return locales.PlanIssueMissingScore()
+	case "no_roster", "missing_track", "missing_scores", "score_out_of_range",
+		"score_without_roster", "zero_class_target", "empty_stat_group",
+		"zero_stat_group_target", "missing_cutoff":
+		return a.examQualityText(issue)
+	default:
+		return locales.ExamIssueUnknown()
 	}
 }
 
@@ -350,7 +368,7 @@ func (a *app) qualityIssueRow(p uiPalette, issue store.ExamQualityIssue, open fu
 	if issue.Severity == "blocking" {
 		tone = toneDanger
 	}
-	label := a.examQualityText(issue)
+	label := a.qualityIssueText(issue)
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 		element := listRowButton(label).
 			Style(s.Height(0), s.MinHeight(t.Space(14)), s.Padding(t.Space(3), t.Space(3)), s.Grow(1), s.Shrink(1), s.MinWidth(0))
@@ -447,7 +465,7 @@ func (a *app) qualityFixDrawer(p uiPalette) {
 		Subtitle: subtitle,
 		Width:    460,
 	}, func() {
-		notice(p, noticeWarning, a.examQualityText(a.qualityFixIssue))
+		notice(p, noticeWarning, a.qualityIssueText(a.qualityFixIssue))
 		if a.qualityFixError != "" {
 			notice(p, noticeDanger, a.qualityFixError)
 		}
@@ -605,8 +623,8 @@ func (a *app) saveQualityFix() {
 func (a *app) qualityIssueMeta(issue store.ExamQualityIssue) string {
 	parts := make([]string, 0, 4)
 	switch issue.Code {
-	case "missing_track", "missing_scores", "score_out_of_range":
-		// 学号已在标签里，meta 不再重复。
+	case "missing_track", "missing_scores", "missing_score", "score_out_of_range":
+		// 学号/班级已在标签里，meta 不再重复。
 	case "zero_class_target":
 		// 班级名已在标签里，meta 不再重复。
 	default:
@@ -656,7 +674,7 @@ func qualityIssueKey(issue store.ExamQualityIssue) string {
 	switch issue.Code {
 	case "no_roster", "missing_track", "missing_scores":
 		return "roster"
-	case "score_out_of_range", "score_without_roster":
+	case "missing_score", "score_out_of_range", "score_without_roster":
 		return "scores"
 	case "missing_cutoff":
 		return "cutoffs"
@@ -716,7 +734,7 @@ func (a *app) openQualityIssue(overview qualityExamOverview, issue store.ExamQua
 
 func qualityIssueTab(code string) int {
 	switch code {
-	case "missing_scores", "score_out_of_range", "score_without_roster":
+	case "missing_scores", "missing_score", "score_out_of_range", "score_without_roster":
 		return 1
 	case "missing_cutoff":
 		return 2

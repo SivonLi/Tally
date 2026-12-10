@@ -51,7 +51,7 @@ func (a *app) overviewPage(p uiPalette) {
 	}
 	mainW := a.mainContentWidth(t)
 	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(5))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 			hasActive := len(a.schoolOverview.ActiveCohorts) > 0
 			prepCohortID, prepTab, prepSubTab, needsPrep := a.firstIncompleteCohortPrep()
 			pageHeading(p, locales.OverviewTitle(), "", func() {
@@ -379,13 +379,37 @@ func (a *app) overviewTeacherOccupancySection(p uiPalette) {
 			}
 		})
 		if activeTotal > 0 {
-			ratio := float32(singleCount+multiCount) / float32(activeTotal) * 100
+			occupied := singleCount + multiCount
+			ratio := float32(occupied) / float32(activeTotal) * 100
 			if ratio > 100 {
 				ratio = 100
 			}
-			ui.Box().Style(s.Width(s.Fill), s.Height(6), s.Radius(uiRadiusFull), s.Background(p.fill)).
-				Label(locales.OverviewOccupancyTitle()).Children(func() {
-				ui.Box().Style(s.Width(s.Percent(ratio)), s.MaxWidth(s.Percent(100)), s.Height(s.Fill), s.Radius(uiRadiusFull), s.Background(p.success))
+			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(2))).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+					ui.Meter(float64(occupied), 0, float64(activeTotal), &ui.MeterLevels{
+						NormalColor: p.success.Alpha(0.72),
+					}).Style(
+						s.Grow(1), s.Shrink(1), s.MinWidth(0),
+						s.Height(6), s.Radius(uiRadiusFull),
+						s.Background(p.ink.Alpha(0.08)),
+					).Label(locales.OverviewOccupancyTitle())
+					ui.Textf("%.0f%%", ratio).Style(
+						s.FontSize(captionSize(t)), s.FontWeight(s.Medium),
+						s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true),
+					)
+				})
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(4))).Children(func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.success.Alpha(0.72)), s.NoShrink(true))
+						ui.Textf("%s %s", locales.OverviewOccupancyAssigned(), formatInt(occupied)).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+					})
+					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.ink.Alpha(0.16)), s.NoShrink(true))
+						ui.Textf("%s %s", locales.OverviewOccupancyIdle(), formatInt(idleCount)).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+					})
+				})
 			})
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(3))).Children(func() {
@@ -436,8 +460,8 @@ func (a *app) overviewTeacherOccupancySection(p uiPalette) {
 func (a *app) overviewRecentExamsCard(p uiPalette) {
 	t := p.theme
 	exams := a.schoolOverview.RecentExams
-	panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+	panel(p).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 			sectionHeading(p, locales.OverviewRecentExamsTitle(), len(exams))
 			ui.Spacer()
 			if len(exams) > 0 {
@@ -594,17 +618,19 @@ func (a *app) overviewRemindersCard(p uiPalette) {
 		}
 	}
 
-	panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
-		sectionHeading(p, locales.OverviewRemindersTitle(), len(alerts))
+	panel(p).Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			sectionHeading(p, locales.OverviewRemindersTitle(), len(alerts))
+		})
 		if len(alerts) == 0 {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(6))).Children(func() {
 				ui.Icon(iconCircleCheck).Style(s.Width(20), s.Height(20), s.TextColor(p.success), s.NoShrink(true))
-				ui.Text(locales.OverviewRemindersClear()).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Pretty(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+				ui.Text(locales.OverviewRemindersClear()).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Pretty(true))
 			})
 			return
 		}
 		limit := min(len(alerts), 8)
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 			for index := 0; index < limit; index++ {
 				alert := alerts[index]
 				if index > 0 {
@@ -618,7 +644,7 @@ func (a *app) overviewRemindersCard(p uiPalette) {
 					ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(dotColor), s.NoShrink(true))
 					ui.Text(alert.Text).Style(s.FontSize(bodySize(t)), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
 					ui.Icon(iconArrowRight).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
-				})
+				}).Style(s.MinHeight(56), s.Padding(t.Space(2), t.Space(3)))
 				if alert.Action != nil {
 					action := alert.Action
 					row.OnClick(action)
@@ -805,27 +831,40 @@ func containsString(values []string, target string) bool {
 
 func (a *app) helpPage(p uiPalette) {
 	t := p.theme
+	importGuideItems := []struct{ label, body string }{
+		{locales.HelpStudents(), locales.HelpStudentsRequirement()},
+		{locales.HelpAssignments(), locales.HelpAssignmentsRequirement()},
+		{locales.HelpBaseline(), locales.HelpBaselineRequirement()},
+		{locales.HelpScores(), locales.HelpScoresRequirement()},
+		{locales.HelpCutoffs(), locales.HelpCutoffsRequirement()},
+		{locales.HelpTargets(), locales.HelpTargetsRequirement()},
+	}
+	glossaryItems := []struct{ label, body string }{
+		{locales.HelpTermCohort(), locales.HelpTermCohortBody()},
+		{locales.HelpTermClassOf(), locales.HelpTermClassOfBody()},
+		{locales.HelpTermStage(), locales.HelpTermStageBody()},
+		{locales.HelpTermYear(), locales.HelpTermYearBody()},
+		{locales.HelpTermBaseline(), locales.HelpTermBaselineBody()},
+		{locales.HelpTermMerged(), locales.HelpTermMergedBody()},
+	}
 	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(190)), s.Gap(t.Space(6))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(8), 0)).Children(func() {
 			pageHeading(p, locales.NavHelp(), locales.HelpSubtitle(), nil)
-			section(p, func() {
-				sectionHeading(p, locales.HelpImportGuide(), -1)
-				ui.Text(locales.HelpImportGuideHint()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
-				a.helpRow(p, locales.HelpStudents(), locales.HelpStudentsRequirement())
-				a.helpRow(p, locales.HelpAssignments(), locales.HelpAssignmentsRequirement())
-				a.helpRow(p, locales.HelpBaseline(), locales.HelpBaselineRequirement())
-				a.helpRow(p, locales.HelpScores(), locales.HelpScoresRequirement())
-				a.helpRow(p, locales.HelpCutoffs(), locales.HelpCutoffsRequirement())
-				a.helpRow(p, locales.HelpTargets(), locales.HelpTargetsRequirement())
+			formGroup(p, locales.HelpImportGuide(), locales.HelpImportGuideHint(), nil, func() {
+				for idx, item := range importGuideItems {
+					if idx > 0 {
+						rule()
+					}
+					a.helpRow(p, item.label, item.body)
+				}
 			})
-			sectionRule(p, func() {
-				sectionHeading(p, locales.HelpGlossary(), -1)
-				a.helpRow(p, locales.HelpTermCohort(), locales.HelpTermCohortBody())
-				a.helpRow(p, locales.HelpTermClassOf(), locales.HelpTermClassOfBody())
-				a.helpRow(p, locales.HelpTermStage(), locales.HelpTermStageBody())
-				a.helpRow(p, locales.HelpTermYear(), locales.HelpTermYearBody())
-				a.helpRow(p, locales.HelpTermBaseline(), locales.HelpTermBaselineBody())
-				a.helpRow(p, locales.HelpTermMerged(), locales.HelpTermMergedBody())
+			formGroup(p, locales.HelpGlossary(), "", nil, func() {
+				for idx, item := range glossaryItems {
+					if idx > 0 {
+						rule()
+					}
+					a.helpRow(p, item.label, item.body)
+				}
 			})
 		})
 	})
@@ -833,8 +872,8 @@ func (a *app) helpPage(p uiPalette) {
 
 func (a *app) helpRow(p uiPalette, label, body string) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(t.Space(2), 0)).Children(func() {
-		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(600))
-		ui.Text(body).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Pretty(true))
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1)), s.Padding(t.Space(0.5), 0)).Children(func() {
+		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink))
+		ui.Text(body).Style(s.FontSize(bodySize(t)), s.LineHeight(1.5), s.TextColor(p.inkSecondary), s.Pretty(true))
 	})
 }

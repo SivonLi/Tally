@@ -617,3 +617,39 @@ func TestImportWizardBackAndDuplicateColumnValidation(t *testing.T) {
 		t.Fatalf("expected duplicate column to block submit, got step %d", a.importWizard.Step)
 	}
 }
+
+func TestWizardAndPrepHeadingsAlignWithOverviewBaseline(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	ovHead, ok := tt.AccessByRole(ui.RoleHeading, locales.OverviewTitle())
+	if !ok {
+		t.Fatalf("missing overview heading")
+	}
+
+	a.prepOpen = true
+	a.bump()
+	settleTester(tt)
+	prepHead, ok := tt.AccessByRole(ui.RoleHeading, locales.PrepTitle())
+	if !ok {
+		t.Fatalf("missing prep heading")
+	}
+	if prepHead.Bounds.X != ovHead.Bounds.X {
+		t.Fatalf("prep heading X=%v != overview heading X=%v", prepHead.Bounds.X, ovHead.Bounds.X)
+	}
+
+	a.prepOpen = false
+	a.openImportWizard(importer.KindStudents)
+	settleTester(tt)
+	wizHead, ok := tt.AccessByRole(ui.RoleHeading, locales.ImportWizardTitle())
+	if !ok {
+		t.Fatalf("missing wizard heading")
+	}
+	if wizHead.Bounds.X != ovHead.Bounds.X {
+		t.Fatalf("wizard heading X=%v != overview heading X=%v", wizHead.Bounds.X, ovHead.Bounds.X)
+	}
+}

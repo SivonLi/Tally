@@ -1526,5 +1526,8 @@
   "cohortClassTeachersAndBaselines": "任课与入口基数",
   "cohortClassBaselineMetric": "均分 %s · 倍率 %s · %s 人",
   "cohortClassBaselineEditAction": "调基数",
-  "cohortClassBaselineMatrixHint": "点击任意班级行可查看或修改各科基数与覆盖。"
+  "cohortClassBaselineMatrixHint": "点击任意班级行可查看或修改各科基数与覆盖。",
+  "examIssueMissingSubjectScore": "%s缺少%s成绩。",
+  "examIssueUnknown": "存在待核查的数据质量问题。",
+  "overviewOccupancyAssigned": "已任课"
 }
