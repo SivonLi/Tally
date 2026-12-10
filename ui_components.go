@@ -37,11 +37,14 @@ const (
 
 const busyDelay = 250 * time.Millisecond
 
-// panel 是文档流内的 Liquid Glass 内容卡片。
+// panel 是实底语义卡片容器，采用主题 Surface 与 1px 柔和描边。
 func panel(p uiPalette) ui.Element {
 	return ui.Column().Style(
-		s.Radius(16),
-	).Material(glass.Glass{Clarity: 0.25})
+		s.Radius(uiRadius2XL),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	)
 }
 
 // section 是页面内的平面分区，通过统一间距划分层次。
@@ -76,9 +79,9 @@ func (a *app) languageSwitch() {
 		})
 }
 
-// controlHeight 返回随系统文字缩放自适应的标准控件高度（默认 40 DIP）。
+// controlHeight 返回随系统文字缩放自适应的标准控件高度（默认 36 DIP）。
 func controlHeight(t ui.Theme) float32 {
-	return max(40, bodySize(t)*2.75)
+	return max(36, bodySize(t)*2.55)
 }
 
 // controlHeightLG 返回页面级主操作按钮高度。
@@ -166,26 +169,30 @@ func listPanel(p uiPalette, title string, count int, body func()) {
 		})
 }
 
-// badge 使用 MyGo 原生 ui.Badge 搭配 Liquid Glass 展示带语义色调的胶囊徽标。
+var colorBadgeAccentFg = s.LightDark(s.Palette.Accent, s.Palette.AccentHover)
+
+// badge 使用 MyGo 原生 ui.Badge 展示低饱和语义柔底与高对比文字的胶囊徽标。
 func badge(p uiPalette, text string, tone badgeTone) {
-	var tint s.Color
-	fg := p.inkSecondary
+	bg, fg, bd := colorBadgeNeutralBg, colorBadgeNeutralFg, p.border
 	switch tone {
 	case toneAccent:
-		tint, fg = p.accent.Alpha(0.18), p.accent
+		bg, fg, bd = p.accent.Alpha(0.12), colorBadgeAccentFg, p.accent.Alpha(0.24)
 	case toneSuccess:
-		tint, fg = p.success.Alpha(0.18), p.success
+		bg, fg, bd = colorBadgeSuccessBg, colorBadgeSuccessFg, p.success.Alpha(0.24)
 	case toneWarning:
-		tint, fg = p.warning.Alpha(0.18), p.warning
+		bg, fg, bd = colorBadgeWarningBg, colorBadgeWarningFg, p.warning.Alpha(0.24)
 	case toneDanger:
-		tint, fg = p.danger.Alpha(0.18), p.danger
+		bg, fg, bd = colorBadgeDangerBg, colorBadgeDangerFg, p.danger.Alpha(0.24)
 	}
 	ui.Badge(text).Style(
+		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(bd),
 		s.TextColor(fg),
-		s.Padding(2, 10),
+		s.Padding(2, 9),
 		s.Radius(uiRadiusFull),
 		s.NoShrink(true),
-	).Material(glass.Glass{Tint: tint})
+	)
 }
 
 func statusBadge(p uiPalette, status string, label string) {
@@ -226,26 +233,28 @@ func metricInline(p uiPalette, value uint64, label string) {
 	})
 }
 
-// notice 渲染带状态图标与边框的页面级提示条。
-func notice(p uiPalette, tone noticeTone, text string) {
+func noticeBanner(p uiPalette, tone noticeTone, text string, radius float32, borderAlpha float32) {
 	text = localizeErrorMessage(text)
 	t := p.theme
-	accent, icon := p.info, iconInfo
+	accent, bg, icon := p.info, colorNoticeInfoBg, iconInfo
 	switch tone {
 	case noticeSuccess:
-		accent, icon = p.success, iconCircleCheck
+		accent, bg, icon = p.success, colorNoticeSuccessBg, iconCircleCheck
 	case noticeWarning:
-		accent, icon = p.warning, iconAlert
+		accent, bg, icon = p.warning, colorNoticeWarningBg, iconAlert
 	case noticeDanger:
-		accent, icon = p.danger, iconCircleX
+		accent, bg, icon = p.danger, colorNoticeDangerBg, iconCircleX
 	}
 	ui.Row().Style(
 		s.Gap(t.Space(3)),
 		s.AlignSelf(s.Stretch),
 		s.Align(s.Start),
-		s.Radius(14),
+		s.Radius(radius),
+		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(accent.Alpha(borderAlpha)),
 		s.Padding(t.Space(3), t.Space(4)),
-	).Material(glass.Glass{Tint: accent.Alpha(0.10), Clarity: 0.25}).Children(func() {
+	).Children(func() {
 		ui.Row().Style(s.Height(t.Space(6)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(accent))
 		})
@@ -261,39 +270,14 @@ func notice(p uiPalette, tone noticeTone, text string) {
 	})
 }
 
-// inlineNotice 是卡片或弹窗内部的无外边框平面提示条。
+// notice 渲染带状态图标与柔和语义底色的页面级提示条。
+func notice(p uiPalette, tone noticeTone, text string) {
+	noticeBanner(p, tone, text, uiRadiusXL, 0.24)
+}
+
+// inlineNotice 是卡片或弹窗内部的轻量语义提示条。
 func inlineNotice(p uiPalette, tone noticeTone, text string) {
-	text = localizeErrorMessage(text)
-	t := p.theme
-	accent, icon := p.info, iconInfo
-	switch tone {
-	case noticeSuccess:
-		accent, icon = p.success, iconCircleCheck
-	case noticeWarning:
-		accent, icon = p.warning, iconAlert
-	case noticeDanger:
-		accent, icon = p.danger, iconCircleX
-	}
-	ui.Row().Style(
-		s.Gap(t.Space(3)),
-		s.AlignSelf(s.Stretch),
-		s.Align(s.Start),
-		s.Radius(14),
-		s.Padding(t.Space(3), t.Space(4)),
-	).Material(glass.Glass{Tint: accent.Alpha(0.08), Clarity: 0.25}).Children(func() {
-		ui.Row().Style(s.Height(t.Space(6)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(accent))
-		})
-		ui.Text(text).Style(
-			s.FontSize(bodySize(t)),
-			s.LineHeight(1.5),
-			s.TextColor(p.ink),
-			s.Grow(1),
-			s.Shrink(1),
-			s.MinWidth(0),
-			s.Pretty(true),
-		).Selectable()
-	})
+	noticeBanner(p, tone, text, uiRadiusLG, 0.18)
 }
 
 // errorState 在启动或存储不可用时展示带恢复动作的错误空状态。
@@ -369,27 +353,47 @@ func smallEmptyState(p uiPalette, body string) {
 	})
 }
 
-// labelledButton 使用交互式 Liquid Glass 胶囊按钮，支持主按钮强调色调与可选前置图标。
+func buttonMotion() s.Attr {
+	return ui.Animate(&ui.Transition{
+		Colors:    true,
+		Pose:      true,
+		Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+	})
+}
+
+// labelledButton 使用现代桌面实底按钮，支持 Accent 主按钮与带细边次按钮及平滑悬停/按压反馈。
 func labelledButton(label string, icon *ui.SVG, primary bool) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	h := controlHeight(t)
-	var tint s.Color
-	fg := p.ink
+	look := s.Of(
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.TextColor(p.ink),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+	)
 	if primary {
-		tint = p.accent
-		fg = p.accentText
+		look = s.Of(
+			s.Background(p.accent),
+			s.BorderWidth(0),
+			s.TextColor(p.accentText),
+			s.Hover(s.Background(s.Palette.AccentHover)),
+			s.Pressed(s.Background(s.Palette.AccentPressed), s.Scale(0.98)),
+		)
 	}
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(4)),
-		s.Radius(h/2),
+		s.Padding(0, t.Space(3.5)),
+		s.Radius(uiRadiusLG),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
-		s.TextColor(fg),
-	).Material(glass.Glass{Tint: tint, Interactive: true}).Children(func() {
+		look,
+		buttonMotion(),
+	).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(1.5))).Children(func() {
 			if icon != nil {
 				ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
@@ -407,40 +411,50 @@ func primaryButton(label string) ui.Element {
 	return labelledButton(label, nil, true)
 }
 
-// textButton 是轻量 Clear Liquid Glass 按钮。
+// textButton 是轻量透明悬停文字按钮。
 func textButton(label string) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3.5)),
-		s.Radius(h/2),
+		s.Padding(0, t.Space(3)),
+		s.Radius(uiRadiusLG),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
-		s.TextColor(p.ink),
-	).Material(glass.Glass{Style: glass.Clear, Interactive: true}).Children(func() {
+		s.Background(s.Transparent),
+		s.TextColor(p.inkSecondary),
+		s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
 		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 	})
 }
 
-// dangerButton 是带危险色调的交互式 Liquid Glass 胶囊按钮。
+// dangerButton 是柔红底、红字、细描边的危险动作按钮。
 func dangerButton(label string) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(4)),
-		s.Radius(h/2),
+		s.Padding(0, t.Space(3.5)),
+		s.Radius(uiRadiusLG),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
-		s.TextColor(p.danger),
-	).Material(glass.Glass{Tint: p.danger.Alpha(0.18), Interactive: true}).Children(func() {
+		s.Background(colorDangerBtnBg),
+		s.BorderWidth(1),
+		s.BorderColor(colorDangerBtnBorder),
+		s.TextColor(colorDangerBtnFg),
+		s.Hover(s.Background(colorDangerBtnHover)),
+		s.Pressed(s.Background(colorDangerBtnPress), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
 		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 	})
 }
@@ -453,13 +467,19 @@ func dangerIconButton(icon *ui.SVG, label string) ui.Element {
 		s.Width(h),
 		s.Height(h),
 		s.Padding(0),
-		s.Radius(h/2),
+		s.Radius(uiRadiusLG),
 		s.NoShrink(true),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
-		s.TextColor(p.danger),
-	).Material(glass.Glass{Tint: p.danger.Alpha(0.18), Interactive: true}).Children(func() {
+		s.Background(colorDangerBtnBg),
+		s.BorderWidth(1),
+		s.BorderColor(colorDangerBtnBorder),
+		s.TextColor(colorDangerBtnFg),
+		s.Hover(s.Background(colorDangerBtnHover)),
+		s.Pressed(s.Background(colorDangerBtnPress), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
 		ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 	})
 }
@@ -500,20 +520,26 @@ func listRowButton(label string) ui.Element {
 	)
 }
 
-// backButton 是统一的交互式 Liquid Glass 返回按钮，带左箭头图标与返回文案。
+// backButton 是统一带左箭头图标的实底返回按钮。
 func backButton(p uiPalette) ui.Element {
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(locales.Back()).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3.5)),
-		s.Radius(h/2),
+		s.Padding(0, t.Space(3)),
+		s.Radius(uiRadiusLG),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
 		s.TextColor(p.ink),
-	).Material(glass.Glass{Interactive: true}).Children(func() {
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
 			ui.Icon(iconArrowLeft).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 			ui.Text(locales.Back()).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
@@ -556,7 +582,29 @@ func rule() {
 	ui.Divider()
 }
 
-// selectField 统一使用 ui.SelectBase 搭配 Liquid Glass 触发器与限高滚动玻璃弹层。
+// fieldSurfaceStyle 统一所有输入控件的实底表面、圆角（uiRadiusLG）、1px 边框与柔和悬停/聚焦过渡。
+func fieldSurfaceStyle(p uiPalette, h float32) s.Attr {
+	attrs := []s.Attr{
+		s.Radius(uiRadiusLG),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.TextColor(p.ink),
+		s.Hover(s.BorderColor(p.borderStrong)),
+		s.Focused(s.BorderColor(p.accent)),
+		s.Invalid(s.BorderColor(p.danger)),
+		ui.Animate(&ui.Transition{
+			Colors:    true,
+			Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+		}),
+	}
+	if h > 0 {
+		attrs = append(attrs, s.Height(h))
+	}
+	return s.Of(attrs...)
+}
+
+// selectField 统一使用 ui.SelectBase，实底触发器搭配悬浮 Liquid Glass 滚动弹层。
 func selectField(key string, value *string, labels []string, label string, onChange ...func()) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
@@ -565,12 +613,14 @@ func selectField(key string, value *string, labels []string, label string, onCha
 	el := sel.Trigger.Key(key).Label(label).Value(sig).
 		Disabled(len(labels) == 0).
 		Style(
-			s.Width(s.Fill), s.Height(controlHeight(t)),
-			s.Padding(0, t.Space(3)), s.Radius(uiRadiusXL),
+			fieldSurfaceStyle(p, controlHeight(t)),
+			s.Width(s.Fill),
+			s.Padding(0, t.Space(3)),
 			s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(t.Space(2)),
 			s.Cursor(s.CursorPointer),
-			s.TextColor(p.ink),
-		).Material(glass.Glass{Interactive: true}).Children(func() {
+			s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+			s.Pressed(s.Background(p.pressed)),
+		).Children(func() {
 		ui.Text(sig).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		ui.Icon(iconUpDown).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.NoShrink(true))
 	})
@@ -607,14 +657,13 @@ func selectField(key string, value *string, labels []string, label string, onCha
 	return el
 }
 
-// searchField 使用 MyGo 原生 ui.SearchField 搭配 Liquid Glass 搜索胶囊。
+// searchField 使用 MyGo 原生 ui.SearchField，统一 36 DIP 高度与 uiRadiusLG 圆角。
 func searchField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
 	p := uiPaletteFor()
 	t := p.theme
 	sig := ui.NewSignal(*value)
 	el := ui.SearchField(sig).Placeholder(placeholder)
-	el.Label(label).Style(s.Width(s.Fill), s.Height(controlHeight(t)), s.Radius(uiRadiusFull)).
-		Material(glass.Glass{Clarity: 0.35})
+	el.Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
 	el.OnChange(func() {
 		*value = sig.Peek()
 		for _, fn := range onChange {
@@ -626,13 +675,19 @@ func searchField(value *string, label, placeholder string, onChange ...func()) *
 	return el
 }
 
-// dateField 使用 MyGo 原生 ui.DateInput 搭配 Liquid Glass 外观。
+// dateField 使用 MyGo 原生 ui.DateInput，与全站输入控件共享实底与边框规范。
 func dateField(value *time.Time, label string, onChange ...func()) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	sig := ui.NewSignal(*value)
-	el := ui.DateInput(sig).Label(label).Style(s.Width(s.Fill), s.Height(controlHeight(t)), s.Radius(uiRadiusXL)).
-		Material(glass.Glass{Clarity: 0.35})
+	el := ui.DateInput(sig).Label(label).Style(
+		fieldSurfaceStyle(p, controlHeight(t)),
+		s.Width(s.Fill),
+		s.Padding(0, t.Space(3)),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed)),
+	)
 	el.OnChange(func() {
 		*value = sig.Peek()
 		for _, fn := range onChange {
@@ -644,14 +699,13 @@ func dateField(value *time.Time, label string, onChange ...func()) ui.Element {
 	return el
 }
 
-// textField 使用 MyGo 原生 ui.TextInput 搭配 Liquid Glass 单行输入外观。
+// textField 使用 MyGo 原生 ui.TextInput，统一实底表面与边框聚焦态。
 func textField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
 	p := uiPaletteFor()
 	t := p.theme
 	sig := ui.NewSignal(*value)
 	el := ui.TextInput(sig).Placeholder(placeholder)
-	el.Label(label).Style(s.Width(s.Fill), s.Height(controlHeight(t)), s.Radius(uiRadiusXL)).
-		Material(glass.Glass{Clarity: 0.35})
+	el.Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
 	el.OnChange(func() {
 		*value = sig.Peek()
 		for _, fn := range onChange {
@@ -663,14 +717,15 @@ func textField(value *string, label, placeholder string, onChange ...func()) *ui
 	return el
 }
 
-// textAreaField 使用 MyGo 原生 ui.TextArea 搭配 Liquid Glass 多行输入外观。
+// textAreaField 使用 MyGo 原生 ui.TextArea，统一实底表面与边框聚焦态。
 func textAreaField(value *string, label, placeholder string, minRows, maxRows int, onChange ...func()) *ui.TextAreaElement {
+	p := uiPaletteFor()
 	sig := ui.NewSignal(*value)
 	el := ui.TextArea(sig).Placeholder(placeholder)
 	if minRows > 0 && maxRows >= minRows {
 		el.Lines(minRows, maxRows)
 	}
-	el.Label(label).Style(s.Width(s.Fill), s.Radius(uiRadiusXL)).Material(glass.Glass{Clarity: 0.35})
+	el.Label(label).Style(fieldSurfaceStyle(p, 0), s.Width(s.Fill))
 	el.OnChange(func() {
 		*value = sig.Peek()
 		for _, fn := range onChange {
@@ -682,17 +737,17 @@ func textAreaField(value *string, label, placeholder string, minRows, maxRows in
 	return el
 }
 
-// passwordField 使用 MyGo 原生 ui.TextInput.Password 搭配 Liquid Glass 与显示/隐藏玻璃按钮。
+// passwordField 使用 MyGo 原生 ui.TextInput.Password 搭配统一实底显示/隐藏按钮。
 func passwordField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
 	p := uiPaletteFor()
 	t := p.theme
+	h := controlHeight(t)
 	sig := ui.NewSignal(*value)
 	hidden := ui.NewSignal(true)
 	var input *ui.TextInputElement
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
 		input = ui.TextInput(sig).Password(hidden).Placeholder(placeholder)
-		input.Label(label).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Height(controlHeight(t)), s.Radius(uiRadiusXL)).
-			Material(glass.Glass{Clarity: 0.35})
+		input.Label(label).Style(fieldSurfaceStyle(p, h), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		input.OnChange(func() {
 			*value = sig.Peek()
 			for _, fn := range onChange {
@@ -709,10 +764,13 @@ func passwordField(value *string, label, placeholder string, onChange ...func())
 				return locales.HidePassword()
 			}).
 			Style(
-				s.Width(32), s.Height(32), s.NoShrink(true), s.Radius(16),
+				s.Width(h), s.Height(h), s.NoShrink(true), s.Radius(uiRadiusLG),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				s.TextColor(p.ink),
-			).Material(glass.Glass{Interactive: true}).
+				s.Background(p.panel), s.BorderWidth(1), s.BorderColor(p.border), s.TextColor(p.ink),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+				buttonMotion(),
+			).
 			OnClick(func() {
 				hidden.Set(!hidden.Peek())
 			}).
@@ -765,19 +823,51 @@ func intField(value *int, lo, hi int, label string, onChange ...func()) ui.Eleme
 	return el
 }
 
-// segmentedField 使用 MyGo 原生 ui.Segmented 搭配 Liquid Glass 分段轨道。
+// segmentedField 使用 MyGo 原生 ui.Segmented 搭配高对比实底分段轨道与高亮滑块。
 func segmentedField(selected *int, labels []string, label string, onChange ...func()) ui.Element {
 	if len(labels) == 0 {
 		return ui.Element{}
 	}
+	p := uiPaletteFor()
+	t := p.theme
 	cur := *selected
 	if cur < 0 || cur >= len(labels) {
 		cur = 0
 		*selected = 0
 	}
 	sig := ui.NewSignal(cur)
-	el := ui.Segmented(sig, labels...).Label(label).Style(s.Radius(uiRadiusFull)).Material(glass.Glass{})
-	el.OnChange(func() {
+	seg := ui.Segmented(sig, labels...)
+	seg.Label(label).Style(
+		s.Height(controlHeight(t)),
+		s.Padding(3),
+		s.Gap(2),
+		s.Radius(uiRadiusLG),
+		s.Background(p.segmentedTrack),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	)
+	for i := range labels {
+		seg.Choice(i).Style(
+			s.Radius(uiRadiusMD),
+			s.Padding(0, t.Space(3)),
+			s.TextColor(p.muted),
+			s.Cursor(s.CursorPointer),
+			s.Hover(s.Background(p.hover.Alpha(0.6)), s.TextColor(p.ink)),
+			s.Pressed(s.Background(p.pressed)),
+			s.Checked(
+				s.Background(p.elevated),
+				s.TextColor(p.ink),
+				s.FontWeight(s.Semibold),
+				s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.14)}),
+			),
+			ui.Animate(&ui.Transition{
+				Colors:    true,
+				Shadow:    true,
+				Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+			}),
+		)
+	}
+	seg.OnChange(func() {
 		*selected = sig.Peek()
 		for _, fn := range onChange {
 			if fn != nil {
@@ -785,7 +875,7 @@ func segmentedField(selected *int, labels []string, label string, onChange ...fu
 			}
 		}
 	})
-	return el
+	return seg.Element
 }
 
 // switchField 使用 MyGo 原生 ui.Switch 开关控件。
@@ -824,7 +914,7 @@ type toggleCodeOption struct {
 	label string
 }
 
-// toggleCodeGroup 使用 ui.ToggleBase 搭配交互式 Liquid Glass 胶囊构建多选开关组。
+// toggleCodeGroup 使用 ui.ToggleBase 搭配实底胶囊与清晰选中态构建多选开关组。
 func toggleCodeGroup(values *[]string, options []toggleCodeOption, label string, onChange ...func()) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
@@ -839,14 +929,19 @@ func toggleCodeGroup(values *[]string, options []toggleCodeOption, label string,
 				s.Align(s.Center),
 				s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
+				s.Background(p.panel),
+				s.BorderWidth(1),
+				s.BorderColor(p.border),
 				s.TextColor(p.ink),
-				s.When(active, s.TextColor(p.accentText)),
-			).MaterialFunc(func() ui.Material {
-				if active.Get() {
-					return glass.Glass{Tint: p.accent, Interactive: true}
-				}
-				return glass.Glass{Interactive: true}
-			}).OnChange(func() {
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+				s.When(active,
+					s.Background(p.accent),
+					s.BorderColor(p.accent),
+					s.TextColor(p.accentText),
+				),
+				buttonMotion(),
+			).OnChange(func() {
 				if active.Peek() {
 					if !containsString(*values, option.code) {
 						*values = append(*values, option.code)
@@ -1082,6 +1177,8 @@ type modalProps struct {
 	OnClose    func()
 }
 
+var modalSpring = ui.Animation{Spring: ui.SpringOptions{Duration: uiDurationDialog, Bounce: 0.12}}
+
 // modal 使用 MyGo 原生 ui.DialogBase 搭配 plugins/glass Liquid Glass 材质承载弹窗。
 func modal(open *bool, props modalProps, content func()) {
 	if !*open {
@@ -1131,9 +1228,11 @@ func modal(open *bool, props modalProps, content func()) {
 			s.Enter(s.Scale(0.96), s.Opacity(0)),
 			s.Exit(s.Scale(0.96), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
-				Pose:      true,
-				Opacity:   true,
-				Animation: ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				Pose:         true,
+				Opacity:      true,
+				Animation:    modalSpring,
+				ExitDuration: uiDurationDialogExit,
+				ExitEase:     ui.EaseIn,
 			}),
 		).Material(glass.Glass{})
 		if props.Title != "" {
@@ -1164,6 +1263,7 @@ func modal(open *bool, props modalProps, content func()) {
 			ui.Column().Style(s.Width(s.Fill), pad).Children(content)
 		})
 		if !props.NoFooter {
+			rule()
 			ui.Row().Style(
 				s.Width(s.Fill),
 				s.Wrap(true),
@@ -1229,9 +1329,11 @@ func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelTe
 			s.Enter(s.Scale(0.96), s.Opacity(0)),
 			s.Exit(s.Scale(0.96), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
-				Pose:      true,
-				Opacity:   true,
-				Animation: ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				Pose:         true,
+				Opacity:      true,
+				Animation:    modalSpring,
+				ExitDuration: uiDurationDialogExit,
+				ExitEase:     ui.EaseIn,
 			}),
 		).Material(glass.Glass{})
 		ui.Text(title).Style(
@@ -1267,12 +1369,16 @@ func modalCloseButton() ui.Element {
 		s.Width(32),
 		s.Height(32),
 		s.NoShrink(true),
-		s.Radius(16),
+		s.Radius(uiRadiusFull),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
-		s.TextColor(p.ink),
-	).Material(glass.Glass{Interactive: true}).Children(func() {
+		s.Background(p.fill),
+		s.TextColor(p.inkSecondary),
+		s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.95)),
+		buttonMotion(),
+	).Children(func() {
 		ui.Icon(iconX).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 	})
 }
@@ -1423,16 +1529,22 @@ func kpiCard(p uiPalette, props kpiCardProps) {
 		s.Shrink(1),
 		s.MinWidth(0),
 		s.Padding(t.Space(4)),
-		s.Radius(16),
+		s.Radius(uiRadiusXL),
 		s.Cursor(s.CursorPointer),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
 		s.TextColor(p.ink),
-	).Material(glass.Glass{Clarity: 0.2, Interactive: true}).Children(renderBody)
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong), s.Y(-1)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.99)),
+		buttonMotion(),
+	).Children(renderBody)
 	if props.OnClick != nil {
 		btn.OnClick(props.OnClick)
 	}
 }
 
-// returnContextBanner 渲染进入独立「数据导入」页后的一键返回上下文玻璃条。
+// returnContextBanner 渲染进入独立「数据导入」页后的一键返回上下文提示条。
 func returnContextBanner(p uiPalette, contextText, returnLabel string, onReturn func()) {
 	t := p.theme
 	ui.Row().Style(
@@ -1440,8 +1552,11 @@ func returnContextBanner(p uiPalette, contextText, returnLabel string, onReturn 
 		s.Align(s.Center),
 		s.Gap(t.Space(3)),
 		s.Padding(t.Space(2), t.Space(3)),
-		s.Radius(14),
-	).Material(glass.Glass{Clarity: 0.25}).Children(func() {
+		s.Radius(uiRadiusXL),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	).Children(func() {
 		ui.Text(contextText).Style(
 			s.FontSize(captionSize(t)),
 			s.TextColor(p.muted),
@@ -1464,7 +1579,7 @@ type filterPillOption struct {
 	HasCount bool
 }
 
-// filterPillBar 渲染带可选计数的交互式 Liquid Glass 单选筛选胶囊条。
+// filterPillBar 渲染带可选计数的实底单选筛选胶囊条。
 func filterPillBar(p uiPalette, active *string, options []filterPillOption, label string, onChange ...func()) {
 	t := p.theme
 	ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(1.5))).
@@ -1477,27 +1592,40 @@ func filterPillBar(p uiPalette, active *string, options []filterPillOption, labe
 			if opt.HasCount {
 				accessName = fmt.Sprintf(locales.LabelQualifier(), opt.Label, formatInt(opt.Count))
 			}
-			var tint s.Color
-			fg := p.ink
+			look := s.Of(
+				s.Background(p.panel),
+				s.BorderWidth(1),
+				s.BorderColor(p.border),
+				s.TextColor(p.ink),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+			)
 			if selected {
-				tint = p.accent
-				fg = p.accentText
+				look = s.Of(
+					s.Background(p.accent),
+					s.BorderWidth(1),
+					s.BorderColor(p.accent),
+					s.TextColor(p.accentText),
+					s.Hover(s.Background(s.Palette.AccentHover), s.BorderColor(s.Palette.AccentHover)),
+					s.Pressed(s.Background(s.Palette.AccentPressed), s.Scale(0.98)),
+				)
 			}
 			pill := ui.ToggleBase(sig).Key("fpill-"+opt.Key).Label(accessName).Style(
 				s.Height(t.Space(8)),
-				s.Padding(0, t.Space(4)),
+				s.Padding(0, t.Space(3.5)),
 				s.Radius(uiRadiusFull),
 				s.Gap(t.Space(2)),
 				s.Align(s.Center),
 				s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
-				s.TextColor(fg),
-			).Material(glass.Glass{Tint: tint, Interactive: true}).Children(func() {
+				look,
+				buttonMotion(),
+			).Children(func() {
 				ui.Text(opt.Label).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 				if opt.HasCount {
 					countColor := p.muted
 					if selected {
-						countColor = p.accentText.Alpha(0.8)
+						countColor = p.accentText.Alpha(0.85)
 					}
 					ui.Text(formatInt(opt.Count)).Style(s.FontSize(captionSize(t)), s.FontFeatures("tnum"), s.TextColor(countColor), s.SingleLine(true))
 				}
@@ -1529,7 +1657,7 @@ type fileDropZoneProps struct {
 	OnDrop      func([]string)
 }
 
-// fileDropZone 渲染支持桌面文件拖拽与点击浏览的 Liquid Glass 上传区。
+// fileDropZone 渲染支持桌面文件拖拽与点击浏览的实底上传区。
 func fileDropZone(p uiPalette, props fileDropZoneProps) {
 	t := p.theme
 	key := props.Key
@@ -1540,19 +1668,23 @@ func fileDropZone(p uiPalette, props fileDropZoneProps) {
 	zone := ui.ButtonBase().Key(key).Label(textOr(props.ButtonLabel, props.Title)).Style(
 		s.Width(s.Fill),
 		s.MinHeight(t.Space(36)),
-		s.Radius(18),
+		s.Radius(uiRadius2XL),
 		s.Padding(t.Space(6), t.Space(5)),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.borderStrong),
 		s.TextColor(p.ink),
-		s.When(dragOver, s.BorderWidth(2), s.BorderColor(p.focus)),
-	).MaterialFunc(func() ui.Material {
-		if dragOver.Get() {
-			return glass.Glass{Tint: p.accent.Alpha(0.22), Interactive: true}
-		}
-		return glass.Glass{Clarity: 0.2, Interactive: true}
-	})
+		s.Hover(s.Background(p.hover), s.BorderColor(p.accent.Alpha(0.6))),
+		s.Pressed(s.Background(p.pressed)),
+		s.When(dragOver, s.Background(p.accentSoft), s.BorderWidth(2), s.BorderColor(p.accent)),
+		ui.Animate(&ui.Transition{
+			Colors:    true,
+			Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+		}),
+	)
 	zone.OnFileDragOver(func(over bool) {
 		dragOver.Set(over)
 	})
@@ -1592,13 +1724,17 @@ func fileDropZone(p uiPalette, props fileDropZoneProps) {
 			if props.ButtonLabel != "" {
 				ui.Row().Style(
 					s.Margin(t.Space(1), 0, 0, 0),
-					s.Padding(0, t.Space(4)),
+					s.Padding(0, t.Space(3.5)),
 					s.Height(t.Space(8)),
-					s.Radius(uiRadiusFull),
+					s.Radius(uiRadiusLG),
 					s.Align(s.Center),
 					s.Gap(t.Space(1.5)),
+					s.Background(p.panel),
+					s.BorderWidth(1),
+					s.BorderColor(p.borderStrong),
 					s.TextColor(p.ink),
-				).Material(glass.Glass{Interactive: true}).Children(func() {
+					s.When(dragOver, s.BorderColor(p.accent), s.TextColor(p.accent)),
+				).Children(func() {
 					ui.Icon(iconFolder).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 					ui.Text(props.ButtonLabel).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 				})
@@ -1688,17 +1824,23 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 			s.MaxWidth(s.Percent(92)),
 			s.Height(s.Fill),
 			s.Overflow(s.Clip),
-			s.Radius(16),
+			s.Radius(uiRadius2XL),
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.border),
+			s.Shadow(s.BoxShadow{X: -6, Blur: 28, Color: s.RGBA(0, 0, 0, 0.16)}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
-			s.Enter(s.X(24), s.Opacity(0)),
-			s.Exit(s.X(24), s.Opacity(0)),
+			s.Enter(s.X(120), s.Opacity(0)),
+			s.Exit(s.X(120), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
-				Pose:      true,
-				Opacity:   true,
-				Animation: ui.Animation{Duration: uiDurationDrawer, Ease: ui.EaseOut},
+				Pose:         true,
+				Opacity:      true,
+				Animation:    ui.Smooth,
+				ExitDuration: uiDurationDrawerExit,
+				ExitEase:     ui.EaseIn,
 			}),
-		).Material(glass.Glass{Clarity: 0.15})
+		)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5), t.Space(3), t.Space(5))).Children(func() {
 				detailInspectorHeader(p, props.Title, props.Subtitle, dismiss)
@@ -1837,8 +1979,8 @@ func scaledRadioGroup(p uiPalette, selected *string, options []string, label str
 	}).Style(s.Gap(t.Space(2))).Label(label)
 }
 
-// tabBar 使用 MyGo 原生 ui.Tabs 配合横向滚动容器构建自适应标签栏。
-func tabBar(_ uiPalette, key string, selected *int, labels []string, label string, onChange ...func()) {
+// tabBar 使用 MyGo 原生 ui.Tabs 配合横向滚动容器构建带统一 1px 底部基线的自适应标签栏。
+func tabBar(p uiPalette, key string, selected *int, labels []string, label string, onChange ...func()) {
 	if len(labels) == 0 {
 		return
 	}
@@ -1848,27 +1990,39 @@ func tabBar(_ uiPalette, key string, selected *int, labels []string, label strin
 		*selected = 0
 	}
 	sig := ui.NewSignal(cur)
-	ui.ScrollView().Key(key+"-scroll").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill)).Children(func() {
-		tabs := ui.Tabs(sig, labels...).Key(key).Label(label)
-		tabs.OnChange(func() {
-			*selected = sig.Peek()
-			for _, fn := range onChange {
-				if fn != nil {
-					fn()
+	ui.Column().Key(key + "-wrap").Style(s.Width(s.Fill)).
+		Draw(func(painter *ui.Painter, r ui.Rect) {
+			painter.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.border, 0)
+		}).
+		Children(func() {
+			ui.ScrollView().Key(key+"-scroll").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill)).Children(func() {
+				tabs := ui.Tabs(sig, labels...)
+				tabs.Key(key).Label(label)
+				for i := range labels {
+					tabs.Choice(i).Style(ui.Animate(&ui.Transition{
+						Colors:    true,
+						Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+					}))
 				}
-			}
+				tabs.OnChange(func() {
+					*selected = sig.Peek()
+					for _, fn := range onChange {
+						if fn != nil {
+							fn()
+						}
+					}
+				})
+			})
 		})
-	})
 }
 
-// comboboxField 使用 MyGo 原生 ui.Combobox 搭配 Liquid Glass 可过滤下拉输入外观。
+// comboboxField 使用 MyGo 原生 ui.Combobox，统一实底表面与边框聚焦态。
 func comboboxField(key string, selected *string, options []string, label string, onChange ...func()) *ui.TextInputElement {
 	p := uiPaletteFor()
 	t := p.theme
 	sig := ui.NewSignal(*selected)
 	el := ui.Combobox(sig, options)
-	el.Key(key).Label(label).Style(s.Width(s.Fill), s.Height(controlHeight(t)), s.Radius(uiRadiusXL)).
-		Material(glass.Glass{Clarity: 0.35})
+	el.Key(key).Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
 	el.OnChange(func() {
 		*selected = sig.Peek()
 		for _, fn := range onChange {

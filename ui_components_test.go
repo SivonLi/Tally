@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"math"
 	"testing"
 	"time"
@@ -46,8 +47,8 @@ func TestDesignTokens(t *testing.T) {
 	}
 
 	base := ui.Theme{FontSize: baseBodySize}
-	if controlHeight(base) != 40 || controlHeightLG(base) != 40 || tableRowHeight(base) != 40 {
-		t.Errorf("heights = %v/%v/%v, want 40/40/40",
+	if controlHeight(base) != 36 || controlHeightLG(base) != 36 || tableRowHeight(base) != 40 {
+		t.Errorf("heights = %v/%v/%v, want 36/36/40",
 			controlHeight(base), controlHeightLG(base), tableRowHeight(base))
 	}
 	if bodySize(base) != 14 || captionSize(base) != 13 || sectionSize(base) != 18 || titleSize(base) != 24 {
@@ -93,16 +94,16 @@ func TestComponentFixtureAtStandardSizes(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s: missing accessible control %q", size.name, name)
 			}
-			if info.Bounds.H != 40 {
-				t.Errorf("%s: %s height = %v, want 40", size.name, name, info.Bounds.H)
+			if info.Bounds.H != 36 {
+				t.Errorf("%s: %s height = %v, want 36", size.name, name, info.Bounds.H)
 			}
 		}
 		button, ok := tt.AccessByRole(ui.RoleButton, "Continue")
 		if !ok {
 			t.Fatalf("%s: missing Continue button", size.name)
 		}
-		if button.Bounds.H != 40 {
-			t.Errorf("%s: Continue height = %v, want 40", size.name, button.Bounds.H)
+		if button.Bounds.H != 36 {
+			t.Errorf("%s: Continue height = %v, want 36", size.name, button.Bounds.H)
 		}
 		captureDualSnapshot(t, tt, size.name)
 	}
@@ -139,8 +140,8 @@ func TestModalUsesStandardControls(t *testing.T) {
 	settleTester(tt)
 	wantHeights := map[string]float32{
 		"Close":   32,
-		"Dismiss": 40,
-		"Apply":   40,
+		"Dismiss": 36,
+		"Apply":   36,
 	}
 	for name, wantH := range wantHeights {
 		info, ok := tt.AccessByRole(ui.RoleButton, name)
@@ -776,5 +777,208 @@ func TestLiquidGlassChromeAndReduceTransparency(t *testing.T) {
 	settleTester(ttGlass)
 	if testerPending(ttGlass) {
 		t.Fatal("glass top bar interaction did not settle")
+	}
+}
+
+func TestThemeSurfaceHierarchyAndContrast(t *testing.T) {
+	light := tallyLightTheme()
+	dark := tallyDarkTheme()
+
+	if light.Background == light.Surface {
+		t.Fatalf("light canvas %v must differ from card surface %v", light.Background, light.Surface)
+	}
+	if light.Radius != uiRadiusLG || dark.Radius != uiRadiusLG {
+		t.Fatalf("theme radii = %v/%v, want %v", light.Radius, dark.Radius, uiRadiusLG)
+	}
+	if relativeLuminance(dark.Background) >= relativeLuminance(dark.Surface) {
+		t.Errorf("dark canvas (%v) must be darker than surface (%v)", dark.Background, dark.Surface)
+	}
+	if relativeLuminance(dark.Surface) >= relativeLuminance(dark.SurfaceHover) {
+		t.Errorf("dark surface (%v) must be darker than elevated/hover (%v)", dark.Surface, dark.SurfaceHover)
+	}
+
+	for _, tc := range []struct {
+		name string
+		th   *ui.Theme
+	}{
+		{"light", light},
+		{"dark", dark},
+	} {
+		if ratio := contrastRatio(tc.th.Text, tc.th.Background); ratio < 4.5 {
+			t.Errorf("%s text on canvas contrast = %.2f, want >= 4.5", tc.name, ratio)
+		}
+		if ratio := contrastRatio(tc.th.Text, tc.th.Surface); ratio < 4.5 {
+			t.Errorf("%s text on surface contrast = %.2f, want >= 4.5", tc.name, ratio)
+		}
+		if ratio := contrastRatio(tc.th.AccentText, tc.th.Accent); ratio < 3.0 {
+			t.Errorf("%s accentText on accent contrast = %.2f, want >= 3.0", tc.name, ratio)
+		}
+	}
+}
+
+func TestInputFamilyAndButtonsUnifiedHeight(t *testing.T) {
+	var (
+		textVal   = "Hello"
+		searchVal = ""
+		passVal   = "pw"
+		selectVal = "Opt A"
+		comboVal  = "Math"
+		dateVal   = time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+		numVal    = 4.5
+		intVal    = 2
+		segIdx    = 0
+		tabIdx    = 0
+	)
+	view := func() {
+		applyNativeTheme()
+		p := uiPaletteFor()
+		ui.Column().Style(style.Width(style.Fill), style.Padding(p.theme.Space(4)), style.Gap(p.theme.Space(2))).Children(func() {
+			tabBar(p, "uni-tabs", &tabIdx, []string{"Tab A", "Tab B"}, "Tabs")
+			ui.Row().Style(style.Width(style.Fill), style.Gap(p.theme.Space(2)), style.Align(style.Center)).Children(func() {
+				textField(&textVal, "Text", "Enter").Style(style.Width(140))
+				searchField(&searchVal, "Search", "Query").Style(style.Width(140))
+				selectField("uni-sel", &selectVal, []string{"Opt A", "Opt B"}, "Select").Style(style.Width(140))
+				dateField(&dateVal, "Date").Style(style.Width(140))
+				comboboxField("uni-combo", &comboVal, []string{"Chinese", "Math"}, "Combo").Style(style.Width(140))
+			})
+			ui.Row().Style(style.Width(style.Fill), style.Gap(p.theme.Space(2)), style.Align(style.Center)).Children(func() {
+				passwordField(&passVal, "Pass", "Secret")
+				numberField(&numVal, 0, 10, 0.5, "Num")
+				intField(&intVal, 0, 10, "Int")
+				segmentedField(&segIdx, []string{"Day", "Week"}, "Period")
+				plainButton("Plain")
+				primaryButton("Primary")
+				dangerButton("Danger")
+				textButton("Ghost")
+			})
+		})
+	}
+	tt := ui.NewTester(view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+	if testerPending(tt) {
+		t.Fatal("unified controls view did not settle")
+	}
+	for _, name := range []string{"Text", "Search", "Select", "Date", "Combo", "Pass", "Num", "Int", "Period", "Plain", "Primary", "Danger", "Ghost"} {
+		info, ok := tt.AccessNamed(name)
+		if !ok {
+			t.Fatalf("missing control %q", name)
+		}
+		if info.Bounds.H != 36 {
+			t.Errorf("%s height = %v, want 36", name, info.Bounds.H)
+		}
+	}
+	if err := tt.Click("Tab B"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if tabIdx != 1 {
+		t.Fatalf("tabIdx = %d, want 1", tabIdx)
+	}
+}
+
+func TestOverlayAndDrawerMotionAndOpaqueSurface(t *testing.T) {
+	openModal := ui.NewSignal(false)
+	openDrawer := ui.NewSignal(false)
+	view := func() {
+		applyNativeTheme()
+		p := uiPaletteFor()
+		// Paint a vivid blue stripe right where the sideDrawer will sit to verify zero bleed-through.
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.canvas)).Children(func() {
+			ui.Box().Style(
+				style.Position(style.Absolute),
+				style.Top(0),
+				style.Right(0),
+				style.Width(300),
+				style.Height(style.Fill),
+				style.Background(style.RGB(0, 122, 255)),
+			)
+			ui.Row().Style(style.Padding(p.theme.Space(4)), style.Gap(p.theme.Space(2))).Children(func() {
+				plainButton("Open Modal").OnClick(func() { openModal.Set(true) })
+				plainButton("Open Drawer").OnClick(func() { openDrawer.Set(true) })
+			})
+		})
+		ui.Dynamic(func() {
+			mOpen := openModal.Get()
+			if mOpen {
+				modal(&mOpen, modalProps{
+					Key:     "motion-modal",
+					Title:   "Motion Modal",
+					OnClose: func() { openModal.Set(false) },
+				}, func() {
+					ui.Text("Modal Content")
+				})
+			}
+		})
+		ui.Dynamic(func() {
+			dOpen := openDrawer.Get()
+			if dOpen {
+				sideDrawer(&dOpen, sideDrawerProps{
+					Key:   "motion-drawer",
+					Title: "Opaque Drawer",
+					Width: 420,
+				}, func() {
+					ui.Text("104.5")
+				}, func() {
+					plainButton("Close Drawer").OnClick(func() { openDrawer.Set(false) })
+				}, func() { openDrawer.Set(false) })
+			}
+		})
+	}
+
+	tt := ui.NewTester(view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	// 1. Modal enter & exit animation
+	if err := tt.Click("Open Modal"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("expected modal enter to animate")
+	}
+	settleTester(tt)
+	if err := tt.Click("Close"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("expected modal exit to animate")
+	}
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("Motion Modal") {
+		t.Fatalf("modal should be dismissed after exit duration: %q", tt.Texts())
+	}
+
+	// 2. SideDrawer enter/exit animation & opaque surface (no blue bleed-through)
+	if err := tt.Click("Open Drawer"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("expected drawer enter to animate")
+	}
+	settleTester(tt)
+	img := tt.Image()
+	light := tallyLightTheme()
+	wantPanel := color.RGBA{R: light.Surface.R, G: light.Surface.G, B: light.Surface.B, A: light.Surface.A}
+	// Sample inside the right side of the drawer panel (over the underlying vivid blue box).
+	gotPixel := img.RGBAAt(1100, 400)
+	if gotPixel != wantPanel {
+		t.Fatalf("drawer interior pixel (1100,400) = %v, want opaque panel surface %v (no bleed-through)", gotPixel, wantPanel)
+	}
+	if err := tt.Click("Close Drawer"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("expected drawer exit to animate")
+	}
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if tt.HasText("Opaque Drawer") {
+		t.Fatalf("drawer should be dismissed after exit duration: %q", tt.Texts())
 	}
 }

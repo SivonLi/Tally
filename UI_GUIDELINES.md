@@ -1,6 +1,6 @@
 # Tally 界面规范
 
-本文档约束 `ui` 包构建的全部窗口、页面、弹窗、菜单与自定义容器。长度单位是设备无关像素（DIP）。设计体系基于 MyGo 1.0 原生主题（`ui.LightTheme()` / `ui.DarkTheme()` 与 `style.Palette` 符号令牌，定义见 `ui_theme.go`）：`Spacing` 基准单位为 `4px`，正文基准字号为 `14px`（`baseBodySize`），默认控件高度为 40px，卡片与容器使用语义圆角常量（`uiRadiusSM`–`uiRadiusFull`）。新增或修改界面代码必须先满足本文档，再处理页面局部表现。
+本文档约束 `ui` 包构建的全部窗口、页面、弹窗、菜单与自定义容器。长度单位是设备无关像素（DIP）。设计体系基于 MyGo 1.0 原生主题（`tallyLightTheme()` / `tallyDarkTheme()` 与 `style.Palette` / `style.LightDark` 符号令牌，定义见 `ui_theme.go`）：`Spacing` 基准单位为 `4px`，正文基准字号为 `14px`（`baseBodySize`），默认控件高度为 36px（`controlHeight(t)`），卡片与容器使用语义圆角常量（`uiRadiusSM`–`uiRadiusFull`）。新增或修改界面代码必须先满足本文档，再处理页面局部表现。
 
 ## 1. Design Tokens（基准常量表）
 
@@ -20,7 +20,8 @@
 | `t.Space(6)` | 24 | 页面区块之间、大卡片内边距、弹窗标准内边距 |
 | `t.Space(7)` | 28 | 页面四边内边距（`pagePadding`） |
 | `t.Space(8)` | 32 | 页面底部、大型区块内边距、空状态容器内边距、表格表头高度 |
-| `t.Space(10)` | 40 | 默认控件高度（`controlHeight`）、表格数据行高、窗口标题条高度（`topStripHeight`） |
+| `t.Space(9)` | 36 | 默认控件高度（`controlHeight`）、侧栏导航项高度 |
+| `t.Space(10)` | 40 | 表格数据行高（`tableRowHeight`）、窗口标题条高度（`topStripHeight`） |
 
 禁止在新增代码中使用 5、7、9、11、13、15 这类非标准步进数值。表格单元格左右内边距由 `ui.Table` 自身决定，不属于自定义间距。
 
@@ -64,9 +65,9 @@
 
 | 项目 | 标准值 | 说明 |
 |---|---:|---|
-| 默认控件高度 | 40 | `controlHeight(t)`（`t.Space(10)`），按钮、输入框、下拉框统一高度 |
-| 紧凑控件高度 | 32 | `controlHeightSM(t)`（`t.Space(8)`），用于紧凑图标按钮等辅助控件 |
-| 大号控件高度 | 40 | `controlHeightLG(t)`（`t.Space(10)`），与标准 40px 控件高度保持一致 |
+| 默认控件高度 | 36 | `controlHeight(t)`（默认 36 DIP，随 `textScale(t)` 缩放），按钮、输入框、下拉框、分段控制器统一高度 |
+| 紧凑控件高度 | 32 | `controlHeightSM(t)`（`t.Space(8)`），用于弹窗关闭钮、筛选胶囊等辅助控件 |
+| 大号控件高度 | 36 | `controlHeightLG(t)`，与标准 36px 控件高度保持一致 |
 | 表格行高 | 40px | `tableRowHeight(t)`（`t.Space(10)`） |
 | 表格表头高度 | 32px | `t.Space(8)` |
 | 按钮横向内边距 | 16px | `ui.Button` / `ui.PrimaryButton` / `pageActionButton` |
@@ -90,21 +91,24 @@
 | 用途 | 值 | 常量 |
 |---|---:|---|
 | 微表面、进度条、菜单选项 | 4 | `uiRadiusSM` |
-| 按钮、输入框、导航项 | 6 | `uiRadiusMD` |
-| 弹出菜单、列表行、行内提示条 | 8 | `uiRadiusLG` |
-| 提示条（`notice`）、卡片面板 | 10 | `uiRadiusXL` |
-| 拖拽上传区、大型容器 | 12 | `uiRadius2XL` |
-| 胶囊徽标、圆点 | 999 | `uiRadiusFull` |
+| 分段滑块 | 6 | `uiRadiusMD` |
+| 按钮、输入框、下拉框、搜索框、分段轨道、行内提示条 | 8 | `uiRadiusLG` |
+| 提示条（`notice`）、返回条、紧凑卡片 | 10 | `uiRadiusXL` |
+| 内容卡片（`panel`）、拖拽上传区、侧滑抽屉、大型容器 | 12 | `uiRadius2XL` |
+| 胶囊徽标、筛选胶囊、多选开关、关闭按钮、圆点 | 999 | `uiRadiusFull` |
 
-全部界面组件统一由 MyGo 官方 `plugins/glass`（Liquid Glass 材质）驱动：内容卡片（`panel`、`kpiCard`）、提示条（`notice`、`inlineNotice`）、上下文返回条与拖拽上传区使用 `glass.Glass{Clarity: 0.2–0.25}`；全部按钮（主按钮、次按钮、危险按钮、返回按钮、关闭按钮）、筛选胶囊、多选开关胶囊、下拉框触发器与弹层、输入框、分段选择器采用交互式 `glass.Glass{Interactive: true}` / 语义 `Tint`；弹窗（`modal`）、危险确认框（`confirmDangerModal`）与右侧抽屉（`sideDrawer`）使用 `ui.DialogBase` + `glass.Glass`；顶栏操作组使用 `glass.NewGroup`，主窗口与设置窗口滚动区顶部使用 `glass.ScrollEdge{}`。当系统开启减少透明度（`ReduceTransparency`）时，所有玻璃材质自动退化为不透明主题表面。
+采用**三层材质契约**：
+1. **画布与内容层（实底语义表面）**：浅色模式画布为极淡冷灰（`#F6F7F9`）、卡片/输入/控件表面为纯白（`#FFFFFF`）+ 1px 柔和描边（`#E2E6EC`）；深色模式遵循 `Canvas (#18181B) < Surface (#27272A) < Elevated (#323236/#34343B)` 阶梯。`panel()`、`kpiCard()`、`notice()`、`inlineNotice()`、`badge()`、`returnContextBanner()`、`fileDropZone()`、`segmentedField()` 与全部按钮/输入框均使用实底表面 + 1px 描边 + `ui.Animate` 平滑过渡。
+2. **侧滑抽屉（高不透明度实底浮层）**：`sideDrawer` 使用高不透明度实底面板（`p.panel` + 1px `p.border` + 左侧投影 + `s.X(120)` 弹簧滑出），避免底层色彩透出干扰正文数值阅读。
+3. **居中模态与悬浮弹层（Liquid Glass）**：仅 `modal`、`confirmDangerModal` 与 `selectField` 下拉弹层保留 `plugins/glass`（`glass.Glass{}`），在系统开启 `ReduceTransparency` 时自动退化为不透明主题表面。
 
 ## 2. 布局与对齐强制规则
 
 ### 2.1 同一横排的控件等高
 
 - 同一横排内，所有常规控件的高度差不得超过 1px。
-- 默认控件高度为 40（`controlHeight(t)`）。紧凑行可以使用 32，页面级主保存动作可以使用 44；同一行不得混用不同高度档位。
-- 输入框、下拉框、按钮、图标按钮、开关在同一行时，均保持 40 高度对齐。
+- 默认控件高度为 36（`controlHeight(t)`）。紧凑行可以使用 32；同一行不得混用不同高度档位。
+- 输入框、下拉框、搜索框、分段控制器、按钮、图标按钮在同一行时，均保持 36 高度对齐。
 - 表格行内的操作按钮高度不得超过行高 40。
 
 ### 2.2 横向容器的垂直位置
@@ -244,7 +248,7 @@ go test -race -run 'TestThirdBatch|TestUIComponents|TestRuntime' .
 ## 5. 严禁出现的反模式（Anti-Patterns）
 
 - 可读文字小于 12px，或未随 `textScale(t)` 缩放。
-- 控件高度不在 32（或 28 步进器）、40、44 之内，或同一行控件高度差大于 1px。
+- 控件高度不在 32（或 28 步进器）、36、40 之内，或同一行控件高度差大于 1px。
 - 间距、内边距、外边距硬编码非 token 数值。
 - 页面代码出现 `style.Hex`、`style.RGBA`、手写 `Shadow(...)`（弹层封装外）或 `dark` 分支。
 - 同一操作区域出现两个主按钮。
