@@ -111,6 +111,7 @@ MYGO=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
 - `test` 上 Dependabot 的 `patch` 更新与 GitHub Actions 的 `minor` 更新在检查通过后自动合并；`major` 更新保持人工处理，PR 会自动请求 `SivonLi` 审核，合并使用 squash 与中文标题，`main` 不使用自动合并。
 - `main` 的必需批准数为 0，`.github/CODEOWNERS` 只声明归属，不强制审核，避免单人开发被自审规则阻塞。
 - 提交信息按 `docs/commits.md` 的规范写，正文使用简体中文。一次提交只做一件事。
+- 自动提交：在非 `main` 分支上完成改动且通过「完成前」全部验证门槛后，直接按 `docs/commits.md` 规范自动完成本地提交，无需再次询问；仅提交本地，不自动推送，且严禁直接向 `main` 提交。若工作区存在与当前任务无关的改动，只暂存并提交本次任务涉及的文件。
 - 版本号只改 `mygo.json` 的 `version`，同时补 `CHANGELOG.md` 的小节；新版本必须高于最近一次正式发布版本，不手动打标签。
 
 ## 命令
@@ -151,3 +152,5 @@ go tool mygo i18n check
 go test -race ./...
 go tool mygo build -platform darwin/arm64,windows/amd64
 ```
+
+验证全部通过且位于非 `main` 分支时，直接按 `docs/commits.md` 自动执行本地提交（不自动推送）。
