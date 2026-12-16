@@ -75,7 +75,7 @@ MYGO=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
 
 开始需求或者实现前先读 `docs/README.md`。`private-data/` 只放原始 Excel、Word、PDF 和考试目录的说明文件，不复制规则。开始一个需求前先看这个目录里有没有对应文件，有就先读完再动手。
 
-计算规则、公式、指标分值、档位权重、排名并列、分档边界、合并组算法和零目标处理都属于考核方案配置。计算代码只实现通用引擎，默认值从方案版本读取，不在代码里固定另一套口径。
+计算规则、公式、指标分值、档位权重、排名并列、分档边界和零目标处理都属于考核方案配置。计算代码只实现通用引擎，默认值从方案版本读取，不在代码里固定另一套口径。
 
 ## 界面语言
 
@@ -121,7 +121,7 @@ go tool mygo generate     # 从 locales/ 生成 catalog_gen.go
 go tool mygo i18n check   # 检查各语言目录的键是否齐全
 go test -race ./...       # 测试
 go tool mygo vet          # 原生 UI 生命周期检查
-go tool mygo build        # 打包，产物在 build/
+go tool mygo build -platform darwin/arm64,windows/amd64  # 每次打包同时产出 macOS 与 Windows 版本，产物在 build/
 go tool mygo doctor       # 检查开发环境
 ```
 
@@ -149,5 +149,5 @@ go vet ./...
 go tool mygo vet
 go tool mygo i18n check
 go test -race ./...
-go tool mygo build
+go tool mygo build -platform darwin/arm64,windows/amd64
 ```

@@ -20,16 +20,16 @@
 
 ## 目的与范围
 
-考核方案是全部计算规则的集合。学校调整指标分值、档位、并列规则、合并组算法或者零目标处理时，修改方案即可，计算代码不另写默认值。
+考核方案是全部计算规则的集合。学校调整指标分值、档位、并列规则或者零目标处理时，修改方案即可，计算代码不另写默认值。
 
 学校当前只维护一套方案，所有年级统一使用。默认方案覆盖全部年级和考试类型，高考专项通过方案内的 `programs` 条件规则表达，不单独建立方案。个别批次需要特殊处理时，从默认方案派生新方案，在核算时显式选择，结果记录选用的版本。
 
 方案配置的是「怎么算」，批次数据配置的是「拿什么算」。这条边界必须保持：
 
-- 方案配置：指标分值、公式、封顶、档位权重、名次边界、并列规则、合并组算法、个人得分规则、零目标处理、校验规则。
-- 批次数据：学生、班级、教学班、统计组成员、基数、目标、成绩、任课关系。
+- 方案配置：指标分值、公式、封顶、档位权重、名次边界、并列规则、个人得分规则、零目标处理、校验规则。
+- 批次数据：学生、班级、教学班、基数、目标、成绩、任课关系。
 
-并列名次、分档边界、零目标处理和合并组算法都属于方案配置项。第 23 项的合并规则属于方案，哪些教学班合并成一个统计组、统计组目标是多少属于批次数据。这样同一个方案可以同时用于期中、期末和高考，而每次考试的走班名单和统计组目标各自保存在批次里。
+并列名次、分档边界和零目标处理都属于方案配置项。所有教学班（含常规教学班与走班教学班）均独立参与单科达线率计算与排名赋分，不再存在「报名名单」与「合并组」概念。
 
 ## 方案库
 
@@ -87,11 +87,10 @@
 |---|---|---|---|
 | 方案信息 | `name`、`description` | 文本输入 | 名称非空，同一方案名称唯一 |
 | 适用范围 | `appliesTo.grades`、`appliesTo.examTypes` | 多选 | 至少选择一项，取值在年级与考试类型枚举内 |
-| 数据口径 | `data.validStudent`、`excludeFlags`、`excludeStatus`、`baselineSource`、`gradeAverage` | 下拉框、多选 | 取值在枚举内，剔除清单不重复 |
+| 数据口径 | `data.excludeFlags`、`excludeStatus`、`baselineSource`、`gradeAverage` | 下拉框、多选 | 取值在枚举内，剔除清单不重复 |
 | 走班口径 | `data.walking.countIn`、`adminClassDoubleCount`、`japanese.englishStatistics`、`japanese.totalScore`、`japanese.rankGroup`、`artSports.rankGroup` | 下拉框、开关 | 取值在枚举内 |
 | 指标列表 | `indicators[].key`、`indicators[].points`、`indicators[].cap` | 指标列表、数字输入、可选上下限 | 指标键唯一，分值合计为 100，上限大于下限 |
 | 指标公式 | `indicators[].formula` | 公式选项表单（形状选择、句子预览，不匹配时只读回显自定义表达式） | 语法、变量、类型、依赖、字面除零和节点上限 |
-| 合并组算法 | `indicators[].merge.numerator`、`denominator`、`resultRow`、`leadClass` | 下拉框 | 取值在枚举内，合并组目标存在 |
 | 档位 | `tiers[].key`、`label`、`weight` | 可增删、可排序的表格 | 档位键唯一，权重为大于零的有限数值 |
 | 排名分组 | `ranking.groupBy`、`ranking.tieMode` | 多选、下拉框 | 至少选择一个分组字段，并列规则在枚举内 |
 | 分档模式 | `ranking.boundary.mode` | 下拉框 | `ratio` 或 `manual` |
@@ -160,11 +159,11 @@
 
 ## 配置结构
 
-配置保存为 JSON，顶层字段固定。下面的结构是版本 1：
+配置保存为 JSON，顶层字段固定。当前结构为版本 2（移除 `data.validStudent` 与 `indicators[].merge`，单科达线率改用 `class.passCount[subject] / class.target[subject]`）：
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "name": "教学成绩量化考核方案",
   "description": "学校内置默认方案，覆盖全部年级和考试类型",
   "appliesTo": {
@@ -172,7 +171,6 @@
     "examTypes": ["midterm", "final", "gaokao"]
   },
   "data": {
-    "validStudent": "registered_and_scored",
     "excludeFlags": ["absent", "violation", "cheating", "invalid"],
     "excludeStatus": ["transferred", "suspended", "borrowed"],
     "baselineSource": "zhongkao",
@@ -201,13 +199,7 @@
       "key": "pass",
       "points": 40,
       "cap": null,
-      "formula": "statGroup.passCount / statGroup.target",
-      "merge": {
-        "numerator": "sum_members",
-        "denominator": "group_target",
-        "resultRow": "lead_class",
-        "leadClass": "designated"
-      }
+      "formula": "class.passCount[subject] / class.target[subject]"
     },
     {
       "key": "completion",
@@ -316,7 +308,6 @@
 
 | 字段 | 取值 | 默认 | 说明 |
 |---|---|---|---|
-| `validStudent` | `registered_and_scored`、`registered`、`scored` | `registered_and_scored` | 有效考生的定义 |
 | `excludeFlags` | `absent`、`violation`、`cheating`、`invalid`、`not_selected` | `absent`、`violation`、`cheating`、`invalid` | 成绩标记的剔除清单 |
 | `excludeStatus` | `transferred`、`suspended`、`borrowed`、`left_school` | `transferred`、`suspended`、`borrowed` | 学生状态的剔除清单 |
 | `zeroScore` | `absent`、`valid` | `absent` | 单科 0 分按未参加该科处理或者作为有效分数 |
@@ -338,7 +329,7 @@
 | 键 | 满分 | 公式 | 封顶 |
 |---|---|---|---|
 | `improvement` | 40 | `class.average[subject] / grade.average[subject] / baseline.ratio[subject]` | 不封顶 |
-| `pass` | 40 | `statGroup.passCount / statGroup.target` | 不封顶 |
+| `pass` | 40 | `class.passCount[subject] / class.target[subject]` | 不封顶 |
 | `completion` | 20 | `tier.actual / tier.base` | 不封顶 |
 
 `points` 之和必须等于 100。`cap` 为 `null` 表示不封顶；设置上下限时，计算先得到公式结果的得分，再按上下限截断，结果明细同时保存原值和截断后的值。
@@ -379,19 +370,6 @@
 - `manual`：每个学科维护一张名次区间表，贴近学校按学期、按科人工调整的实际做法；工作台后续支持基于默认比例自动预填后，仅对有请假或人数变动的学科做本次考核级微调。
 
 两种模式都按名次判定档次，并列的统计组进入同一档。并列跨越边界时，整个并列组进入较高的档次，下一档从并列组最后一个名次之后开始。保存时校验边界连续、覆盖 1 到参评数量、赋分覆盖全部档次。第 16 项排名并列与第 17 项分档边界均已由学校确认。
-
-### 合并统计组
-
-`indicators.pass.merge` 定义合并组的算法：
-
-| 字段 | 取值 | 默认 | 说明 |
-|---|---|---|---|
-| `numerator` | `sum_members` | `sum_members` | 成员教学班达线人数相加 |
-| `denominator` | `sum_member_targets`、`lead_class_target`、`group_target` | `group_target` | 分母取成员目标之和、承担统计职责班级的目标或者统计组直接录入的目标 |
-| `resultRow` | `lead_class`、`each_member`、`new_row` | `lead_class` | 结果写在承担统计职责的班级行、每个成员行或者单独一行 |
-| `leadClass` | `designated`、`largest_target`、`first_by_name` | `designated` | 承担统计职责的班级如何确定 |
-
-统计组的成员名单、承担统计职责的班级和统计组目标保存在批次数据里。统计组目标单独维护，成员教学班目标之和可以与它不同。高一期中地理 `(4+16)/(14+4)`、政治 `(1+15)/(0+14)`、历史 `(5+3+1)/6`，高一期末政治 `(1+16)/(1+14)`，都按成员达线人数相加、分母取统计组目标计算。高一期中历史的统计组目标是 6，成员教学班目标之和是 8，以统计组目标为准。高一期末 539、542、555 的历史是三个独立教学班，按各班目标 3、2、3 分别计算。哪些教学班合并、统计组目标是多少属于批次数据，合并算法属于方案。
 
 ### 零目标处理
 

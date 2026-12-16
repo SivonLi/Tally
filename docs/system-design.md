@@ -6,18 +6,18 @@
 
 系统是一个单机桌面应用，运行在 Windows 与 macOS，界面由 MyGo 原生控件绘制。数据保存在本机 SQLite，不依赖网络（WebDAV 加密云端同步为可选协同能力）。
 
-当前已经完成重构**阶段 1（Schema v1 单一真理源与存储引擎重构）与阶段 2（全校统一导航、年级档案 5 页签、升学与毕业封存向导、师生三年完整档案、学生+中考一体化导入与自动基数引擎、走班教学班编排与结果归档导入模式）**：彻底移除了旧版 `batches` / `terms` / `cohort_stages` / `class_stage_info` / `legacy_*` 等表及旧库迁移代码，在 `internal/store/schema.go` 建立全新 `SchemaVersion = 1` 单一真理源结构，保留 `internal/assessment`、`internal/formula`、`internal/calc`、`internal/sync`、`internal/exporter` 核心能力与高一期中 697 个核对点 0 差异基准，并已全面切换为全校统一导航与「档案即分析」界面架构。
+当前已经完成重构**阶段 1（Schema v2 单一真理源与存储引擎重构）与阶段 2（全校统一导航、年级档案 5 页签、升学与毕业封存向导、师生三年完整档案、学生+中考一体化导入与自动基数引擎、走班教学班编排与结果归档导入模式）**：彻底移除了旧版 `batches` / `terms` / `cohort_stages` / `class_stage_info` / `assessment_stat_groups` / `assessment_stat_group_members` / `legacy_*` 等表及「报名名单」「考核合并组」概念，在 `internal/store/schema.go` 建立 `SchemaVersion = 2` 单一真理源结构，保留 `internal/assessment`、`internal/formula`、`internal/calc`、`internal/sync`、`internal/exporter` 核心能力与全校统一导航及「档案即分析」界面架构。
 
 当前已经实现：
 
-- **Schema v1 单一真理源初始化与幂等列补齐**：`store.Open` 检查 `schema_migrations`；遇到任何旧版核心表或非 `v1` 版本直接返回 `ErrIncompatibleDatabase`，提示新建或重置干净数据库；新库一次写入全套 `schemaV1Statements()`、预置 15 个学科（10 个考核学科 + 音乐/体育/美术/信息/通用 5 个 `assessed=0` 非考核学科，非考核学科仅用于教师建档与任课，不进入考试与量化排名）、2 个选科类别（物理类、历史类）与内置默认考核方案；对已有 Schema v1 库自动幂等补齐 `subjects.assessed`、`teachers.aliases_json`、`classes.class_type` / `elective_hint` / `walking_hint`、`students.note` 列与 `cohort_walking_merges` 表。
+- **Schema v2 单一真理源初始化与旧库拒绝**：`store.Open` 检查 `schema_migrations`；遇到任何旧版核心表（含 v1 的 `assessment_stat_groups` / `assessment_stat_group_members`）或非 `v2` 版本直接返回 `ErrIncompatibleDatabase`，提示新建或重置干净数据库；新库一次写入全套 `schemaV2Statements()`、预置 15 个学科（10 个考核学科 + 音乐/体育/美术/信息/通用 5 个 `assessed=0` 非考核学科，非考核学科仅用于教师建档与任课，不进入考试与量化排名）、2 个选科类别（物理类、历史类）与内置默认考核方案（Schema v2）。
 - **全校任课教师一览表多年级导入与 CSV 读取**（`internal/excel/csv.go`、`internal/importer/school_roster.go`、`internal/store/school_roster.go`、`import_center.go`、`import_wizard.go`）：`internal/excel` 统一提供 `ReadCSVTable`（UTF-8 / UTF-8 BOM / GBK 自动识别）与 `ReadTablesFromPath`；`KindSchoolRoster` 解析全校高一至高三宽表矩阵，支持年级/班型/选科向下填充、学科拼音首字母后缀别名提取、同班班主任消歧与 1 字疑似错字交互确认；`ValidateSchoolRosterImport` 与 `ApplySchoolRosterImport` 返回分年级结构化预检并单事务写入 `scope_type='school'` 记录（支持自动创建缺失在读年级），完整支持 `UndoImportRun` 逆序回滚。
 - **年级三年生命周期与升学/结届引擎**（`internal/store/cohort.go`、`cohort_pages.go`）：`cohorts` 持久化 `enrollment_year`、`graduation_year`、`current_phase`（`g1 | g2 | g3 | graduated`）与 `current_academic_year_start`；`PromoteCohort` 原子支持 `PromoteDirect`（原班直升，自动延续班级并写入 `continued_from_class_id` 继承链、班主任、常规教学班与任课关系）和 `PromoteReclassify`（选科重分班，归档旧阶段班级与任课、清空学生当前班级等待重分班）；`PreviewGraduateCohort` 与 `GraduateCohort` 支持毕业封存并自动结束该届活跃任课与班主任、释放仅在该届任教的教师占用；界面已提供升学向导与毕业封存预览弹窗。
 - **全校师资实时占用与跨级兼任提示**（`internal/store/faculty.go`、`profile_pages.go`）：`ListTeachersWithOccupancy` 实时聚合未毕业年级的活跃任课（`teaching_assignments.status='active'`）与活跃班主任（`class_head_teachers.status='active'`），计算 `inactive` / `idle` / `active_single` / `active_multi`；`DetectCrossGradeWarnings`、`AssignTeacherToGroup` 与 `SetClassHeadTeacher` 在跨在读年级兼任时返回非阻断 `CrossGradeWarning`；`EndTeachingAssignment` 支持结束任课释放占用。
 - **学生建档（可选学号/备注）、多级匹配、复读前溯与自动入口基数引擎**（`internal/store/students.go`、`internal/store/baselines.go`、`internal/importer/remarks.go`）：`students` 支持可选 `student_no`（有学号按 `(cohort_id, student_no)` 建档，无学号按 `(name, class_name)` 匹配并允许同班重名非阻断告警 `duplicate_student_name_in_class`；新增 `note` 列存储转入/走班等备注）及 `previous_student_id` 关联往届复读/留级前档（`SetStudentPreviousLink`）；`MatchStudent` 按 `student_no > candidate_code > name+class_name` 匹配并拦截同班重名歧义（`ErrAmbiguousStudentMatch`）；`MergeStudents` 在同届内原子合并重复档案并记录 `student_events`；导入《学生档案与中考成绩》（`KindStudents`）同时解析工作簿备注建议（`ParseWorkbookRemarks`），通过 `ComputeCohortBaselines` 基于学生实际选科按科自动计算各班均分与比值（自动排除缺中考分学生并提示预设选科偏离），叠加 `cohort_walking_merges` 走班合并规则（`ListCohortWalkingMerges` / `UpsertCohortWalkingMerge` / `DeleteCohortWalkingMerge`）与 `cohort_baseline_overrides` 手工/导入覆盖（支持 `DeleteBaselineOverride` 与 `ClearCohortBaselineOverrides` 恢复自动计算）。
-- **考试快照、成绩排名、考核引擎与结果归档**（`internal/store/exams.go`、`assessments.go`、`exam_import.go`、`archive.go`）：`exams` / `exam_cohorts` / `exam_participants` / `exam_scores` / `exam_cutoffs` 完整固化参考快照与各级排名（`RecomputeExamRanks`）；`assessments` / `assessment_class_targets`（含 `actual_count`） / `assessment_stat_groups` / `assessment_stat_group_members` / `assessment_target_adjustments` 承接本次考核；`result_runs` / `result_rows`（含 `participants_json` 与 `indicator_values_json`） / `result_row_teachers` / `personal_scores` / `archived_assessments` / `export_records` 持久化正式/试算与归档只读结果。
+- **考试快照、成绩排名、考核引擎与结果归档**（`internal/store/exams.go`、`assessments.go`、`exam_import.go`、`archive.go`）：`exams` / `exam_cohorts` / `exam_participants`（由成绩导入自动生成的内部不可变参考快照） / `exam_scores` / `exam_cutoffs` 完整固化参考快照与各级排名（`RecomputeExamRanks`）；`assessments` / `assessment_class_targets`（含 `actual_count`） / `assessment_target_adjustments` / `assessment_boundary_overrides` 承接本次考核；`result_runs` / `result_rows`（按教学班输出，含 `teaching_group_id`、`teaching_group_name`、`class_id`、`class_name`、`participants_json` 与 `indicator_values_json`） / `result_row_teachers` / `personal_scores` / `archived_assessments` / `export_records` 持久化正式/试算与归档只读结果。
 - **全校统一导航与师生三年完整档案**（`shell.go`、`cohort_pages.go`、`profile_pages.go`、`internal/store/profiles.go`、`internal/exporter/analysis.go`）：左侧栏统一为「工作台 / 数据导入 / 在读年级 / 全校事务 / 设置与帮助」源列表布局；年级详情 5 页签（「概览与周期 / 班级与教学班 / 学生与基数 / 任课安排 / 历次考试」）将「学生花名册」（全空学号自动隐藏学号列、显示备注与无中考分标记）与「各班入口基数」（自动算基数、缺分与选科偏离提醒、走班合并规则面板、覆盖微调与一键恢复）整合为分段视图，并含走班教学班与学生编排弹窗、班级走势传承链弹窗；学生三年档案（含备注回显、复读前溯一键跳转、异动时间线与导出）和教师执教档案（含实时占用徽章、跨届得分趋势与 Excel 导出）均已上线。
-- **其余功能页面**：六步引导式导入与撤销（含结果归档导入向导）、考试列表与六页签详情、数据质量、本次考核工作台（试算、正式计算、重新计算标记、零目标补齐、考核级分档边界按科微调弹窗、结果详情与边界溯源、版本对比抽屉与导出）、多维分析工作台与保存视图（`saved_views`）、方案配置页（公式选项表单）、WebDAV 加密同步（含本地双端协议与冲突回归测试）与目录备份恢复。
+- **其余功能页面**：六步引导式导入与撤销（含结果归档导入向导）、考试列表与四页签详情（成绩、分数线、目标、数据质量）、数据质量、本次考核工作台（试算、正式计算、重新计算标记、零目标补齐、考核级分档边界按科微调弹窗、结果详情与边界溯源、版本对比抽屉与导出）、多维分析工作台与保存视图（`saved_views`）、方案配置页（公式选项表单）、WebDAV 加密同步（含本地双端协议与冲突回归测试）与目录备份恢复。
 
 当前后续计划（发版后远期规划）：
 
@@ -170,9 +170,9 @@ sequenceDiagram
 | `resultTable` | 结果表选中状态 |
 | `zeroOpen`、`zeroIssues`、`zeroValues`、`zeroReason` | 零目标补齐窗口 |
 | `exams`、`selectedExamID`、`examCohortID` | 考试列表、当前考试与当前级 |
-| `exam` 与考试数据字段 | 考试快照、报名名单、成绩、汇总、分布、班级均分、分数线、目标、合并组、准备清单与质量问题的当前页数据、筛选条件和后台状态 |
+| `exam` 与考试数据字段 | 考试快照、成绩、汇总、分布、班级均分、分数线、目标、准备清单与质量问题的当前页数据、筛选条件和后台状态 |
 | `newExam*` 字段 | 新建考试窗口 |
-| `examTargetDrafts`、`statGroup*` 字段 | 目标编辑草稿与合并组窗口 |
+| `examTargetDrafts` 字段 | 目标编辑草稿 |
 | `qualityExams`、`qualitySeverity`、`qualityDataItem`、`qualityImports`、`qualityImportOptions`、`qualityImportRun`、`qualityLoaded` | 数据质量页数据与筛选 |
 
 批次状态当前只有三个取值：
@@ -538,13 +538,11 @@ erDiagram
 | `exam_cutoffs` | `id`、`exam_cohort_id`、`kind`、`key`、`track`、`cutoff` | 唯一约束 `(exam_cohort_id, kind, key, track)`；`kind IN ('subject','tier')` |
 | `assessments` | `id`、`exam_cohort_id`、`plan_version_id`、`status`、`current_run_id`、`revision`、`created_at` | `exam_cohort_id` 唯一；`status IN ('draft','calculated','stale')` |
 | `assessment_class_targets` | `id`、`assessment_id`、`class_id`、`tier_key`、`target_count`、`actual_count` | 唯一约束 `(assessment_id, class_id, tier_key)` |
-| `assessment_stat_groups` | `id`、`assessment_id`、`subject`、`name`、`lead_class_id`、`target_count`、`baseline_average`、`baseline_ratio`、`baseline_source`、`explicit` | 唯一约束 `(assessment_id, subject, name)` |
-| `assessment_stat_group_members` | `stat_group_id`、`teaching_group_id` | 主键 `(stat_group_id, teaching_group_id)` |
 | `assessment_target_adjustments` | `id`、`assessment_id`、`class_id`、`tier_key`、`adjusted_target`、`excluded`、`reason`、`updated_at` | 唯一约束 `(assessment_id, class_id, tier_key)` |
 | `assessment_boundary_overrides` | `id`、`assessment_id`、`subject`、`group_count`、`first_rank`、`second_rank`、`reason`、`updated_at` | 唯一约束 `(assessment_id, subject)` |
 | `result_runs` | `id`、`assessment_id`、`plan_version_id`、`input_hash`、`input_summary_json`、`is_official`、`created_at` | 每次核算新增一条，旧记录保留 |
 | `result_run_boundaries` | `id`、`run_id`、`subject`、`group_count`、`first_rank`、`second_rank`、`source`、`reason` | 唯一约束 `(run_id, subject)`；`source IN ('default','override')` |
-| `result_rows` | `id`、`run_id`、`stat_group_id`、`stat_group_name`、`subject`、`lead_class_id`、`lead_class_name`、`class_count`、`class_average`、`grade_average`、`baseline_average`、`baseline_ratio`、`improvement_raw`、`improvement_score`、`pass_count`、`pass_target`、`pass_raw`、`pass_score`、`completion_actual`、`completion_base`、`completion_raw`、`completion_participate`、`completion_score`、`total_score`、`rank`、`tier_index`、`points`、`participants_json`、`indicator_values_json` | 一个统计组一条 |
+| `result_rows` | `id`、`run_id`、`teaching_group_id`、`teaching_group_name`、`subject`、`class_id`、`class_name`、`class_count`、`class_average`、`grade_average`、`baseline_average`、`baseline_ratio`、`improvement_raw`、`improvement_score`、`pass_count`、`pass_target`、`pass_raw`、`pass_score`、`completion_actual`、`completion_base`、`completion_raw`、`completion_participate`、`completion_score`、`total_score`、`rank`、`tier_index`、`points`、`participants_json`、`indicator_values_json` | 一个教学班一条 |
 | `result_row_teachers` | `result_row_id`、`teacher_id`、`teacher_name_snapshot` | 主键 `(result_row_id, teacher_id)`；索引 `(teacher_id)` |
 | `personal_scores` | `id`、`run_id`、`teacher_id`、`teacher_name_snapshot`、`cohort_id`、`phase_at_exam`、`subject`、`group_points_json`、`score` | 唯一约束 `(run_id, teacher_id, subject)`；索引 `(teacher_id)` |
 | `archived_assessments` | `assessment_id`、`import_run_id`、`created_at` | 主键 `assessment_id`；索引 `idx_archived_assessments_import(import_run_id)`；标记考核为结果归档只读状态 |
@@ -573,7 +571,7 @@ erDiagram
 
 ### 初始化与存储位置
 
-`store.Open` 先检查 `sqlite_master`：若检测到旧版表（如 `batches`、`terms`、`cohort_stages`、`class_stage_info`、`student_cohorts`、`student_stage_memberships`、`student_teaching_groups`、`baseline_sets`、`baseline_aggregates`、`exam_rosters`、`exam_subjects`、`sync_settings`、`exports` 等）或 `schema_migrations` 最大版本号不等于 `1`，直接关闭并返回 `ErrIncompatibleDatabase`，要求新建干净数据库；空库则在一个事务中执行 `schemaV1Statements()` 并写入 `schema_migrations(version=1)`，随后调用 `seedDefaults` 与 `EnsureDefaultPlan`。
+`store.Open` 先检查 `sqlite_master`：若检测到旧版表（如 `batches`、`terms`、`cohort_stages`、`class_stage_info`、`assessment_stat_groups`、`assessment_stat_group_members`、`exam_rosters`、`exam_subjects`、`sync_settings`、`exports` 等）或 `schema_migrations` 最大版本号不等于 `2`，直接关闭并返回 `ErrIncompatibleDatabase`，要求新建干净数据库；空库则在一个事务中执行 `schemaV2Statements()` 并写入 `schema_migrations(version=2)`，随后调用 `seedDefaults` 与 `EnsureDefaultPlan`。
 
 当前用户数据目录：
 
@@ -601,12 +599,12 @@ erDiagram
 - 引导式导入与结果归档导入：数据项、文件、工作表、列名映射、校验和结果六个步骤；映射页显示示例值，校验页显示问题清单和提醒确认；结果归档模式支持只读预检、导入历史结果工作簿并支持完整撤销。
 - 导入记录：按文件、路径或工作表搜索，显示文件、时间、工作表、行数、提醒和来源；详情侧栏显示问题清单并支持二次确认撤销。
 - 考试与考核中心：按学年、学期、类型、名称和日期列出考试，最近的在最前；考试详情顶部显示当前级与考试当时的阶段，多个级参加的考试可以切换级。
-- 考试详情：报名名单、成绩、分数线、目标、合并组和数据质量六个页签。成绩页显示科目汇总、十等分分布和班级均分；分数线页显示单科线、档位线和达线人数；目标页按班级和方案档位编辑；合并组页新建、编辑和删除合并组，删除前二次确认。归档考试显示「结果归档（只读）」提示。
-- 考试准备清单：显示报名名单、成绩、分数线和目标的数量与完成状态，已完成的项可以跳转到对应页签。
+- 考试详情：成绩、分数线、目标和数据质量四个页签。成绩页显示科目汇总、十等分分布和班级均分；分数线页显示单科线、档位线和达线人数；目标页按班级和方案档位编辑。归档考试显示「结果归档（只读）」提示。
+- 考试准备清单：显示成绩、分数线和目标的数量与完成状态，已完成的项可以跳转到对应页签。
 - 数据质量：按阻断和提醒筛选，按数据项筛选；导入记录筛选只列被质量问题引用的记录，没有引用时隐藏；问题按数据项分组，点击问题跳到对应考试页签，学生问题同时带上学生查询。
 - 设置：当前学年、学科名称与满分、选科类别、立即备份、备份列表、恢复确认、WebDAV 加密同步、外观和语言。
 - 考核方案：顶部方案下拉框和类型标签，下方是分节的可视化配置表单，底部固定一个保存按钮；保存时选择更新当前方案或保存为新的方案。指标公式、比例模式分档边界和完成率覆盖用公式选项表单修改：下拉框选择形状、数字框填写份数或权重、句子预览公式含义，选择编译成原公式文本写回配置。
-- 本次考核：左侧考核列表，右侧是详情：数据、计算、导出三步流程、准备清单、方案版本选择、操作区「调整分档边界」弹窗入口（支持按科预填、行内编辑一档/二档区间与备注、单科与全部恢复默认、参评组数变化复核高亮）、「开始试算」「正式计算」与「导出」动作、输入变化后的「需要重新计算」标记（列出变化数据项）、结果版本下拉（正式与试算运行）、版本对比抽屉和结果表；点击结果行打开结果详情弹窗，显示各指标的公式、操作数、封顶前与得分值、计算依据、生效分档边界与来源、合并组、承担班级、任课教师和参与学生。归档考核隐藏试算、重算、边界微调与方案切换入口，保留结果查阅与导出。
+- 本次考核：左侧考核列表，右侧是详情：数据、计算、导出三步流程、准备清单、方案版本选择、操作区「调整分档边界」弹窗入口（支持按科预填、行内编辑一档/二档区间与备注、单科与全部恢复默认、参评班数变化复核高亮）、「开始试算」「正式计算」与「导出」动作、输入变化后的「需要重新计算」标记（列出变化数据项）、结果版本下拉（正式与试算运行）、版本对比抽屉和结果表；点击结果行打开结果详情抽屉，显示各指标的公式、操作数、封顶前与得分值、计算依据、生效分档边界与来源、班级、任课教师和参与学生。归档考核隐藏试算、重算、边界微调与方案切换入口，保留结果查阅与导出。
 - 结果与多维分析：支持按教师、班级、学科、学生和考核五大维度汇总对比、保存视图与报表导出。
 
 空状态使用图标、一句说明和完成该页目标的按钮。导入、核算、导出和错误结果以带图标的提示块显示在操作附近。状态使用徽标区分草稿、已导入、已核算、已发布和已停用。
@@ -697,7 +695,7 @@ erDiagram
 | `profile_state.go`、`profile_pages.go` | 学生三年完整档案页（含复读前溯跳转与异动时间线）、教师执教档案页（含实时占用徽章与跨届趋势导出） |
 | `data_state.go`、`data_pages.go` | 数据页面状态、搜索筛选、学生详情、来源显示 |
 | `import_wizard.go`、`import_center.go`、`prep_wizard.go` | 六步引导式导入、导入中心、列名映射、校验、提醒确认、名单外考生处理、问题清单导出、导入结果、年级准备清单 |
-| `exam_state.go`、`exam_pages.go` | 考试列表、当前考试与级、考试数据读取、新建考试、报名名单生成、目标保存、合并组编辑、考试详情六个页签 |
+| `exam_state.go`、`exam_pages.go` | 考试列表、当前考试与级、考试数据读取、新建考试、目标保存、考试详情四个页签 |
 | `quality_page.go` | 数据质量汇总、严重程度与数据项筛选、引用导入记录筛选、问题跳转 |
 | `plan_page.go` | 方案配置页：分节表单、方案切换、公式选项表单、保存新方案或更新本方案 |
 | `settings_school.go`、`settings_sync.go`、`settings_window.go` | 学科与选科类别保存、备份恢复、WebDAV 同步、外观与窗口设置 |
@@ -706,14 +704,14 @@ erDiagram
 | `internal/assessment/` | 方案结构、严格解析、内置默认方案、语义校验、公式编译与选项表单 |
 | `internal/formula/` | 受限表达式语言 |
 | `internal/calc/` | 核算入口、有效考生、零目标检查、单项指标、排名、分档、赋分、教师个人得分 |
-| `internal/store/schema.go` | Schema v1 建表与索引定义（`schemaV1Statements`） |
-| `internal/store/store.go` | 数据库打开、Schema v1 校验与拒绝旧库、默认学科/类别初始化、方案与版本管理 |
+| `internal/store/schema.go` | Schema v2 建表与索引定义（`schemaV2Statements`） |
+| `internal/store/store.go` | 数据库打开、Schema v2 校验与拒绝旧库、默认学科/类别初始化、方案与版本管理 |
 | `internal/store/types.go` | 阶段、升学、教师占用、师生档案、考试、考核、结果与导入类型定义 |
 | `internal/store/cohort.go` | 级生命周期、`PromoteCohort`（原班直升/选科重分班）、`PreviewGraduateCohort`、`GraduateCohort` 与阶段 1 界面兼容视图 |
 | `internal/store/faculty.go` | 全校师资实时占用、`DetectCrossGradeWarnings`、班主任与任课分配/结束、班级与教学班管理 |
 | `internal/store/students.go`、`baselines.go` | 学生查询、`MatchStudent` 多级匹配、`SetStudentPreviousLink` 复读前溯、`MergeStudents` 合并、选科自动入口基数引擎（`ComputeCohortBaselines`）、走班合并规则（`cohort_walking_merges`）与覆盖/恢复接口 |
-| `internal/store/exams.go`、`exam_import.go` | 考试与级快照、报名名单生成与补建、成绩/分数线/目标导入校验与写入、`RecomputeExamRanks`、准备清单与质量检查 |
-| `internal/store/assessments.go`、`archive.go` | 本次考核上下文、核算输入加载、运行/结果/个人得分事务保存、结果归档校验写入与只读守卫、统计组、目标调整与输入哈希摘要 |
+| `internal/store/exams.go`、`exam_import.go` | 考试与级快照、成绩/分数线/目标导入校验与写入（成绩导入自动生成内部参考快照）、`RecomputeExamRanks`、准备清单与质量检查 |
+| `internal/store/assessments.go`、`archive.go` | 本次考核上下文、核算输入加载、运行/结果/个人得分事务保存、结果归档校验写入与只读守卫、目标调整与输入哈希摘要 |
 | `internal/store/profiles.go` | `GetStudentProfile`、`GetTeacherProfile` 与 `QueryClassTrendChain` |
 | `internal/store/analysis.go`、`workspace.go` | 五大维度多维分析查询与工作区实时台账聚合 |
 | `internal/store/imports.go`、`imports_apply.go` | 阶段引导式导入校验、事务写入、变更记录、撤销与文件副本存储 |
