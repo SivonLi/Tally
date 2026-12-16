@@ -1423,6 +1423,22 @@ func TestRuntimeNoNestedScrollOrScrollbarOverlap(t *testing.T) {
 		}
 		tt := newChineseTester(t, a.view, 1200, 720)
 		assertNoNestedScroll(t, tt, "年级入口基数")
+		mainNode, ok := findNode(tt, ui.RoleMain, "")
+		if !ok {
+			for _, n := range tt.AccessAll() {
+				if n.Role == ui.RoleMain && n.Bounds.W > 0 {
+					mainNode = n
+					ok = true
+					break
+				}
+			}
+		}
+		if tbl, hasTbl := findNode(tt, ui.RoleTable, locales.NavBaseline()); hasTbl && ok {
+			if rectBottom(tbl.Bounds) > rectBottom(mainNode.Bounds)-12 {
+				failGeometry(t, tt, "年级入口基数表溢出底边", fmt.Sprintf(
+					"基数表底边 %.1f 超过主内容区安全底边 %.1f", rectBottom(tbl.Bounds), rectBottom(mainNode.Bounds)-12))
+			}
+		}
 	})
 
 	t.Run("学生档案页无嵌套滚动且无滚动条重叠", func(t *testing.T) {
@@ -1502,6 +1518,26 @@ func TestRuntimeNoNestedScrollOrScrollbarOverlap(t *testing.T) {
 			pg.setup(a)
 			tt := newChineseTester(t, a.view, 1100, 560)
 			assertNoScrollbarOverlap(t, tt, pg.name, 180)
+			var mainNode ui.AccessInfo
+			hasMain := false
+			for _, n := range tt.AccessAll() {
+				if n.Role == ui.RoleMain && n.Bounds.W > 0 {
+					mainNode = n
+					hasMain = true
+					break
+				}
+			}
+			if hasMain {
+				for _, n := range tt.AccessAll() {
+					if n.Role == ui.RoleScroll && n.Bounds.X >= mainNode.Bounds.X && n.Bounds.W > 400 && n.Bounds.H > 120 {
+						if rectRight(n.Bounds) < rectRight(mainNode.Bounds)-20 {
+							failGeometry(t, tt, pg.name+"滚动区右侧缩水", fmt.Sprintf(
+								"主滚动区右边界 %.1f 距主内容区右边界 %.1f 过远，可能被 Width(Fill)+负边距压缩",
+								rectRight(n.Bounds), rectRight(mainNode.Bounds)))
+						}
+					}
+				}
+			}
 		})
 	}
 }

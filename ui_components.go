@@ -87,8 +87,8 @@ func (a *app) resetScrollState(keys ...string) {
 // 并绑定持久化 ScrollState 防止状态刷新（a.bump）时跳回顶部。
 func pageScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
 	t := p.theme
-	sv := ui.ScrollView().Style(
-		s.Width(s.Fill),
+	sv := ui.ScrollView().KeepScrollbars(true).Style(
+		s.AlignSelf(s.Stretch),
 		s.Grow(1),
 		s.Shrink(1),
 		s.MinHeight(0),
@@ -108,7 +108,7 @@ func pageScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.
 func panelScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
 	t := p.theme
 	sv := ui.ScrollView().Style(
-		s.Width(s.Fill),
+		s.AlignSelf(s.Stretch),
 		s.Grow(1),
 		s.Shrink(1),
 		s.MinHeight(0),

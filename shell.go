@@ -1358,7 +1358,7 @@ func (a *app) sidebarPersistent(
 		s.Background(p.panel),
 	)
 	side.Children(func() {
-		ui.ScrollView().Key("nav").TrackScroll(a.scrollState("sidebar-nav")).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1))).Children(func() {
+		ui.ScrollView().Key("nav").KeepScrollbars(true).TrackScroll(a.scrollState("sidebar-nav")).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1))).Children(func() {
 			// 顶部高频入口：工作台 + 数据导入
 			a.navItem(p, navStateSig, pageOverview, iconHome, locales.NavOverview(), nil)
 			a.navItem(p, navStateSig, pageImports, iconImports, locales.NavDataImport(), nil)
@@ -1615,7 +1615,7 @@ func (a *app) sidebarActiveExamSecondaryMenu(p uiPalette, st navHighlightKey) {
 						hoverBg = p.accentSoft
 					}
 					btn := ui.ButtonBase().Key(item.key).Label(item.label).Style(
-						s.Height(30), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
+						s.Height(26), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
 						s.Padding(0, 8), s.Gap(6), s.Justify(s.Start),
 						s.Background(bgColor),
 						s.Hover(s.Background(hoverBg)),

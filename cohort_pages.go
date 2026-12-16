@@ -579,7 +579,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 		}
 	}
 
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			segmentedField(&st.classView, []string{
 				locales.CohortClassViewList(),
@@ -805,7 +805,7 @@ func (a *app) cohortClassAssignmentMatrix(p uiPalette, classSubjectTeachers map[
 				}
 				cellText(p, strings.Join(names, locales.ListSeparator()))
 			}
-		}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).OnActivate(func(cls store.SchoolClass) {
+		}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(cls store.SchoolClass) {
 			a.openCohortClassDrawer(cls.ID)
 			a.bump()
 		}).Label(locales.CohortClassViewMatrix()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
@@ -1403,7 +1403,7 @@ func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort, filt
 						mutedCellText(p, noteText).Style(style.Padding(0, 0, 0, t.Space(2)))
 					}
 				}
-			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).OnActivate(func(student store.DataStudent) {
+			}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(student store.DataStudent) {
 				a.openStudentProfile(student.ID)
 				a.bump()
 			}).Label(locales.NavStudents()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
@@ -1609,7 +1609,7 @@ func compactTableActionButton(p uiPalette, key, label string) ui.Element {
 func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 	t := p.theme
 	editable := a.stageEditable()
-	ui.Column().Key("cohort-tab-baselines").Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
+	ui.Column().Key("cohort-tab-baselines").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
 		if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded {
 			if sum.ValidStudents > 0 {
 				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
@@ -2080,7 +2080,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 								ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true))
 							}
 						}
-					}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).OnActivate(func(bc store.BaselineClassSummary) {
+					}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(bc store.BaselineClassSummary) {
 						a.openCohortClassDrawer(bc.ClassID)
 						a.bump()
 					}).Label(locales.NavBaseline()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
@@ -2735,7 +2735,7 @@ func (a *app) classTrendModal(p uiPalette) {
 						case 2:
 							ui.Text(formatDecimal(pt.CompletionScore, 2)).Style(style.FontFeatures("tnum"))
 						}
-					}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(title).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(tableH))
+					}).RowHeight(tableRowHeight(t)).Label(title).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(tableH))
 				})
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Justify(style.End)).Children(func() {
@@ -3876,7 +3876,7 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 					case 4:
 						mutedCellText(p, a.teacherDutiesSummary(occ))
 					}
-				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).OnActivate(func(occ store.TeacherOccupancy) {
+				}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(occ store.TeacherOccupancy) {
 					a.openTeacherProfile(occ.TeacherID)
 					a.bump()
 				}).Label(locales.TeachersDirectoryTitle()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))

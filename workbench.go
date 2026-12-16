@@ -904,10 +904,9 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 				}
 				badge(p, levelLabel(item.TierIndex), tierTone)
 			case 6:
-				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"))
+				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"), style.Padding(0, t.Space(2.5), 0, 0))
 			}
 		}).RowHeight(tableRowHeight(t)).
-			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.resultSelection).
 			OnActivate(func(item store.StoredResultRow) {
@@ -1070,7 +1069,6 @@ func (a *app) assessmentClassResults(p uiPalette) {
 				})
 			}
 		}).RowHeight(tableRowHeight(t)).
-			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.classSelection).
 			OnActivate(func(item classSummaryItem) {
@@ -1186,10 +1184,9 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 					cellText(p, formatPoints(item.GroupPoints))
 				}
 			case 4:
-				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
+				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"), style.Padding(0, t.Space(2.5), 0, 0))
 			}
 		}).RowHeight(tableRowHeight(t)).
-			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.teacherSelection).
 			OnActivate(func(item store.StoredPersonalScore) {

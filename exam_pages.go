@@ -847,7 +847,7 @@ func (a *app) examScoresTab(p uiPalette) {
 							})
 						}
 					}
-				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.ExamTabScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+				}).RowHeight(tableRowHeight(t)).Label(locales.ExamTabScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
 			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoresTotal, func() {
 				a.reloadExamData(context.Background())
@@ -1283,7 +1283,7 @@ func (a *app) examTargetsTab(p uiPalette) {
 					value = &empty
 				}
 				compactTargetNumberInput(p, value, 0, 10000, class.Name+" "+a.tierName(tier), a.examAssessment.Archived, a.bumpDirty)
-			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+			}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
 }

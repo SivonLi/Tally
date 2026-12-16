@@ -117,7 +117,7 @@ func (a *app) studentsPage(p uiPalette) {
 								ui.Text(formatScore(*student.TotalScore)).Style(s.FontFeatures("tnum"))
 							}
 						}
-					}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).Label(locales.NavStudents()).
+					}).RowHeight(tableRowHeight(t)).Select(selSig).Label(locales.NavStudents()).
 						Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 					table.OnChange(func() {
 						if id := selSig.Peek(); id != 0 {
@@ -486,7 +486,7 @@ func (a *app) facultyPage(p uiPalette) {
 				case 5:
 					mutedCellText(p, dataSourceLabel(teacher.ImportRunID, teacher.SourceSheet, teacher.SourceRow))
 				}
-			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.NavFaculty()).
+			}).RowHeight(tableRowHeight(t)).Label(locales.NavFaculty()).
 				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
@@ -668,7 +668,7 @@ func (a *app) groupTableWith(p uiPalette, label string, groups []store.DataTeach
 		case 5:
 			mutedCellText(p, dataSourceLabel(group.ImportRunID, group.SourceSheet, group.SourceRow))
 		}
-	}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(label).
+	}).RowHeight(tableRowHeight(t)).Label(label).
 		Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 }
 
@@ -754,7 +754,7 @@ func (a *app) baselinePage(p uiPalette) {
 				case 6:
 					mutedCellText(p, dataSourceLabel(item.ImportRunID, item.SourceSheet, item.SourceRow))
 				}
-			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.NavBaseline()).
+			}).RowHeight(tableRowHeight(t)).Label(locales.NavBaseline()).
 				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})

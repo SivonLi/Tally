@@ -558,7 +558,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 			columns := make([]ui.TableColumn, 0, 8+len(subjects))
 			if hasStudentNo {
 				colDefs = append(colDefs, sheetColKind{kind: "student_no"})
-				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(18), locales.ColumnStudentNo(), "20260001", 0), Fixed: true, Frozen: true})
+				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(22), locales.ColumnStudentNo(), "20260001", 0), Fixed: true, Frozen: true})
 			}
 			colDefs = append(colDefs, sheetColKind{kind: "name"})
 			columns = append(columns, ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(18), locales.ColumnName(), "欧阳长风", 0), Fixed: true, Frozen: true})
@@ -651,7 +651,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 							ui.Text("—").Style(s.TextColor(p.muted), s.Padding(0, t.Space(1), 0, 0))
 						}
 					}
-				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.SidebarExamSubScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+				}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
 			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoreSheetTotal, func() {
 				a.reloadExamData(context.Background())
@@ -806,7 +806,7 @@ func (a *app) examCutoffsMatrixTab(p uiPalette) {
 							Style(s.FontSize(captionSize(t)-1), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					}
 				})
-			}).RowHeight(rowH).KeepScrollbars(true).Label(locales.SidebarExamSubCutoffs()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+			}).RowHeight(rowH).Label(locales.SidebarExamSubCutoffs()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
 }
@@ -931,7 +931,7 @@ func (a *app) examCutoffModal(p uiPalette) {
 						}
 					}
 					compactTargetNumberInput(p, ptr, 0, r.maxMark, r.label+" "+a.tierName(tier), false, nil)
-				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.ExamCutoffModalTitle()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.MaxHeight(tableH))
+				}).RowHeight(tableRowHeight(t)).Label(locales.ExamCutoffModalTitle()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.MaxHeight(tableH))
 			})
 		})
 	})
