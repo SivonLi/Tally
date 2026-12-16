@@ -185,11 +185,11 @@ func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
 			ExamDate:      "2026-11-10",
 			PersonalScore: 85,
 			Rows: []store.TeacherTrendRow{{
-				LeadClassName: "1班",
-				Subject:       "chinese",
-				Rank:          1,
-				TierIndex:     0,
-				Total:         160,
+				ClassName: "1班",
+				Subject:   "chinese",
+				Rank:      1,
+				TierIndex: 0,
+				Total:     160,
 			}},
 		}},
 	}
@@ -214,9 +214,9 @@ func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
 		AveragePassRate:    45,
 		TierIndexCounts:    map[int]int{0: 1},
 		Groups: []store.SubjectComparisonGroup{{
-			LeadClassName: "1班",
-			Rank:          1,
-			Total:         160,
+			ClassName: "1班",
+			Rank:      1,
+			Total:     160,
 		}},
 	}
 	a.bump()
@@ -270,8 +270,8 @@ func TestAnalysisExportExecution(t *testing.T) {
 		Subject: "chinese",
 		Groups: []store.SubjectComparisonGroup{
 			{
-				LeadClassName: "高一(1)班",
-				Total:         85.0,
+				ClassName: "高一(1)班",
+				Total:     85.0,
 			},
 		},
 	}
@@ -338,15 +338,15 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 				PersonalScore: 89.8,
 				Rows: []store.TeacherTrendRow{
 					{
-						StatGroupName:    "高一(1)班语文",
-						Subject:          "chinese",
-						ClassAverage:     92.0,
-						GradeAverage:     88.0,
-						ImprovementScore: 104.5,
-						PassRateScore:    95.0,
-						CompletionScore:  90.0,
-						Total:            96.5,
-						Rank:             1,
+						TeachingGroupName: "高一(1)班语文",
+						Subject:           "chinese",
+						ClassAverage:      92.0,
+						GradeAverage:      88.0,
+						ImprovementScore:  104.5,
+						PassRateScore:     95.0,
+						CompletionScore:   90.0,
+						Total:             96.5,
+						Rank:              1,
 					},
 				},
 			},
@@ -393,7 +393,7 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 		AveragePassRate:    95.0,
 		Groups: []store.SubjectComparisonGroup{
 			{
-				LeadClassName:   "高一(1)班",
+				ClassName:       "高一(1)班",
 				ClassAverage:    92.0,
 				PassRateScore:   96.0,
 				CompletionScore: 94.0,
@@ -402,7 +402,7 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 				TeacherNames:    []string{"张老师"},
 			},
 			{
-				LeadClassName:   "高一(2)班",
+				ClassName:       "高一(2)班",
 				ClassAverage:    88.0,
 				PassRateScore:   92.0,
 				CompletionScore: 88.0,

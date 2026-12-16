@@ -310,54 +310,6 @@ func (msgs Messages) PlanSectionData() string {
 	return Catalog.Format(msgs.locale, "planSectionData", nil)
 }
 
-// PlanValidStudentLabel says "Students counted"
-// in the language the app shows.
-func PlanValidStudentLabel() string {
-	return i18n.Say(func(l string) string { return In(l).PlanValidStudentLabel() })
-}
-
-// PlanValidStudentLabel says "Students counted"
-// in the language of msgs.
-func (msgs Messages) PlanValidStudentLabel() string {
-	return Catalog.Format(msgs.locale, "planValidStudentLabel", nil)
-}
-
-// PlanValidRegisteredAndScored says "Registered and scored"
-// in the language the app shows.
-func PlanValidRegisteredAndScored() string {
-	return i18n.Say(func(l string) string { return In(l).PlanValidRegisteredAndScored() })
-}
-
-// PlanValidRegisteredAndScored says "Registered and scored"
-// in the language of msgs.
-func (msgs Messages) PlanValidRegisteredAndScored() string {
-	return Catalog.Format(msgs.locale, "planValidRegisteredAndScored", nil)
-}
-
-// PlanValidRegistered says "Registered only"
-// in the language the app shows.
-func PlanValidRegistered() string {
-	return i18n.Say(func(l string) string { return In(l).PlanValidRegistered() })
-}
-
-// PlanValidRegistered says "Registered only"
-// in the language of msgs.
-func (msgs Messages) PlanValidRegistered() string {
-	return Catalog.Format(msgs.locale, "planValidRegistered", nil)
-}
-
-// PlanValidScored says "Scored only"
-// in the language the app shows.
-func PlanValidScored() string {
-	return i18n.Say(func(l string) string { return In(l).PlanValidScored() })
-}
-
-// PlanValidScored says "Scored only"
-// in the language of msgs.
-func (msgs Messages) PlanValidScored() string {
-	return Catalog.Format(msgs.locale, "planValidScored", nil)
-}
-
 // PlanBaselineSourceLabel says "Comparison baseline"
 // in the language the app shows.
 func PlanBaselineSourceLabel() string {
@@ -860,186 +812,6 @@ func PlanCapMaxLabel() string {
 // in the language of msgs.
 func (msgs Messages) PlanCapMaxLabel() string {
 	return Catalog.Format(msgs.locale, "planCapMaxLabel", nil)
-}
-
-// PlanMergeTitle says "Merged groups"
-// in the language the app shows.
-func PlanMergeTitle() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeTitle() })
-}
-
-// PlanMergeTitle says "Merged groups"
-// in the language of msgs.
-func (msgs Messages) PlanMergeTitle() string {
-	return Catalog.Format(msgs.locale, "planMergeTitle", nil)
-}
-
-// PlanMergeNumerator says "Numerator"
-// in the language the app shows.
-func PlanMergeNumerator() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeNumerator() })
-}
-
-// PlanMergeNumerator says "Numerator"
-// in the language of msgs.
-func (msgs Messages) PlanMergeNumerator() string {
-	return Catalog.Format(msgs.locale, "planMergeNumerator", nil)
-}
-
-// PlanMergeSumMembers says "Sum of members"
-// in the language the app shows.
-func PlanMergeSumMembers() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeSumMembers() })
-}
-
-// PlanMergeSumMembers says "Sum of members"
-// in the language of msgs.
-func (msgs Messages) PlanMergeSumMembers() string {
-	return Catalog.Format(msgs.locale, "planMergeSumMembers", nil)
-}
-
-// PlanMergeDenominator says "Denominator"
-// in the language the app shows.
-func PlanMergeDenominator() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeDenominator() })
-}
-
-// PlanMergeDenominator says "Denominator"
-// in the language of msgs.
-func (msgs Messages) PlanMergeDenominator() string {
-	return Catalog.Format(msgs.locale, "planMergeDenominator", nil)
-}
-
-// PlanMergeGroupTarget says "Group target"
-// in the language the app shows.
-func PlanMergeGroupTarget() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeGroupTarget() })
-}
-
-// PlanMergeGroupTarget says "Group target"
-// in the language of msgs.
-func (msgs Messages) PlanMergeGroupTarget() string {
-	return Catalog.Format(msgs.locale, "planMergeGroupTarget", nil)
-}
-
-// PlanMergeSumMemberTargets says "Sum of member targets"
-// in the language the app shows.
-func PlanMergeSumMemberTargets() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeSumMemberTargets() })
-}
-
-// PlanMergeSumMemberTargets says "Sum of member targets"
-// in the language of msgs.
-func (msgs Messages) PlanMergeSumMemberTargets() string {
-	return Catalog.Format(msgs.locale, "planMergeSumMemberTargets", nil)
-}
-
-// PlanMergeLeadClassTarget says "Lead class target"
-// in the language the app shows.
-func PlanMergeLeadClassTarget() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClassTarget() })
-}
-
-// PlanMergeLeadClassTarget says "Lead class target"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadClassTarget() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadClassTarget", nil)
-}
-
-// PlanMergeResultRow says "Result row"
-// in the language the app shows.
-func PlanMergeResultRow() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeResultRow() })
-}
-
-// PlanMergeResultRow says "Result row"
-// in the language of msgs.
-func (msgs Messages) PlanMergeResultRow() string {
-	return Catalog.Format(msgs.locale, "planMergeResultRow", nil)
-}
-
-// PlanMergeLeadClass says "Lead class"
-// in the language the app shows.
-func PlanMergeLeadClass() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClass() })
-}
-
-// PlanMergeLeadClass says "Lead class"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadClass() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadClass", nil)
-}
-
-// PlanMergeEachMember says "Every member"
-// in the language the app shows.
-func PlanMergeEachMember() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeEachMember() })
-}
-
-// PlanMergeEachMember says "Every member"
-// in the language of msgs.
-func (msgs Messages) PlanMergeEachMember() string {
-	return Catalog.Format(msgs.locale, "planMergeEachMember", nil)
-}
-
-// PlanMergeNewRow says "A new row"
-// in the language the app shows.
-func PlanMergeNewRow() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeNewRow() })
-}
-
-// PlanMergeNewRow says "A new row"
-// in the language of msgs.
-func (msgs Messages) PlanMergeNewRow() string {
-	return Catalog.Format(msgs.locale, "planMergeNewRow", nil)
-}
-
-// PlanMergeLeadClassField says "Lead class chosen by"
-// in the language the app shows.
-func PlanMergeLeadClassField() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadClassField() })
-}
-
-// PlanMergeLeadClassField says "Lead class chosen by"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadClassField() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadClassField", nil)
-}
-
-// PlanMergeLeadDesignated says "The class set on the group"
-// in the language the app shows.
-func PlanMergeLeadDesignated() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadDesignated() })
-}
-
-// PlanMergeLeadDesignated says "The class set on the group"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadDesignated() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadDesignated", nil)
-}
-
-// PlanMergeLeadLargest says "Largest target"
-// in the language the app shows.
-func PlanMergeLeadLargest() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadLargest() })
-}
-
-// PlanMergeLeadLargest says "Largest target"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadLargest() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadLargest", nil)
-}
-
-// PlanMergeLeadFirst says "First by name"
-// in the language the app shows.
-func PlanMergeLeadFirst() string {
-	return i18n.Say(func(l string) string { return In(l).PlanMergeLeadFirst() })
-}
-
-// PlanMergeLeadFirst says "First by name"
-// in the language of msgs.
-func (msgs Messages) PlanMergeLeadFirst() string {
-	return Catalog.Format(msgs.locale, "planMergeLeadFirst", nil)
 }
 
 // PlanSectionTiers says "Target tiers"
@@ -2074,18 +1846,6 @@ func (msgs Messages) ColumnSubject() string {
 	return Catalog.Format(msgs.locale, "columnSubject", nil)
 }
 
-// ColumnStatGroup says "Stat group"
-// in the language the app shows.
-func ColumnStatGroup() string {
-	return i18n.Say(func(l string) string { return In(l).ColumnStatGroup() })
-}
-
-// ColumnStatGroup says "Stat group"
-// in the language of msgs.
-func (msgs Messages) ColumnStatGroup() string {
-	return Catalog.Format(msgs.locale, "columnStatGroup", nil)
-}
-
 // ColumnTeachers says "Teachers"
 // in the language the app shows.
 func ColumnTeachers() string {
@@ -2626,13 +2386,13 @@ func (msgs Messages) NavFaculty() string {
 	return Catalog.Format(msgs.locale, "navFaculty", nil)
 }
 
-// NavGroups says "Teaching groups and merged groups"
+// NavGroups says "Teaching groups"
 // in the language the app shows.
 func NavGroups() string {
 	return i18n.Say(func(l string) string { return In(l).NavGroups() })
 }
 
-// NavGroups says "Teaching groups and merged groups"
+// NavGroups says "Teaching groups"
 // in the language of msgs.
 func (msgs Messages) NavGroups() string {
 	return Catalog.Format(msgs.locale, "navGroups", nil)
@@ -3418,13 +3178,13 @@ func (msgs Messages) HelpTargets() string {
 	return Catalog.Format(msgs.locale, "helpTargets", nil)
 }
 
-// HelpTargetsRequirement says "Columns: class, tier, target count. Merged group targets include the group name."
+// HelpTargetsRequirement says "Required columns: class, tier, target count."
 // in the language the app shows.
 func HelpTargetsRequirement() string {
 	return i18n.Say(func(l string) string { return In(l).HelpTargetsRequirement() })
 }
 
-// HelpTargetsRequirement says "Columns: class, tier, target count. Merged group targets include the group name."
+// HelpTargetsRequirement says "Required columns: class, tier, target count."
 // in the language of msgs.
 func (msgs Messages) HelpTargetsRequirement() string {
 	return Catalog.Format(msgs.locale, "helpTargetsRequirement", nil)
@@ -3560,30 +3320,6 @@ func HelpTermBaselineBody() string {
 // in the language of msgs.
 func (msgs Messages) HelpTermBaselineBody() string {
 	return Catalog.Format(msgs.locale, "helpTermBaselineBody", nil)
-}
-
-// HelpTermMerged says "Merged group"
-// in the language the app shows.
-func HelpTermMerged() string {
-	return i18n.Say(func(l string) string { return In(l).HelpTermMerged() })
-}
-
-// HelpTermMerged says "Merged group"
-// in the language of msgs.
-func (msgs Messages) HelpTermMerged() string {
-	return Catalog.Format(msgs.locale, "helpTermMerged", nil)
-}
-
-// HelpTermMergedBody says "Used when walking-class teaching groups are merged for the pass rate."
-// in the language the app shows.
-func HelpTermMergedBody() string {
-	return i18n.Say(func(l string) string { return In(l).HelpTermMergedBody() })
-}
-
-// HelpTermMergedBody says "Used when walking-class teaching groups are merged for the pass rate."
-// in the language of msgs.
-func (msgs Messages) HelpTermMergedBody() string {
-	return Catalog.Format(msgs.locale, "helpTermMergedBody", nil)
 }
 
 // StudentsPageSubtitle says ""
@@ -3754,13 +3490,13 @@ func (msgs Messages) ExamsEmpty() string {
 	return Catalog.Format(msgs.locale, "examsEmpty", nil)
 }
 
-// ExamsEmptyHint says "Create an exam, then import its roster, scores, cutoffs and targets."
+// ExamsEmptyHint says "Create an exam, then import scores, cutoffs, and targets."
 // in the language the app shows.
 func ExamsEmptyHint() string {
 	return i18n.Say(func(l string) string { return In(l).ExamsEmptyHint() })
 }
 
-// ExamsEmptyHint says "Create an exam, then import its roster, scores, cutoffs and targets."
+// ExamsEmptyHint says "Create an exam, then import scores, cutoffs, and targets."
 // in the language of msgs.
 func (msgs Messages) ExamsEmptyHint() string {
 	return Catalog.Format(msgs.locale, "examsEmptyHint", nil)
@@ -3802,13 +3538,13 @@ func (msgs Messages) AnalysisPageSubtitle() string {
 	return Catalog.Format(msgs.locale, "analysisPageSubtitle", nil)
 }
 
-// AnalysisGroupCount says "Groups"
+// AnalysisGroupCount says "Participating classes"
 // in the language the app shows.
 func AnalysisGroupCount() string {
 	return i18n.Say(func(l string) string { return In(l).AnalysisGroupCount() })
 }
 
-// AnalysisGroupCount says "Groups"
+// AnalysisGroupCount says "Participating classes"
 // in the language of msgs.
 func (msgs Messages) AnalysisGroupCount() string {
 	return Catalog.Format(msgs.locale, "analysisGroupCount", nil)
@@ -4088,6 +3824,18 @@ func AnalysisSaveViewPrompt() string {
 // in the language of msgs.
 func (msgs Messages) AnalysisSaveViewPrompt() string {
 	return Catalog.Format(msgs.locale, "analysisSaveViewPrompt", nil)
+}
+
+// AnalysisViewName says "View name"
+// in the language the app shows.
+func AnalysisViewName() string {
+	return i18n.Say(func(l string) string { return In(l).AnalysisViewName() })
+}
+
+// AnalysisViewName says "View name"
+// in the language of msgs.
+func (msgs Messages) AnalysisViewName() string {
+	return Catalog.Format(msgs.locale, "analysisViewName", nil)
 }
 
 // AnalysisSaveViewBtn says "Save"
@@ -5926,30 +5674,6 @@ func (msgs Messages) ImportWizardZeroScores() string {
 	return Catalog.Format(msgs.locale, "importWizardZeroScores", nil)
 }
 
-// ImportWizardRosterSkipped says "Skipped %d rows for students not in the roster."
-// in the language the app shows.
-func ImportWizardRosterSkipped() string {
-	return i18n.Say(func(l string) string { return In(l).ImportWizardRosterSkipped() })
-}
-
-// ImportWizardRosterSkipped says "Skipped %d rows for students not in the roster."
-// in the language of msgs.
-func (msgs Messages) ImportWizardRosterSkipped() string {
-	return Catalog.Format(msgs.locale, "importWizardRosterSkipped", nil)
-}
-
-// ImportWizardAddToRoster says "Add %s students to the roster"
-// in the language the app shows.
-func ImportWizardAddToRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ImportWizardAddToRoster() })
-}
-
-// ImportWizardAddToRoster says "Add %s students to the roster"
-// in the language of msgs.
-func (msgs Messages) ImportWizardAddToRoster() string {
-	return Catalog.Format(msgs.locale, "importWizardAddToRoster", nil)
-}
-
 // ImportWizardSkipRows says "Skip these %s rows"
 // in the language the app shows.
 func ImportWizardSkipRows() string {
@@ -7378,18 +7102,6 @@ func (msgs Messages) ExamViewLabel() string {
 	return Catalog.Format(msgs.locale, "examViewLabel", nil)
 }
 
-// ExamTabRoster says "Roster"
-// in the language the app shows.
-func ExamTabRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamTabRoster() })
-}
-
-// ExamTabRoster says "Roster"
-// in the language of msgs.
-func (msgs Messages) ExamTabRoster() string {
-	return Catalog.Format(msgs.locale, "examTabRoster", nil)
-}
-
 // ExamTabScores says "Scores"
 // in the language the app shows.
 func ExamTabScores() string {
@@ -7424,18 +7136,6 @@ func ExamTabTargets() string {
 // in the language of msgs.
 func (msgs Messages) ExamTabTargets() string {
 	return Catalog.Format(msgs.locale, "examTabTargets", nil)
-}
-
-// ExamTabGroups says "Merged groups"
-// in the language the app shows.
-func ExamTabGroups() string {
-	return i18n.Say(func(l string) string { return In(l).ExamTabGroups() })
-}
-
-// ExamTabGroups says "Merged groups"
-// in the language of msgs.
-func (msgs Messages) ExamTabGroups() string {
-	return Catalog.Format(msgs.locale, "examTabGroups", nil)
 }
 
 // ExamTabQuality says "Data quality"
@@ -7522,13 +7222,13 @@ func (msgs Messages) ExamPrepTitle() string {
 	return Catalog.Format(msgs.locale, "examPrepTitle", nil)
 }
 
-// ExamPrepSubtitle says "Complete the roster, scores, cutoffs and targets before calculation."
+// ExamPrepSubtitle says "Prepare scores, cutoffs, and targets before calculation."
 // in the language the app shows.
 func ExamPrepSubtitle() string {
 	return i18n.Say(func(l string) string { return In(l).ExamPrepSubtitle() })
 }
 
-// ExamPrepSubtitle says "Complete the roster, scores, cutoffs and targets before calculation."
+// ExamPrepSubtitle says "Prepare scores, cutoffs, and targets before calculation."
 // in the language of msgs.
 func (msgs Messages) ExamPrepSubtitle() string {
 	return Catalog.Format(msgs.locale, "examPrepSubtitle", nil)
@@ -7556,30 +7256,6 @@ func ExamPrepNoExamHint() string {
 // in the language of msgs.
 func (msgs Messages) ExamPrepNoExamHint() string {
 	return Catalog.Format(msgs.locale, "examPrepNoExamHint", nil)
-}
-
-// ExamKindRoster says "Roster"
-// in the language the app shows.
-func ExamKindRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamKindRoster() })
-}
-
-// ExamKindRoster says "Roster"
-// in the language of msgs.
-func (msgs Messages) ExamKindRoster() string {
-	return Catalog.Format(msgs.locale, "examKindRoster", nil)
-}
-
-// ExamKindRosterPurpose says "The roster decides who takes the exam, their class and track."
-// in the language the app shows.
-func ExamKindRosterPurpose() string {
-	return i18n.Say(func(l string) string { return In(l).ExamKindRosterPurpose() })
-}
-
-// ExamKindRosterPurpose says "The roster decides who takes the exam, their class and track."
-// in the language of msgs.
-func (msgs Messages) ExamKindRosterPurpose() string {
-	return Catalog.Format(msgs.locale, "examKindRosterPurpose", nil)
 }
 
 // ExamKindScores says "Scores"
@@ -7654,18 +7330,6 @@ func (msgs Messages) ExamKindTargetsPurpose() string {
 	return Catalog.Format(msgs.locale, "examKindTargetsPurpose", nil)
 }
 
-// ExamSearchRoster says "Search name, ID, or exam no."
-// in the language the app shows.
-func ExamSearchRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamSearchRoster() })
-}
-
-// ExamSearchRoster says "Search name, ID, or exam no."
-// in the language of msgs.
-func (msgs Messages) ExamSearchRoster() string {
-	return Catalog.Format(msgs.locale, "examSearchRoster", nil)
-}
-
 // ExamSearchScores says "Search name or ID"
 // in the language the app shows.
 func ExamSearchScores() string {
@@ -7690,66 +7354,6 @@ func (msgs Messages) ExamDefaultTrack() string {
 	return Catalog.Format(msgs.locale, "examDefaultTrack", nil)
 }
 
-// ExamGenerateRoster says "Generate roster"
-// in the language the app shows.
-func ExamGenerateRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamGenerateRoster() })
-}
-
-// ExamGenerateRoster says "Generate roster"
-// in the language of msgs.
-func (msgs Messages) ExamGenerateRoster() string {
-	return Catalog.Format(msgs.locale, "examGenerateRoster", nil)
-}
-
-// ExamRosterGenerated says "Roster generated: %d students added."
-// in the language the app shows.
-func ExamRosterGenerated() string {
-	return i18n.Say(func(l string) string { return In(l).ExamRosterGenerated() })
-}
-
-// ExamRosterGenerated says "Roster generated: %d students added."
-// in the language of msgs.
-func (msgs Messages) ExamRosterGenerated() string {
-	return Catalog.Format(msgs.locale, "examRosterGenerated", nil)
-}
-
-// ExamRosterEmpty says "No roster yet."
-// in the language the app shows.
-func ExamRosterEmpty() string {
-	return i18n.Say(func(l string) string { return In(l).ExamRosterEmpty() })
-}
-
-// ExamRosterEmpty says "No roster yet."
-// in the language of msgs.
-func (msgs Messages) ExamRosterEmpty() string {
-	return Catalog.Format(msgs.locale, "examRosterEmpty", nil)
-}
-
-// ExamRosterEmptyHint says "Generate a roster from the cohort or import a roster file."
-// in the language the app shows.
-func ExamRosterEmptyHint() string {
-	return i18n.Say(func(l string) string { return In(l).ExamRosterEmptyHint() })
-}
-
-// ExamRosterEmptyHint says "Generate a roster from the cohort or import a roster file."
-// in the language of msgs.
-func (msgs Messages) ExamRosterEmptyHint() string {
-	return Catalog.Format(msgs.locale, "examRosterEmptyHint", nil)
-}
-
-// ExamImportRoster says "Import roster"
-// in the language the app shows.
-func ExamImportRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamImportRoster() })
-}
-
-// ExamImportRoster says "Import roster"
-// in the language of msgs.
-func (msgs Messages) ExamImportRoster() string {
-	return Catalog.Format(msgs.locale, "examImportRoster", nil)
-}
-
 // ExamScoresEmpty says "No scores yet."
 // in the language the app shows.
 func ExamScoresEmpty() string {
@@ -7762,13 +7366,13 @@ func (msgs Messages) ExamScoresEmpty() string {
 	return Catalog.Format(msgs.locale, "examScoresEmpty", nil)
 }
 
-// ExamScoresEmptyHint says "Import a score sheet after the roster is ready."
+// ExamScoresEmptyHint says "Import the score sheet for this exam."
 // in the language the app shows.
 func ExamScoresEmptyHint() string {
 	return i18n.Say(func(l string) string { return In(l).ExamScoresEmptyHint() })
 }
 
-// ExamScoresEmptyHint says "Import a score sheet after the roster is ready."
+// ExamScoresEmptyHint says "Import the score sheet for this exam."
 // in the language of msgs.
 func (msgs Messages) ExamScoresEmptyHint() string {
 	return Catalog.Format(msgs.locale, "examScoresEmptyHint", nil)
@@ -8086,174 +7690,6 @@ func (msgs Messages) ExamTargetMissing() string {
 	return Catalog.Format(msgs.locale, "examTargetMissing", nil)
 }
 
-// ExamNewStatGroup says "New merged group"
-// in the language the app shows.
-func ExamNewStatGroup() string {
-	return i18n.Say(func(l string) string { return In(l).ExamNewStatGroup() })
-}
-
-// ExamNewStatGroup says "New merged group"
-// in the language of msgs.
-func (msgs Messages) ExamNewStatGroup() string {
-	return Catalog.Format(msgs.locale, "examNewStatGroup", nil)
-}
-
-// ExamGroupsEmpty says "No merged groups yet."
-// in the language the app shows.
-func ExamGroupsEmpty() string {
-	return i18n.Say(func(l string) string { return In(l).ExamGroupsEmpty() })
-}
-
-// ExamGroupsEmpty says "No merged groups yet."
-// in the language of msgs.
-func (msgs Messages) ExamGroupsEmpty() string {
-	return Catalog.Format(msgs.locale, "examGroupsEmpty", nil)
-}
-
-// ExamGroupsEmptyHint says "Create a merged group when teaching groups are combined for a pass rate."
-// in the language the app shows.
-func ExamGroupsEmptyHint() string {
-	return i18n.Say(func(l string) string { return In(l).ExamGroupsEmptyHint() })
-}
-
-// ExamGroupsEmptyHint says "Create a merged group when teaching groups are combined for a pass rate."
-// in the language of msgs.
-func (msgs Messages) ExamGroupsEmptyHint() string {
-	return Catalog.Format(msgs.locale, "examGroupsEmptyHint", nil)
-}
-
-// ExamStatGroupTitle says "Merged group"
-// in the language the app shows.
-func ExamStatGroupTitle() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupTitle() })
-}
-
-// ExamStatGroupTitle says "Merged group"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupTitle() string {
-	return Catalog.Format(msgs.locale, "examStatGroupTitle", nil)
-}
-
-// ExamStatGroupSubject says "Subject"
-// in the language the app shows.
-func ExamStatGroupSubject() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupSubject() })
-}
-
-// ExamStatGroupSubject says "Subject"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupSubject() string {
-	return Catalog.Format(msgs.locale, "examStatGroupSubject", nil)
-}
-
-// ExamStatGroupName says "Group name"
-// in the language the app shows.
-func ExamStatGroupName() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupName() })
-}
-
-// ExamStatGroupName says "Group name"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupName() string {
-	return Catalog.Format(msgs.locale, "examStatGroupName", nil)
-}
-
-// ExamStatGroupLead says "Lead class"
-// in the language the app shows.
-func ExamStatGroupLead() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupLead() })
-}
-
-// ExamStatGroupLead says "Lead class"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupLead() string {
-	return Catalog.Format(msgs.locale, "examStatGroupLead", nil)
-}
-
-// ExamStatGroupTarget says "Target count"
-// in the language the app shows.
-func ExamStatGroupTarget() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupTarget() })
-}
-
-// ExamStatGroupTarget says "Target count"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupTarget() string {
-	return Catalog.Format(msgs.locale, "examStatGroupTarget", nil)
-}
-
-// ExamStatGroupMembers says "Teaching groups"
-// in the language the app shows.
-func ExamStatGroupMembers() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupMembers() })
-}
-
-// ExamStatGroupMembers says "Teaching groups"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupMembers() string {
-	return Catalog.Format(msgs.locale, "examStatGroupMembers", nil)
-}
-
-// ExamStatGroupMeta says "%s (target %s)"
-// in the language the app shows.
-func ExamStatGroupMeta() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupMeta() })
-}
-
-// ExamStatGroupMeta says "%s (target %s)"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupMeta() string {
-	return Catalog.Format(msgs.locale, "examStatGroupMeta", nil)
-}
-
-// ExamStatGroupSaved says "Merged group saved."
-// in the language the app shows.
-func ExamStatGroupSaved() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupSaved() })
-}
-
-// ExamStatGroupSaved says "Merged group saved."
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupSaved() string {
-	return Catalog.Format(msgs.locale, "examStatGroupSaved", nil)
-}
-
-// ExamStatGroupDeleted says "Merged group deleted."
-// in the language the app shows.
-func ExamStatGroupDeleted() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleted() })
-}
-
-// ExamStatGroupDeleted says "Merged group deleted."
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupDeleted() string {
-	return Catalog.Format(msgs.locale, "examStatGroupDeleted", nil)
-}
-
-// ExamStatGroupDeleteTitle says "Delete “%s”?"
-// in the language the app shows.
-func ExamStatGroupDeleteTitle() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleteTitle() })
-}
-
-// ExamStatGroupDeleteTitle says "Delete “%s”?"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupDeleteTitle() string {
-	return Catalog.Format(msgs.locale, "examStatGroupDeleteTitle", nil)
-}
-
-// ExamStatGroupDeleteBody says "The merged group and its members are removed from this assessment. Existing results stay unchanged."
-// in the language the app shows.
-func ExamStatGroupDeleteBody() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupDeleteBody() })
-}
-
-// ExamStatGroupDeleteBody says "The merged group and its members are removed from this assessment. Existing results stay unchanged."
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupDeleteBody() string {
-	return Catalog.Format(msgs.locale, "examStatGroupDeleteBody", nil)
-}
-
 // ExamQualityBlocking says "Blocking"
 // in the language the app shows.
 func ExamQualityBlocking() string {
@@ -8410,13 +7846,13 @@ func (msgs Messages) ExamQualityEmpty() string {
 	return Catalog.Format(msgs.locale, "examQualityEmpty", nil)
 }
 
-// ExamQualityEmptyHint says "Roster, scores, cutoffs and targets match the current rules."
+// ExamQualityEmptyHint says "Scores, cutoffs, and targets match the current rules."
 // in the language the app shows.
 func ExamQualityEmptyHint() string {
 	return i18n.Say(func(l string) string { return In(l).ExamQualityEmptyHint() })
 }
 
-// ExamQualityEmptyHint says "Roster, scores, cutoffs and targets match the current rules."
+// ExamQualityEmptyHint says "Scores, cutoffs, and targets match the current rules."
 // in the language of msgs.
 func (msgs Messages) ExamQualityEmptyHint() string {
 	return Catalog.Format(msgs.locale, "examQualityEmptyHint", nil)
@@ -8432,18 +7868,6 @@ func ExamRevalidate() string {
 // in the language of msgs.
 func (msgs Messages) ExamRevalidate() string {
 	return Catalog.Format(msgs.locale, "examRevalidate", nil)
-}
-
-// ExamIssueNoRoster says "No roster yet."
-// in the language the app shows.
-func ExamIssueNoRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamIssueNoRoster() })
-}
-
-// ExamIssueNoRoster says "No roster yet."
-// in the language of msgs.
-func (msgs Messages) ExamIssueNoRoster() string {
-	return Catalog.Format(msgs.locale, "examIssueNoRoster", nil)
 }
 
 // ExamIssueMissingTrack says "%s (%s) has no track."
@@ -8482,18 +7906,6 @@ func (msgs Messages) ExamIssueScoreOutOfRange() string {
 	return Catalog.Format(msgs.locale, "examIssueScoreOutOfRange", nil)
 }
 
-// ExamIssueScoreWithoutRoster says "%s scores have no roster match."
-// in the language the app shows.
-func ExamIssueScoreWithoutRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamIssueScoreWithoutRoster() })
-}
-
-// ExamIssueScoreWithoutRoster says "%s scores have no roster match."
-// in the language of msgs.
-func (msgs Messages) ExamIssueScoreWithoutRoster() string {
-	return Catalog.Format(msgs.locale, "examIssueScoreWithoutRoster", nil)
-}
-
 // ExamIssueZeroClassTarget says "%s's %s target is zero."
 // in the language the app shows.
 func ExamIssueZeroClassTarget() string {
@@ -8504,30 +7916,6 @@ func ExamIssueZeroClassTarget() string {
 // in the language of msgs.
 func (msgs Messages) ExamIssueZeroClassTarget() string {
 	return Catalog.Format(msgs.locale, "examIssueZeroClassTarget", nil)
-}
-
-// ExamIssueEmptyStatGroup says "%s has no teaching groups."
-// in the language the app shows.
-func ExamIssueEmptyStatGroup() string {
-	return i18n.Say(func(l string) string { return In(l).ExamIssueEmptyStatGroup() })
-}
-
-// ExamIssueEmptyStatGroup says "%s has no teaching groups."
-// in the language of msgs.
-func (msgs Messages) ExamIssueEmptyStatGroup() string {
-	return Catalog.Format(msgs.locale, "examIssueEmptyStatGroup", nil)
-}
-
-// ExamIssueZeroStatGroupTarget says "%s target is zero."
-// in the language the app shows.
-func ExamIssueZeroStatGroupTarget() string {
-	return i18n.Say(func(l string) string { return In(l).ExamIssueZeroStatGroupTarget() })
-}
-
-// ExamIssueZeroStatGroupTarget says "%s target is zero."
-// in the language of msgs.
-func (msgs Messages) ExamIssueZeroStatGroupTarget() string {
-	return Catalog.Format(msgs.locale, "examIssueZeroStatGroupTarget", nil)
 }
 
 // ExamIssueMissingCutoff says "No cutoff for %s."
@@ -8660,18 +8048,6 @@ func ImportIssueMissingTrack() string {
 // in the language of msgs.
 func (msgs Messages) ImportIssueMissingTrack() string {
 	return Catalog.Format(msgs.locale, "importIssueMissingTrack", nil)
-}
-
-// ImportIssueUnknownRoster says "Student %s is not in the roster."
-// in the language the app shows.
-func ImportIssueUnknownRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ImportIssueUnknownRoster() })
-}
-
-// ImportIssueUnknownRoster says "Student %s is not in the roster."
-// in the language of msgs.
-func (msgs Messages) ImportIssueUnknownRoster() string {
-	return Catalog.Format(msgs.locale, "importIssueUnknownRoster", nil)
 }
 
 // ImportIssueClassAliasInferred says "Class code %s was automatically matched to %s from the student roster."
@@ -8914,18 +8290,6 @@ func (msgs Messages) SeverityWarning() string {
 	return Catalog.Format(msgs.locale, "severityWarning", nil)
 }
 
-// ImportResultRoster says "Imported %s roster rows. This exam now has %s students."
-// in the language the app shows.
-func ImportResultRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ImportResultRoster() })
-}
-
-// ImportResultRoster says "Imported %s roster rows. This exam now has %s students."
-// in the language of msgs.
-func (msgs Messages) ImportResultRoster() string {
-	return Catalog.Format(msgs.locale, "importResultRoster", nil)
-}
-
 // ImportResultScores says "Imported %s score rows."
 // in the language the app shows.
 func ImportResultScores() string {
@@ -9046,13 +8410,13 @@ func (msgs Messages) AssessmentEmpty() string {
 	return Catalog.Format(msgs.locale, "assessmentEmpty", nil)
 }
 
-// AssessmentEmptyHint says "Create an exam for a cohort, then import its roster, scores, cutoffs and targets."
+// AssessmentEmptyHint says "Create an exam for a cohort, then import scores, cutoffs, and targets."
 // in the language the app shows.
 func AssessmentEmptyHint() string {
 	return i18n.Say(func(l string) string { return In(l).AssessmentEmptyHint() })
 }
 
-// AssessmentEmptyHint says "Create an exam for a cohort, then import its roster, scores, cutoffs and targets."
+// AssessmentEmptyHint says "Create an exam for a cohort, then import scores, cutoffs, and targets."
 // in the language of msgs.
 func (msgs Messages) AssessmentEmptyHint() string {
 	return Catalog.Format(msgs.locale, "assessmentEmptyHint", nil)
@@ -9370,18 +8734,6 @@ func (msgs Messages) AssessmentCountTargets() string {
 	return Catalog.Format(msgs.locale, "assessmentCountTargets", nil)
 }
 
-// AssessmentCountGroups says "%s merged groups"
-// in the language the app shows.
-func AssessmentCountGroups() string {
-	return i18n.Say(func(l string) string { return In(l).AssessmentCountGroups() })
-}
-
-// AssessmentCountGroups says "%s merged groups"
-// in the language of msgs.
-func (msgs Messages) AssessmentCountGroups() string {
-	return Catalog.Format(msgs.locale, "assessmentCountGroups", nil)
-}
-
 // AssessmentTrial says "Run trial"
 // in the language the app shows.
 func AssessmentTrial() string {
@@ -9610,30 +8962,6 @@ func (msgs Messages) AssessmentDetailBasis() string {
 	return Catalog.Format(msgs.locale, "assessmentDetailBasis", nil)
 }
 
-// AssessmentDetailGroup says "Merged group"
-// in the language the app shows.
-func AssessmentDetailGroup() string {
-	return i18n.Say(func(l string) string { return In(l).AssessmentDetailGroup() })
-}
-
-// AssessmentDetailGroup says "Merged group"
-// in the language of msgs.
-func (msgs Messages) AssessmentDetailGroup() string {
-	return Catalog.Format(msgs.locale, "assessmentDetailGroup", nil)
-}
-
-// AssessmentDetailLeadClass says "Lead class"
-// in the language the app shows.
-func AssessmentDetailLeadClass() string {
-	return i18n.Say(func(l string) string { return In(l).AssessmentDetailLeadClass() })
-}
-
-// AssessmentDetailLeadClass says "Lead class"
-// in the language of msgs.
-func (msgs Messages) AssessmentDetailLeadClass() string {
-	return Catalog.Format(msgs.locale, "assessmentDetailLeadClass", nil)
-}
-
 // AssessmentDetailTeachers says "Teachers"
 // in the language the app shows.
 func AssessmentDetailTeachers() string {
@@ -9814,28 +9142,28 @@ func (msgs Messages) PlanFormulaClassBaseline() string {
 	return Catalog.Format(msgs.locale, "planFormulaClassBaseline", nil)
 }
 
-// PlanFormulaPassTarget says "Students at or above the cutoff ÷ target"
+// PlanFormulaPassTarget says "Class pass count ÷ class target"
 // in the language the app shows.
 func PlanFormulaPassTarget() string {
 	return i18n.Say(func(l string) string { return In(l).PlanFormulaPassTarget() })
 }
 
-// PlanFormulaPassTarget says "Students at or above the cutoff ÷ target"
+// PlanFormulaPassTarget says "Class pass count ÷ class target"
 // in the language of msgs.
 func (msgs Messages) PlanFormulaPassTarget() string {
 	return Catalog.Format(msgs.locale, "planFormulaPassTarget", nil)
 }
 
-// PlanFormulaPassMembers says "Students at or above the cutoff ÷ group size"
+// PlanFormulaPassCount says "Class pass count ÷ class count"
 // in the language the app shows.
-func PlanFormulaPassMembers() string {
-	return i18n.Say(func(l string) string { return In(l).PlanFormulaPassMembers() })
+func PlanFormulaPassCount() string {
+	return i18n.Say(func(l string) string { return In(l).PlanFormulaPassCount() })
 }
 
-// PlanFormulaPassMembers says "Students at or above the cutoff ÷ group size"
+// PlanFormulaPassCount says "Class pass count ÷ class count"
 // in the language of msgs.
-func (msgs Messages) PlanFormulaPassMembers() string {
-	return Catalog.Format(msgs.locale, "planFormulaPassMembers", nil)
+func (msgs Messages) PlanFormulaPassCount() string {
+	return Catalog.Format(msgs.locale, "planFormulaPassCount", nil)
 }
 
 // PlanFormulaTierWeighted says "Weighted actual ÷ weighted target base"
@@ -11842,13 +11170,13 @@ func (msgs Messages) SettingsSofficePathLabel() string {
 	return Catalog.Format(msgs.locale, "settingsSofficePathLabel", nil)
 }
 
-// SettingsSofficePathPlaceholder says "Leave empty for automatic detection"
+// SettingsSofficePathPlaceholder says "Auto-detect"
 // in the language the app shows.
 func SettingsSofficePathPlaceholder() string {
 	return i18n.Say(func(l string) string { return In(l).SettingsSofficePathPlaceholder() })
 }
 
-// SettingsSofficePathPlaceholder says "Leave empty for automatic detection"
+// SettingsSofficePathPlaceholder says "Auto-detect"
 // in the language of msgs.
 func (msgs Messages) SettingsSofficePathPlaceholder() string {
 	return Catalog.Format(msgs.locale, "settingsSofficePathPlaceholder", nil)
@@ -12116,6 +11444,30 @@ func OverviewEnterCohort() string {
 // in the language of msgs.
 func (msgs Messages) OverviewEnterCohort() string {
 	return Catalog.Format(msgs.locale, "overviewEnterCohort", nil)
+}
+
+// OverviewOpenLatestExam says "Open latest exam"
+// in the language the app shows.
+func OverviewOpenLatestExam() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewOpenLatestExam() })
+}
+
+// OverviewOpenLatestExam says "Open latest exam"
+// in the language of msgs.
+func (msgs Messages) OverviewOpenLatestExam() string {
+	return Catalog.Format(msgs.locale, "overviewOpenLatestExam", nil)
+}
+
+// OverviewViewAllExams says "All exams"
+// in the language the app shows.
+func OverviewViewAllExams() string {
+	return i18n.Say(func(l string) string { return In(l).OverviewViewAllExams() })
+}
+
+// OverviewViewAllExams says "All exams"
+// in the language of msgs.
+func (msgs Messages) OverviewViewAllExams() string {
+	return Catalog.Format(msgs.locale, "overviewViewAllExams", nil)
 }
 
 // OverviewViewRecentExams says "Recent exams"
@@ -15262,13 +14614,13 @@ func (msgs Messages) ImportFieldPersonalScore() string {
 	return Catalog.Format(msgs.locale, "importFieldPersonalScore", nil)
 }
 
-// ImportFieldStatGroup says "Stat group"
+// ImportFieldStatGroup says "Teaching group"
 // in the language the app shows.
 func ImportFieldStatGroup() string {
 	return i18n.Say(func(l string) string { return In(l).ImportFieldStatGroup() })
 }
 
-// ImportFieldStatGroup says "Stat group"
+// ImportFieldStatGroup says "Teaching group"
 // in the language of msgs.
 func (msgs Messages) ImportFieldStatGroup() string {
 	return Catalog.Format(msgs.locale, "importFieldStatGroup", nil)
@@ -15310,13 +14662,13 @@ func (msgs Messages) ImportFieldCompletionScore() string {
 	return Catalog.Format(msgs.locale, "importFieldCompletionScore", nil)
 }
 
-// ImportFieldGroupPoints says "Group points"
+// ImportFieldGroupPoints says "Teaching group points"
 // in the language the app shows.
 func ImportFieldGroupPoints() string {
 	return i18n.Say(func(l string) string { return In(l).ImportFieldGroupPoints() })
 }
 
-// ImportFieldGroupPoints says "Group points"
+// ImportFieldGroupPoints says "Teaching group points"
 // in the language of msgs.
 func (msgs Messages) ImportFieldGroupPoints() string {
 	return Catalog.Format(msgs.locale, "importFieldGroupPoints", nil)
@@ -15490,16 +14842,16 @@ func (msgs Messages) ImportIssueArchiveMissingRank() string {
 	return Catalog.Format(msgs.locale, "importIssueArchiveMissingRank", nil)
 }
 
-// ImportIssueArchiveStatGroupDup says "Duplicate archive row for %s (%s)."
+// ImportIssueArchiveTeachingGroupDup says "%s (%s) appears more than once in the archived results."
 // in the language the app shows.
-func ImportIssueArchiveStatGroupDup() string {
-	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveStatGroupDup() })
+func ImportIssueArchiveTeachingGroupDup() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueArchiveTeachingGroupDup() })
 }
 
-// ImportIssueArchiveStatGroupDup says "Duplicate archive row for %s (%s)."
+// ImportIssueArchiveTeachingGroupDup says "%s (%s) appears more than once in the archived results."
 // in the language of msgs.
-func (msgs Messages) ImportIssueArchiveStatGroupDup() string {
-	return Catalog.Format(msgs.locale, "importIssueArchiveStatGroupDup", nil)
+func (msgs Messages) ImportIssueArchiveTeachingGroupDup() string {
+	return Catalog.Format(msgs.locale, "importIssueArchiveTeachingGroupDup", nil)
 }
 
 // ImportIssueArchivePersonalDup says "Duplicate personal score for %s (%s)."
@@ -15574,13 +14926,13 @@ func (msgs Messages) BoundaryModalIntro() string {
 	return Catalog.Format(msgs.locale, "boundaryModalIntro", nil)
 }
 
-// BoundaryModalEmpty says "No participating stat groups found for this assessment."
+// BoundaryModalEmpty says "No participating teaching groups in this assessment yet."
 // in the language the app shows.
 func BoundaryModalEmpty() string {
 	return i18n.Say(func(l string) string { return In(l).BoundaryModalEmpty() })
 }
 
-// BoundaryModalEmpty says "No participating stat groups found for this assessment."
+// BoundaryModalEmpty says "No participating teaching groups in this assessment yet."
 // in the language of msgs.
 func (msgs Messages) BoundaryModalEmpty() string {
 	return Catalog.Format(msgs.locale, "boundaryModalEmpty", nil)
@@ -15634,13 +14986,13 @@ func (msgs Messages) BoundaryResetAll() string {
 	return Catalog.Format(msgs.locale, "boundaryResetAll", nil)
 }
 
-// BoundaryGroupCount says "%d groups"
+// BoundaryGroupCount says "%d classes"
 // in the language the app shows.
 func BoundaryGroupCount() string {
 	return i18n.Say(func(l string) string { return In(l).BoundaryGroupCount() })
 }
 
-// BoundaryGroupCount says "%d groups"
+// BoundaryGroupCount says "%d classes"
 // in the language of msgs.
 func (msgs Messages) BoundaryGroupCount() string {
 	return Catalog.Format(msgs.locale, "boundaryGroupCount", nil)
@@ -15922,18 +15274,6 @@ func (msgs Messages) CohortTrackUnassigned() string {
 	return Catalog.Format(msgs.locale, "cohortTrackUnassigned", nil)
 }
 
-// ExamRosterCountLabel says "Roster"
-// in the language the app shows.
-func ExamRosterCountLabel() string {
-	return i18n.Say(func(l string) string { return In(l).ExamRosterCountLabel() })
-}
-
-// ExamRosterCountLabel says "Roster"
-// in the language of msgs.
-func (msgs Messages) ExamRosterCountLabel() string {
-	return Catalog.Format(msgs.locale, "examRosterCountLabel", nil)
-}
-
 // CohortUnknownOriginClass says "Unknown previous class"
 // in the language the app shows.
 func CohortUnknownOriginClass() string {
@@ -15982,49 +15322,49 @@ func (msgs Messages) OverviewFirstGuideTitle() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideTitle", nil)
 }
 
-// OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
+// OverviewFirstGuideStep1 says "1. Initialize active grades"
 // in the language the app shows.
 func OverviewFirstGuideStep1() string {
 	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep1() })
 }
 
-// OverviewFirstGuideStep1 says "1. Initialize active grades for the current academic year."
+// OverviewFirstGuideStep1 says "1. Initialize active grades"
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep1() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep1", nil)
 }
 
-// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
+// OverviewFirstGuideStep2 says "2. Import full-school teaching roster"
 // in the language the app shows.
 func OverviewFirstGuideStep2() string {
 	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep2() })
 }
 
-// OverviewFirstGuideStep2 says "2. Import the full-school teaching roster (classes, head teachers & assignments)."
+// OverviewFirstGuideStep2 says "2. Import full-school teaching roster"
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep2() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep2", nil)
 }
 
-// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
+// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores"
 // in the language the app shows.
 func OverviewFirstGuideStep3() string {
 	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep3() })
 }
 
-// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores (rosters and auto-computed baselines)."
+// OverviewFirstGuideStep3 says "3. Import students & Zhongkao scores"
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep3() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep3", nil)
 }
 
-// OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
+// OverviewFirstGuideStep4 says "4. Create an exam and calculate"
 // in the language the app shows.
 func OverviewFirstGuideStep4() string {
 	return i18n.Say(func(l string) string { return In(l).OverviewFirstGuideStep4() })
 }
 
-// OverviewFirstGuideStep4 says "4. Create an exam and complete quantitative assessment."
+// OverviewFirstGuideStep4 says "4. Create an exam and calculate"
 // in the language of msgs.
 func (msgs Messages) OverviewFirstGuideStep4() string {
 	return Catalog.Format(msgs.locale, "overviewFirstGuideStep4", nil)
@@ -16220,18 +15560,6 @@ func ImportDuplicateColumnError() string {
 // in the language of msgs.
 func (msgs Messages) ImportDuplicateColumnError() string {
 	return Catalog.Format(msgs.locale, "importDuplicateColumnError", nil)
-}
-
-// ExamAutoGenerateRoster says "Auto-generate roster from current cohort"
-// in the language the app shows.
-func ExamAutoGenerateRoster() string {
-	return i18n.Say(func(l string) string { return In(l).ExamAutoGenerateRoster() })
-}
-
-// ExamAutoGenerateRoster says "Auto-generate roster from current cohort"
-// in the language of msgs.
-func (msgs Messages) ExamAutoGenerateRoster() string {
-	return Catalog.Format(msgs.locale, "examAutoGenerateRoster", nil)
 }
 
 // ExamEnterAssessmentBtn says "Open assessment"
@@ -18166,18 +17494,6 @@ func (msgs Messages) CohortWalkingNoSuggestion() string {
 	return Catalog.Format(msgs.locale, "cohortWalkingNoSuggestion", nil)
 }
 
-// ExamStatGroupsOnlyMerged says "Cross-class merged only"
-// in the language the app shows.
-func ExamStatGroupsOnlyMerged() string {
-	return i18n.Say(func(l string) string { return In(l).ExamStatGroupsOnlyMerged() })
-}
-
-// ExamStatGroupsOnlyMerged says "Cross-class merged only"
-// in the language of msgs.
-func (msgs Messages) ExamStatGroupsOnlyMerged() string {
-	return Catalog.Format(msgs.locale, "examStatGroupsOnlyMerged", nil)
-}
-
 // ExamQualityStudentMissingScoresNoID says "%s has no scores."
 // in the language the app shows.
 func ExamQualityStudentMissingScoresNoID() string {
@@ -18392,4 +17708,1072 @@ func OverviewOccupancyAssigned() string {
 // in the language of msgs.
 func (msgs Messages) OverviewOccupancyAssigned() string {
 	return Catalog.Format(msgs.locale, "overviewOccupancyAssigned", nil)
+}
+
+// SubjectScoreOnlyBadge says "Score only"
+// in the language the app shows.
+func SubjectScoreOnlyBadge() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectScoreOnlyBadge() })
+}
+
+// SubjectScoreOnlyBadge says "Score only"
+// in the language of msgs.
+func (msgs Messages) SubjectScoreOnlyBadge() string {
+	return Catalog.Format(msgs.locale, "subjectScoreOnlyBadge", nil)
+}
+
+// SubjectNonExamBadge says "No exam"
+// in the language the app shows.
+func SubjectNonExamBadge() string {
+	return i18n.Say(func(l string) string { return In(l).SubjectNonExamBadge() })
+}
+
+// SubjectNonExamBadge says "No exam"
+// in the language of msgs.
+func (msgs Messages) SubjectNonExamBadge() string {
+	return Catalog.Format(msgs.locale, "subjectNonExamBadge", nil)
+}
+
+// TeacherProfileNonAssessedHint says "This subject does not participate in quantitative assessment. Only teaching duties and history are shown."
+// in the language the app shows.
+func TeacherProfileNonAssessedHint() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileNonAssessedHint() })
+}
+
+// TeacherProfileNonAssessedHint says "This subject does not participate in quantitative assessment. Only teaching duties and history are shown."
+// in the language of msgs.
+func (msgs Messages) TeacherProfileNonAssessedHint() string {
+	return Catalog.Format(msgs.locale, "teacherProfileNonAssessedHint", nil)
+}
+
+// TeacherProfileMetricActiveClasses says "Active classes"
+// in the language the app shows.
+func TeacherProfileMetricActiveClasses() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileMetricActiveClasses() })
+}
+
+// TeacherProfileMetricActiveClasses says "Active classes"
+// in the language of msgs.
+func (msgs Messages) TeacherProfileMetricActiveClasses() string {
+	return Catalog.Format(msgs.locale, "teacherProfileMetricActiveClasses", nil)
+}
+
+// TeacherProfileHistoryDutiesOnly says "%s duties"
+// in the language the app shows.
+func TeacherProfileHistoryDutiesOnly() string {
+	return i18n.Say(func(l string) string { return In(l).TeacherProfileHistoryDutiesOnly() })
+}
+
+// TeacherProfileHistoryDutiesOnly says "%s duties"
+// in the language of msgs.
+func (msgs Messages) TeacherProfileHistoryDutiesOnly() string {
+	return Catalog.Format(msgs.locale, "teacherProfileHistoryDutiesOnly", nil)
+}
+
+// SettingsDBManageTitle says "Database management"
+// in the language the app shows.
+func SettingsDBManageTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDBManageTitle() })
+}
+
+// SettingsDBManageTitle says "Database management"
+// in the language of msgs.
+func (msgs Messages) SettingsDBManageTitle() string {
+	return Catalog.Format(msgs.locale, "settingsDBManageTitle", nil)
+}
+
+// SettingsDBManageDesc says "Export a consistent snapshot of local data, import an existing Tally database, or reset to an empty database."
+// in the language the app shows.
+func SettingsDBManageDesc() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDBManageDesc() })
+}
+
+// SettingsDBManageDesc says "Export a consistent snapshot of local data, import an existing Tally database, or reset to an empty database."
+// in the language of msgs.
+func (msgs Messages) SettingsDBManageDesc() string {
+	return Catalog.Format(msgs.locale, "settingsDBManageDesc", nil)
+}
+
+// SettingsExportDB says "Export database"
+// in the language the app shows.
+func SettingsExportDB() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsExportDB() })
+}
+
+// SettingsExportDB says "Export database"
+// in the language of msgs.
+func (msgs Messages) SettingsExportDB() string {
+	return Catalog.Format(msgs.locale, "settingsExportDB", nil)
+}
+
+// SettingsExportDBTitle says "Export Tally database"
+// in the language the app shows.
+func SettingsExportDBTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsExportDBTitle() })
+}
+
+// SettingsExportDBTitle says "Export Tally database"
+// in the language of msgs.
+func (msgs Messages) SettingsExportDBTitle() string {
+	return Catalog.Format(msgs.locale, "settingsExportDBTitle", nil)
+}
+
+// SettingsExportDBDone says "Database exported to %s."
+// in the language the app shows.
+func SettingsExportDBDone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsExportDBDone() })
+}
+
+// SettingsExportDBDone says "Database exported to %s."
+// in the language of msgs.
+func (msgs Messages) SettingsExportDBDone() string {
+	return Catalog.Format(msgs.locale, "settingsExportDBDone", nil)
+}
+
+// SettingsImportDB says "Import database"
+// in the language the app shows.
+func SettingsImportDB() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsImportDB() })
+}
+
+// SettingsImportDB says "Import database"
+// in the language of msgs.
+func (msgs Messages) SettingsImportDB() string {
+	return Catalog.Format(msgs.locale, "settingsImportDB", nil)
+}
+
+// SettingsImportDBTitle says "Import Tally database"
+// in the language the app shows.
+func SettingsImportDBTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsImportDBTitle() })
+}
+
+// SettingsImportDBTitle says "Import Tally database"
+// in the language of msgs.
+func (msgs Messages) SettingsImportDBTitle() string {
+	return Catalog.Format(msgs.locale, "settingsImportDBTitle", nil)
+}
+
+// SettingsImportDBConfirmTitle says "Replace local database?"
+// in the language the app shows.
+func SettingsImportDBConfirmTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsImportDBConfirmTitle() })
+}
+
+// SettingsImportDBConfirmTitle says "Replace local database?"
+// in the language of msgs.
+func (msgs Messages) SettingsImportDBConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "settingsImportDBConfirmTitle", nil)
+}
+
+// SettingsImportDBConfirmBody says "Import %s and replace all local data? A safety backup of your current database will be created automatically first."
+// in the language the app shows.
+func SettingsImportDBConfirmBody() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsImportDBConfirmBody() })
+}
+
+// SettingsImportDBConfirmBody says "Import %s and replace all local data? A safety backup of your current database will be created automatically first."
+// in the language of msgs.
+func (msgs Messages) SettingsImportDBConfirmBody() string {
+	return Catalog.Format(msgs.locale, "settingsImportDBConfirmBody", nil)
+}
+
+// SettingsImportDBDone says "Database imported and reloaded."
+// in the language the app shows.
+func SettingsImportDBDone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsImportDBDone() })
+}
+
+// SettingsImportDBDone says "Database imported and reloaded."
+// in the language of msgs.
+func (msgs Messages) SettingsImportDBDone() string {
+	return Catalog.Format(msgs.locale, "settingsImportDBDone", nil)
+}
+
+// SettingsResetDB says "Reset database"
+// in the language the app shows.
+func SettingsResetDB() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsResetDB() })
+}
+
+// SettingsResetDB says "Reset database"
+// in the language of msgs.
+func (msgs Messages) SettingsResetDB() string {
+	return Catalog.Format(msgs.locale, "settingsResetDB", nil)
+}
+
+// SettingsResetDBConfirmTitle says "Reset local database?"
+// in the language the app shows.
+func SettingsResetDBConfirmTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsResetDBConfirmTitle() })
+}
+
+// SettingsResetDBConfirmTitle says "Reset local database?"
+// in the language of msgs.
+func (msgs Messages) SettingsResetDBConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "settingsResetDBConfirmTitle", nil)
+}
+
+// SettingsResetDBConfirmBody says "This will clear all cohorts, students, exams, and assessment results and reinitialize a blank database. A safety back…"
+// in the language the app shows.
+func SettingsResetDBConfirmBody() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsResetDBConfirmBody() })
+}
+
+// SettingsResetDBConfirmBody says "This will clear all cohorts, students, exams, and assessment results and reinitialize a blank database. A safety back…"
+// in the language of msgs.
+func (msgs Messages) SettingsResetDBConfirmBody() string {
+	return Catalog.Format(msgs.locale, "settingsResetDBConfirmBody", nil)
+}
+
+// SettingsResetDBDone says "Database reset to a clean state."
+// in the language the app shows.
+func SettingsResetDBDone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsResetDBDone() })
+}
+
+// SettingsResetDBDone says "Database reset to a clean state."
+// in the language of msgs.
+func (msgs Messages) SettingsResetDBDone() string {
+	return Catalog.Format(msgs.locale, "settingsResetDBDone", nil)
+}
+
+// SettingsDBDangerZone says "Danger zone"
+// in the language the app shows.
+func SettingsDBDangerZone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsDBDangerZone() })
+}
+
+// SettingsDBDangerZone says "Danger zone"
+// in the language of msgs.
+func (msgs Messages) SettingsDBDangerZone() string {
+	return Catalog.Format(msgs.locale, "settingsDBDangerZone", nil)
+}
+
+// SidebarExamsAll says "All exams"
+// in the language the app shows.
+func SidebarExamsAll() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamsAll() })
+}
+
+// SidebarExamsAll says "All exams"
+// in the language of msgs.
+func (msgs Messages) SidebarExamsAll() string {
+	return Catalog.Format(msgs.locale, "sidebarExamsAll", nil)
+}
+
+// SidebarExamSubOps says "Data & Calc"
+// in the language the app shows.
+func SidebarExamSubOps() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubOps() })
+}
+
+// SidebarExamSubOps says "Data & Calc"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubOps() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubOps", nil)
+}
+
+// SidebarExamSubScores says "Score Sheet"
+// in the language the app shows.
+func SidebarExamSubScores() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubScores() })
+}
+
+// SidebarExamSubScores says "Score Sheet"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubScores() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubScores", nil)
+}
+
+// SidebarExamSubCutoffs says "Cutoffs"
+// in the language the app shows.
+func SidebarExamSubCutoffs() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubCutoffs() })
+}
+
+// SidebarExamSubCutoffs says "Cutoffs"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubCutoffs() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubCutoffs", nil)
+}
+
+// SidebarExamSubTargets says "Class Targets"
+// in the language the app shows.
+func SidebarExamSubTargets() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubTargets() })
+}
+
+// SidebarExamSubTargets says "Class Targets"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubTargets() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubTargets", nil)
+}
+
+// SidebarExamSubResults says "Results"
+// in the language the app shows.
+func SidebarExamSubResults() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubResults() })
+}
+
+// SidebarExamSubResults says "Results"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubResults() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubResults", nil)
+}
+
+// SidebarExamStatusScored says "Scored"
+// in the language the app shows.
+func SidebarExamStatusScored() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamStatusScored() })
+}
+
+// SidebarExamStatusScored says "Scored"
+// in the language of msgs.
+func (msgs Messages) SidebarExamStatusScored() string {
+	return Catalog.Format(msgs.locale, "sidebarExamStatusScored", nil)
+}
+
+// SidebarExamStatusStale says "Recalc"
+// in the language the app shows.
+func SidebarExamStatusStale() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamStatusStale() })
+}
+
+// SidebarExamStatusStale says "Recalc"
+// in the language of msgs.
+func (msgs Messages) SidebarExamStatusStale() string {
+	return Catalog.Format(msgs.locale, "sidebarExamStatusStale", nil)
+}
+
+// SidebarExamStatusPending says "Pending"
+// in the language the app shows.
+func SidebarExamStatusPending() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamStatusPending() })
+}
+
+// SidebarExamStatusPending says "Pending"
+// in the language of msgs.
+func (msgs Messages) SidebarExamStatusPending() string {
+	return Catalog.Format(msgs.locale, "sidebarExamStatusPending", nil)
+}
+
+// SidebarExamStatusMissing says "Missing"
+// in the language the app shows.
+func SidebarExamStatusMissing() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamStatusMissing() })
+}
+
+// SidebarExamStatusMissing says "Missing"
+// in the language of msgs.
+func (msgs Messages) SidebarExamStatusMissing() string {
+	return Catalog.Format(msgs.locale, "sidebarExamStatusMissing", nil)
+}
+
+// ExamListGradeAll says "All grades"
+// in the language the app shows.
+func ExamListGradeAll() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListGradeAll() })
+}
+
+// ExamListGradeAll says "All grades"
+// in the language of msgs.
+func (msgs Messages) ExamListGradeAll() string {
+	return Catalog.Format(msgs.locale, "examListGradeAll", nil)
+}
+
+// ExamListGradeHistorical says "Graduated"
+// in the language the app shows.
+func ExamListGradeHistorical() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListGradeHistorical() })
+}
+
+// ExamListGradeHistorical says "Graduated"
+// in the language of msgs.
+func (msgs Messages) ExamListGradeHistorical() string {
+	return Catalog.Format(msgs.locale, "examListGradeHistorical", nil)
+}
+
+// ExamListStatusAll says "All"
+// in the language the app shows.
+func ExamListStatusAll() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListStatusAll() })
+}
+
+// ExamListStatusAll says "All"
+// in the language of msgs.
+func (msgs Messages) ExamListStatusAll() string {
+	return Catalog.Format(msgs.locale, "examListStatusAll", nil)
+}
+
+// ExamListStatusPreparing says "Preparing"
+// in the language the app shows.
+func ExamListStatusPreparing() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListStatusPreparing() })
+}
+
+// ExamListStatusPreparing says "Preparing"
+// in the language of msgs.
+func (msgs Messages) ExamListStatusPreparing() string {
+	return Catalog.Format(msgs.locale, "examListStatusPreparing", nil)
+}
+
+// ExamListStatusReady says "Ready to calc"
+// in the language the app shows.
+func ExamListStatusReady() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListStatusReady() })
+}
+
+// ExamListStatusReady says "Ready to calc"
+// in the language of msgs.
+func (msgs Messages) ExamListStatusReady() string {
+	return Catalog.Format(msgs.locale, "examListStatusReady", nil)
+}
+
+// ExamListStatusScored says "Scored"
+// in the language the app shows.
+func ExamListStatusScored() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListStatusScored() })
+}
+
+// ExamListStatusScored says "Scored"
+// in the language of msgs.
+func (msgs Messages) ExamListStatusScored() string {
+	return Catalog.Format(msgs.locale, "examListStatusScored", nil)
+}
+
+// ExamListStatusBlocked says "Issues"
+// in the language the app shows.
+func ExamListStatusBlocked() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListStatusBlocked() })
+}
+
+// ExamListStatusBlocked says "Issues"
+// in the language of msgs.
+func (msgs Messages) ExamListStatusBlocked() string {
+	return Catalog.Format(msgs.locale, "examListStatusBlocked", nil)
+}
+
+// ExamListSearchPlaceholder says "Search exam name"
+// in the language the app shows.
+func ExamListSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListSearchPlaceholder() })
+}
+
+// ExamListSearchPlaceholder says "Search exam name"
+// in the language of msgs.
+func (msgs Messages) ExamListSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "examListSearchPlaceholder", nil)
+}
+
+// ExamListActionOpen says "Open"
+// in the language the app shows.
+func ExamListActionOpen() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListActionOpen() })
+}
+
+// ExamListActionOpen says "Open"
+// in the language of msgs.
+func (msgs Messages) ExamListActionOpen() string {
+	return Catalog.Format(msgs.locale, "examListActionOpen", nil)
+}
+
+// ExamListActionCalc says "Calculate"
+// in the language the app shows.
+func ExamListActionCalc() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListActionCalc() })
+}
+
+// ExamListActionCalc says "Calculate"
+// in the language of msgs.
+func (msgs Messages) ExamListActionCalc() string {
+	return Catalog.Format(msgs.locale, "examListActionCalc", nil)
+}
+
+// ExamListActionFix says "Fix"
+// in the language the app shows.
+func ExamListActionFix() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListActionFix() })
+}
+
+// ExamListActionFix says "Fix"
+// in the language of msgs.
+func (msgs Messages) ExamListActionFix() string {
+	return Catalog.Format(msgs.locale, "examListActionFix", nil)
+}
+
+// ExamListActionView says "View"
+// in the language the app shows.
+func ExamListActionView() string {
+	return i18n.Say(func(l string) string { return In(l).ExamListActionView() })
+}
+
+// ExamListActionView says "View"
+// in the language of msgs.
+func (msgs Messages) ExamListActionView() string {
+	return Catalog.Format(msgs.locale, "examListActionView", nil)
+}
+
+// ExamOpsIntakeTitle says "Data intake & readiness"
+// in the language the app shows.
+func ExamOpsIntakeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsIntakeTitle() })
+}
+
+// ExamOpsIntakeTitle says "Data intake & readiness"
+// in the language of msgs.
+func (msgs Messages) ExamOpsIntakeTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsIntakeTitle", nil)
+}
+
+// ExamOpsScoresRowTitle says "Exam scores"
+// in the language the app shows.
+func ExamOpsScoresRowTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsScoresRowTitle() })
+}
+
+// ExamOpsScoresRowTitle says "Exam scores"
+// in the language of msgs.
+func (msgs Messages) ExamOpsScoresRowTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsScoresRowTitle", nil)
+}
+
+// ExamOpsScoresSummary says "%s students · %s abnormal"
+// in the language the app shows.
+func ExamOpsScoresSummary() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsScoresSummary() })
+}
+
+// ExamOpsScoresSummary says "%s students · %s abnormal"
+// in the language of msgs.
+func (msgs Messages) ExamOpsScoresSummary() string {
+	return Catalog.Format(msgs.locale, "examOpsScoresSummary", nil)
+}
+
+// ExamOpsScoresEmpty says "Not imported yet"
+// in the language the app shows.
+func ExamOpsScoresEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsScoresEmpty() })
+}
+
+// ExamOpsScoresEmpty says "Not imported yet"
+// in the language of msgs.
+func (msgs Messages) ExamOpsScoresEmpty() string {
+	return Catalog.Format(msgs.locale, "examOpsScoresEmpty", nil)
+}
+
+// ExamOpsCutoffsRowTitle says "Cutoffs"
+// in the language the app shows.
+func ExamOpsCutoffsRowTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsCutoffsRowTitle() })
+}
+
+// ExamOpsCutoffsRowTitle says "Cutoffs"
+// in the language of msgs.
+func (msgs Messages) ExamOpsCutoffsRowTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsCutoffsRowTitle", nil)
+}
+
+// ExamOpsCutoffsSummary says "%s total tiers · %s subject lines"
+// in the language the app shows.
+func ExamOpsCutoffsSummary() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsCutoffsSummary() })
+}
+
+// ExamOpsCutoffsSummary says "%s total tiers · %s subject lines"
+// in the language of msgs.
+func (msgs Messages) ExamOpsCutoffsSummary() string {
+	return Catalog.Format(msgs.locale, "examOpsCutoffsSummary", nil)
+}
+
+// ExamOpsCutoffsEmpty says "Not configured yet"
+// in the language the app shows.
+func ExamOpsCutoffsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsCutoffsEmpty() })
+}
+
+// ExamOpsCutoffsEmpty says "Not configured yet"
+// in the language of msgs.
+func (msgs Messages) ExamOpsCutoffsEmpty() string {
+	return Catalog.Format(msgs.locale, "examOpsCutoffsEmpty", nil)
+}
+
+// ExamOpsTargetsRowTitle says "Class targets"
+// in the language the app shows.
+func ExamOpsTargetsRowTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsTargetsRowTitle() })
+}
+
+// ExamOpsTargetsRowTitle says "Class targets"
+// in the language of msgs.
+func (msgs Messages) ExamOpsTargetsRowTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsTargetsRowTitle", nil)
+}
+
+// ExamOpsTargetsSummary says "%s / %s classes configured"
+// in the language the app shows.
+func ExamOpsTargetsSummary() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsTargetsSummary() })
+}
+
+// ExamOpsTargetsSummary says "%s / %s classes configured"
+// in the language of msgs.
+func (msgs Messages) ExamOpsTargetsSummary() string {
+	return Catalog.Format(msgs.locale, "examOpsTargetsSummary", nil)
+}
+
+// ExamOpsTargetsEmpty says "Not configured yet"
+// in the language the app shows.
+func ExamOpsTargetsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsTargetsEmpty() })
+}
+
+// ExamOpsTargetsEmpty says "Not configured yet"
+// in the language of msgs.
+func (msgs Messages) ExamOpsTargetsEmpty() string {
+	return Catalog.Format(msgs.locale, "examOpsTargetsEmpty", nil)
+}
+
+// ExamOpsQualityTitle says "Data quality check"
+// in the language the app shows.
+func ExamOpsQualityTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsQualityTitle() })
+}
+
+// ExamOpsQualityTitle says "Data quality check"
+// in the language of msgs.
+func (msgs Messages) ExamOpsQualityTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsQualityTitle", nil)
+}
+
+// ExamOpsQualityClean says "No blocking issues or warnings found."
+// in the language the app shows.
+func ExamOpsQualityClean() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsQualityClean() })
+}
+
+// ExamOpsQualityClean says "No blocking issues or warnings found."
+// in the language of msgs.
+func (msgs Messages) ExamOpsQualityClean() string {
+	return Catalog.Format(msgs.locale, "examOpsQualityClean", nil)
+}
+
+// ExamOpsQualityRecheck says "Re-check"
+// in the language the app shows.
+func ExamOpsQualityRecheck() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsQualityRecheck() })
+}
+
+// ExamOpsQualityRecheck says "Re-check"
+// in the language of msgs.
+func (msgs Messages) ExamOpsQualityRecheck() string {
+	return Catalog.Format(msgs.locale, "examOpsQualityRecheck", nil)
+}
+
+// ExamOpsCalcTitle says "Quantitative assessment & runs"
+// in the language the app shows.
+func ExamOpsCalcTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsCalcTitle() })
+}
+
+// ExamOpsCalcTitle says "Quantitative assessment & runs"
+// in the language of msgs.
+func (msgs Messages) ExamOpsCalcTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsCalcTitle", nil)
+}
+
+// ExamOpsBoundarySummary says "Customized %s subjects"
+// in the language the app shows.
+func ExamOpsBoundarySummary() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsBoundarySummary() })
+}
+
+// ExamOpsBoundarySummary says "Customized %s subjects"
+// in the language of msgs.
+func (msgs Messages) ExamOpsBoundarySummary() string {
+	return Catalog.Format(msgs.locale, "examOpsBoundarySummary", nil)
+}
+
+// ExamOpsBoundaryDefault says "Plan default"
+// in the language the app shows.
+func ExamOpsBoundaryDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsBoundaryDefault() })
+}
+
+// ExamOpsBoundaryDefault says "Plan default"
+// in the language of msgs.
+func (msgs Messages) ExamOpsBoundaryDefault() string {
+	return Catalog.Format(msgs.locale, "examOpsBoundaryDefault", nil)
+}
+
+// ExamOpsRunsTitle says "Calculation runs"
+// in the language the app shows.
+func ExamOpsRunsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsRunsTitle() })
+}
+
+// ExamOpsRunsTitle says "Calculation runs"
+// in the language of msgs.
+func (msgs Messages) ExamOpsRunsTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsRunsTitle", nil)
+}
+
+// ExamOpsRunsEmpty says "No calculation runs yet."
+// in the language the app shows.
+func ExamOpsRunsEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsRunsEmpty() })
+}
+
+// ExamOpsRunsEmpty says "No calculation runs yet."
+// in the language of msgs.
+func (msgs Messages) ExamOpsRunsEmpty() string {
+	return Catalog.Format(msgs.locale, "examOpsRunsEmpty", nil)
+}
+
+// ExamOpsViewResults says "View results"
+// in the language the app shows.
+func ExamOpsViewResults() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsViewResults() })
+}
+
+// ExamOpsViewResults says "View results"
+// in the language of msgs.
+func (msgs Messages) ExamOpsViewResults() string {
+	return Catalog.Format(msgs.locale, "examOpsViewResults", nil)
+}
+
+// ExamOpsGoToOps says "Go to Data & Calc"
+// in the language the app shows.
+func ExamOpsGoToOps() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsGoToOps() })
+}
+
+// ExamOpsGoToOps says "Go to Data & Calc"
+// in the language of msgs.
+func (msgs Messages) ExamOpsGoToOps() string {
+	return Catalog.Format(msgs.locale, "examOpsGoToOps", nil)
+}
+
+// ExamOpsResultsEmptyTitle says "No assessment results yet"
+// in the language the app shows.
+func ExamOpsResultsEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsResultsEmptyTitle() })
+}
+
+// ExamOpsResultsEmptyTitle says "No assessment results yet"
+// in the language of msgs.
+func (msgs Messages) ExamOpsResultsEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "examOpsResultsEmptyTitle", nil)
+}
+
+// ExamOpsResultsEmptyHint says "Complete data intake and run calculation in Data & Calc to view results here."
+// in the language the app shows.
+func ExamOpsResultsEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsResultsEmptyHint() })
+}
+
+// ExamOpsResultsEmptyHint says "Complete data intake and run calculation in Data & Calc to view results here."
+// in the language of msgs.
+func (msgs Messages) ExamOpsResultsEmptyHint() string {
+	return Catalog.Format(msgs.locale, "examOpsResultsEmptyHint", nil)
+}
+
+// ExamOpsStaleReadOnlyNotice says "Underlying scores, cutoffs, targets, or assignments changed since the last calculation."
+// in the language the app shows.
+func ExamOpsStaleReadOnlyNotice() string {
+	return i18n.Say(func(l string) string { return In(l).ExamOpsStaleReadOnlyNotice() })
+}
+
+// ExamOpsStaleReadOnlyNotice says "Underlying scores, cutoffs, targets, or assignments changed since the last calculation."
+// in the language of msgs.
+func (msgs Messages) ExamOpsStaleReadOnlyNotice() string {
+	return Catalog.Format(msgs.locale, "examOpsStaleReadOnlyNotice", nil)
+}
+
+// ExamScoreSheetAllTracks says "All"
+// in the language the app shows.
+func ExamScoreSheetAllTracks() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetAllTracks() })
+}
+
+// ExamScoreSheetAllTracks says "All"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetAllTracks() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetAllTracks", nil)
+}
+
+// ExamScoreSheetStatusAll says "All students"
+// in the language the app shows.
+func ExamScoreSheetStatusAll() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetStatusAll() })
+}
+
+// ExamScoreSheetStatusAll says "All students"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetStatusAll() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetStatusAll", nil)
+}
+
+// ExamScoreSheetStatusAbnormal says "Absent / abnormal"
+// in the language the app shows.
+func ExamScoreSheetStatusAbnormal() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetStatusAbnormal() })
+}
+
+// ExamScoreSheetStatusAbnormal says "Absent / abnormal"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetStatusAbnormal() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetStatusAbnormal", nil)
+}
+
+// ExamScoreSheetSortTotal says "Sort: Total"
+// in the language the app shows.
+func ExamScoreSheetSortTotal() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetSortTotal() })
+}
+
+// ExamScoreSheetSortTotal says "Sort: Total"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetSortTotal() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetSortTotal", nil)
+}
+
+// ExamScoreSheetSortStudentNo says "Sort: Student ID"
+// in the language the app shows.
+func ExamScoreSheetSortStudentNo() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetSortStudentNo() })
+}
+
+// ExamScoreSheetSortStudentNo says "Sort: Student ID"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetSortStudentNo() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetSortStudentNo", nil)
+}
+
+// ExamScoreSheetSortSubject says "Sort: %s"
+// in the language the app shows.
+func ExamScoreSheetSortSubject() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetSortSubject() })
+}
+
+// ExamScoreSheetSortSubject says "Sort: %s"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetSortSubject() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetSortSubject", nil)
+}
+
+// ExamScoreSheetColTotal says "Total"
+// in the language the app shows.
+func ExamScoreSheetColTotal() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetColTotal() })
+}
+
+// ExamScoreSheetColTotal says "Total"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetColTotal() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetColTotal", nil)
+}
+
+// ExamScoreSheetColGradeRank says "Grade#"
+// in the language the app shows.
+func ExamScoreSheetColGradeRank() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetColGradeRank() })
+}
+
+// ExamScoreSheetColGradeRank says "Grade#"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetColGradeRank() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetColGradeRank", nil)
+}
+
+// ExamScoreSheetColTrackRank says "Track#"
+// in the language the app shows.
+func ExamScoreSheetColTrackRank() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetColTrackRank() })
+}
+
+// ExamScoreSheetColTrackRank says "Track#"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetColTrackRank() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetColTrackRank", nil)
+}
+
+// ExamScoreSheetColClassRank says "Class#"
+// in the language the app shows.
+func ExamScoreSheetColClassRank() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetColClassRank() })
+}
+
+// ExamScoreSheetColClassRank says "Class#"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetColClassRank() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetColClassRank", nil)
+}
+
+// ExamScoreSheetExport says "Export sheet"
+// in the language the app shows.
+func ExamScoreSheetExport() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetExport() })
+}
+
+// ExamScoreSheetExport says "Export sheet"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetExport() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetExport", nil)
+}
+
+// ExamScoreSheetGoImport says "Go to Data & Calc to import scores"
+// in the language the app shows.
+func ExamScoreSheetGoImport() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetGoImport() })
+}
+
+// ExamScoreSheetGoImport says "Go to Data & Calc to import scores"
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetGoImport() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetGoImport", nil)
+}
+
+// ExamCutoffShowPassCount says "Show pass counts"
+// in the language the app shows.
+func ExamCutoffShowPassCount() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffShowPassCount() })
+}
+
+// ExamCutoffShowPassCount says "Show pass counts"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffShowPassCount() string {
+	return Catalog.Format(msgs.locale, "examCutoffShowPassCount", nil)
+}
+
+// ExamCutoffManualBtn says "Manual input"
+// in the language the app shows.
+func ExamCutoffManualBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffManualBtn() })
+}
+
+// ExamCutoffManualBtn says "Manual input"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffManualBtn() string {
+	return Catalog.Format(msgs.locale, "examCutoffManualBtn", nil)
+}
+
+// ExamCutoffModalTitle says "Edit cutoffs"
+// in the language the app shows.
+func ExamCutoffModalTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffModalTitle() })
+}
+
+// ExamCutoffModalTitle says "Edit cutoffs"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffModalTitle() string {
+	return Catalog.Format(msgs.locale, "examCutoffModalTitle", nil)
+}
+
+// ExamCutoffModalHint says "Enter total-score tier cutoffs and per-subject cutoffs for each track. Switching tracks keeps unsaved drafts."
+// in the language the app shows.
+func ExamCutoffModalHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffModalHint() })
+}
+
+// ExamCutoffModalHint says "Enter total-score tier cutoffs and per-subject cutoffs for each track. Switching tracks keeps unsaved drafts."
+// in the language of msgs.
+func (msgs Messages) ExamCutoffModalHint() string {
+	return Catalog.Format(msgs.locale, "examCutoffModalHint", nil)
+}
+
+// ExamCutoffItemCol says "Subject"
+// in the language the app shows.
+func ExamCutoffItemCol() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffItemCol() })
+}
+
+// ExamCutoffItemCol says "Subject"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffItemCol() string {
+	return Catalog.Format(msgs.locale, "examCutoffItemCol", nil)
+}
+
+// ExamCutoffTotalRow says "Total score"
+// in the language the app shows.
+func ExamCutoffTotalRow() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffTotalRow() })
+}
+
+// ExamCutoffTotalRow says "Total score"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffTotalRow() string {
+	return Catalog.Format(msgs.locale, "examCutoffTotalRow", nil)
+}
+
+// ExamCutoffCellReach says "%s · %s"
+// in the language the app shows.
+func ExamCutoffCellReach() string {
+	return i18n.Say(func(l string) string { return In(l).ExamCutoffCellReach() })
+}
+
+// ExamCutoffCellReach says "%s · %s"
+// in the language of msgs.
+func (msgs Messages) ExamCutoffCellReach() string {
+	return Catalog.Format(msgs.locale, "examCutoffCellReach", nil)
+}
+
+// ExamWalkingTargetsTitle says "Walking-class single-subject targets"
+// in the language the app shows.
+func ExamWalkingTargetsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ExamWalkingTargetsTitle() })
+}
+
+// ExamWalkingTargetsTitle says "Walking-class single-subject targets"
+// in the language of msgs.
+func (msgs Messages) ExamWalkingTargetsTitle() string {
+	return Catalog.Format(msgs.locale, "examWalkingTargetsTitle", nil)
+}
+
+// ExamWalkingTargetsHint says "Defaults to placement walking headcount (not exam-sitting count). You may override any group below."
+// in the language the app shows.
+func ExamWalkingTargetsHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamWalkingTargetsHint() })
+}
+
+// ExamWalkingTargetsHint says "Defaults to placement walking headcount (not exam-sitting count). You may override any group below."
+// in the language of msgs.
+func (msgs Messages) ExamWalkingTargetsHint() string {
+	return Catalog.Format(msgs.locale, "examWalkingTargetsHint", nil)
+}
+
+// ExamWalkingTargetRoster says "Roster: %s"
+// in the language the app shows.
+func ExamWalkingTargetRoster() string {
+	return i18n.Say(func(l string) string { return In(l).ExamWalkingTargetRoster() })
+}
+
+// ExamWalkingTargetRoster says "Roster: %s"
+// in the language of msgs.
+func (msgs Messages) ExamWalkingTargetRoster() string {
+	return Catalog.Format(msgs.locale, "examWalkingTargetRoster", nil)
+}
+
+// ExamWalkingTargetReset says "Reset default"
+// in the language the app shows.
+func ExamWalkingTargetReset() string {
+	return i18n.Say(func(l string) string { return In(l).ExamWalkingTargetReset() })
+}
+
+// ExamWalkingTargetReset says "Reset default"
+// in the language of msgs.
+func (msgs Messages) ExamWalkingTargetReset() string {
+	return Catalog.Format(msgs.locale, "examWalkingTargetReset", nil)
+}
+
+// ExamJumpBarTooltip says "Switch exam"
+// in the language the app shows.
+func ExamJumpBarTooltip() string {
+	return i18n.Say(func(l string) string { return In(l).ExamJumpBarTooltip() })
+}
+
+// ExamJumpBarTooltip says "Switch exam"
+// in the language of msgs.
+func (msgs Messages) ExamJumpBarTooltip() string {
+	return Catalog.Format(msgs.locale, "examJumpBarTooltip", nil)
 }

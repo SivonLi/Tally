@@ -27,8 +27,8 @@ func IndicatorFormulaShapes(key string) []FormulaShape {
 		}
 	case "pass":
 		return []FormulaShape{
-			{Code: "pass_target", Formula: "statGroup.passCount / statGroup.target"},
-			{Code: "pass_members", Formula: "statGroup.passCount / statGroup.memberCount"},
+			{Code: "pass_target", Formula: "class.passCount[subject] / class.target[subject]"},
+			{Code: "pass_count", Formula: "class.passCount[subject] / class.count[subject]"},
 		}
 	case "completion":
 		return []FormulaShape{

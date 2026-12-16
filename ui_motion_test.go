@@ -107,9 +107,9 @@ func TestMotionPrimaryPageTransitionAndNoInPageReplay(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
-	// 一级页面切换（总览 → 考试与考核）：触发页面入场过渡动画并正常收敛。
-	if err := tt.Click(locales.NavExamHub()); err != nil {
-		t.Fatalf("click exam hub nav: %v", err)
+	// 一级页面切换（总览 → 全部考试）：触发页面入场过渡动画并正常收敛。
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
+		t.Fatalf("click all exams nav: %v", err)
 	}
 	if !tt.Animating() {
 		t.Fatal("expected primary page switch to trigger entrance animation (tt.Animating() == true)")
@@ -189,7 +189,7 @@ func TestMotionModalAndDrawerOpenClose(t *testing.T) {
 	if modalOpenFrames < 2 {
 		t.Fatalf("expected multi-frame modal open animation, got %d", modalOpenFrames)
 	}
-	if !a.newCohortOpen || !tt.HasText(locales.NewCohortSubtitle()) {
+	if !a.newCohortOpen || !tt.HasText(locales.EnrollmentYear()) {
 		t.Fatalf("newCohortModal did not open: open=%v texts=%q", a.newCohortOpen, tt.Texts())
 	}
 	if _, ok := tt.AccessByRole(ui.RoleDialog, ""); !ok {
@@ -204,7 +204,7 @@ func TestMotionModalAndDrawerOpenClose(t *testing.T) {
 	if modalCloseFrames < 2 {
 		t.Fatalf("expected multi-frame modal close animation, got %d", modalCloseFrames)
 	}
-	if a.newCohortOpen || tt.HasText(locales.NewCohortSubtitle()) {
+	if a.newCohortOpen || tt.HasText(locales.EnrollmentYear()) {
 		t.Fatalf("newCohortModal did not close: open=%v", a.newCohortOpen)
 	}
 	if _, ok := tt.AccessByRole(ui.RoleDialog, ""); ok {
@@ -294,7 +294,7 @@ func TestMotionShellQualityBreadcrumbsAndBackRoutes(t *testing.T) {
 
 	// 3. 无 importReturn 的独立导入向导页：顶栏返回钮应可用并关闭向导。
 	a.navigateTo(pageImports)
-	a.openImportWizard(importer.KindRoster)
+	a.openImportWizard(importer.KindScores)
 	a.importReturn = nil
 	a.bump()
 	settleTester(tt)

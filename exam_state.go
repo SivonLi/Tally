@@ -3,8 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/xuri/excelize/v2"
 
 	"tally/internal/store"
 	"tally/locales"
@@ -45,37 +49,72 @@ func (a *app) selectedExam() *store.Exam {
 	return &a.exam
 }
 
+const (
+	examTabOps     = 0 // 数据与核算（操作中心：导入/质量修正/方案/边界/计算/版本）
+	examTabScores  = 1 // 成绩单（一人一行宽表）
+	examTabCutoffs = 2 // 分数线（高密度矩阵 + 手动录入弹窗）
+	examTabTargets = 3 // 班级目标（行政班目标矩阵 + 走班单科目标微调）
+	examTabResults = 4 // 考核结果（纯只读结果展示）
+)
+
 func (a *app) setExamSelectionState(id, cohortID int64) {
 	a.selectedExamID = id
 	a.examCohortID = cohortID
 	a.examMessage = ""
 	a.examError = ""
-	a.examTab = 0
-	a.examRosterQuery = ""
-	a.examRosterPage = 0
 	a.examScoreQuery = ""
 	a.examScoreSubject = ""
+	a.examScoreTrack = ""
+	a.examScoreStatus = ""
+	a.examScoreSortBy = "total"
+	a.examScoreSortAsc = false
 	a.examScoreClass = 0
 	a.examScorePage = 0
 }
 
+func (a *app) smartDefaultExamTab() int {
+	if a.examAssessment.Archived || a.examAssessment.CurrentRunID != 0 {
+		return examTabResults
+	}
+	return examTabOps
+}
+
 func (a *app) selectExam(id int64) {
-	a.setExamSelectionState(id, 0)
+	a.selectExamForCohortWithTab(id, 0, -1)
+}
+
+func (a *app) selectExamForCohortWithTab(id, cohortID int64, tab int) {
+	a.setExamSelectionState(id, cohortID)
 	a.reloadExamData(context.Background())
+	if tab >= examTabOps && tab <= examTabResults {
+		a.examTab = tab
+	} else {
+		a.examTab = a.smartDefaultExamTab()
+	}
+	if a.examAssessment.Archived {
+		a.examTab = examTabResults
+	}
 	a.bump()
 }
 
 // openExamForCohort 预设目标考试与年级后跳转至考试详情页，避免路由切换触发双次全量加载。
 func (a *app) openExamForCohort(examID, cohortID int64) {
 	a.setExamSelectionState(examID, cohortID)
-	a.navigateTo(pageExams)
+	a.reloadExamData(context.Background())
+	a.examTab = a.smartDefaultExamTab()
+	if a.examAssessment.Archived {
+		a.examTab = examTabResults
+	}
+	a.page = pageExams
+	a.lastPage = pageExams
+	a.bump()
 }
 
 func (a *app) clearExamLoadedData() {
-	a.examRoster = nil
-	a.examRosterTotal = 0
 	a.examScores = nil
 	a.examScoresTotal = 0
+	a.examScoreSheet = nil
+	a.examScoreSheetTotal = 0
 	a.examScoreSummaries = nil
 	a.examScoreBands = nil
 	a.examClassAverages = nil
@@ -83,7 +122,8 @@ func (a *app) clearExamLoadedData() {
 	a.examSubjectCutoffs = nil
 	a.examTierCutoffs = nil
 	a.examTargets = nil
-	a.examStatGroups = nil
+	a.examWalkingTargets = nil
+	a.examWalkingTargetDrafts = nil
 	a.examQuality = nil
 	a.examPrep = store.ExamPrepStatus{}
 }
@@ -148,32 +188,6 @@ func (a *app) reloadExamData(ctx context.Context) {
 		return
 	}
 	a.examTeachingGroups = groups
-	rosterPageSize := normalizePageSize(a.examRosterPageSize)
-	a.examRosterPageSize = rosterPageSize
-	if a.examRosterPage < 0 {
-		a.examRosterPage = 0
-	}
-	a.examRoster, a.examRosterTotal, err = a.store.ListExamRoster(ctx, store.ExamRosterFilter{
-		ExamID: a.exam.ID, CohortID: a.examCohort.CohortID, Query: a.examRosterQuery,
-		Page: a.examRosterPage, PageSize: rosterPageSize,
-	})
-	if err != nil {
-		a.clearExamLoadedData()
-		a.examError = err.Error()
-		return
-	}
-	if a.examRosterTotal > 0 && len(a.examRoster) == 0 && a.examRosterPage > 0 {
-		a.examRosterPage = (a.examRosterTotal - 1) / rosterPageSize
-		a.examRoster, a.examRosterTotal, err = a.store.ListExamRoster(ctx, store.ExamRosterFilter{
-			ExamID: a.exam.ID, CohortID: a.examCohort.CohortID, Query: a.examRosterQuery,
-			Page: a.examRosterPage, PageSize: rosterPageSize,
-		})
-		if err != nil {
-			a.clearExamLoadedData()
-			a.examError = err.Error()
-			return
-		}
-	}
 	scorePageSize := normalizePageSize(a.examScorePageSize)
 	a.examScorePageSize = scorePageSize
 	if a.examScorePage < 0 {
@@ -189,12 +203,36 @@ func (a *app) reloadExamData(ctx context.Context) {
 		a.examError = err.Error()
 		return
 	}
-	if a.examScoresTotal > 0 && len(a.examScores) == 0 && a.examScorePage > 0 {
-		a.examScorePage = (a.examScoresTotal - 1) / scorePageSize
-		a.examScores, a.examScoresTotal, err = a.store.ListExamScores(ctx, store.ExamScoreFilter{
-			ExamID: a.exam.ID, CohortID: a.examCohort.CohortID, Query: a.examScoreQuery,
-			Subject: a.examScoreSubject, ClassID: a.examScoreClass,
-			Page: a.examScorePage, PageSize: scorePageSize,
+	a.examScoreSheet, a.examScoreSheetTotal, err = a.store.ListExamScoreSheet(ctx, store.ExamScoreSheetFilter{
+		ExamID:   a.exam.ID,
+		CohortID: a.examCohort.CohortID,
+		Query:    a.examScoreQuery,
+		Track:    a.examScoreTrack,
+		ClassID:  a.examScoreClass,
+		Status:   a.examScoreStatus,
+		SortBy:   a.examScoreSortBy,
+		SortAsc:  a.examScoreSortAsc,
+		Page:     a.examScorePage,
+		PageSize: scorePageSize,
+	})
+	if err != nil {
+		a.clearExamLoadedData()
+		a.examError = err.Error()
+		return
+	}
+	if a.examScoreSheetTotal > 0 && len(a.examScoreSheet) == 0 && a.examScorePage > 0 {
+		a.examScorePage = (a.examScoreSheetTotal - 1) / scorePageSize
+		a.examScoreSheet, a.examScoreSheetTotal, err = a.store.ListExamScoreSheet(ctx, store.ExamScoreSheetFilter{
+			ExamID:   a.exam.ID,
+			CohortID: a.examCohort.CohortID,
+			Query:    a.examScoreQuery,
+			Track:    a.examScoreTrack,
+			ClassID:  a.examScoreClass,
+			Status:   a.examScoreStatus,
+			SortBy:   a.examScoreSortBy,
+			SortAsc:  a.examScoreSortAsc,
+			Page:     a.examScorePage,
+			PageSize: scorePageSize,
 		})
 		if err != nil {
 			a.clearExamLoadedData()
@@ -237,10 +275,15 @@ func (a *app) reloadExamData(ctx context.Context) {
 		a.examError = err.Error()
 		return
 	}
-	a.examStatGroups, err = a.store.ListExamStatGroups(ctx, assessment.ID)
+	a.examWalkingTargets, err = a.store.ListAssessmentWalkingTargets(ctx, assessment.ID)
 	if err != nil {
 		a.examError = err.Error()
 		return
+	}
+	a.examWalkingTargetDrafts = map[int64]*float64{}
+	for _, wt := range a.examWalkingTargets {
+		v := wt.EffectiveTarget
+		a.examWalkingTargetDrafts[wt.TeachingGroupID] = &v
 	}
 	a.examQuality, err = a.store.ExamQualityIssues(ctx, a.exam.ID, a.examCohort.CohortID)
 	if err != nil {
@@ -251,6 +294,21 @@ func (a *app) reloadExamData(ctx context.Context) {
 	if err != nil {
 		a.examError = err.Error()
 		return
+	}
+	if !a.examCutoffShowPassInit {
+		a.examCutoffShowPassInit = true
+		a.examCutoffShowPass = true
+	}
+	// 同步当前考试对应的考核上下文与核算版本，支撑统一的「数据与核算」及「考核结果」视图。
+	if assessment.ID != 0 {
+		if a.selectedAssessmentID != assessment.ID {
+			a.selectedAssessmentID = assessment.ID
+			a.assessmentRunChosen = false
+			a.assessmentRunID = 0
+			a.assessmentError = ""
+			a.assessmentMessage = ""
+		}
+		a.loadAssessmentDetail(ctx)
 	}
 	a.examTargetDrafts = map[string]*float64{}
 	existing := map[string]float64{}
@@ -328,7 +386,7 @@ func (a *app) openNewExam() {
 	for _, cohort := range a.cohorts {
 		marks := map[string]float64{}
 		for _, subject := range a.subjects {
-			if subject.Enabled {
+			if subject.Enabled && subject.HasExam {
 				marks[subject.Key] = subject.FullMark
 			}
 		}
@@ -339,11 +397,10 @@ func (a *app) openNewExam() {
 	}
 }
 
-func (a *app) createExam(autoRoster ...bool) {
+func (a *app) createExam() {
 	if a.store == nil {
 		return
 	}
-	generateRoster := len(autoRoster) > 0 && autoRoster[0]
 	name := strings.TrimSpace(a.newExamName)
 	if name == "" {
 		a.examError = locales.ExamNameRequired()
@@ -379,22 +436,6 @@ func (a *app) createExam(autoRoster ...bool) {
 	if err != nil {
 		a.examError = err.Error()
 		return
-	}
-	if generateRoster {
-		defaultTrack := a.examDefaultTrack
-		if defaultTrack == "" {
-			for _, tr := range a.tracks {
-				if tr.Enabled {
-					defaultTrack = tr.Key
-					break
-				}
-			}
-		}
-		for _, cid := range cohortIDs {
-			if _, rosterErr := a.store.GenerateExamRoster(context.Background(), exam.ID, cid, defaultTrack); rosterErr != nil {
-				a.examError = rosterErr.Error()
-			}
-		}
 	}
 	a.newExamOpen = false
 	a.examError = ""
@@ -535,24 +576,6 @@ func (a *app) examCohortLabel(cohort store.ExamCohort) string {
 		a.stageName(cohort.GradeLevelAtExam), a.classOfName(cohort.GraduationYear))
 }
 
-func (a *app) generateExamRoster() {
-	if a.store == nil || a.selectedExamID == 0 {
-		return
-	}
-	a.examBusy = true
-	summary, err := a.store.GenerateExamRoster(context.Background(), a.exam.ID,
-		a.examCohort.CohortID, a.examDefaultTrack)
-	a.examBusy = false
-	if err != nil {
-		a.examError = err.Error()
-		return
-	}
-	a.examError = ""
-	a.examMessage = fmt.Sprintf(locales.ExamRosterGenerated(), summary.Inserted)
-	a.notifyMain(a.examMessage)
-	a.reloadExamData(context.Background())
-}
-
 func (a *app) saveExamTargets() {
 	if a.store == nil || a.examAssessment.ID == 0 {
 		return
@@ -570,10 +593,310 @@ func (a *app) saveExamTargets() {
 			}
 		}
 	}
+	for _, wt := range a.examWalkingTargets {
+		draft := a.examWalkingTargetDrafts[wt.TeachingGroupID]
+		if draft == nil {
+			continue
+		}
+		if wt.OverrideTarget == nil && *draft == float64(wt.RosterCount) {
+			continue
+		}
+		if err := a.store.SetAssessmentWalkingTarget(context.Background(), a.examAssessment.ID,
+			wt.TeachingGroupID, *draft); err != nil {
+			a.examError = err.Error()
+			return
+		}
+	}
 	a.examError = ""
 	a.examMessage = locales.ExamTargetsSaved()
 	a.notifyMain(a.examMessage)
 	a.reloadExamData(context.Background())
+}
+
+func (a *app) resetExamWalkingTarget(tgID int64) {
+	if a.store == nil || a.examAssessment.ID == 0 || tgID == 0 {
+		return
+	}
+	if err := a.store.ClearAssessmentWalkingTarget(context.Background(), a.examAssessment.ID, tgID); err != nil {
+		a.examError = err.Error()
+		return
+	}
+	a.examError = ""
+	a.reloadExamData(context.Background())
+}
+
+// examCutoffSubjectsForTrack 返回指定选科类别下参与分数线展示与录入的核心考核学科（不含日语与非考试 5 科）。
+func (a *app) examCutoffSubjectsForTrack(track string) []store.Subject {
+	hasValue := map[string]bool{}
+	for _, sc := range a.examSubjectCutoffs {
+		if sc.Track == track && sc.Cutoff > 0 {
+			hasValue[sc.Subject] = true
+		}
+	}
+	out := make([]store.Subject, 0, 9)
+	for _, sub := range a.subjects {
+		if !sub.Enabled || !sub.Assessed {
+			continue
+		}
+		if track == "physics" && sub.Key == "history" && !hasValue[sub.Key] {
+			continue
+		}
+		if track == "history" && sub.Key == "physics" && !hasValue[sub.Key] {
+			continue
+		}
+		out = append(out, sub)
+	}
+	return out
+}
+
+// examScoreSheetSubjects 返回成绩单宽表当前应展示的实考学科列（仅含本场有成绩/标记的 has_exam=1 学科，物理/历史按筛选智能裁剪）。
+func (a *app) examScoreSheetSubjects(trackFilter string) []store.Subject {
+	hasScoreSubj := map[string]bool{}
+	for _, sm := range a.examScoreSummaries {
+		if sm.Count > 0 || sm.Missing > 0 {
+			hasScoreSubj[sm.Subject] = true
+		}
+	}
+	for _, row := range a.examScoreSheet {
+		for k := range row.Scores {
+			hasScoreSubj[k] = true
+		}
+		for k := range row.Flags {
+			hasScoreSubj[k] = true
+		}
+	}
+	out := make([]store.Subject, 0, 10)
+	for _, sub := range a.subjects {
+		if !sub.Enabled || !sub.HasExam {
+			continue
+		}
+		if len(hasScoreSubj) > 0 && !hasScoreSubj[sub.Key] {
+			continue
+		}
+		if sub.Key == "japanese" && !hasScoreSubj["japanese"] {
+			continue
+		}
+		if trackFilter == "physics" && sub.Key == "history" {
+			continue
+		}
+		if trackFilter == "history" && sub.Key == "physics" {
+			continue
+		}
+		out = append(out, sub)
+	}
+	return out
+}
+
+func (a *app) enabledTrackKeys() []string {
+	keys := make([]string, 0, len(a.tracks))
+	for _, tr := range a.tracks {
+		if tr.Enabled {
+			keys = append(keys, tr.Key)
+		}
+	}
+	if len(keys) == 0 {
+		keys = []string{"physics", "history"}
+	}
+	return keys
+}
+
+func (a *app) openCutoffModal() {
+	tracks := a.enabledTrackKeys()
+	if a.examCutoffTrack == "" {
+		a.examCutoffTrack = tracks[0]
+	}
+	a.examCutoffModalTrack = a.examCutoffTrack
+	a.examCutoffTierDrafts = map[string]map[string]*float64{}
+	a.examCutoffSubjDrafts = map[string]map[string]map[string]*float64{}
+	tierLookup := map[string]float64{}
+	for _, tc := range a.examTierCutoffs {
+		tierLookup[tc.Track+"\x00"+tc.TierKey] = tc.Cutoff
+	}
+	subjLookup := map[string]float64{}
+	for _, sc := range a.examSubjectCutoffs {
+		tk := sc.TierKey
+		if tk == "" {
+			tk = "undergraduate"
+		}
+		subjLookup[sc.Track+"\x00"+sc.Subject+"\x00"+tk] = sc.Cutoff
+	}
+	for _, tr := range tracks {
+		a.examCutoffTierDrafts[tr] = map[string]*float64{}
+		for _, tier := range a.examTierKeys {
+			v := tierLookup[tr+"\x00"+tier]
+			a.examCutoffTierDrafts[tr][tier] = &v
+		}
+		a.examCutoffSubjDrafts[tr] = map[string]map[string]*float64{}
+		for _, sub := range a.subjects {
+			if !sub.Enabled || !sub.Assessed {
+				continue
+			}
+			a.examCutoffSubjDrafts[tr][sub.Key] = map[string]*float64{}
+			for _, tier := range a.examTierKeys {
+				v := subjLookup[tr+"\x00"+sub.Key+"\x00"+tier]
+				a.examCutoffSubjDrafts[tr][sub.Key][tier] = &v
+			}
+		}
+	}
+	a.examError = ""
+	a.examCutoffModalOpen = true
+}
+
+func (a *app) saveCutoffModal() bool {
+	if a.store == nil || a.selectedExamID == 0 || a.examCohort.CohortID == 0 {
+		return false
+	}
+	var subjCutoffs []store.SubjectCutoff
+	var tierCutoffs []store.TierCutoff
+	for _, tr := range a.enabledTrackKeys() {
+		for _, tier := range a.examTierKeys {
+			if ptr := a.examCutoffTierDrafts[tr][tier]; ptr != nil && *ptr > 0 {
+				tierCutoffs = append(tierCutoffs, store.TierCutoff{
+					TierKey: tier, Track: tr, Value: *ptr, Cutoff: *ptr,
+				})
+			}
+		}
+		for _, sub := range a.subjects {
+			if !sub.Enabled || !sub.Assessed {
+				continue
+			}
+			for _, tier := range a.examTierKeys {
+				if ptr := a.examCutoffSubjDrafts[tr][sub.Key][tier]; ptr != nil && *ptr > 0 {
+					subjCutoffs = append(subjCutoffs, store.SubjectCutoff{
+						Subject: sub.Key, TierKey: tier, Track: tr, Value: *ptr, Cutoff: *ptr,
+					})
+				}
+			}
+		}
+	}
+	ctx := context.Background()
+	if err := a.store.SaveExamCutoffs(ctx, a.exam.ID, a.examCohort.CohortID, subjCutoffs, tierCutoffs); err != nil {
+		a.examError = err.Error()
+		return false
+	}
+	a.examCutoffModalOpen = false
+	a.examError = ""
+	a.examMessage = locales.ExamCutoffSavedToast()
+	a.notifyMain(a.examMessage)
+	a.reloadExamData(ctx)
+	a.reloadAssessments(ctx)
+	return true
+}
+
+func (a *app) exportExamScoreSheetDialog() {
+	if a.store == nil || a.exam.ID == 0 || a.examCohort.CohortID == 0 {
+		return
+	}
+	examID := a.exam.ID
+	cohortID := a.examCohort.CohortID
+	examName := a.exam.Name
+	trackFilter := a.examScoreTrack
+	classID := a.examScoreClass
+	status := a.examScoreStatus
+	query := a.examScoreQuery
+	sortBy := a.examScoreSortBy
+	sortAsc := a.examScoreSortAsc
+	subjects := a.examScoreSheetSubjects(trackFilter)
+	defaultName := fmt.Sprintf("%s-%s.xlsx", strings.TrimSpace(examName), locales.SidebarExamSubScores())
+	win := a.win
+	go func() {
+		dst, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Title:       locales.ExamScoreSheetExport(),
+			DefaultPath: defaultName,
+			Parent:      win,
+			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
+		})
+		if err != nil || strings.TrimSpace(dst) == "" {
+			return
+		}
+		rows, _, qErr := a.store.ListExamScoreSheet(context.Background(), store.ExamScoreSheetFilter{
+			ExamID: examID, CohortID: cohortID, Query: query, Track: trackFilter,
+			ClassID: classID, Status: status, SortBy: sortBy, SortAsc: sortAsc,
+			Page: 0, PageSize: 20000,
+		})
+		var writeErr error
+		if qErr != nil {
+			writeErr = qErr
+		} else {
+			writeErr = a.writeScoreSheetWorkbook(dst, rows, subjects)
+		}
+		apply := func() {
+			if writeErr != nil {
+				a.examError = writeErr.Error()
+			} else {
+				a.examError = ""
+				a.notifyMain(fmt.Sprintf("%s · %s", locales.ExamScoreSheetExport(), filepath.Base(dst)))
+			}
+			a.bump()
+		}
+		if win != nil {
+			win.Update(apply)
+		} else {
+			apply()
+		}
+	}()
+}
+
+func (a *app) writeScoreSheetWorkbook(dst string, rows []store.ExamScoreSheetRow, subjects []store.Subject) (retErr error) {
+	f := excelize.NewFile()
+	defer func() {
+		if cErr := f.Close(); cErr != nil && retErr == nil {
+			retErr = cErr
+		}
+	}()
+	sheet := f.GetSheetName(0)
+	headers := []any{
+		locales.ColumnStudentNo(), locales.ColumnName(), locales.ColumnClass(), locales.ColumnTrack(),
+		locales.ExamScoreSheetColTotal(), locales.ExamScoreSheetColGradeRank(),
+		locales.ExamScoreSheetColTrackRank(), locales.ExamScoreSheetColClassRank(),
+	}
+	for _, sub := range subjects {
+		headers = append(headers, a.subjectName(sub.Key, sub.Name))
+	}
+	if err := f.SetSheetRow(sheet, "A1", &headers); err != nil {
+		return err
+	}
+	for idx, row := range rows {
+		vals := make([]any, 0, len(headers))
+		vals = append(vals, row.StudentNo, row.Name, row.ClassName, a.trackName(row.Track, row.Track))
+		if row.TotalScore != nil {
+			vals = append(vals, *row.TotalScore)
+		} else {
+			vals = append(vals, "")
+		}
+		if row.GradeRank > 0 {
+			vals = append(vals, row.GradeRank)
+		} else {
+			vals = append(vals, "")
+		}
+		if row.TrackRank > 0 {
+			vals = append(vals, row.TrackRank)
+		} else {
+			vals = append(vals, "")
+		}
+		if row.ClassRank > 0 {
+			vals = append(vals, row.ClassRank)
+		} else {
+			vals = append(vals, "")
+		}
+		for _, sub := range subjects {
+			if fl := row.Flags[sub.Key]; fl != "" {
+				vals = append(vals, a.examFlagName(fl))
+			} else if sc := row.Scores[sub.Key]; sc != nil {
+				vals = append(vals, *sc)
+			} else {
+				vals = append(vals, "")
+			}
+		}
+		cell, err := excelize.CoordinatesToCellName(1, idx+2)
+		if err != nil {
+			return err
+		}
+		if err := f.SetSheetRow(sheet, cell, &vals); err != nil {
+			return err
+		}
+	}
+	return f.SaveAs(dst)
 }
 
 // copyPreviousExamTargets 从同年级最近一次含目标数据的考试复制班级分档目标。
@@ -606,83 +929,6 @@ func (a *app) copyPreviousExamTargets() {
 	a.reloadWorkspaceSummary(ctx)
 }
 
-func (a *app) openStatGroupEditor(group *store.ExamStatGroup) {
-	a.statGroupOpen = true
-	a.statGroupError = ""
-	a.statGroupMembers = map[int64]bool{}
-	if group != nil {
-		a.statGroupID = group.ID
-		a.statGroupSubject = group.Subject
-		a.statGroupName = group.Name
-		a.statGroupLeadClass = group.LeadClassID
-		if group.Target != nil {
-			a.statGroupTarget = *group.Target
-		}
-		for _, member := range group.Members {
-			a.statGroupMembers[member.TeachingGroupID] = true
-		}
-		return
-	}
-	a.statGroupID = 0
-	a.statGroupSubject = ""
-	for _, subject := range a.subjects {
-		if subject.Enabled && subject.Key != "japanese" {
-			a.statGroupSubject = subject.Key
-			break
-		}
-	}
-	a.statGroupName = ""
-	a.statGroupLeadClass = 0
-	if len(a.examClasses) > 0 {
-		a.statGroupLeadClass = a.examClasses[0].ID
-	}
-	a.statGroupTarget = 0
-}
-
-func (a *app) saveStatGroup() {
-	if a.store == nil {
-		return
-	}
-	if msg := validateRuneLength(a.statGroupName, locales.ExamStatGroupName(), maxNameRunes); msg != "" {
-		a.statGroupError = msg
-		return
-	}
-	var members []int64
-	for id, selected := range a.statGroupMembers {
-		if selected {
-			members = append(members, id)
-		}
-	}
-	target := a.statGroupTarget
-	_, err := a.store.SaveStatGroup(context.Background(), store.StatGroupInput{
-		ID: a.statGroupID, AssessmentID: a.examAssessment.ID, Subject: a.statGroupSubject,
-		Name: a.statGroupName, LeadClassID: a.statGroupLeadClass, Target: &target,
-		MemberGroupIDs: members,
-	})
-	if err != nil {
-		a.statGroupError = err.Error()
-		return
-	}
-	a.statGroupOpen = false
-	a.statGroupError = ""
-	a.examMessage = locales.ExamStatGroupSaved()
-	a.notifyMain(a.examMessage)
-	a.reloadExamData(context.Background())
-}
-
-func (a *app) deleteStatGroup(id int64) {
-	if a.store == nil {
-		return
-	}
-	if err := a.store.DeleteStatGroup(context.Background(), a.examAssessment.ID, id); err != nil {
-		a.examError = err.Error()
-		return
-	}
-	a.examMessage = locales.ExamStatGroupDeleted()
-	a.notifyMain(a.examMessage)
-	a.reloadExamData(context.Background())
-}
-
 func (a *app) examClassLabels() ([]string, []int64) {
 	labels := []string{locales.DataAllClasses()}
 	ids := []int64{0}
@@ -697,7 +943,7 @@ func (a *app) examSubjectLabels() ([]string, []string) {
 	labels := []string{locales.DataAllSubjects()}
 	codes := []string{""}
 	for _, subject := range a.subjects {
-		if !subject.Enabled {
+		if !subject.Enabled || !subject.HasExam {
 			continue
 		}
 		labels = append(labels, a.subjectName(subject.Key, subject.Name))

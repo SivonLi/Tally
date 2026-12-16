@@ -739,9 +739,9 @@ func (a *app) settingsSyncSection(p uiPalette) {
 	t := p.theme
 	insecureHTTP := ui.NewSignal(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
-		formGroup(p, "", locales.SettingsSyncHint(), nil, func() {
+		formGroup(p, "", "", nil, func() {
 			// 1. WebDAV 服务器地址
-			formFieldItem(p, locales.SettingsWebDAVURL(), locales.SettingsWebDAVURLHint(), false, func() {
+			formFieldItem(p, locales.SettingsWebDAVURL(), "", false, func() {
 				textField(&a.syncSettings.WebDAVURL, locales.SettingsWebDAVURL(), "https://dav.example.com/dav/", func() {
 					insecureHTTP.Set(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
 				})
@@ -757,26 +757,26 @@ func (a *app) settingsSyncSection(p uiPalette) {
 				textField(&a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
 			})
 
-			formFieldItem(p, locales.SettingsWebDAVPassword(), locales.SettingsWebDAVPasswordHint(), false, func() {
+			formFieldItem(p, locales.SettingsWebDAVPassword(), "", false, func() {
 				passwordField(&a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
 			})
 
 			// 3. 远端目录与设备名称
-			formFieldItem(p, locales.SettingsRemoteDir(), locales.SettingsRemoteDirHint(), false, func() {
+			formFieldItem(p, locales.SettingsRemoteDir(), "", false, func() {
 				textField(&a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
 			})
 
-			formFieldItem(p, locales.SettingsDeviceName(), locales.SettingsDeviceNameHint(), false, func() {
+			formFieldItem(p, locales.SettingsDeviceName(), "", false, func() {
 				textField(&a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
 			})
 
 			// 4. 数据包加密开关与同步密码
-			formFieldItem(p, locales.SettingsEncryptSync(), locales.SettingsEncryptSyncHint(), true, func() {
-				switchField(&a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync(), a.invalidateSettings)
+			formFieldItem(p, locales.SettingsEncryptSync(), "", true, func() {
+				bareSwitchField(&a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync(), a.invalidateSettings)
 			})
 
 			if a.syncSettings.EncryptEnabled {
-				formFieldItem(p, locales.SettingsSyncPassword(), locales.SettingsSyncPasswordHint(), false, func() {
+				formFieldItem(p, locales.SettingsSyncPassword(), "", false, func() {
 					passwordField(&a.syncPackagePassword, locales.SettingsSyncPassword(), "")
 				})
 			}

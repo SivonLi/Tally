@@ -301,7 +301,6 @@ func (a *app) importCenterNewTab(p uiPalette) {
 						Key:         "import-center-drop",
 						Title:       locales.ImportCenterDropTitle(),
 						ActiveTitle: locales.ImportCenterDropActive(),
-						Hint:        locales.ImportCenterDropHint(),
 						ButtonLabel: locales.ImportCenterBrowseFile(),
 						OnClick: func() {
 							a.chooseImportCenterFile()
@@ -471,21 +470,17 @@ func (a *app) importCenterDetectedSheets(p uiPalette, targetExamCohortID int64) 
 						ui.Textf(locales.ImportCenterSheetRows(), formatInt(sheet.RowCount)).
 							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
 					})
-					if sheet.Kind != "" {
-						if len(sheet.MissingRequired) == 0 {
-							ui.Text(locales.ImportCenterSheetReady()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
-						} else {
-							missing := make([]string, 0, len(sheet.MissingRequired))
-							for _, key := range sheet.MissingRequired {
-								missing = append(missing, a.importFieldLabel(key))
-							}
-							ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1))).Children(func() {
-								ui.Icon(iconAlert).Style(s.Width(iconSizeXS), s.Height(iconSizeXS), s.TextColor(p.warning), s.NoShrink(true))
-								ui.Textf(locales.ImportCenterSheetMissingCols(),
-									strings.Join(missing, locales.ListSeparator())).
-									Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary), s.Pretty(true))
-							})
+					if sheet.Kind != "" && len(sheet.MissingRequired) > 0 {
+						missing := make([]string, 0, len(sheet.MissingRequired))
+						for _, key := range sheet.MissingRequired {
+							missing = append(missing, a.importFieldLabel(key))
 						}
+						ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1))).Children(func() {
+							ui.Icon(iconAlert).Style(s.Width(iconSizeXS), s.Height(iconSizeXS), s.TextColor(p.warning), s.NoShrink(true))
+							ui.Textf(locales.ImportCenterSheetMissingCols(),
+								strings.Join(missing, locales.ListSeparator())).
+								Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary), s.Pretty(true))
+						})
 					}
 				})
 				if sheet.Kind != "" {
@@ -590,7 +585,6 @@ func (a *app) importCenterKindGrid(p uiPalette, scope string, targetExamCohortID
 		editable = true
 	case "exam":
 		kinds = []string{
-			importer.KindRoster,
 			importer.KindScores,
 			importer.KindCutoffs,
 			importer.KindTargets,
@@ -617,16 +611,13 @@ func (a *app) importCenterKindGrid(p uiPalette, scope string, targetExamCohortID
 			}
 			count := a.importKindCount(kind)
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(1.5), 0)).Children(func() {
-				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)), s.Gap(t.Space(0.5))).Children(func() {
-					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-						ui.Text(importKindName(kind)).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-						if count > 0 {
-							badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
-						} else {
-							badge(p, locales.ImportCenterChecklistMissing(), toneNeutral)
-						}
-					})
-					ui.Text(importKindPurpose(kind)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
+				ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+					ui.Text(importKindName(kind)).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
+					if count > 0 {
+						badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
+					} else {
+						badge(p, locales.ImportCenterChecklistMissing(), toneNeutral)
+					}
 				})
 				btn := labelledButton(locales.ImportCenterGoImport(), iconArrowRight, false)
 				btn.Label(locales.ImportCenterGoImport() + " " + importKindName(kind))
@@ -664,7 +655,6 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 		})
 		return
 	}
-	cohort := a.selectedCohort()
 	steps := a.prepSteps()
 	done := 0
 	next := -1
@@ -676,10 +666,6 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 		}
 	}
 	editable := a.stageEditable()
-	hint := locales.PrepSubtitle()
-	if cohort != nil {
-		hint = fmt.Sprintf(locales.ImportCenterChecklistHint(), a.cohortName(cohort.EnrollmentYear))
-	}
 
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		if len(a.cohorts) > 0 {
@@ -691,10 +677,8 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
-							sectionHeading(p, locales.ImportCenterChecklistTitle(), -1)
-							ui.Text(hint).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
-						})
+						sectionHeading(p, locales.ImportCenterChecklistTitle(), -1)
+						ui.Spacer()
 						ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
 							Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
 					})
@@ -706,23 +690,19 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 					if !editable {
 						inlineNotice(p, noticeInfo, locales.StageReadOnly())
 					}
-					inlineNotice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
 					for idx, step := range steps {
 						idx := idx
 						step := step
 						rule()
 						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
 							ui.Textf("%d", idx+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
-							ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(48)), s.Gap(t.Space(0.5))).Children(func() {
-								ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-									ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-									if step.Count > 0 {
-										badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
-									} else {
-										badge(p, locales.ImportCenterChecklistMissing(), toneWarning)
-									}
-								})
-								ui.Text(step.Body).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
+							ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(48)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+								ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
+								if step.Count > 0 {
+									badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
+								} else {
+									badge(p, locales.ImportCenterChecklistMissing(), toneWarning)
+								}
 							})
 							if step.Count > 0 {
 								ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
@@ -796,11 +776,55 @@ func (a *app) openBaseDataTabForPage(page pageID) {
 	a.navigateTo(pageCohorts)
 }
 
+func (a *app) importDetailUsesDrawer(t ui.Theme) bool {
+	contentW := ui.Current().Size().Peek().Width - a.effectiveSidebarWidth(t) - pagePadding*2
+	return contentW > 0 && contentW < 900
+}
+
+func (a *app) importDetailDrawerOpen() bool {
+	if a.normalizedPage() != pageImports || a.importCenterTab != 2 || a.importWizardActive() || a.importDetail == nil {
+		return false
+	}
+	return a.importDetailUsesDrawer(uiPaletteFor().theme)
+}
+
+func (a *app) importDetailDrawerModal(p uiPalette) {
+	detail := a.importDetail
+	if detail == nil {
+		return
+	}
+	drawerOpen := true
+	canUndo := a.importCanUndo[detail.Run.ID]
+	sideDrawer(&drawerOpen, sideDrawerProps{
+		Key:      "import-detail-drawer",
+		Title:    locales.ImportDetailTitle(),
+		Subtitle: importFileLabel(detail.Run),
+		Width:    440,
+	}, func() {
+		a.importDetailBody(p)
+	}, func() {
+		undoBtn := labelledButton(locales.ImportUndo(), iconUndo, false)
+		undoBtn.Disabled(!canUndo)
+		undoBtn.OnClick(func() {
+			a.importUndoConfirmOpen = true
+			a.bump()
+		})
+		plainButton(locales.Close()).OnClick(func() {
+			a.importRunID = 0
+			a.importDetail = nil
+			a.bump()
+		})
+	}, func() {
+		a.importRunID = 0
+		a.importDetail = nil
+		a.bump()
+	})
+}
+
 func (a *app) importCenterHistoryTab(p uiPalette) {
 	t := p.theme
 	querySig := ui.NewSignal(a.importQuery)
-	contentW := ui.Current().Size().Peek().Width - a.effectiveSidebarWidth(t) - pagePadding*2
-	useDrawer := contentW > 0 && contentW < 900
+	useDrawer := a.importDetailUsesDrawer(t)
 
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
 		a.importFilters(p, querySig)
@@ -829,14 +853,12 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 				return
 			}
 			ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Align(s.Stretch), s.Gap(t.Space(3))).Children(func() {
-				panel(p).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill), s.Padding(t.Space(1), t.Space(4)), s.Gap(0)).Children(func() {
-					ui.List(runs, func(run store.ImportRun) int64 { return run.ID }, func(run store.ImportRun, r ui.ListRow) {
-						fileLabel := importFileLabel(run)
-						ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-							if r.Index() > 0 {
-								rule()
-							}
-							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+				ui.ScrollView().Key("import-history-scroll").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
+					listCard(p, func() {
+						for _, run := range runs {
+							run := run
+							fileLabel := importFileLabel(run)
+							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2.5), t.Space(4))).Children(func() {
 								ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
 									ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 										ui.Text(fileLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TruncateMiddle().
@@ -859,8 +881,8 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 									a.bump()
 								})
 							})
-						})
-					}).Label(locales.NavImports()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Height(s.Fill))
+						}
+					})
 				})
 				if a.importDetail != nil && !useDrawer {
 					panel(p).Key("import-detail-panel").Style(
@@ -879,20 +901,6 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 				}
 			})
 		})
-		if useDrawer {
-			drawerOpen := a.importDetail != nil
-			sideDrawer(&drawerOpen, sideDrawerProps{
-				Key:   "import-detail-drawer",
-				Title: locales.ImportDetailTitle(),
-				Width: 420,
-			}, func() {
-				a.importDetailContent(p)
-			}, nil, func() {
-				a.importRunID = 0
-				a.importDetail = nil
-				a.bump()
-			})
-		}
 	})
 }
 
@@ -908,7 +916,7 @@ func (a *app) importDetailPanel(p uiPalette) {
 	})
 }
 
-func (a *app) importDetailContent(p uiPalette) {
+func (a *app) importDetailBody(p uiPalette) {
 	detail := a.importDetail
 	if detail == nil {
 		return
@@ -933,21 +941,26 @@ func (a *app) importDetailContent(p uiPalette) {
 		if len(detail.Issues) == 0 {
 			ui.Text(locales.ImportWizardNoIssues()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 		}
+		seenIssues := map[string]bool{}
 		for _, issue := range detail.Issues {
 			issue := issue
+			msg := a.importIssueText(issue)
+			colName := a.importColumnName(issue.Column)
+			dedupKey := fmt.Sprintf("%d|%s|%s", issue.Row, colName, msg)
+			if seenIssues[dedupKey] {
+				continue
+			}
+			seenIssues[dedupKey] = true
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-				ui.Text(a.importIssueText(issue)).Style(s.FontSize(bodySize(t)), s.Pretty(true))
-				ui.Textf(locales.ImportIssueLocation(), issue.Row,
-					a.importColumnName(issue.Column)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+				ui.Text(msg).Style(s.FontSize(bodySize(t)), s.Pretty(true))
+				if issue.Row > 0 {
+					ui.Textf(locales.ImportIssueLocation(), issue.Row, colName).
+						Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+				} else if strings.TrimSpace(colName) != "" {
+					ui.Text(colName).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+				}
 			})
 		}
-		rule()
-		button := labelledButton(locales.ImportUndo(), iconUndo, false)
-		button.Disabled(!canUndo)
-		button.OnClick(func() {
-			a.importUndoConfirmOpen = true
-			a.bump()
-		})
 		if !canUndo {
 			text := locales.ImportUndoNotImported()
 			if reason == "newer_import" {
@@ -955,12 +968,33 @@ func (a *app) importDetailContent(p uiPalette) {
 			} else if reason == "no_changes" {
 				text = locales.ImportUndoNoChanges()
 			}
-			ui.Text(text).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
+			inlineNotice(p, noticeInfo, text)
 		}
-		plainButton(locales.Close()).OnClick(func() {
-			a.importRunID = 0
-			a.importDetail = nil
-			a.bump()
+	})
+}
+
+func (a *app) importDetailContent(p uiPalette) {
+	detail := a.importDetail
+	if detail == nil {
+		return
+	}
+	t := p.theme
+	canUndo := a.importCanUndo[detail.Run.ID]
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+		a.importDetailBody(p)
+		rule()
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Gap(t.Space(2))).Children(func() {
+			button := labelledButton(locales.ImportUndo(), iconUndo, false)
+			button.Disabled(!canUndo)
+			button.OnClick(func() {
+				a.importUndoConfirmOpen = true
+				a.bump()
+			})
+			plainButton(locales.Close()).OnClick(func() {
+				a.importRunID = 0
+				a.importDetail = nil
+				a.bump()
+			})
 		})
 	})
 }

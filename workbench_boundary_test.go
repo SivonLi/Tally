@@ -70,23 +70,12 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{FileHash: "mg-roster", Path: "roster.xlsx", RowCount: 3},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: scorePointer(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "physics", TotalScore: scorePointer(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "3班", Track: "physics", TotalScore: scorePointer(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "mg-scores", Path: "scores.xlsx", RowCount: 3},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
+			{StudentNo: "001", TotalScore: scorePointer(140), Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
+			{StudentNo: "002", TotalScore: scorePointer(120), Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
+			{StudentNo: "003", TotalScore: scorePointer(100), Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -123,11 +112,7 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	assess, err := a.store.AssessmentForExamCohort(ctx, mustExamCohortID(t, a.store, exam.ID, stage.ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.store.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
+	if _, err := a.store.AssessmentForExamCohort(ctx, mustExamCohortID(t, a.store, exam.ID, stage.ID)); err != nil {
 		t.Fatal(err)
 	}
 	a.reloadCohorts(ctx)
@@ -334,7 +319,7 @@ func TestWorkbenchBoundaryArchivedHidesEntry(t *testing.T) {
 		Data: store.ArchivedResultData{
 			Rows: []store.ImportArchivedResultRow{
 				{
-					ClassName: "1班", Subject: "chinese", StatGroupName: "1班",
+					ClassName: "1班", Subject: "chinese", TeachingGroupName: "1班",
 					TeacherNames: []string{"张老师"}, ClassCount: 2,
 					ClassAverage: 95, GradeAverage: 90, BaselineRatio: 1.0,
 					ImprovementScore: 30, PassCount: 2, PassScore: 40,

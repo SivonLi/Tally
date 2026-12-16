@@ -41,22 +41,17 @@ func baseInput() Input {
 			{ID: "C3", Name: "三班", Grade: "g1"},
 		},
 		TeachingGroups: []TeachingGroup{
-			{ID: "T1", Name: "一班语文", Subject: "chinese", AdminClassID: "C1"},
-			{ID: "T2", Name: "二班语文", Subject: "chinese", AdminClassID: "C2"},
-			{ID: "T3", Name: "三班语文", Subject: "chinese", AdminClassID: "C3"},
-		},
-		StatGroups: []StatGroup{
-			{ID: "SG1", Name: "一班语文", Subject: "chinese", LeadClassID: "C1", MemberTeachingGroupIDs: []string{"T1"}, Target: 10, BaselineAverage: 90},
-			{ID: "SG2", Name: "二班语文", Subject: "chinese", LeadClassID: "C2", MemberTeachingGroupIDs: []string{"T2"}, Target: 10, BaselineAverage: 90},
-			{ID: "SG3", Name: "三班语文", Subject: "chinese", LeadClassID: "C3", MemberTeachingGroupIDs: []string{"T3"}, Target: 10, BaselineAverage: 90},
+			{ID: "T1", Name: "一班语文", Subject: "chinese", AdminClassID: "C1", Target: 10, BaselineAverage: 90},
+			{ID: "T2", Name: "二班语文", Subject: "chinese", AdminClassID: "C2", Target: 10, BaselineAverage: 90},
+			{ID: "T3", Name: "三班语文", Subject: "chinese", AdminClassID: "C3", Target: 10, BaselineAverage: 90},
 		},
 		Students: []Student{
-			{ID: "S1", Name: "甲", AdminClassID: "C1", Registered: true, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T1"}},
-			{ID: "S2", Name: "乙", AdminClassID: "C1", Registered: true, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T1"}},
-			{ID: "S3", Name: "丙", AdminClassID: "C2", Registered: true, Scores: map[string]float64{"chinese": 90}, TeachingGroups: map[string]string{"chinese": "T2"}},
-			{ID: "S4", Name: "丁", AdminClassID: "C2", Registered: true, Scores: map[string]float64{"chinese": 90}, TeachingGroups: map[string]string{"chinese": "T2"}},
-			{ID: "S5", Name: "戊", AdminClassID: "C3", Registered: true, Scores: map[string]float64{"chinese": 80}, TeachingGroups: map[string]string{"chinese": "T3"}},
-			{ID: "S6", Name: "己", AdminClassID: "C3", Registered: true, Scores: map[string]float64{"chinese": 80}, TeachingGroups: map[string]string{"chinese": "T3"}},
+			{ID: "S1", Name: "甲", AdminClassID: "C1", Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T1"}},
+			{ID: "S2", Name: "乙", AdminClassID: "C1", Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T1"}},
+			{ID: "S3", Name: "丙", AdminClassID: "C2", Scores: map[string]float64{"chinese": 90}, TeachingGroups: map[string]string{"chinese": "T2"}},
+			{ID: "S4", Name: "丁", AdminClassID: "C2", Scores: map[string]float64{"chinese": 90}, TeachingGroups: map[string]string{"chinese": "T2"}},
+			{ID: "S5", Name: "戊", AdminClassID: "C3", Scores: map[string]float64{"chinese": 80}, TeachingGroups: map[string]string{"chinese": "T3"}},
+			{ID: "S6", Name: "己", AdminClassID: "C3", Scores: map[string]float64{"chinese": 80}, TeachingGroups: map[string]string{"chinese": "T3"}},
 		},
 		ClassTargets: targets,
 		ActualTierCounts: map[string]map[string]float64{
@@ -75,14 +70,14 @@ func baseInput() Input {
 	}
 }
 
-func rowByStatGroup(t *testing.T, result Result, id string) Row {
+func rowByTeachingGroup(t *testing.T, result Result, id string) Row {
 	t.Helper()
 	for _, row := range result.Rows {
-		if row.StatGroupID == id {
+		if row.TeachingGroupID == id {
 			return row
 		}
 	}
-	t.Fatalf("stat group %s not found", id)
+	t.Fatalf("teaching group %s not found", id)
 	return Row{}
 }
 
@@ -91,7 +86,7 @@ func TestCalculateThreeIndicatorsAndRanking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := rowByStatGroup(t, result, "SG1")
+	first := rowByTeachingGroup(t, result, "T1")
 	if math.Abs(first.ImprovementScore-100.0/90.0*40) > 1e-9 {
 		t.Fatalf("improvement = %v", first.ImprovementScore)
 	}
@@ -104,11 +99,11 @@ func TestCalculateThreeIndicatorsAndRanking(t *testing.T) {
 	if first.Rank != 1 || first.TierIndex != 0 || first.Points != 70 {
 		t.Fatalf("first rank = %d tier = %d points = %v", first.Rank, first.TierIndex, first.Points)
 	}
-	second := rowByStatGroup(t, result, "SG2")
+	second := rowByTeachingGroup(t, result, "T2")
 	if second.Rank != 2 || second.TierIndex != 1 || second.Points != 67 {
 		t.Fatalf("second rank = %d tier = %d points = %v", second.Rank, second.TierIndex, second.Points)
 	}
-	third := rowByStatGroup(t, result, "SG3")
+	third := rowByTeachingGroup(t, result, "T3")
 	if third.Rank != 3 || third.TierIndex != 2 || third.Points != 64 {
 		t.Fatalf("third rank = %d tier = %d points = %v", third.Rank, third.TierIndex, third.Points)
 	}
@@ -212,7 +207,7 @@ func TestZeroTargetBlocksAndAllowsExclusion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	excluded := rowByStatGroup(t, result, "SG3")
+	excluded := rowByTeachingGroup(t, result, "T3")
 	if excluded.CompletionParticipating {
 		t.Fatal("excluded class still participates")
 	}
@@ -221,65 +216,6 @@ func TestZeroTargetBlocksAndAllowsExclusion(t *testing.T) {
 	}
 	if excluded.Total != excluded.ImprovementScore+excluded.PassScore {
 		t.Fatalf("total = %v", excluded.Total)
-	}
-}
-
-func TestMergedStatGroupSumsPassCount(t *testing.T) {
-	input := Input{
-		Grade:    "g1",
-		ExamType: "midterm",
-		Plan:     assessment.DefaultConfig(),
-		Classes: []AdminClass{
-			{ID: "C1", Name: "一班", Grade: "g1"},
-			{ID: "C2", Name: "二班", Grade: "g1"},
-		},
-		TeachingGroups: []TeachingGroup{
-			{ID: "T1", Name: "一班语文", Subject: "chinese", AdminClassID: "C1"},
-			{ID: "T2", Name: "二班语文", Subject: "chinese", AdminClassID: "C2"},
-		},
-		StatGroups: []StatGroup{
-			{ID: "SG", Name: "语文合并组", Subject: "chinese", LeadClassID: "C1", MemberTeachingGroupIDs: []string{"T1", "T2"}, Target: 10, BaselineAverage: 90},
-		},
-		Students: []Student{
-			{ID: "S1", AdminClassID: "C1", Registered: true, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T1"}},
-			{ID: "S2", AdminClassID: "C2", Registered: true, Scores: map[string]float64{"chinese": 80}, TeachingGroups: map[string]string{"chinese": "T2"}},
-		},
-		ClassTargets: []ClassTarget{{
-			ClassID: "C1",
-			Counts: map[string]*float64{
-				"qingbei":         floatPointer(0),
-				"c9":              floatPointer(0),
-				"project985":      floatPointer(0),
-				"project211":      floatPointer(0),
-				"special_control": floatPointer(0),
-				"undergraduate":   floatPointer(10),
-			},
-		}},
-		ActualTierCounts: map[string]map[string]float64{"C1": {"undergraduate": 10}},
-		Assignments: []Assignment{
-			{TeacherID: "A", TeacherName: "教师甲", TeachingGroupID: "T1"},
-			{TeacherID: "B", TeacherName: "教师乙", TeachingGroupID: "T2"},
-		},
-		References: map[string]SubjectReference{
-			"chinese": {GradeAverage: 90, GradeBaselineAverage: 90, Cutoff: 60},
-		},
-	}
-	result, err := Calculate(input, Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Rows) != 1 {
-		t.Fatalf("rows = %d", len(result.Rows))
-	}
-	row := result.Rows[0]
-	if row.LeadClassID != "C1" || row.PassCount != 2 || row.PassTarget != 10 {
-		t.Fatalf("row = %+v", row)
-	}
-	if row.MemberCount != 2 {
-		t.Fatalf("member count = %d", row.MemberCount)
-	}
-	if len(result.Personal) != 2 {
-		t.Fatalf("personal = %+v", result.Personal)
 	}
 }
 
@@ -296,7 +232,7 @@ func TestGaokaoCompletionProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := rowByStatGroup(t, result, "SG1")
+	row := rowByTeachingGroup(t, result, "T1")
 	targetCompletion := float64(5*50+10*8) / float64(10*50+10*8)
 	undergraduate := float64(5+10) / float64(10+10)
 	want := (targetCompletion*0.6 + undergraduate*0.4) * 20
@@ -313,7 +249,7 @@ func TestCapAppliesAfterPoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := rowByStatGroup(t, result, "SG1")
+	row := rowByTeachingGroup(t, result, "T1")
 	if row.ImprovementScore != 41 {
 		t.Fatalf("improvement = %v", row.ImprovementScore)
 	}
@@ -333,7 +269,7 @@ func TestIndicatorDependencyOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := rowByStatGroup(t, result, "SG1")
+	row := rowByTeachingGroup(t, result, "T1")
 	if row.CompletionScore != 20 {
 		t.Fatalf("completion = %v", row.CompletionScore)
 	}
@@ -358,15 +294,15 @@ func TestIndicatorCycleIsRejected(t *testing.T) {
 func TestInvalidStudentsAreExcluded(t *testing.T) {
 	input := baseInput()
 	input.Students = append(input.Students,
-		Student{ID: "S7", AdminClassID: "C3", Registered: true, Flags: []string{"absent"}, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T3"}},
-		Student{ID: "S8", AdminClassID: "C3", Registered: false, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T3"}},
-		Student{ID: "S9", AdminClassID: "C3", Registered: true, Status: "transferred", Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T3"}},
+		Student{ID: "S7", AdminClassID: "C3", Flags: []string{"absent"}, Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T3"}},
+		Student{ID: "S8", AdminClassID: "C3", Scores: map[string]float64{}, TeachingGroups: map[string]string{"chinese": "T3"}},
+		Student{ID: "S9", AdminClassID: "C3", Status: "transferred", Scores: map[string]float64{"chinese": 100}, TeachingGroups: map[string]string{"chinese": "T3"}},
 	)
 	result, err := Calculate(input, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := rowByStatGroup(t, result, "SG3")
+	row := rowByTeachingGroup(t, result, "T3")
 	if row.ClassCount != 2 {
 		t.Fatalf("count = %d", row.ClassCount)
 	}
@@ -383,11 +319,11 @@ func TestBoundaryOverridesAndStaleError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Calculate with valid override failed: %v", err)
 	}
-	row1 := rowByStatGroup(t, result, "SG1")
-	row2 := rowByStatGroup(t, result, "SG2")
-	row3 := rowByStatGroup(t, result, "SG3")
+	row1 := rowByTeachingGroup(t, result, "T1")
+	row2 := rowByTeachingGroup(t, result, "T2")
+	row3 := rowByTeachingGroup(t, result, "T3")
 	if row1.TierIndex != 0 || row2.TierIndex != 0 || row3.TierIndex != 1 {
-		t.Fatalf("unexpected tier indexes with override: SG1=%d SG2=%d SG3=%d", row1.TierIndex, row2.TierIndex, row3.TierIndex)
+		t.Fatalf("unexpected tier indexes with override: T1=%d T2=%d T3=%d", row1.TierIndex, row2.TierIndex, row3.TierIndex)
 	}
 	if len(result.Boundaries) != 1 || result.Boundaries[0].Source != "override" || result.Boundaries[0].Reason != "双一档" {
 		t.Fatalf("unexpected effective boundaries: %+v", result.Boundaries)
@@ -428,10 +364,7 @@ func TestCrossSubjectGroupRankingAndOverride(t *testing.T) {
 	input := baseInput()
 	input.Plan.Ranking.GroupBy = []string{"grade"}
 	input.TeachingGroups = append(input.TeachingGroups,
-		TeachingGroup{ID: "T4", Name: "一班数学", Subject: "math", AdminClassID: "C1"},
-	)
-	input.StatGroups = append(input.StatGroups,
-		StatGroup{ID: "SG4", Name: "一班数学", Subject: "math", LeadClassID: "C1", MemberTeachingGroupIDs: []string{"T4"}, Target: 10, BaselineAverage: 90},
+		TeachingGroup{ID: "T4", Name: "一班数学", Subject: "math", AdminClassID: "C1", Target: 10, BaselineAverage: 90},
 	)
 	input.Students[0].Scores["math"] = 95
 	input.Students[0].TeachingGroups["math"] = "T4"
@@ -458,9 +391,9 @@ func TestCrossSubjectGroupRankingAndOverride(t *testing.T) {
 
 func TestZeroScoreSkippedInCalculateRow(t *testing.T) {
 	input := baseInput()
-	// 给 SG1 增加一个语文 0 分学生，应按未参考跳过，不拉低均分和人数
+	// 给 T1 增加一个语文 0 分学生，应按未参考跳过，不拉低均分和人数
 	input.Students = append(input.Students, Student{
-		ID: "S7", Name: "庚", AdminClassID: "C1", Registered: true,
+		ID: "S7", Name: "庚", AdminClassID: "C1",
 		Scores:         map[string]float64{"chinese": 0},
 		TeachingGroups: map[string]string{"chinese": "T1"},
 	})
@@ -468,8 +401,8 @@ func TestZeroScoreSkippedInCalculateRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Calculate: %v", err)
 	}
-	sg1 := rowByStatGroup(t, result, "SG1")
-	if sg1.ClassCount != 2 || sg1.ClassAverage != 100 {
-		t.Fatalf("expected 0 score skipped (count=2, avg=100), got count=%d avg=%v", sg1.ClassCount, sg1.ClassAverage)
+	t1 := rowByTeachingGroup(t, result, "T1")
+	if t1.ClassCount != 2 || t1.ClassAverage != 100 {
+		t.Fatalf("expected 0 score skipped (count=2, avg=100), got count=%d avg=%v", t1.ClassCount, t1.ClassAverage)
 	}
 }

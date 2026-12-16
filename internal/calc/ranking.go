@@ -81,7 +81,7 @@ func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[st
 			a := rows[indexes[left]]
 			b := rows[indexes[right]]
 			if almostEqual(a.Total, b.Total) {
-				return a.StatGroupID < b.StatGroupID
+				return a.TeachingGroupID < b.TeachingGroupID
 			}
 			return a.Total > b.Total
 		})
@@ -97,7 +97,7 @@ func applyRanking(rows []Row, ranking assessment.RankingConfig, overrides map[st
 				tier = 2
 			}
 			if tier >= len(ranking.Points) {
-				return nil, fmt.Errorf("统计组 %s 的档次超出赋分范围", rows[index].StatGroupID)
+				return nil, fmt.Errorf("教学班 %s 的档次超出赋分范围", rows[index].TeachingGroupID)
 			}
 			rows[index].TierIndex = tier
 			rows[index].Points = ranking.Points[tier]
@@ -119,14 +119,14 @@ func rankGroupKey(row Row, groupBy []string) string {
 	}
 }
 
-// DefaultRankBoundaries 按方案配置计算某学科在参评统计组数为 n 时的默认一档、二档截止名次。
+// DefaultRankBoundaries 按方案配置计算某学科在参评班级数为 n 时的默认一档、二档截止名次。
 func DefaultRankBoundaries(boundary assessment.BoundaryConfig, subject string, n int) (int, int, error) {
 	return rankBoundaries(boundary, subject, n)
 }
 
 func rankBoundaries(boundary assessment.BoundaryConfig, subject string, n int) (int, int, error) {
 	if n <= 0 {
-		return 0, 0, fmt.Errorf("参评统计组数量必须大于零")
+		return 0, 0, fmt.Errorf("参评班级数量必须大于零")
 	}
 	first := 0
 	second := 0

@@ -100,6 +100,9 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 		}
 		return ImportSummary{}, err
 	}
+	if err := s.SyncCohortWalkingGroups(ctx, cohort.ID, phase); err != nil {
+		return ImportSummary{}, err
+	}
 
 	counts, err := s.StageCounts(ctx, cohort.ID, cohort.EnrollmentYear+PhaseIndex(phase)-1, phase)
 	if err != nil {

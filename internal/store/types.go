@@ -76,6 +76,7 @@ type Subject struct {
 	FullMark float64
 	Sort     int
 	Enabled  bool
+	HasExam  bool
 	Assessed bool
 }
 
@@ -660,8 +661,10 @@ type ImportClassBaseline struct {
 }
 
 // ImportSubjectCutoff 是一个学科在某一类考生的分数线。
+// ImportSubjectCutoff 是一个学科在某一类考生（及可选档位）中的分数线。
 type ImportSubjectCutoff struct {
 	Subject string
+	TierKey string
 	Track   string
 	Value   float64
 }
@@ -671,31 +674,6 @@ type ImportTierCutoff struct {
 	TierKey string
 	Track   string
 	Value   float64
-}
-
-// ImportStatGroup 是显式配置的统计组，用于走班合并。
-type ImportStatGroup struct {
-	Name            string
-	Subject         string
-	LeadClassName   string
-	MemberClasses   []string
-	Target          float64
-	BaselineAverage float64
-}
-
-// ImportRoster 是报名名单中的一行。
-type ImportRoster struct {
-	StudentNo   string
-	Name        string
-	ClassName   string
-	ExamNo      string
-	CandidateNo string
-	Track       string
-	Elective    string
-	Status      string
-	TotalScore  *float64
-	SourceSheet string
-	SourceRow   int
 }
 
 // ImportSheet 记录一个被识别的工作表。
@@ -723,7 +701,6 @@ type ImportReport struct {
 type ImportData struct {
 	Classes        []string
 	Students       []ImportStudent
-	Roster         []ImportRoster
 	Teachers       []string
 	TeacherList    []ImportTeacher
 	Assignments    []ImportAssignment
@@ -731,7 +708,6 @@ type ImportData struct {
 	ClassBaselines []ImportClassBaseline
 	SubjectCutoffs []ImportSubjectCutoff
 	TierCutoffs    []ImportTierCutoff
-	StatGroups     []ImportStatGroup
 	GradeBaselines map[string]float64
 }
 
@@ -776,7 +752,6 @@ type ImportSummary struct {
 	Students       int
 	Teachers       int
 	TeachingGroups int
-	StatGroups     int
 	Assignments    int
 	ClassTargets   int
 	SubjectCutoffs int
@@ -825,21 +800,12 @@ type Student struct {
 	TeachingGroups map[string]int64
 }
 
-// TeachingGroup 是一个学科教学班。
+// TeachingGroup 是一个学科教学班，同时承载考核所需的目标与基数。
 type TeachingGroup struct {
-	ID      int64
-	Subject string
-	Name    string
-	ClassID int64
-}
-
-// StatGroup 是单科达线率的计算单位。
-type StatGroup struct {
 	ID              int64
 	Subject         string
 	Name            string
-	LeadClassID     int64
-	MemberGroupIDs  []int64
+	ClassID         int64
 	Target          float64
 	BaselineAverage float64
 	BaselineRatio   float64
@@ -859,9 +825,10 @@ type ClassTarget struct {
 	ActualCounts map[string]*float64
 }
 
-// SubjectCutoff 是一个学科在两类考生中的分数线。
+// SubjectCutoff 是一个学科在两类考生（及各档位）中的分数线。
 type SubjectCutoff struct {
 	Subject string
+	TierKey string
 	Track   string
 	Value   float64
 	Cutoff  float64
@@ -892,6 +859,19 @@ type AssessmentClassTarget struct {
 // ExamClassTargetRow 兼容别名。
 type ExamClassTargetRow = AssessmentClassTarget
 
+// AssessmentWalkingTarget 表示走班教学班的单科达线目标（默认取分班时走班在册总人数，支持手动微调）。
+type AssessmentWalkingTarget struct {
+	TeachingGroupID   int64
+	TeachingGroupName string
+	Subject           string
+	AdminClassID      int64
+	AdminClassName    string
+	RosterCount       int
+	OverrideTarget    *float64
+	EffectiveTarget   float64
+	Teachers          string
+}
+
 // AssessmentBoundaryOverride 表示单次考核按学科微调的分档边界。
 type AssessmentBoundaryOverride struct {
 	ID           int64
@@ -920,7 +900,6 @@ type AssessmentData struct {
 	Classes                   []Class
 	Students                  []Student
 	TeachingGroups            []TeachingGroup
-	StatGroups                []StatGroup
 	Assignments               []Assignment
 	ClassTargets              []ClassTarget
 	ClassBaselines            map[string]map[string]float64
@@ -950,11 +929,11 @@ type ResultRun struct {
 // StoredResultRow 是一条保存下来的核算结果。
 type StoredResultRow struct {
 	ID                    int64
-	StatGroupID           int64
-	StatGroupName         string
+	TeachingGroupID       int64
+	TeachingGroupName     string
 	Subject               string
-	LeadClassID           int64
-	LeadClassName         string
+	ClassID               int64
+	ClassName             string
 	TeacherNames          string
 	TeacherIDs            []int64
 	ClassCount            int
@@ -1045,11 +1024,9 @@ type ExamCohort struct {
 	CohortName        string
 	EnrollmentYear    int
 	GraduationYear    int
-	RosterCount       int
 	ScoreCount        int
 	SubjectCount      int
 	ClassTargetCount  int
-	StatGroupCount    int
 	AcademicYearStart int
 }
 
@@ -1072,67 +1049,6 @@ type ExamSubject struct {
 	Subject  string  `json:"subject"`
 	FullMark float64 `json:"full_mark"`
 	Enabled  bool    `json:"enabled"`
-}
-
-// ExamRosterEntry 是报名名单中的一名学生。
-type ExamRosterEntry struct {
-	ID              int64
-	StudentID       int64
-	StudentNo       string
-	Name            string
-	ClassID         int64
-	ClassName       string
-	ExamNo          string
-	CandidateNo     string
-	Track           string
-	Elective        string
-	ForeignLang     string
-	Status          string
-	TotalScore      *float64
-	GradeRank       *int
-	GradeTotalCount *int
-	TrackRank       *int
-	TrackTotalCount *int
-	ClassRank       *int
-	ClassTotalCount *int
-	Subjects        []string
-	SourceSheet     string
-	SourceRow       int
-	ImportRunID     int64
-}
-
-// ExamRosterFilter 是报名名单的查询条件。
-type ExamRosterFilter struct {
-	ExamID   int64
-	CohortID int64
-	Query    string
-	Page     int
-	PageSize int
-}
-
-// ExamRosterSummary 是生成报名名单后的数量。
-type ExamRosterSummary struct {
-	Students     int
-	Inserted     int
-	Existing     int
-	MissingTrack int
-}
-
-// ExamRosterDriftItem 表示参考名单快照与当前学生主档之间的班级或选科差异。
-type ExamRosterDriftItem struct {
-	StudentID     int64
-	StudentNo     string
-	StudentName   string
-	ExamClassID   int64
-	ExamClassName string
-	ExamTrack     string
-	ExamElective  string
-	CurClassID    int64
-	CurClassName  string
-	CurTrack      string
-	CurElective   string
-	ClassChanged  bool
-	TrackChanged  bool
 }
 
 // ExamScoreRow 是一条考试成绩。
@@ -1192,8 +1108,11 @@ type ExamClassAverage struct {
 }
 
 // ExamCutoffImpact 是一条分数线达到人数与占比。
+// ExamCutoffImpact 表示一条分数线（总分档位或单科档位）在当前考试中的达线人数统计。
 type ExamCutoffImpact struct {
-	Subject      string
+	Kind         string // "tier" 或 "subject"
+	Subject      string // kind="subject" 时为学科键；kind="tier" 时为 "total"
+	TierKey      string // 档位键，默认 "undergraduate"
 	Track        string
 	Cutoff       float64
 	Rostered     int
@@ -1201,47 +1120,39 @@ type ExamCutoffImpact struct {
 	ReachedRatio float64
 }
 
-// ExamStatGroupMember 是一个统计组中的教学班。
-type ExamStatGroupMember struct {
-	TeachingGroupID int64
-	Subject         string
-	Name            string
-	Kind            string
-	StudentCount    int
-	ClassNames      string
+// ExamScoreSheetFilter 描述一人一行成绩总表的查询与排序条件。
+type ExamScoreSheetFilter struct {
+	ExamID   int64
+	CohortID int64
+	Query    string
+	Track    string // "" | "physics" | "history"
+	ClassID  int64
+	Status   string // "" | "abnormal" (仅看含缺考/异常标记学生)
+	SortBy   string // "total" | "student_no" | 学科键
+	SortAsc  bool
+	Page     int
+	PageSize int
 }
 
-// ExamStatGroup 是考核下的一条统计组。
-type ExamStatGroup struct {
-	ID              int64
-	AssessmentID    int64
-	Subject         string
-	Name            string
-	LeadClassID     int64
-	LeadClassName   string
-	Target          *float64
-	BaselineAverage float64
-	BaselineRatio   float64
-	BaselineSource  string
-	Explicit        bool
-	Members         []ExamStatGroupMember
-}
-
-// ExamStatGroupRow 为 ExamStatGroup 的兼容别名。
-type ExamStatGroupRow = ExamStatGroup
-
-// StatGroupInput 是新建或者编辑统计组的参数。
-type StatGroupInput struct {
-	ID              int64
-	AssessmentID    int64
-	Subject         string
-	Name            string
-	LeadClassID     int64
-	MemberGroupIDs  []int64
-	Target          *float64
-	BaselineAverage float64
-	BaselineRatio   float64
-	BaselineSource  string
+// ExamScoreSheetRow 表示成绩单宽表中的一名学生及其总分、排名与各科成绩。
+type ExamScoreSheetRow struct {
+	ParticipantID int64
+	StudentID     int64
+	StudentNo     string
+	Name          string
+	ClassID       int64
+	ClassName     string
+	Track         string
+	TotalScore    *float64
+	GradeRank     int
+	GradeTotal    int
+	TrackRank     int
+	TrackTotal    int
+	ClassRank     int
+	ClassTotal    int
+	HasAbnormal   bool
+	Scores        map[string]*float64
+	Flags         map[string]string
 }
 
 // ExamQualityIssue 描述一条考务或基础数据质量问题。
@@ -1287,14 +1198,10 @@ type ExamPrepSummary struct {
 	CohortID     int64
 	CohortName   string
 	GradeLevel   string
-	RosterCount  int
-	Roster       int
 	Scores       int
 	Cutoffs      int
 	Targets      int
 	ClassCount   int
-	GroupCount   int
-	StatGroups   int
 	TargetCount  int
 	SubjectCount int
 	MissingTrack int
@@ -1353,14 +1260,11 @@ type AssessmentOverview struct {
 	CurrentRunID      int64
 	HasOfficial       bool
 	Archived          bool
-	RosterCount       int
 	ScoreCount        int
 	SubjectCutoffCnt  int
 	TierCutoffCnt     int
 	CutoffCount       int
 	TargetCount       int
-	GroupCount        int
-	StatGroupCount    int
 }
 
 // ZeroTargetBatchItem 是批量设置零目标时的单个班级配置项。
@@ -1382,11 +1286,9 @@ type WorkspaceAssessmentSnapshot struct {
 	Term               string
 	ExamDate           string
 	Status             string
-	RosterCount        int
 	ScoreCount         int
 	CutoffCount        int
 	TargetCount        int
-	GroupCount         int
 	BlockingIssues     int
 	WarningIssues      int
 	HasOfficialRun     bool
@@ -1405,7 +1307,6 @@ type WorkspaceExamSnapshot struct {
 	Term              string
 	ExamDate          string
 	Status            string
-	RosterCount       int
 	Calculated        bool
 	AverageTotal      float64
 	AverageCompletion float64

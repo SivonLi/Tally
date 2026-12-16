@@ -99,21 +99,21 @@ func TestAnalysisQueries(t *testing.T) {
 	calcResult1 := calc.Result{
 		Rows: []calc.Row{
 			{
-				StatGroupID:      "1",
-				StatGroupName:    "1班语文",
-				LeadClassID:      "1",
-				LeadClassName:    "1班",
-				Subject:          "chinese",
-				TeacherNames:     []string{"李老师"},
-				ClassAverage:     88.5,
-				GradeAverage:     85.0,
-				ImprovementScore: 38.0,
-				PassScore:        39.0,
-				CompletionScore:  19.0,
-				Total:            96.0,
-				Rank:             1,
-				TierIndex:        1,
-				Points:           70.0,
+				TeachingGroupID:   "1",
+				TeachingGroupName: "1班语文",
+				ClassID:           "1",
+				ClassName:         "1班",
+				Subject:           "chinese",
+				TeacherNames:      []string{"李老师"},
+				ClassAverage:      88.5,
+				GradeAverage:      85.0,
+				ImprovementScore:  38.0,
+				PassScore:         39.0,
+				CompletionScore:   19.0,
+				Total:             96.0,
+				Rank:              1,
+				TierIndex:         1,
+				Points:            70.0,
 			},
 		},
 		Personal: []calc.PersonalScore{
@@ -134,21 +134,21 @@ func TestAnalysisQueries(t *testing.T) {
 	calcResult2 := calc.Result{
 		Rows: []calc.Row{
 			{
-				StatGroupID:      "2",
-				StatGroupName:    "1班语文",
-				LeadClassID:      "1",
-				LeadClassName:    "1班",
-				Subject:          "chinese",
-				TeacherNames:     []string{"李老师"},
-				ClassAverage:     90.0,
-				GradeAverage:     86.0,
-				ImprovementScore: 39.0,
-				PassScore:        40.0,
-				CompletionScore:  19.5,
-				Total:            98.5,
-				Rank:             1,
-				TierIndex:        1,
-				Points:           70.0,
+				TeachingGroupID:   "2",
+				TeachingGroupName: "1班语文",
+				ClassID:           "1",
+				ClassName:         "1班",
+				Subject:           "chinese",
+				TeacherNames:      []string{"李老师"},
+				ClassAverage:      90.0,
+				GradeAverage:      86.0,
+				ImprovementScore:  39.0,
+				PassScore:         40.0,
+				CompletionScore:   19.5,
+				Total:             98.5,
+				Rank:              1,
+				TierIndex:         1,
+				Points:            70.0,
 			},
 		},
 		Personal: []calc.PersonalScore{
@@ -180,7 +180,7 @@ func TestAnalysisQueries(t *testing.T) {
 	if teacherTrends.Points[0].PersonalScore != 96.0 || teacherTrends.Points[1].PersonalScore != 98.5 {
 		t.Fatalf("unexpected scores: %v, %v", teacherTrends.Points[0].PersonalScore, teacherTrends.Points[1].PersonalScore)
 	}
-	if len(teacherTrends.Points[0].Rows) != 1 || teacherTrends.Points[0].Rows[0].StatGroupName != "1班语文" {
+	if len(teacherTrends.Points[0].Rows) != 1 || teacherTrends.Points[0].Rows[0].TeachingGroupName != "1班语文" {
 		t.Fatalf("expected teacher trend row parsed from JSON teacher_names, got %+v", teacherTrends.Points[0].Rows)
 	}
 

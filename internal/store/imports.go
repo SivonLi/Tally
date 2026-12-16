@@ -649,8 +649,7 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 					AND NOT EXISTS (SELECT 1 FROM students s WHERE s.current_class_id = classes.id)
 					AND NOT EXISTS (SELECT 1 FROM exam_participants ep WHERE ep.class_id = classes.id)
 					AND NOT EXISTS (SELECT 1 FROM teaching_groups tg WHERE tg.admin_class_id = classes.id)
-					AND NOT EXISTS (SELECT 1 FROM assessment_stat_groups sg WHERE sg.lead_class_id = classes.id)
-					AND NOT EXISTS (SELECT 1 FROM result_rows rr WHERE rr.lead_class_id = classes.id)`,
+					AND NOT EXISTS (SELECT 1 FROM result_rows rr WHERE rr.class_id = classes.id)`,
 				Args: []any{rowID},
 			}}
 		}
@@ -663,8 +662,7 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 					AND NOT EXISTS (SELECT 1 FROM students s WHERE s.current_class_id = classes.id)
 					AND NOT EXISTS (SELECT 1 FROM exam_participants ep WHERE ep.class_id = classes.id)
 					AND NOT EXISTS (SELECT 1 FROM teaching_groups tg WHERE tg.admin_class_id = classes.id)
-					AND NOT EXISTS (SELECT 1 FROM assessment_stat_groups sg WHERE sg.lead_class_id = classes.id)
-					AND NOT EXISTS (SELECT 1 FROM result_rows rr WHERE rr.lead_class_id = classes.id)`,
+					AND NOT EXISTS (SELECT 1 FROM result_rows rr WHERE rr.class_id = classes.id)`,
 				Args: []any{runID, cohortID, phase, name},
 			}}
 		}
@@ -734,11 +732,19 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 		ecID := intValue(before["exam_cohort_id"])
 		kind, _ := before["kind"].(string)
 		key, _ := before["key"].(string)
+		tierKey, _ := before["tier_key"].(string)
+		if tierKey == "" {
+			if kind == "tier" {
+				tierKey = key
+			} else {
+				tierKey = "undergraduate"
+			}
+		}
 		track, _ := before["track"].(string)
 		if ecID > 0 {
 			return []sqlite.Statement{{
-				SQL:  `DELETE FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = ? AND "key" = ? AND track = ?`,
-				Args: []any{ecID, kind, key, track},
+				SQL:  `DELETE FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = ? AND "key" = ? AND tier_key = ? AND track = ?`,
+				Args: []any{ecID, kind, key, tierKey, track},
 			}}
 		}
 		return nil
@@ -849,10 +855,18 @@ func (s *Store) undoUpdateStatement(tableName string, rowID int64, before map[st
 		ecID := intValue(before["exam_cohort_id"])
 		kind, _ := before["kind"].(string)
 		key, _ := before["key"].(string)
+		tierKey, _ := before["tier_key"].(string)
+		if tierKey == "" {
+			if kind == "tier" {
+				tierKey = key
+			} else {
+				tierKey = "undergraduate"
+			}
+		}
 		track, _ := before["track"].(string)
 		return sqlite.Statement{
-			SQL:  `UPDATE exam_cutoffs SET cutoff = ? WHERE exam_cohort_id = ? AND kind = ? AND "key" = ? AND track = ?`,
-			Args: []any{before["cutoff"], ecID, kind, key, track},
+			SQL:  `UPDATE exam_cutoffs SET cutoff = ? WHERE exam_cohort_id = ? AND kind = ? AND "key" = ? AND tier_key = ? AND track = ?`,
+			Args: []any{before["cutoff"], ecID, kind, key, tierKey, track},
 		}, ecID > 0
 	case "cohort_baseline_overrides":
 		return sqlite.Statement{

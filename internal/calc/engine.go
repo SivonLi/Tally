@@ -23,8 +23,8 @@ func Calculate(input Input, options Options) (Result, error) {
 	if len(input.Classes) == 0 {
 		return Result{}, fmt.Errorf("班级不能为空")
 	}
-	if len(input.StatGroups) == 0 {
-		return Result{}, fmt.Errorf("统计组不能为空")
+	if len(input.TeachingGroups) == 0 {
+		return Result{}, fmt.Errorf("教学班不能为空")
 	}
 	if len(input.Students) == 0 {
 		return Result{}, fmt.Errorf("学生不能为空")
@@ -38,15 +38,11 @@ func Calculate(input Input, options Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	statGroups, err := indexStatGroups(input.StatGroups, teachingGroups, classes)
-	if err != nil {
-		return Result{}, err
-	}
 	targets, err := indexTargets(input.ClassTargets)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := validateReferences(input, statGroups); err != nil {
+	if err := validateReferences(input, teachingGroups); err != nil {
 		return Result{}, err
 	}
 	if err := validateStudents(input.Students, classes, teachingGroups); err != nil {
@@ -57,7 +53,7 @@ func Calculate(input Input, options Options) (Result, error) {
 	for classID := range options.ExcludedCompletionClasses {
 		excluded[classID] = true
 	}
-	issues, err := zeroTargetIssues(input, classes, statGroups, targets, excluded)
+	issues, err := zeroTargetIssues(input, classes, teachingGroups, targets, excluded)
 	if err != nil {
 		return Result{}, err
 	}
@@ -69,9 +65,9 @@ func Calculate(input Input, options Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	rows := make([]Row, 0, len(input.StatGroups))
-	for _, group := range input.StatGroups {
-		row, err := calculateRow(input, group, classes, teachingGroups, targets, expressions, order, excluded)
+	rows := make([]Row, 0, len(input.TeachingGroups))
+	for _, group := range input.TeachingGroups {
+		row, err := calculateRow(input, group, classes, targets, expressions, order, excluded)
 		if err != nil {
 			return Result{}, err
 		}
@@ -127,38 +123,6 @@ func indexTeachingGroups(groups []TeachingGroup, classes map[string]AdminClass) 
 	return result, nil
 }
 
-func indexStatGroups(groups []StatGroup, teachingGroups map[string]TeachingGroup, classes map[string]AdminClass) (map[string]StatGroup, error) {
-	result := make(map[string]StatGroup, len(groups))
-	for _, group := range groups {
-		if group.ID == "" {
-			return nil, fmt.Errorf("统计组标识不能为空")
-		}
-		if _, exists := result[group.ID]; exists {
-			return nil, fmt.Errorf("统计组标识 %s 重复", group.ID)
-		}
-		if group.Subject == "" {
-			return nil, fmt.Errorf("统计组 %s 缺少学科", group.ID)
-		}
-		if _, ok := classes[group.LeadClassID]; !ok {
-			return nil, fmt.Errorf("统计组 %s 引用了不存在的承担统计职责班级 %s", group.ID, group.LeadClassID)
-		}
-		if len(group.MemberTeachingGroupIDs) == 0 {
-			return nil, fmt.Errorf("统计组 %s 没有成员教学班", group.ID)
-		}
-		for _, memberID := range group.MemberTeachingGroupIDs {
-			member, ok := teachingGroups[memberID]
-			if !ok {
-				return nil, fmt.Errorf("统计组 %s 引用了不存在的教学班 %s", group.ID, memberID)
-			}
-			if member.Subject != group.Subject {
-				return nil, fmt.Errorf("统计组 %s 的成员教学班 %s 学科不一致", group.ID, memberID)
-			}
-		}
-		result[group.ID] = group
-	}
-	return result, nil
-}
-
 func indexTargets(targets []ClassTarget) (map[string]ClassTarget, error) {
 	result := make(map[string]ClassTarget, len(targets))
 	for _, target := range targets {
@@ -173,8 +137,8 @@ func indexTargets(targets []ClassTarget) (map[string]ClassTarget, error) {
 	return result, nil
 }
 
-func validateReferences(input Input, statGroups map[string]StatGroup) error {
-	for _, group := range statGroups {
+func validateReferences(input Input, teachingGroups map[string]TeachingGroup) error {
+	for _, group := range teachingGroups {
 		reference, ok := input.References[group.Subject]
 		if !ok {
 			return fmt.Errorf("学科 %s 缺少年级均分、基数均分或者分数线", group.Subject)
@@ -194,30 +158,21 @@ func validateReferences(input Input, statGroups map[string]StatGroup) error {
 			}
 		}
 		if group.BaselineAverage <= 0 && group.BaselineRatio <= 0 {
-			return fmt.Errorf("统计组 %s 的基数均分必须大于零", group.ID)
+			return fmt.Errorf("教学班 %s 的基数均分必须大于零", group.ID)
 		}
 		if group.Target < 0 {
-			return fmt.Errorf("统计组 %s 的目标不能为负数", group.ID)
+			return fmt.Errorf("教学班 %s 的目标不能为负数", group.ID)
 		}
 	}
 	for _, assignment := range input.Assignments {
 		if assignment.TeacherID == "" {
 			return fmt.Errorf("任课关系缺少教师标识")
 		}
-		if _, ok := inputTeachingGroup(input.TeachingGroups, assignment.TeachingGroupID); !ok {
+		if _, ok := teachingGroups[assignment.TeachingGroupID]; !ok {
 			return fmt.Errorf("任课关系引用了不存在的教学班 %s", assignment.TeachingGroupID)
 		}
 	}
 	return nil
-}
-
-func inputTeachingGroup(groups []TeachingGroup, id string) (TeachingGroup, bool) {
-	for _, group := range groups {
-		if group.ID == id {
-			return group, true
-		}
-	}
-	return TeachingGroup{}, false
 }
 
 func validateStudents(students []Student, classes map[string]AdminClass, teachingGroups map[string]TeachingGroup) error {
@@ -246,10 +201,10 @@ func validateStudents(students []Student, classes map[string]AdminClass, teachin
 	return nil
 }
 
-func zeroTargetIssues(input Input, classes map[string]AdminClass, statGroups map[string]StatGroup, targets map[string]ClassTarget, excluded map[string]bool) ([]ZeroTargetIssue, error) {
+func zeroTargetIssues(input Input, classes map[string]AdminClass, teachingGroups map[string]TeachingGroup, targets map[string]ClassTarget, excluded map[string]bool) ([]ZeroTargetIssue, error) {
 	leadClasses := map[string]bool{}
-	for _, group := range statGroups {
-		leadClasses[group.LeadClassID] = true
+	for _, group := range teachingGroups {
+		leadClasses[group.AdminClassID] = true
 	}
 	var issues []ZeroTargetIssue
 	for classID := range leadClasses {

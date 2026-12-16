@@ -21,8 +21,8 @@ import (
 )
 
 var inputItemOrder = []string{
-	"roster", "scores", "cutoffs", "targets",
-	"groups", "baseline", "assignments", "classes", "exclusions", "boundaries",
+	"students", "scores", "cutoffs", "targets",
+	"baseline", "assignments", "classes", "exclusions", "boundaries",
 }
 
 // FindAssessmentForExamCohort 只读查询一场考试中某个级的考核记录，不存在时返回 false 而不自动建档。
@@ -37,7 +37,7 @@ func (s *Store) FindAssessmentForExamCohort(ctx context.Context, examCohortID in
 	return Assessment{}, false, err
 }
 
-// EnableAssessmentForExamCohort 为月考等尚未开启量化考核的考试按需建档，并初始化默认方案版本与常规统计组。
+// EnableAssessmentForExamCohort 为月考等尚未开启量化考核的考试按需建档，并初始化默认方案版本。
 func (s *Store) EnableAssessmentForExamCohort(ctx context.Context, examCohortID int64) (Assessment, error) {
 	assess, err := s.AssessmentForExamCohort(ctx, examCohortID)
 	if err != nil {
@@ -51,9 +51,6 @@ func (s *Store) EnableAssessmentForExamCohort(ctx context.Context, examCohortID 
 			}
 			assess.PlanVersion = defaultPlan.ID
 		}
-	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-		return Assessment{}, err
 	}
 	return assess, nil
 }
@@ -216,9 +213,6 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	if err != nil {
 		return BatchData{}, err
 	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assessmentID); err != nil {
-		return BatchData{}, err
-	}
 	cohortID := ac.ExamCohort.CohortID
 	phase := phaseForStage(ac.ExamCohort.GradeLevelAtExam)
 
@@ -287,12 +281,16 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		})
 	}
 
-	// 3. 教学班字典（仅纳入参与量化考核的学科；常规班按 admin_class_id，走班按多数归属行政班推断默认参考班级）。
+	// 3. 教学班字典（仅纳入参与量化考核的学科；常规班按 admin_class_id，走班按 admin_class_id 或多数归属行政班推断参考班级，同时统计分班走班在册总人数）。
 	tgRows, err := s.db.Query(ctx, `SELECT g.id, g.subject, g.name, g.kind, COALESCE(g.admin_class_id, 0),
 		COALESCE((SELECT st.current_class_id FROM teaching_group_students tgs
 			JOIN students st ON st.id = tgs.student_id
 			WHERE tgs.teaching_group_id = g.id AND st.current_class_id IS NOT NULL
-			GROUP BY st.current_class_id ORDER BY COUNT(*) DESC, st.current_class_id LIMIT 1), 0)
+			GROUP BY st.current_class_id ORDER BY COUNT(*) DESC, st.current_class_id LIMIT 1), 0),
+		CASE WHEN g.kind = 'walking' THEN (
+			SELECT COUNT(*) FROM teaching_group_students tgs
+			WHERE tgs.teaching_group_id = g.id AND tgs.ended_at IS NULL
+		) ELSE 0 END
 		FROM teaching_groups g
 		LEFT JOIN subjects subj ON subj."key" = g.subject
 		WHERE g.cohort_id = ? AND g.phase = ? AND COALESCE(subj.assessed, 1) = 1
@@ -301,6 +299,8 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		return BatchData{}, err
 	}
 	adminGroupByClassSubj := map[string]int64{}
+	tgKindByID := map[int64]string{}
+	walkingRosterCount := map[int64]int{}
 	for _, r := range tgRows.Values {
 		gid := intValue(r[0])
 		subj := stringValue(r[1])
@@ -309,6 +309,10 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		cid := intValue(r[4])
 		if cid == 0 {
 			cid = intValue(r[5])
+		}
+		tgKindByID[gid] = kind
+		if kind == "walking" {
+			walkingRosterCount[gid] = int(intValue(r[6]))
 		}
 		if kind == "admin" && cid > 0 {
 			adminGroupByClassSubj[fmt.Sprintf("%d\x00%s", cid, subj)] = gid
@@ -365,32 +369,7 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		}
 	}
 
-	// 5. 统计组、任课关系。
-	groups, err := s.ListExamStatGroups(ctx, assessmentID)
-	if err != nil {
-		return BatchData{}, err
-	}
-	for _, g := range groups {
-		target := 0.0
-		if g.Target != nil {
-			target = *g.Target
-		}
-		members := make([]int64, 0, len(g.Members))
-		for _, m := range g.Members {
-			members = append(members, m.TeachingGroupID)
-		}
-		data.StatGroups = append(data.StatGroups, StatGroup{
-			ID:              g.ID,
-			Subject:         g.Subject,
-			Name:            g.Name,
-			LeadClassID:     g.LeadClassID,
-			MemberGroupIDs:  members,
-			Target:          target,
-			BaselineAverage: g.BaselineAverage,
-			BaselineRatio:   g.BaselineRatio,
-		})
-	}
-
+	// 5. 任课关系。
 	assignRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, t.name, ta.teaching_group_id
 		FROM teaching_assignments ta
 		JOIN teachers t ON t.id = ta.teacher_id
@@ -476,29 +455,77 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		}
 	}
 
-	// 7. 基数（student_entry_scores 聚合 + cohort_baseline_overrides）。
+	// 7. 基数（student_entry_scores 聚合 + cohort_walking_merges + cohort_baseline_overrides），
+	// 并为每个教学班填充单科目标与入口基数。
+	// 走班教学班（kind='walking'）默认使用分班时该科目走班在册总人数作为单科目标，支持 assessment_walking_targets 手动微调覆盖。
 	if err := s.fillCohortBaselines(ctx, cohortID, phase, &data); err != nil {
 		return BatchData{}, err
 	}
-
-	// 8. 学科线与总分档位线。
-	cRows, err := s.db.Query(ctx, `SELECT ec.kind, ec."key", ec.track, ec.cutoff FROM exam_cutoffs ec
-		LEFT JOIN subjects subj ON ec.kind = 'subject' AND subj."key" = ec."key"
-		WHERE ec.exam_cohort_id = ? AND (ec.kind <> 'subject' OR COALESCE(subj.assessed, 1) = 1)
-		ORDER BY ec.kind, ec."key", ec.track`, ac.ExamCohort.ID)
+	classSingleTargets := make(map[int64]float64, len(data.ClassTargets))
+	for _, ct := range data.ClassTargets {
+		if v, ok := ct.Counts["single_subject"]; ok && v != nil {
+			classSingleTargets[ct.ClassID] = *v
+		} else if v, ok := ct.Counts["undergraduate"]; ok && v != nil {
+			classSingleTargets[ct.ClassID] = *v
+		}
+	}
+	walkTargetOverrides := map[int64]float64{}
+	wtRows, err := s.db.Query(ctx, `SELECT teaching_group_id, target_count FROM assessment_walking_targets WHERE assessment_id = ?`, assessmentID)
 	if err != nil {
 		return BatchData{}, err
 	}
+	for _, r := range wtRows.Values {
+		walkTargetOverrides[intValue(r[0])] = floatValue(r[1])
+	}
+	for i := range data.TeachingGroups {
+		tg := &data.TeachingGroups[i]
+		if tgKindByID[tg.ID] == "walking" {
+			if ov, ok := walkTargetOverrides[tg.ID]; ok {
+				tg.Target = ov
+			} else if rc := walkingRosterCount[tg.ID]; rc > 0 {
+				tg.Target = float64(rc)
+			} else if tv, ok := classSingleTargets[tg.ClassID]; ok {
+				tg.Target = tv
+			}
+		} else if tv, ok := classSingleTargets[tg.ClassID]; ok {
+			tg.Target = tv
+		}
+		if tg.ClassID > 0 {
+			cidStr := strconv.FormatInt(tg.ClassID, 10)
+			if sm := data.ClassBaselines[tg.Subject]; sm != nil {
+				tg.BaselineAverage = sm[cidStr]
+			}
+			if rm := data.ClassBaselineRatios[tg.Subject]; rm != nil {
+				tg.BaselineRatio = rm[cidStr]
+			}
+		}
+	}
+
+	// 8. 学科线与总分档位线（单科多档位时优先采用本科线 undergraduate，缺本科线时回退该科已录档位）。
+	cRows, err := s.db.Query(ctx, `SELECT ec.kind, ec."key", ec.tier_key, ec.track, ec.cutoff FROM exam_cutoffs ec
+		LEFT JOIN subjects subj ON ec.kind = 'subject' AND subj."key" = ec."key"
+		WHERE ec.exam_cohort_id = ? AND (ec.kind <> 'subject' OR COALESCE(subj.assessed, 1) = 1)
+		ORDER BY ec.kind, ec."key", CASE WHEN ec.tier_key = 'undergraduate' THEN 0 ELSE 1 END, ec.tier_key, ec.track`, ac.ExamCohort.ID)
+	if err != nil {
+		return BatchData{}, err
+	}
+	seenSubjTrack := map[string]bool{}
 	for _, r := range cRows.Values {
 		kind := stringValue(r[0])
 		key := stringValue(r[1])
-		track := stringValue(r[2])
-		val := floatValue(r[3])
+		tierKey := stringValue(r[2])
+		track := stringValue(r[3])
+		val := floatValue(r[4])
 		switch kind {
 		case "subject":
-			data.SubjectCutoffs = append(data.SubjectCutoffs, SubjectCutoff{Subject: key, Track: track, Value: val})
+			stKey := key + "\x00" + track
+			if seenSubjTrack[stKey] {
+				continue
+			}
+			seenSubjTrack[stKey] = true
+			data.SubjectCutoffs = append(data.SubjectCutoffs, SubjectCutoff{Subject: key, TierKey: tierKey, Track: track, Value: val, Cutoff: val})
 		case "tier":
-			data.TierCutoffs = append(data.TierCutoffs, TierCutoff{TierKey: key, Track: track, Value: val})
+			data.TierCutoffs = append(data.TierCutoffs, TierCutoff{TierKey: key, Track: track, Value: val, Cutoff: val})
 		}
 	}
 
@@ -658,14 +685,14 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 	})
 
 	for _, row := range result.Rows {
-		groupID, err := strconv.ParseInt(row.StatGroupID, 10, 64)
+		groupID, err := strconv.ParseInt(row.TeachingGroupID, 10, 64)
 		if err != nil {
-			return 0, fmt.Errorf("统计组标识 %q 格式不正确", row.StatGroupID)
+			return 0, fmt.Errorf("教学班标识 %q 格式不正确", row.TeachingGroupID)
 		}
-		var leadClass any
-		if row.LeadClassID != "" {
-			if parsed, err := strconv.ParseInt(row.LeadClassID, 10, 64); err == nil && parsed > 0 {
-				leadClass = parsed
+		var classID any
+		if row.ClassID != "" {
+			if parsed, err := strconv.ParseInt(row.ClassID, 10, 64); err == nil && parsed > 0 {
+				classID = parsed
 			}
 		}
 		indicatorsJSON, err := json.Marshal(row.IndicatorValues)
@@ -682,14 +709,14 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 		}
 		statements = append(statements, sqlite.Statement{
 			SQL: `INSERT INTO result_rows(
-				run_id, stat_group_id, stat_group_name, subject, lead_class_id, lead_class_name,
+				run_id, teaching_group_id, teaching_group_name, subject, class_id, class_name,
 				class_count, class_average, grade_average, baseline_average, baseline_ratio,
 				improvement_raw, improvement_score, pass_count, pass_target, pass_raw, pass_score,
 				completion_actual, completion_base, completion_raw, completion_participate, completion_score,
 				total_score, rank, tier_index, points, participants_json, indicator_values_json)
 				VALUES ((SELECT MAX(id) FROM result_runs WHERE assessment_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			Args: []any{
-				assessmentID, groupID, row.StatGroupName, row.Subject, leadClass, row.LeadClassName,
+				assessmentID, groupID, row.TeachingGroupName, row.Subject, classID, row.ClassName,
 				row.ClassCount, row.ClassAverage, row.GradeAverage, row.BaselineAverage, row.BaselineRatio,
 				row.ImprovementRaw, row.ImprovementScore, row.PassCount, row.PassTarget, row.PassRaw, row.PassScore,
 				row.CompletionActual, row.CompletionBase, row.CompletionRaw, boolInt(row.CompletionParticipating), row.CompletionScore,
@@ -709,7 +736,7 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO result_row_teachers(result_row_id, teacher_id, teacher_name_snapshot)
-					VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND stat_group_id = ? AND subject = ?), ?, ?)
+					VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND teaching_group_id = ? AND subject = ?), ?, ?)
 					ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
 				Args: []any{assessmentID, groupID, row.Subject, tid, tName},
 			})
@@ -721,7 +748,7 @@ func (s *Store) SaveAssessmentRun(ctx context.Context, assessmentID, versionID i
 						seenTIDs[tid] = true
 						statements = append(statements, sqlite.Statement{
 							SQL: `INSERT INTO result_row_teachers(result_row_id, teacher_id, teacher_name_snapshot)
-								VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND stat_group_id = ? AND subject = ?), ?, ?)
+								VALUES ((SELECT MAX(id) FROM result_rows WHERE run_id = (SELECT MAX(id) FROM result_runs WHERE assessment_id = ?) AND teaching_group_id = ? AND subject = ?), ?, ?)
 								ON CONFLICT(result_row_id, teacher_id) DO NOTHING`,
 							Args: []any{assessmentID, groupID, row.Subject, tid, tName},
 						})
@@ -903,13 +930,13 @@ func assessmentRunFromRow(row []any) (ResultRun, error) {
 }
 
 func (s *Store) assessmentRunRows(ctx context.Context, runID int64) ([]StoredResultRow, []StoredPersonalScore, error) {
-	rRows, err := s.db.Query(ctx, `SELECT id, stat_group_id, stat_group_name, subject,
-		COALESCE(lead_class_id, 0), lead_class_name, class_count, class_average, grade_average,
+	rRows, err := s.db.Query(ctx, `SELECT id, teaching_group_id, teaching_group_name, subject,
+		COALESCE(class_id, 0), class_name, class_count, class_average, grade_average,
 		baseline_average, baseline_ratio, improvement_raw, improvement_score,
 		pass_count, pass_target, pass_raw, pass_score,
 		completion_actual, completion_base, completion_raw, completion_participate, completion_score,
 		total_score, rank, tier_index, points, participants_json, indicator_values_json
-		FROM result_rows WHERE run_id = ? ORDER BY subject, rank, stat_group_name`, runID)
+		FROM result_rows WHERE run_id = ? ORDER BY subject, rank, teaching_group_name`, runID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -943,11 +970,11 @@ func (s *Store) assessmentRunRows(ctx context.Context, runID int64) ([]StoredRes
 		}
 		resultRows = append(resultRows, StoredResultRow{
 			ID:                    rrID,
-			StatGroupID:           intValue(r[1]),
-			StatGroupName:         stringValue(r[2]),
+			TeachingGroupID:       intValue(r[1]),
+			TeachingGroupName:     stringValue(r[2]),
 			Subject:               stringValue(r[3]),
-			LeadClassID:           intValue(r[4]),
-			LeadClassName:         stringValue(r[5]),
+			ClassID:               intValue(r[4]),
+			ClassName:             stringValue(r[5]),
 			TeacherNames:          tJSON,
 			TeacherIDs:            rowTeacherIDs[rrID],
 			ClassCount:            int(intValue(r[6])),
@@ -996,13 +1023,13 @@ func (s *Store) assessmentRunRows(ctx context.Context, runID int64) ([]StoredRes
 }
 
 // AssessmentRowStudents 读取某条计算结果下参与核算的学生快照，并补充本次考核的成绩、分数线与达线状态。
-func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID int64, subject string) ([]ResultRowStudent, error) {
+func (s *Store) AssessmentRowStudents(ctx context.Context, runID, teachingGroupID int64, subject string) ([]ResultRowStudent, error) {
 	rows, err := s.db.Query(ctx, `SELECT rr.participants_json, ec.id
 		FROM result_rows rr
 		JOIN result_runs rrun ON rrun.id = rr.run_id
 		JOIN assessments a ON a.id = rrun.assessment_id
 		JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
-		WHERE rr.run_id = ? AND rr.stat_group_id = ? AND rr.subject = ? LIMIT 1`, runID, statGroupID, subject)
+		WHERE rr.run_id = ? AND rr.teaching_group_id = ? AND rr.subject = ? LIMIT 1`, runID, teachingGroupID, subject)
 	if err != nil {
 		return nil, err
 	}
@@ -1019,14 +1046,19 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 	}
 	ecID := intValue(rows.Values[0][1])
 
-	cutRows, err := s.db.Query(ctx, `SELECT track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject' AND "key" = ?`,
+	cutRows, err := s.db.Query(ctx, `SELECT track, cutoff FROM exam_cutoffs
+		WHERE exam_cohort_id = ? AND kind = 'subject' AND "key" = ?
+		ORDER BY CASE WHEN tier_key = 'undergraduate' THEN 0 ELSE 1 END, tier_key`,
 		ecID, subject)
 	if err != nil {
 		return nil, err
 	}
 	cutoffs := map[string]float64{}
 	for _, cr := range cutRows.Values {
-		cutoffs[stringValue(cr[0])] = floatValue(cr[1])
+		tr := stringValue(cr[0])
+		if _, exists := cutoffs[tr]; !exists {
+			cutoffs[tr] = floatValue(cr[1])
+		}
 	}
 
 	scRows, err := s.db.Query(ctx, `SELECT st.student_no, ep.exam_no, ep.candidate_no, st.id, ep.class_name_snapshot, ep.track_snapshot, es.score, es.flag
@@ -1091,300 +1123,6 @@ func (s *Store) AssessmentRowStudents(ctx context.Context, runID, statGroupID in
 	return students, nil
 }
 
-// EnsureAssessmentStatGroups 为未配置显式走班统计组的常规教学班补充默认 1:1 统计组，并同步目标与基数。
-func (s *Store) EnsureAssessmentStatGroups(ctx context.Context, assessmentID int64) error {
-	ac, err := s.LoadAssessmentContext(ctx, assessmentID)
-	if err != nil {
-		return err
-	}
-	cohortID := ac.ExamCohort.CohortID
-	phase := phaseForStage(ac.ExamCohort.GradeLevelAtExam)
-
-	// 取出当前可参考基数（优先使用该届入口基数）。
-	data := BatchData{
-		ClassBaselines:      map[string]map[string]float64{},
-		ClassBaselineRatios: map[string]map[string]float64{},
-		GradeBaselines:      map[string]float64{},
-	}
-	if err := s.fillCohortBaselines(ctx, cohortID, phase, &data); err != nil {
-		return err
-	}
-
-	tgRows, err := s.db.Query(ctx, `SELECT g.id, g.subject, g.name, COALESCE(g.admin_class_id, 0)
-		FROM teaching_groups g
-		LEFT JOIN subjects subj ON subj."key" = g.subject
-		WHERE g.cohort_id = ? AND g.phase = ? AND COALESCE(subj.assessed, 1) = 1
-		ORDER BY g.subject, g.name`, cohortID, phase)
-	if err != nil {
-		return err
-	}
-
-	// 读取已有统计组，避免覆盖用户已确认或显式配置的组。
-	existingMembersRows, err := s.db.Query(ctx, `SELECT sgm.teaching_group_id, asg.explicit
-		FROM assessment_stat_group_members sgm
-		JOIN assessment_stat_groups asg ON asg.id = sgm.stat_group_id
-		WHERE asg.assessment_id = ?`, assessmentID)
-	if err != nil {
-		return err
-	}
-	explicitlyCovered := map[int64]bool{}
-	anyCovered := map[int64]bool{}
-	for _, r := range existingMembersRows.Values {
-		tgID := intValue(r[0])
-		anyCovered[tgID] = true
-		if intValue(r[1]) != 0 {
-			explicitlyCovered[tgID] = true
-		}
-	}
-
-	// 读取考核分档目标（默认单科或本科目标）。
-	classTargets := map[int64]float64{}
-	ctRows, err := s.db.Query(ctx, `SELECT class_id, tier_key, target_count FROM assessment_class_targets
-		WHERE assessment_id = ? AND target_count IS NOT NULL`, assessmentID)
-	if err != nil {
-		return err
-	}
-	for _, r := range ctRows.Values {
-		cid := intValue(r[0])
-		tk := stringValue(r[1])
-		val := floatValue(r[2])
-		if tk == "single_subject" {
-			classTargets[cid] = val
-		} else if tk == "undergraduate" {
-			if _, ok := classTargets[cid]; !ok {
-				classTargets[cid] = val
-			}
-		}
-	}
-
-	for _, r := range tgRows.Values {
-		tgID := intValue(r[0])
-		subj := stringValue(r[1])
-		name := stringValue(r[2])
-		leadCID := intValue(r[3])
-		if explicitlyCovered[tgID] {
-			continue
-		}
-		var targetArg any
-		if tv, ok := classTargets[leadCID]; ok {
-			targetArg = tv
-		}
-		if anyCovered[tgID] && targetArg == nil {
-			continue
-		}
-		bAvg := 0.0
-		bRatio := 0.0
-		if leadCID > 0 {
-			cidStr := strconv.FormatInt(leadCID, 10)
-			if sm := data.ClassBaselines[subj]; sm != nil {
-				bAvg = sm[cidStr]
-			}
-			if rm := data.ClassBaselineRatios[subj]; rm != nil {
-				bRatio = rm[cidStr]
-			}
-		}
-		if _, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_groups(
-			assessment_id, subject, name, lead_class_id, target_count, baseline_average, baseline_ratio, baseline_source, explicit)
-			VALUES (?, ?, ?, ?, ?, ?, ?, '', 0)
-			ON CONFLICT(assessment_id, subject, name) DO UPDATE SET
-				target_count = COALESCE(assessment_stat_groups.target_count, excluded.target_count)`,
-			assessmentID, subj, name, nullableID(leadCID), targetArg, bAvg, bRatio); err != nil {
-			return err
-		}
-		qRows, err := s.db.Query(ctx, `SELECT id FROM assessment_stat_groups WHERE assessment_id = ? AND subject = ? AND name = ?`,
-			assessmentID, subj, name)
-		if err != nil {
-			return err
-		}
-		if len(qRows.Values) == 0 {
-			continue
-		}
-		sgID := intValue(qRows.Values[0][0])
-		if _, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_group_members(stat_group_id, teaching_group_id)
-			VALUES (?, ?) ON CONFLICT(stat_group_id, teaching_group_id) DO NOTHING`, sgID, tgID); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// ListExamStatGroups 列出考核下的所有统计组及其成员教学班（仅限参与考核的学科）。
-func (s *Store) ListExamStatGroups(ctx context.Context, assessmentID int64) ([]ExamStatGroupRow, error) {
-	rows, err := s.db.Query(ctx, `SELECT g.id, g.assessment_id, g.subject, g.name, COALESCE(g.lead_class_id, 0),
-		COALESCE(c.name, ''), g.target_count, g.baseline_average, g.baseline_ratio, g.baseline_source, g.explicit
-		FROM assessment_stat_groups g
-		LEFT JOIN classes c ON c.id = g.lead_class_id
-		LEFT JOIN subjects subj ON subj."key" = g.subject
-		WHERE g.assessment_id = ? AND COALESCE(subj.assessed, 1) = 1 ORDER BY g.subject, g.name`, assessmentID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]ExamStatGroupRow, 0, len(rows.Values))
-	sgIDs := make([]int64, 0, len(rows.Values))
-	for _, r := range rows.Values {
-		sgID := intValue(r[0])
-		sgIDs = append(sgIDs, sgID)
-		target, _ := nullableFloat(r[6])
-		out = append(out, ExamStatGroupRow{
-			ID:              sgID,
-			AssessmentID:    intValue(r[1]),
-			Subject:         stringValue(r[2]),
-			Name:            stringValue(r[3]),
-			LeadClassID:     intValue(r[4]),
-			LeadClassName:   stringValue(r[5]),
-			Target:          target,
-			BaselineAverage: floatValue(r[7]),
-			BaselineRatio:   floatValue(r[8]),
-			BaselineSource:  stringValue(r[9]),
-			Explicit:        intValue(r[10]) != 0,
-			Members:         []ExamStatGroupMember{},
-		})
-	}
-	if len(sgIDs) > 0 {
-		args := make([]any, 0, len(sgIDs))
-		for _, id := range sgIDs {
-			args = append(args, id)
-		}
-		mRows, err := s.db.Query(ctx, `SELECT m.stat_group_id, m.teaching_group_id, tg.subject, tg.name, tg.kind,
-			CASE WHEN tg.kind = 'walking' THEN (SELECT COUNT(*) FROM teaching_group_students tgs WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL)
-			ELSE (SELECT COUNT(*) FROM students st WHERE st.current_class_id = tg.admin_class_id) END,
-			CASE WHEN tg.kind = 'walking' THEN COALESCE((SELECT GROUP_CONCAT(DISTINCT c.name) FROM teaching_group_students tgs JOIN students st ON st.id = tgs.student_id JOIN classes c ON c.id = st.current_class_id WHERE tgs.teaching_group_id = tg.id AND tgs.ended_at IS NULL), '')
-			ELSE COALESCE((SELECT c.name FROM classes c WHERE c.id = tg.admin_class_id), '') END
-			FROM assessment_stat_group_members m
-			JOIN teaching_groups tg ON tg.id = m.teaching_group_id
-			WHERE m.stat_group_id IN (`+placeholders(len(sgIDs))+`) ORDER BY tg.name`, args...)
-		if err != nil {
-			return nil, err
-		}
-		membersBySG := make(map[int64][]ExamStatGroupMember, len(sgIDs))
-		for _, mr := range mRows.Values {
-			sgID := intValue(mr[0])
-			membersBySG[sgID] = append(membersBySG[sgID], ExamStatGroupMember{
-				TeachingGroupID: intValue(mr[1]),
-				Subject:         stringValue(mr[2]),
-				Name:            stringValue(mr[3]),
-				Kind:            stringValue(mr[4]),
-				StudentCount:    int(intValue(mr[5])),
-				ClassNames:      stringValue(mr[6]),
-			})
-		}
-		for i := range out {
-			if m, ok := membersBySG[out[i].ID]; ok {
-				out[i].Members = m
-			}
-		}
-	}
-	return out, nil
-}
-
-// SaveStatGroup 新增或更新一个显式统计组（如走班合并组），同时自动清理被吸纳教学班对应的默认 1:1 组。
-func (s *Store) SaveStatGroup(ctx context.Context, input StatGroupInput) (int64, error) {
-	assessmentID := input.AssessmentID
-	subj := strings.TrimSpace(input.Subject)
-	name := strings.TrimSpace(input.Name)
-	if assessmentID <= 0 {
-		return 0, ErrNotFound
-	}
-	if subj == "" || name == "" {
-		return 0, fmt.Errorf("统计组学科和名称不能为空")
-	}
-	if len(input.MemberGroupIDs) == 0 {
-		return 0, fmt.Errorf("统计组必须包含至少一个教学班")
-	}
-	if input.Target != nil && (math.IsNaN(*input.Target) || math.IsInf(*input.Target, 0) || *input.Target < 0) {
-		return 0, fmt.Errorf("统计组目标人数必须是非负有限数值")
-	}
-	if math.IsNaN(input.BaselineAverage) || math.IsInf(input.BaselineAverage, 0) || input.BaselineAverage < 0 {
-		return 0, fmt.Errorf("统计组基数均分必须是非负有限数值")
-	}
-	if math.IsNaN(input.BaselineRatio) || math.IsInf(input.BaselineRatio, 0) || input.BaselineRatio < 0 {
-		return 0, fmt.Errorf("统计组基数比值必须是非负有限数值")
-	}
-	var sgID int64
-	if input.ID > 0 {
-		res, err := s.db.Execute(ctx, `UPDATE assessment_stat_groups
-			SET subject = ?, name = ?, lead_class_id = ?, target_count = ?,
-				baseline_average = ?, baseline_ratio = ?, baseline_source = ?, explicit = 1
-			WHERE id = ? AND assessment_id = ?`,
-			subj, name, nullableID(input.LeadClassID), optionalFloat(input.Target),
-			input.BaselineAverage, input.BaselineRatio, input.BaselineSource, input.ID, assessmentID)
-		if err != nil {
-			return 0, err
-		}
-		if res.Changes == 0 {
-			return 0, ErrNotFound
-		}
-		sgID = input.ID
-	} else {
-		res, err := s.db.Execute(ctx, `INSERT INTO assessment_stat_groups(
-			assessment_id, subject, name, lead_class_id, target_count, baseline_average, baseline_ratio, baseline_source, explicit)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-			ON CONFLICT(assessment_id, subject, name) DO UPDATE SET
-				lead_class_id = excluded.lead_class_id,
-				target_count = excluded.target_count,
-				baseline_average = excluded.baseline_average,
-				baseline_ratio = excluded.baseline_ratio,
-				baseline_source = excluded.baseline_source,
-				explicit = 1`,
-			assessmentID, subj, name, nullableID(input.LeadClassID), optionalFloat(input.Target),
-			input.BaselineAverage, input.BaselineRatio, input.BaselineSource)
-		if err != nil {
-			return 0, err
-		}
-		sgID = res.LastInsertID
-		if sgID == 0 {
-			rows, err := s.db.Query(ctx, `SELECT id FROM assessment_stat_groups WHERE assessment_id = ? AND subject = ? AND name = ?`,
-				assessmentID, subj, name)
-			if err != nil || len(rows.Values) == 0 {
-				return 0, ErrNotFound
-			}
-			sgID = intValue(rows.Values[0][0])
-		}
-	}
-
-	statements := []sqlite.Statement{
-		{SQL: `DELETE FROM assessment_stat_group_members WHERE stat_group_id = ?`, Args: []any{sgID}},
-	}
-	for _, tgID := range input.MemberGroupIDs {
-		statements = append(statements,
-			sqlite.Statement{
-				SQL: `DELETE FROM assessment_stat_group_members WHERE teaching_group_id = ?
-					AND stat_group_id IN (SELECT id FROM assessment_stat_groups WHERE assessment_id = ? AND id <> ? AND explicit = 0)`,
-				Args: []any{tgID, assessmentID, sgID},
-			},
-			sqlite.Statement{
-				SQL: `INSERT INTO assessment_stat_group_members(stat_group_id, teaching_group_id)
-					VALUES (?, ?) ON CONFLICT(stat_group_id, teaching_group_id) DO NOTHING`,
-				Args: []any{sgID, tgID},
-			},
-		)
-	}
-	statements = append(statements, sqlite.Statement{
-		SQL: `DELETE FROM assessment_stat_groups WHERE assessment_id = ? AND explicit = 0
-			AND NOT EXISTS (SELECT 1 FROM assessment_stat_group_members m WHERE m.stat_group_id = assessment_stat_groups.id)`,
-		Args: []any{assessmentID},
-	})
-	if _, err := s.db.Transaction(ctx, statements); err != nil {
-		return 0, err
-	}
-	if err := s.markAssessmentStale(ctx, 0, assessmentID); err != nil {
-		return 0, err
-	}
-	return sgID, nil
-}
-
-// DeleteStatGroup 删除一个统计组。
-func (s *Store) DeleteStatGroup(ctx context.Context, assessmentID, groupID int64) error {
-	res, err := s.db.Execute(ctx, `DELETE FROM assessment_stat_groups WHERE id = ? AND assessment_id = ?`, groupID, assessmentID)
-	if err != nil {
-		return err
-	}
-	if res.Changes == 0 {
-		return ErrNotFound
-	}
-	return s.markAssessmentStale(ctx, 0, assessmentID)
-}
-
 // AssessmentTierKeys 返回考核所属年级应展示的全部达线/目标档位键。
 func (s *Store) AssessmentTierKeys(ctx context.Context, assessmentID int64) ([]string, error) {
 	return s.assessmentTierKeys(ctx, assessmentID)
@@ -1417,9 +1155,10 @@ func (s *Store) assessmentTierKeys(ctx context.Context, assessmentID int64) ([]s
 	return keys, nil
 }
 
-// ListClassTargets 返回本次考核已经录入的各班各档位目标。
+// ListClassTargets 返回本次考核已经录入的各班各档位目标（按统一班级排序）。
 func (s *Store) ListClassTargets(ctx context.Context, assessmentID int64) ([]AssessmentClassTarget, error) {
-	rows, err := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), act.tier_key, act.target_count
+	rows, err := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), act.tier_key, act.target_count,
+		COALESCE(c.track_hint, ''), COALESCE(c.class_type, '')
 		FROM assessment_class_targets act
 		LEFT JOIN classes c ON c.id = act.class_id
 		WHERE act.assessment_id = ? AND act.target_count IS NOT NULL
@@ -1427,16 +1166,110 @@ func (s *Store) ListClassTargets(ctx context.Context, assessmentID int64) ([]Ass
 	if err != nil {
 		return nil, err
 	}
-	out := make([]AssessmentClassTarget, 0, len(rows.Values))
+	type targetRow struct {
+		item      AssessmentClassTarget
+		trackHint string
+		classType string
+	}
+	buf := make([]targetRow, 0, len(rows.Values))
 	for _, r := range rows.Values {
-		out = append(out, AssessmentClassTarget{
-			ClassID:   intValue(r[0]),
-			ClassName: stringValue(r[1]),
-			TierKey:   stringValue(r[2]),
-			Target:    floatValue(r[3]),
+		buf = append(buf, targetRow{
+			item: AssessmentClassTarget{
+				ClassID:   intValue(r[0]),
+				ClassName: stringValue(r[1]),
+				TierKey:   stringValue(r[2]),
+				Target:    floatValue(r[3]),
+			},
+			trackHint: stringValue(r[4]),
+			classType: stringValue(r[5]),
+		})
+	}
+	sort.SliceStable(buf, func(i, j int) bool {
+		if cmp := CompareClassOrder(
+			buf[i].trackHint, buf[i].classType, buf[i].item.ClassName, buf[i].item.ClassID,
+			buf[j].trackHint, buf[j].classType, buf[j].item.ClassName, buf[j].item.ClassID,
+		); cmp != 0 {
+			return cmp < 0
+		}
+		return buf[i].item.TierKey < buf[j].item.TierKey
+	})
+	out := make([]AssessmentClassTarget, 0, len(buf))
+	for _, r := range buf {
+		out = append(out, r.item)
+	}
+	return out, nil
+}
+
+// ListAssessmentWalkingTargets 返回本次考核所涉及的走班教学班及其默认目标（分班走班在册总人数）与微调覆盖值。
+func (s *Store) ListAssessmentWalkingTargets(ctx context.Context, assessmentID int64) ([]AssessmentWalkingTarget, error) {
+	ac, err := s.LoadAssessmentContext(ctx, assessmentID)
+	if err != nil {
+		return nil, err
+	}
+	phase := phaseForStage(ac.ExamCohort.GradeLevelAtExam)
+	rows, err := s.db.Query(ctx, `SELECT g.id, g.name, g.subject, COALESCE(g.admin_class_id, 0),
+		COALESCE(c.name, ''),
+		(SELECT COUNT(*) FROM teaching_group_students tgs WHERE tgs.teaching_group_id = g.id AND tgs.ended_at IS NULL),
+		awt.target_count,
+		COALESCE((SELECT GROUP_CONCAT(t.name, '、') FROM teaching_assignments ta
+			JOIN teachers t ON t.id = ta.teacher_id
+			WHERE ta.teaching_group_id = g.id AND ta.status = 'active'), '')
+		FROM teaching_groups g
+		LEFT JOIN classes c ON c.id = g.admin_class_id
+		LEFT JOIN subjects subj ON subj."key" = g.subject
+		LEFT JOIN assessment_walking_targets awt ON awt.assessment_id = ? AND awt.teaching_group_id = g.id
+		WHERE g.cohort_id = ? AND g.phase = ? AND g.kind = 'walking' AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY g.subject, g.name`, assessmentID, ac.ExamCohort.CohortID, phase)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AssessmentWalkingTarget, 0, len(rows.Values))
+	for _, r := range rows.Values {
+		rosterCnt := int(intValue(r[5]))
+		ov, hasOv := nullableFloat(r[6])
+		eff := float64(rosterCnt)
+		if hasOv && ov != nil {
+			eff = *ov
+		}
+		out = append(out, AssessmentWalkingTarget{
+			TeachingGroupID:   intValue(r[0]),
+			TeachingGroupName: stringValue(r[1]),
+			Subject:           stringValue(r[2]),
+			AdminClassID:      intValue(r[3]),
+			AdminClassName:    stringValue(r[4]),
+			RosterCount:       rosterCnt,
+			OverrideTarget:    ov,
+			EffectiveTarget:   eff,
+			Teachers:          stringValue(r[7]),
 		})
 	}
 	return out, nil
+}
+
+// SetAssessmentWalkingTarget 为走班教学班设置手动覆盖的单科达线目标。
+func (s *Store) SetAssessmentWalkingTarget(ctx context.Context, assessmentID, teachingGroupID int64, target float64) error {
+	if math.IsNaN(target) || math.IsInf(target, 0) || target < 0 {
+		return fmt.Errorf("走班目标人数必须是非负有限数值")
+	}
+	now := s.now().Format(time.RFC3339Nano)
+	if _, err := s.db.Execute(ctx, `INSERT INTO assessment_walking_targets(assessment_id, teaching_group_id, target_count, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(assessment_id, teaching_group_id) DO UPDATE SET
+			target_count = excluded.target_count,
+			updated_at = excluded.updated_at`,
+		assessmentID, teachingGroupID, target, now); err != nil {
+		return err
+	}
+	return s.markAssessmentStale(ctx, 0, assessmentID)
+}
+
+// ClearAssessmentWalkingTarget 清除走班单科目标覆盖，恢复为默认的分班走班在册总人数。
+func (s *Store) ClearAssessmentWalkingTarget(ctx context.Context, assessmentID, teachingGroupID int64) error {
+	if _, err := s.db.Execute(ctx, `DELETE FROM assessment_walking_targets
+		WHERE assessment_id = ? AND teaching_group_id = ?`, assessmentID, teachingGroupID); err != nil {
+		return err
+	}
+	return s.markAssessmentStale(ctx, 0, assessmentID)
 }
 
 // SetClassTarget 设置或更新单个班级的某个档位目标人数。
@@ -1453,9 +1286,6 @@ func (s *Store) SetClassTarget(ctx context.Context, assessmentID, classID int64,
 		ON CONFLICT(assessment_id, class_id, tier_key) DO UPDATE SET target_count = excluded.target_count`,
 		assessmentID, classID, tierKey, target)
 	if err != nil {
-		return err
-	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assessmentID); err != nil {
 		return err
 	}
 	return s.markAssessmentStale(ctx, 0, assessmentID)
@@ -1620,7 +1450,7 @@ func (s *Store) SaveAssessmentBoundaryOverrides(ctx context.Context, assessmentI
 			return fmt.Errorf("分档边界微调的学科不能为空")
 		}
 		if item.GroupCount <= 0 {
-			return fmt.Errorf("学科 %s 的参评统计组数必须大于零", subj)
+			return fmt.Errorf("学科 %s 的参评教学班数必须大于零", subj)
 		}
 		if item.FirstRank < 1 || item.SecondRank < item.FirstRank || item.SecondRank > item.GroupCount {
 			return fmt.Errorf("学科 %s 的分档边界须满足 1 <= 一档止于 <= 二档止于 <= %d", subj, item.GroupCount)
@@ -1794,12 +1624,10 @@ func (s *Store) queryAssessmentOverviews(ctx context.Context, whereSQL string, a
 	rows, err := s.db.Query(ctx, `SELECT a.id, ec.id, e.id, e.academic_year_start, e.term, e.exam_type,
 		e.name, e.exam_date, c.id, c.enrollment_year, ec.phase_at_exam,
 		a.status, COALESCE(a.plan_version_id, 0), COALESCE(a.current_run_id, 0),
-		(SELECT COUNT(*) FROM exam_participants ep WHERE ep.exam_cohort_id = ec.id),
 		(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
 		(SELECT COUNT(*) FROM exam_cutoffs x WHERE x.exam_cohort_id = ec.id AND x.kind = 'subject'),
 		(SELECT COUNT(*) FROM exam_cutoffs x WHERE x.exam_cohort_id = ec.id AND x.kind = 'tier'),
 		(SELECT COUNT(*) FROM assessment_class_targets t WHERE t.assessment_id = a.id),
-		(SELECT COUNT(*) FROM assessment_stat_groups g WHERE g.assessment_id = a.id),
 		EXISTS(SELECT 1 FROM archived_assessments aa WHERE aa.assessment_id = a.id)
 		FROM assessments a
 		JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
@@ -1828,15 +1656,12 @@ func (s *Store) queryAssessmentOverviews(ctx context.Context, whereSQL string, a
 			PlanVersionID:     intValue(r[12]),
 			CurrentRunID:      runID,
 			HasOfficial:       runID > 0,
-			Archived:          intValue(r[20]) != 0,
-			RosterCount:       int(intValue(r[14])),
-			ScoreCount:        int(intValue(r[15])),
-			SubjectCutoffCnt:  int(intValue(r[16])),
-			TierCutoffCnt:     int(intValue(r[17])),
-			CutoffCount:       int(intValue(r[16])) + int(intValue(r[17])),
-			TargetCount:       int(intValue(r[18])),
-			GroupCount:        int(intValue(r[19])),
-			StatGroupCount:    int(intValue(r[19])),
+			Archived:          intValue(r[18]) != 0,
+			ScoreCount:        int(intValue(r[14])),
+			SubjectCutoffCnt:  int(intValue(r[15])),
+			TierCutoffCnt:     int(intValue(r[16])),
+			CutoffCount:       int(intValue(r[15])) + int(intValue(r[16])),
+			TargetCount:       int(intValue(r[17])),
 		})
 	}
 	return out, nil
@@ -1923,7 +1748,7 @@ func InputSummary(plan assessment.Config, data BatchData) (map[string]string, er
 		return nil
 	}
 
-	type rosterEntry struct {
+	type studentEntry struct {
 		ID         int64  `json:"id"`
 		StudentNo  string `json:"no"`
 		Name       string `json:"name"`
@@ -1939,35 +1764,16 @@ func InputSummary(plan assessment.Config, data BatchData) (map[string]string, er
 		Scores    map[string]float64 `json:"scores"`
 		Flags     map[string]string  `json:"flags"`
 	}
-	roster := make([]rosterEntry, 0, len(data.Students))
+	students := make([]studentEntry, 0, len(data.Students))
 	scores := make([]scoreEntry, 0, len(data.Students))
 	for _, st := range data.Students {
-		roster = append(roster, rosterEntry{
+		students = append(students, studentEntry{
 			ID: st.ID, StudentNo: st.StudentNo, Name: st.Name, ClassID: st.ClassID,
 			Track: st.Track, Status: st.Status, Japanese: st.Japanese,
 			TotalScore: st.TotalScore, Groups: st.TeachingGroups,
 		})
 		scores = append(scores, scoreEntry{
 			StudentID: st.ID, Scores: st.Scores, Flags: st.ScoreFlags,
-		})
-	}
-	type groupTarget struct {
-		ID     int64   `json:"id"`
-		Target float64 `json:"target"`
-	}
-	type groupShape struct {
-		ID      int64   `json:"id"`
-		Subject string  `json:"subject"`
-		Name    string  `json:"name"`
-		Lead    int64   `json:"lead"`
-		Members []int64 `json:"members"`
-	}
-	groupTargets := make([]groupTarget, 0, len(data.StatGroups))
-	groupShapes := make([]groupShape, 0, len(data.StatGroups))
-	for _, g := range data.StatGroups {
-		groupTargets = append(groupTargets, groupTarget{ID: g.ID, Target: g.Target})
-		groupShapes = append(groupShapes, groupShape{
-			ID: g.ID, Subject: g.Subject, Name: g.Name, Lead: g.LeadClassID, Members: g.MemberGroupIDs,
 		})
 	}
 	excluded := make([]string, 0, len(data.ExcludedCompletionClasses))
@@ -1996,17 +1802,13 @@ func InputSummary(plan assessment.Config, data BatchData) (map[string]string, er
 	sort.Slice(boundaries, func(i, j int) bool { return boundaries[i].Subject < boundaries[j].Subject })
 
 	items := map[string]any{
-		"roster": roster,
-		"scores": scores,
+		"students": students,
+		"scores":   scores,
 		"cutoffs": struct {
 			Subject []SubjectCutoff `json:"subject"`
 			Tier    []TierCutoff    `json:"tier"`
 		}{Subject: data.SubjectCutoffs, Tier: data.TierCutoffs},
-		"targets": struct {
-			Class []ClassTarget `json:"class"`
-			Group []groupTarget `json:"group"`
-		}{Class: data.ClassTargets, Group: groupTargets},
-		"groups": groupShapes,
+		"targets": data.ClassTargets,
 		"baseline": struct {
 			Class map[string]map[string]float64 `json:"class"`
 			Ratio map[string]map[string]float64 `json:"ratio"`

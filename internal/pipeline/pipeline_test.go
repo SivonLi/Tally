@@ -89,23 +89,12 @@ func setupPipelineTestAssessment(t *testing.T, class2Counts, class3Counts map[st
 		t.Fatal(err)
 	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{FileHash: "p-roster", Path: "roster.xlsx", RowCount: 3},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: fp(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "physics", TotalScore: fp(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "3班", Track: "physics", TotalScore: fp(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "p-scores", Path: "scores.xlsx", RowCount: 3},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80}},
+			{StudentNo: "001", TotalScore: fp(140), Scores: map[string]float64{"chinese": 100}},
+			{StudentNo: "002", TotalScore: fp(120), Scores: map[string]float64{"chinese": 90}},
+			{StudentNo: "003", TotalScore: fp(100), Scores: map[string]float64{"chinese": 80}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -149,9 +138,6 @@ func setupPipelineTestAssessment(t *testing.T, class2Counts, class3Counts map[st
 	}
 	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
 		t.Fatal(err)
 	}
 	classes, err := s.ListClasses(ctx, cohort.ID, stage.ID)
@@ -225,7 +211,7 @@ func TestCalculateAssessmentWithExcludedAndZeroUndergraduateClasses(t *testing.T
 	}
 	byClass := map[string]calc.Row{}
 	for _, r := range res.Rows {
-		byClass[r.LeadClassName] = r
+		byClass[r.ClassName] = r
 	}
 	if byClass["2班"].PassScore != 0 || byClass["2班"].CompletionScore <= 0 {
 		t.Fatalf("expected 2班 PassScore=0 and positive CompletionScore, got %+v", byClass["2班"])
@@ -374,21 +360,11 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-			Report: store.ImportReport{FileHash: "t-roster", Path: "roster.xlsx", RowCount: 2},
-			Data: store.ImportData{Roster: []store.ImportRoster{
-				{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: fp(620)},
-				{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "history", TotalScore: fp(590)},
-			}},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 			Report: store.ImportReport{FileHash: "t-scores", Path: "scores.xlsx", RowCount: 2},
 			Data: store.ImportData{Students: []store.ImportStudent{
-				{StudentNo: "001", Scores: map[string]float64{"chinese": 105}},
-				{StudentNo: "002", Scores: map[string]float64{"chinese": 98}},
+				{StudentNo: "001", TotalScore: fp(620), Scores: map[string]float64{"chinese": 105}},
+				{StudentNo: "002", TotalScore: fp(590), Scores: map[string]float64{"chinese": 98}},
 			}},
 		}); err != nil {
 			t.Fatal(err)
@@ -422,9 +398,6 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		}
 		assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
 		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
 			t.Fatal(err)
 		}
 		return s, assess.ID, ver.ID
@@ -638,9 +611,6 @@ func TestCalculateWithNoStudentNoAndExamNoFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateExam: %v", err)
 	}
-	if _, err := s.GenerateExamRoster(ctx, exam.ID, cohort.ID, ""); err != nil {
-		t.Fatalf("GenerateExamRoster: %v", err)
-	}
 	// 仅甲一、乙一参加考试并带考号，丙一无学号也无考号。
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
@@ -708,7 +678,7 @@ func TestCalculateWithNoStudentNoAndExamNoFallback(t *testing.T) {
 		t.Fatalf("AssessmentRunDetail: err=%v len=%d", err, len(rows))
 	}
 	// 验证结果明细反查：考号正常展示且不泄露 stu: 内部前缀，且能关联到真实成绩。
-	rowStudents, err := s.AssessmentRowStudents(ctx, runID, rows[0].StatGroupID, rows[0].Subject)
+	rowStudents, err := s.AssessmentRowStudents(ctx, runID, rows[0].TeachingGroupID, rows[0].Subject)
 	if err != nil {
 		t.Fatalf("AssessmentRowStudents: %v", err)
 	}

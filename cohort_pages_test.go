@@ -245,20 +245,11 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 精简后的 3 段顶栏不再重复展示「数据质量」。
+	// 左侧栏「考试与考核」分区直达全部考试、跨考分析、考核方案，不再渲染多余顶栏三段切换条。
 	if _, hasQuality := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabQuality()); hasQuality {
 		t.Fatalf("unexpected duplicated %q tab in examHubSubnav", locales.ExamHubTabQuality())
 	}
 
-	wbTab, ok := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabWorkbench())
-	if !ok {
-		t.Fatalf("missing subnav tab %q", locales.ExamHubTabWorkbench())
-	}
-	tt.ClickAt(ui.Point{X: wbTab.Bounds.X + wbTab.Bounds.W/2, Y: wbTab.Bounds.Y + wbTab.Bounds.H/2})
-	settleTester(tt)
-	if a.page != pageAssessments {
-		t.Fatalf("expected pageAssessments, got %q", a.page)
-	}
 	if err := tt.Click(locales.ExamHubTabAnalysis()); err != nil {
 		t.Fatal(err)
 	}
@@ -266,12 +257,19 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	if a.page != pageAnalysis {
 		t.Fatalf("expected pageAnalysis, got %q", a.page)
 	}
-	if err := tt.Click(locales.ExamHubTabExams()); err != nil {
+	if err := tt.Click(locales.NavPlans()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageExams {
-		t.Fatalf("expected pageExams, got %q", a.page)
+	if a.page != pagePlans {
+		t.Fatalf("expected pagePlans, got %q", a.page)
+	}
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.page != pageExams || a.selectedExamID != 0 {
+		t.Fatalf("expected pageExams list, got page=%q exam=%d", a.page, a.selectedExamID)
 	}
 }
 

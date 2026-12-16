@@ -68,12 +68,12 @@ func ExportTeacherTrend(path string, data store.TeacherTrendResult) error {
 		return err
 	}
 	detailRows := [][]any{
-		{"考试名称", "考试日期", "班级", "学科", "统计组", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分"},
+		{"考试名称", "考试日期", "班级", "学科", "教学班", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分"},
 	}
 	for _, pt := range data.Points {
 		for _, r := range pt.Rows {
 			detailRows = append(detailRows, []any{
-				pt.ExamName, pt.ExamDate, r.LeadClassName, r.Subject, r.StatGroupName,
+				pt.ExamName, pt.ExamDate, r.ClassName, r.Subject, r.TeachingGroupName,
 				r.ClassAverage, r.GradeAverage, r.BaselineAverage, r.BaselineRatio,
 				r.ImprovementScore, r.PassRateScore,
 				r.CompletionScore, r.Total, r.Rank, r.Tier, r.Points,
@@ -167,18 +167,18 @@ func ExportSubjectComparison(path string, data store.SubjectComparisonResult) er
 	rows := [][]any{
 		{"考试名称", data.ExamName},
 		{"学科", data.Subject},
-		{"参评组数", data.GroupCount},
+		{"参评班数", data.GroupCount},
 		{"平均量化得分", float2Cell(data.AverageScore)},
 		{"平均提升率得分", float2Cell(data.AverageImprovement)},
 		{"平均达线率得分", float2Cell(data.AveragePassRate)},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
 		{},
-		{"名次", "班级", "任课教师", "统计组", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "教学量化总分", "档位", "赋分"},
+		{"名次", "班级", "任课教师", "教学班", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "教学量化总分", "档位", "赋分"},
 	}
 
 	for _, g := range data.Groups {
 		rows = append(rows, []any{
-			g.Rank, g.LeadClassName, strings.Join(g.TeacherNames, "、"), g.StatGroupName,
+			g.Rank, g.ClassName, strings.Join(g.TeacherNames, "、"), g.TeachingGroupName,
 			g.ClassAverage, g.GradeAverage, g.BaselineAverage, g.BaselineRatio,
 			g.ImprovementScore, g.PassRateScore,
 			g.CompletionScore, g.Total, g.Tier, g.Points,
@@ -744,7 +744,7 @@ func teacherDutyRow(asg store.TeacherActiveAssignment, opt TeacherProfileExportO
 // teacherClassResultHeader 是跨届核算明细与考核明细共用的班级结果表头。
 func teacherClassResultHeader() []any {
 	return []any{
-		"届别", "考试名称", "统计组", "班级", "学科", "班级均分", "年级均分", "基数均分", "基数比值",
+		"届别", "考试名称", "教学班", "班级", "学科", "班级均分", "年级均分", "基数均分", "基数比值",
 		"提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分",
 	}
 }
@@ -753,8 +753,8 @@ func teacherTrendResultRow(cohortText, examName string, row store.TeacherTrendRo
 	return []any{
 		cohortText,
 		dashIfEmpty(examName),
-		dashIfEmpty(row.StatGroupName),
-		dashIfEmpty(row.LeadClassName),
+		dashIfEmpty(row.TeachingGroupName),
+		dashIfEmpty(row.ClassName),
 		opt.subjectLabel(row.Subject),
 		float1Cell(row.ClassAverage),
 		float1Cell(row.GradeAverage),
@@ -774,8 +774,8 @@ func teacherHistoryResultRow(cohortText, examName string, row store.StoredResult
 	return []any{
 		cohortText,
 		dashIfEmpty(examName),
-		dashIfEmpty(row.StatGroupName),
-		dashIfEmpty(row.LeadClassName),
+		dashIfEmpty(row.TeachingGroupName),
+		dashIfEmpty(row.ClassName),
 		opt.subjectLabel(row.Subject),
 		float1Cell(row.ClassAverage),
 		float1Cell(row.GradeAverage),
@@ -922,13 +922,13 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 		}
 	}
 
-	// Sheet 2: 跨届个人得分趋势与统计组明细
+	// Sheet 2: 跨届个人得分趋势与教学班明细
 	trendSheet := "跨届得分趋势"
 	if _, err := workbook.NewSheet(trendSheet); err != nil {
 		return err
 	}
 	trendRows := [][]any{
-		{"届别", "阶段", "考试名称", "考试日期", "学年学期", "学科", "方案版本", "个人得分", "统计组数", "统计组得分"},
+		{"届别", "阶段", "考试名称", "考试日期", "学年学期", "学科", "方案版本", "个人得分", "教学班数", "教学班得分"},
 	}
 	for _, pt := range profile.CrossCohortScores {
 		trendRows = append(trendRows, []any{
@@ -1002,7 +1002,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 		return err
 	}
 	detailRows := [][]any{
-		{"届别", "阶段", "考试名称", "考试类型", "考试日期", "学年学期", "学科", "个人得分", "统计组数", "统计组得分"},
+		{"届别", "阶段", "考试名称", "考试类型", "考试日期", "学年学期", "学科", "个人得分", "教学班数", "教学班得分"},
 	}
 	for _, ch := range profile.CohortHistories {
 		for _, ex := range ch.Exams {
@@ -1115,8 +1115,8 @@ func ExportAssessmentComparison(path string, data store.AssessmentComparisonResu
 	return saveAtomic(workbook, path)
 }
 
-// ExportExamScores 导出单场考试的成绩明细、总分排名及班级学科均分工作簿。
-func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, roster []store.ExamRosterEntry, scores []store.ExamScoreRow, avgs []store.ExamClassAverage) error {
+// ExportExamScores 导出单场考试的成绩明细及班级学科均分工作簿。
+func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, scores []store.ExamScoreRow, avgs []store.ExamClassAverage) error {
 	if path == "" {
 		return fmt.Errorf("导出路径不能为空")
 	}
@@ -1131,32 +1131,13 @@ func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, roster 
 		return err
 	}
 	defaultSheet := workbook.GetSheetName(0)
-	if err := workbook.SetSheetName(defaultSheet, "总分与排名"); err != nil {
-		return err
-	}
-	rosterRows := [][]any{
-		{"考试名称", exam.Name, "届别", ec.CohortName, "阶段", ec.GradeLevelAtExam},
-		{},
-		{"学号", "姓名", "班级", "选科", "总分", "年排", "类排", "班排"},
-	}
-	for _, r := range roster {
-		rosterRows = append(rosterRows, []any{
-			textCell(r.StudentNo), r.Name, r.ClassName, r.Track,
-			exportOptFloat(r.TotalScore), exportOptInt(r.GradeRank), exportOptInt(r.TrackRank), exportOptInt(r.ClassRank),
-		})
-	}
-	if err := writeTable(workbook, "总分与排名", rosterRows, styles); err != nil {
-		return err
-	}
-	if err := workbook.SetColWidth("总分与排名", "A", "H", 16); err != nil {
-		return err
-	}
-
 	scoreSheet := "单科成绩明细"
-	if _, err := workbook.NewSheet(scoreSheet); err != nil {
+	if err := workbook.SetSheetName(defaultSheet, scoreSheet); err != nil {
 		return err
 	}
 	scoreRows := [][]any{
+		{"考试名称", exam.Name, "届别", ec.CohortName, "阶段", ec.GradeLevelAtExam},
+		{},
 		{"学号", "姓名", "班级", "学科", "成绩", "标记", "科年排", "科班排"},
 	}
 	for _, s := range scores {

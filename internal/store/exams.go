@@ -78,7 +78,10 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 		var list []ExamSubject
 		marks := input.SubjectMarks[cid]
 		for _, subj := range subjects {
-			if (!subj.Enabled || !subj.Assessed) && marks == nil {
+			if !subj.HasExam {
+				continue
+			}
+			if !subj.Enabled && marks == nil {
 				continue
 			}
 			fullMark := subj.FullMark
@@ -140,19 +143,6 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return Exam{}, err
 	}
-	if input.ExamType != ExamMonthly {
-		aRows, qErr := s.db.Query(ctx, `SELECT a.id FROM assessments a
-			JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
-			WHERE ec.exam_id = ?`, examID)
-		if qErr != nil {
-			return Exam{}, qErr
-		}
-		for _, r := range aRows.Values {
-			if err := s.EnsureAssessmentStatGroups(ctx, intValue(r[0])); err != nil {
-				return Exam{}, err
-			}
-		}
-	}
 	return s.GetExam(ctx, examID)
 }
 
@@ -204,10 +194,8 @@ func (s *Store) ListExams(ctx context.Context) ([]Exam, error) {
 		}
 		cRows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 			c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
-			(SELECT COUNT(*) FROM exam_participants ep WHERE ep.exam_cohort_id = ec.id),
 			(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-			COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
-			COALESCE((SELECT COUNT(*) FROM assessment_stat_groups asg JOIN assessments a ON a.id = asg.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+			COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
 			FROM exam_cohorts ec
 			JOIN cohorts c ON c.id = ec.cohort_id
 			JOIN exams e ON e.id = ec.exam_id
@@ -242,10 +230,8 @@ func (s *Store) ListExamCohorts(ctx context.Context, examID int64) ([]ExamCohort
 func (s *Store) GetExamCohort(ctx context.Context, examID, cohortID int64) (ExamCohort, error) {
 	rows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 		c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
-		(SELECT COUNT(*) FROM exam_participants ep WHERE ep.exam_cohort_id = ec.id),
 		(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
-		COALESCE((SELECT COUNT(*) FROM assessment_stat_groups asg JOIN assessments a ON a.id = asg.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
 		FROM exam_cohorts ec
 		JOIN cohorts c ON c.id = ec.cohort_id
 		JOIN exams e ON e.id = ec.exam_id
@@ -262,10 +248,8 @@ func (s *Store) GetExamCohort(ctx context.Context, examID, cohortID int64) (Exam
 func (s *Store) loadExamCohorts(ctx context.Context, examID int64, academicYearStart int) ([]ExamCohort, error) {
 	rows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 		c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
-		(SELECT COUNT(*) FROM exam_participants ep WHERE ep.exam_cohort_id = ec.id),
 		(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
-		COALESCE((SELECT COUNT(*) FROM assessment_stat_groups asg JOIN assessments a ON a.id = asg.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
 		FROM exam_cohorts ec
 		JOIN cohorts c ON c.id = ec.cohort_id
 		JOIN exams e ON e.id = ec.exam_id
@@ -331,11 +315,9 @@ func examCohortFromRow(row []any) (ExamCohort, error) {
 		EnrollmentYear:    enrollYear,
 		GraduationYear:    int(intValue(row[5])),
 		AcademicYearStart: int(intValue(row[7])),
-		RosterCount:       int(intValue(row[8])),
-		ScoreCount:        int(intValue(row[9])),
+		ScoreCount:        int(intValue(row[8])),
 		SubjectCount:      enabledCnt,
-		ClassTargetCount:  int(intValue(row[10])),
-		StatGroupCount:    int(intValue(row[11])),
+		ClassTargetCount:  int(intValue(row[9])),
 	}, nil
 }
 
@@ -346,7 +328,7 @@ func phaseForStage(phase string) string {
 	return phase
 }
 
-// ListExamSubjects 返回考试下指定年级的科目及满分配置。
+// ListExamSubjects 返回考试下指定年级的科目及满分配置（仅包含有考试成绩的学科）。
 func (s *Store) ListExamSubjects(ctx context.Context, examID, cohortID int64) ([]ExamSubject, error) {
 	rows, err := s.db.Query(ctx, `SELECT subjects_json FROM exam_cohorts WHERE exam_id = ? AND cohort_id = ?`, examID, cohortID)
 	if err != nil {
@@ -359,210 +341,32 @@ func (s *Store) ListExamSubjects(ctx context.Context, examID, cohortID int64) ([
 	if err := json.Unmarshal([]byte(stringValue(rows.Values[0][0])), &subs); err != nil {
 		return nil, err
 	}
-	for i := range subs {
-		subs[i].ExamID = examID
-		subs[i].CohortID = cohortID
+	allSubs, err := s.ListSubjects(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return subs, nil
+	nonExam := make(map[string]bool, len(allSubs))
+	for _, sub := range allSubs {
+		if !sub.HasExam {
+			nonExam[sub.Key] = true
+		}
+	}
+	out := make([]ExamSubject, 0, len(subs))
+	for _, sub := range subs {
+		if nonExam[sub.Subject] {
+			continue
+		}
+		sub.ExamID = examID
+		sub.CohortID = cohortID
+		out = append(out, sub)
+	}
+	return out, nil
 }
 
-// GenerateExamRoster 从年级在籍学生名单自动生成本次考试的考务快照与参考名单；defaultTrack 用于补充尚未分科的默认类别。
-func (s *Store) GenerateExamRoster(ctx context.Context, examID, cohortID int64, defaultTrack string) (ExamRosterSummary, error) {
-	ec, err := s.GetExamCohort(ctx, examID, cohortID)
-	if err != nil {
-		return ExamRosterSummary{}, err
-	}
-	stuRows, err := s.db.Query(ctx, `SELECT st.id, COALESCE(st.current_class_id, 0), COALESCE(c.name, ''),
-		st.current_track, st.elective_combo, st.foreign_lang, st.status, st.candidate_code
-		FROM students st
-		LEFT JOIN classes c ON c.id = st.current_class_id
-		WHERE st.cohort_id = ? AND st.status IN ('active','suspended','borrowed')
-		ORDER BY st.student_no, st.id`, cohortID)
-	if err != nil {
-		return ExamRosterSummary{}, err
-	}
-	existingRows, err := s.db.Query(ctx, `SELECT student_id FROM exam_participants WHERE exam_cohort_id = ?`, ec.ID)
-	if err != nil {
-		return ExamRosterSummary{}, err
-	}
-	existing := make(map[int64]bool, len(existingRows.Values))
-	for _, r := range existingRows.Values {
-		existing[intValue(r[0])] = true
-	}
-
-	normDefaultTrack := normalizeTrackValue(defaultTrack)
-	summary := ExamRosterSummary{Students: len(stuRows.Values)}
-	var statements []sqlite.Statement
-	for _, r := range stuRows.Values {
-		sid := intValue(r[0])
-		classID := intValue(r[1])
-		className := stringValue(r[2])
-		track := stringValue(r[3])
-		elective := stringValue(r[4])
-		if track == "" {
-			track = trackFromElective(elective)
-		}
-		if track == "" && normDefaultTrack != "" {
-			track = normDefaultTrack
-		}
-		if track == "" {
-			summary.MissingTrack++
-		}
-		if existing[sid] {
-			summary.Existing++
-			continue
-		}
-		summary.Inserted++
-		fl := stringValue(r[5])
-		if fl == "" {
-			fl = "english"
-		}
-		status := stringValue(r[6])
-		if status == "" {
-			status = "active"
-		}
-		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO exam_participants(
-				exam_cohort_id, student_id, class_id, class_name_snapshot,
-				track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, candidate_no, is_valid_for_calc)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			Args: []any{ec.ID, sid, nullableID(classID), className, track, elective, fl, status, stringValue(r[7]), boolInt(isParticipantValidStatus(status))},
-		})
-	}
-	if len(statements) > 0 {
-		if _, err := s.db.Transaction(ctx, statements); err != nil {
-			return ExamRosterSummary{}, err
-		}
-	}
-	return summary, nil
-}
-
-// AddExamRosterStudents 把成绩单中不在报名名单的考生补建为学生并加入本场考试报名名单。
-func (s *Store) AddExamRosterStudents(ctx context.Context, examCohort ExamCohort, entries []ImportStudent) (int, int, error) {
-	roster, err := s.examRosterUserIndex(ctx, examCohort)
-	if err != nil {
-		return 0, 0, err
-	}
-	phase := phaseForStage(examCohort.GradeLevelAtExam)
-	classes, err := s.phaseClassIDMap(ctx, examCohort.CohortID, phase)
-	if err != nil {
-		return 0, 0, err
-	}
-	now := s.now().Format(time.RFC3339Nano)
-	added := 0
-	skipped := 0
-
-	for _, entry := range entries {
-		studentNo := strings.TrimSpace(entry.StudentNo)
-		examNo := strings.TrimSpace(entry.ExamNo)
-		if studentNo == "" && examNo != "" {
-			studentNo = examNo
-		}
-		name := NormalizePersonName(entry.Name)
-		if (studentNo == "" && examNo == "") || name == "" {
-			skipped++
-			continue
-		}
-		className := normalizeClassName(entry.ClassName)
-		if _, ok := roster.findMulti(studentNo, entry.CandidateCode, name, className); ok {
-			continue
-		}
-		if className == "" {
-			skipped++
-			continue
-		}
-
-		// 查找学生档案或新建档案。
-		studentID, matchVia, matchErr := s.MatchStudent(ctx, examCohort.CohortID, phase, studentNo, entry.CandidateCode, name, className)
-		if examNo == "" && matchVia == "name_class" && studentNo != "" {
-			examNo = studentNo
-		}
-		classID := lookupClassID(classes, className)
-		track := normalizeTrackValue(entry.Track)
-		if track == "" {
-			track = trackFromElective(entry.Elective)
-		}
-		fl := "english"
-		if entry.Japanese {
-			fl = "japanese"
-		}
-		status := normalizeStudentStatus(entry.Status)
-
-		if errors.Is(matchErr, ErrNotFound) {
-			if classID == 0 {
-				createdClass, err := s.CreateClass(ctx, examCohort.CohortID, phase, className, "", "", nil)
-				if err != nil {
-					return added, skipped, err
-				}
-				classID = createdClass.ID
-				classes[className] = classID
-				if mk := ClassNameMatchKey(className); mk != "" {
-					classes[mk] = classID
-				}
-			}
-			res, err := s.db.Execute(ctx, `INSERT INTO students(
-				cohort_id, student_no, candidate_code, name, gender, current_class_id, current_track,
-				elective_combo, foreign_lang, status, source_sheet, source_row, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				examCohort.CohortID, studentNo, strings.TrimSpace(entry.CandidateCode), name,
-				strings.TrimSpace(entry.Gender), classID, track, strings.TrimSpace(entry.Elective),
-				fl, status, entry.SourceSheet, entry.SourceRow, now, now)
-			if err != nil {
-				return added, skipped, err
-			}
-			studentID = res.LastInsertID
-		} else if matchErr != nil {
-			skipped++
-			continue
-		} else if classID == 0 {
-			// 读取已有班级快照。
-			stuRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, foreign_lang, status FROM students WHERE id = ?`, studentID)
-			if err == nil && len(stuRows.Values) > 0 {
-				classID = intValue(stuRows.Values[0][0])
-				if track == "" {
-					track = stringValue(stuRows.Values[0][1])
-				}
-				if entry.Elective == "" {
-					entry.Elective = stringValue(stuRows.Values[0][2])
-				}
-				if stringValue(stuRows.Values[0][3]) != "" {
-					fl = stringValue(stuRows.Values[0][3])
-				}
-				if entry.Status == "" {
-					status = stringValue(stuRows.Values[0][4])
-				}
-			}
-		}
-
-		_, err = s.db.Execute(ctx, `INSERT INTO exam_participants(
-			exam_cohort_id, student_id, class_id, class_name_snapshot,
-			track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot, exam_no, candidate_no,
-			total_score, is_valid_for_calc, source_sheet, source_row)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT(exam_cohort_id, student_id) DO NOTHING`,
-			examCohort.ID, studentID, nullableID(classID), className, track, strings.TrimSpace(entry.Elective),
-			fl, status, examNo, strings.TrimSpace(entry.CandidateCode), optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
-			entry.SourceSheet, entry.SourceRow)
-		if err != nil {
-			return added, skipped, err
-		}
-		roster.byStudentNo[studentNo] = ExamRosterEntry{
-			StudentID: studentID,
-			StudentNo: studentNo,
-			Name:      name,
-			ClassID:   classID,
-			ClassName: className,
-			Track:     track,
-		}
-		added++
-	}
-	return added, skipped, nil
-}
-
-// ListExamRoster 分页读取一场考试中指定级的参考名单与总分排名快照。
-func (s *Store) ListExamRoster(ctx context.Context, filter ExamRosterFilter) ([]ExamRosterEntry, int, error) {
+// ListExamScoreSheet 按「一人一行」宽表结构分页查询学生总分、年级排名、选科类排名、班级排名及各科实考成绩。
+func (s *Store) ListExamScoreSheet(ctx context.Context, filter ExamScoreSheetFilter) ([]ExamScoreSheetRow, int, error) {
 	if filter.PageSize <= 0 {
-		filter.PageSize = 200
+		filter.PageSize = 100
 	}
 	if filter.Page < 0 {
 		filter.Page = 0
@@ -573,60 +377,125 @@ func (s *Store) ListExamRoster(ctx context.Context, filter ExamRosterFilter) ([]
 	}
 	where := []string{"ep.exam_cohort_id = ?"}
 	args := []any{ec.ID}
+	if tr := strings.TrimSpace(filter.Track); tr != "" {
+		where = append(where, "ep.track_snapshot = ?")
+		args = append(args, tr)
+	}
+	if filter.ClassID != 0 {
+		where = append(where, "ep.class_id = ?")
+		args = append(args, filter.ClassID)
+	}
 	if text := strings.TrimSpace(filter.Query); text != "" {
-		where = append(where, "(st.student_no LIKE ? OR ep.candidate_no LIKE ? OR st.candidate_code LIKE ? OR st.name LIKE ? OR ep.class_name_snapshot LIKE ?)")
+		where = append(where, "(st.student_no LIKE ? OR st.name LIKE ? OR ep.exam_no LIKE ? OR ep.class_name_snapshot LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like, like, like)
+		args = append(args, like, like, like, like)
+	}
+	if filter.Status == "abnormal" {
+		where = append(where, `EXISTS (
+			SELECT 1 FROM exam_scores es
+			LEFT JOIN subjects subj ON subj."key" = es.subject
+			WHERE es.exam_participant_id = ep.id AND COALESCE(subj.has_exam, 1) = 1
+			AND (es.flag <> '' OR es.score IS NULL OR es.score <= 0)
+		)`)
 	}
 	cond := strings.Join(where, " AND ")
 	total, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants ep
-		JOIN students st ON st.id = ep.student_id WHERE `+cond, args...)
+		JOIN students st ON st.id = ep.student_id
+		WHERE `+cond, args...)
 	if err != nil {
 		return nil, 0, err
 	}
-
-	qArgs := append(append([]any{}, args...), filter.PageSize, filter.Page*filter.PageSize)
+	if total == 0 {
+		return nil, 0, nil
+	}
+	sortDir := "DESC"
+	if filter.SortAsc {
+		sortDir = "ASC"
+	}
+	var orderExpr string
+	var orderArgs []any
+	sortBy := strings.TrimSpace(filter.SortBy)
+	switch sortBy {
+	case "", "total":
+		orderExpr = fmt.Sprintf(`CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score %s, COALESCE(ep.grade_rank, 999999) ASC, st.student_no ASC, st.id ASC`, sortDir)
+	case "student_no":
+		orderExpr = fmt.Sprintf(`st.student_no %s, ep.class_name_snapshot ASC, st.name ASC`, sortDir)
+	case "class":
+		orderExpr = fmt.Sprintf(`ep.class_name_snapshot %s, COALESCE(ep.class_rank, 999999) ASC, st.student_no ASC`, sortDir)
+	default:
+		orderExpr = fmt.Sprintf(`CASE WHEN (SELECT es.score FROM exam_scores es WHERE es.exam_participant_id = ep.id AND es.subject = ?) IS NULL THEN 1 ELSE 0 END ASC,
+			(SELECT es.score FROM exam_scores es WHERE es.exam_participant_id = ep.id AND es.subject = ?) %s,
+			CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score DESC, st.student_no ASC`, sortDir)
+		orderArgs = append(orderArgs, sortBy, sortBy)
+	}
+	qArgs := append(append([]any{}, args...), orderArgs...)
+	qArgs = append(qArgs, filter.PageSize, filter.Page*filter.PageSize)
 	rows, err := s.db.Query(ctx, `SELECT ep.id, ep.student_id, st.student_no, st.name,
-		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.exam_no, COALESCE(NULLIF(ep.candidate_no, ''), st.candidate_code),
-		ep.track_snapshot, ep.elective_snapshot, ep.foreign_lang_snapshot, ep.status_snapshot,
-		ep.total_score, ep.grade_rank, ep.grade_total_count, ep.track_rank, ep.track_total_count,
-		ep.class_rank, ep.class_total_count,
-		COALESCE(ep.import_run_id, 0), ep.source_sheet, ep.source_row
+		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.track_snapshot,
+		ep.total_score, COALESCE(ep.grade_rank, 0), COALESCE(ep.grade_total_count, 0),
+		COALESCE(ep.track_rank, 0), COALESCE(ep.track_total_count, 0),
+		COALESCE(ep.class_rank, 0), COALESCE(ep.class_total_count, 0)
 		FROM exam_participants ep
 		JOIN students st ON st.id = ep.student_id
-		WHERE `+cond+` ORDER BY st.student_no, ep.id LIMIT ? OFFSET ?`, qArgs...)
+		WHERE `+cond+` ORDER BY `+orderExpr+` LIMIT ? OFFSET ?`, qArgs...)
 	if err != nil {
 		return nil, 0, err
 	}
-	items := make([]ExamRosterEntry, 0, len(rows.Values))
+	items := make([]ExamScoreSheetRow, 0, len(rows.Values))
+	idxByPID := make(map[int64]int, len(rows.Values))
+	pidArgs := make([]any, 0, len(rows.Values))
+	placeholders := make([]string, 0, len(rows.Values))
 	for _, r := range rows.Values {
-		totalScore, _ := nullableFloat(r[12])
-		elective := stringValue(r[9])
-		items = append(items, ExamRosterEntry{
-			ID:              intValue(r[0]),
-			StudentID:       intValue(r[1]),
-			StudentNo:       stringValue(r[2]),
-			Name:            stringValue(r[3]),
-			ClassID:         intValue(r[4]),
-			ClassName:       stringValue(r[5]),
-			ExamNo:          stringValue(r[6]),
-			CandidateNo:     stringValue(r[7]),
-			Track:           stringValue(r[8]),
-			Elective:        elective,
-			ForeignLang:     stringValue(r[10]),
-			Status:          stringValue(r[11]),
-			TotalScore:      totalScore,
-			GradeRank:       nullableIntPtr(r[13]),
-			GradeTotalCount: nullableIntPtr(r[14]),
-			TrackRank:       nullableIntPtr(r[15]),
-			TrackTotalCount: nullableIntPtr(r[16]),
-			ClassRank:       nullableIntPtr(r[17]),
-			ClassTotalCount: nullableIntPtr(r[18]),
-			Subjects:        electiveSubjects(elective),
-			ImportRunID:     intValue(r[19]),
-			SourceSheet:     stringValue(r[20]),
-			SourceRow:       int(intValue(r[21])),
+		pid := intValue(r[0])
+		tot, _ := nullableFloat(r[7])
+		idxByPID[pid] = len(items)
+		pidArgs = append(pidArgs, pid)
+		placeholders = append(placeholders, "?")
+		items = append(items, ExamScoreSheetRow{
+			ParticipantID: pid,
+			StudentID:     intValue(r[1]),
+			StudentNo:     stringValue(r[2]),
+			Name:          stringValue(r[3]),
+			ClassID:       intValue(r[4]),
+			ClassName:     stringValue(r[5]),
+			Track:         stringValue(r[6]),
+			TotalScore:    tot,
+			GradeRank:     int(intValue(r[8])),
+			GradeTotal:    int(intValue(r[9])),
+			TrackRank:     int(intValue(r[10])),
+			TrackTotal:    int(intValue(r[11])),
+			ClassRank:     int(intValue(r[12])),
+			ClassTotal:    int(intValue(r[13])),
+			Scores:        map[string]*float64{},
+			Flags:         map[string]string{},
 		})
+	}
+	if len(pidArgs) > 0 {
+		scRows, err := s.db.Query(ctx, `SELECT es.exam_participant_id, es.subject, es.score, es.flag
+			FROM exam_scores es
+			LEFT JOIN subjects subj ON subj."key" = es.subject
+			WHERE es.exam_participant_id IN (`+strings.Join(placeholders, ",")+`)
+			AND COALESCE(subj.has_exam, 1) = 1`, pidArgs...)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, r := range scRows.Values {
+			pid := intValue(r[0])
+			idx, ok := idxByPID[pid]
+			if !ok {
+				continue
+			}
+			subj := stringValue(r[1])
+			sc, _ := nullableFloat(r[2])
+			fl := strings.TrimSpace(stringValue(r[3]))
+			items[idx].Scores[subj] = sc
+			if fl != "" {
+				items[idx].Flags[subj] = fl
+				items[idx].HasAbnormal = true
+			} else if sc == nil || *sc <= 0 {
+				items[idx].HasAbnormal = true
+			}
+		}
 	}
 	return items, total, nil
 }
@@ -643,7 +512,7 @@ func (s *Store) ListExamScores(ctx context.Context, filter ExamScoreFilter) ([]E
 	if err != nil {
 		return nil, 0, err
 	}
-	where := []string{"ep.exam_cohort_id = ?"}
+	where := []string{"ep.exam_cohort_id = ?", "COALESCE(subj.has_exam, 1) = 1"}
 	args := []any{ec.ID}
 	if filter.Subject != "" {
 		where = append(where, "es.subject = ?")
@@ -662,6 +531,7 @@ func (s *Store) ListExamScores(ctx context.Context, filter ExamScoreFilter) ([]E
 	total, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
 		JOIN students st ON st.id = ep.student_id
+		LEFT JOIN subjects subj ON subj."key" = es.subject
 		WHERE `+cond, args...)
 	if err != nil {
 		return nil, 0, err
@@ -674,6 +544,7 @@ func (s *Store) ListExamScores(ctx context.Context, filter ExamScoreFilter) ([]E
 		FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
 		JOIN students st ON st.id = ep.student_id
+		LEFT JOIN subjects subj ON subj."key" = es.subject
 		WHERE `+cond+` ORDER BY ep.class_name_snapshot, st.name, es.subject LIMIT ? OFFSET ?`, qArgs...)
 	if err != nil {
 		return nil, 0, err
@@ -719,7 +590,8 @@ func (s *Store) ExamScoreSummaries(ctx context.Context, examID, cohortID int64) 
 		COALESCE(MAX(CASE WHEN es.score IS NOT NULL AND es.score > 0 AND es.flag = '' THEN es.score END), 0)
 		FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
-		WHERE ep.exam_cohort_id = ?
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE ep.exam_cohort_id = ? AND COALESCE(subj.has_exam, 1) = 1
 		GROUP BY es.subject ORDER BY es.subject`, ec.ID)
 	if err != nil {
 		return nil, err
@@ -756,7 +628,8 @@ func (s *Store) ExamScoreBands(ctx context.Context, examID, cohortID int64) ([]E
 	}
 	rows, err := s.db.Query(ctx, `SELECT es.subject, es.score FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
-		WHERE ep.exam_cohort_id = ? AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE ep.exam_cohort_id = ? AND COALESCE(subj.has_exam, 1) = 1 AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''
 		ORDER BY es.subject`, ec.ID)
 	if err != nil {
 		return nil, err
@@ -819,7 +692,8 @@ func (s *Store) ExamClassAverages(ctx context.Context, examID, cohortID int64) (
 		COUNT(*), AVG(es.score)
 		FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id
-		WHERE ep.exam_cohort_id = ? AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''
+		LEFT JOIN subjects subj ON subj."key" = es.subject
+		WHERE ep.exam_cohort_id = ? AND COALESCE(subj.has_exam, 1) = 1 AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''
 		GROUP BY es.subject, ep.class_id, ep.class_name_snapshot
 		ORDER BY es.subject, ep.class_name_snapshot`, ec.ID)
 	if err != nil {
@@ -838,23 +712,27 @@ func (s *Store) ExamClassAverages(ctx context.Context, examID, cohortID int64) (
 	return out, nil
 }
 
-// ListExamSubjectCutoffs 读取考试各科分数线。
+// ListExamSubjectCutoffs 读取考试各科各档位分数线（仅包含参与考核的学科）。
 func (s *Store) ListExamSubjectCutoffs(ctx context.Context, examID, cohortID int64) ([]SubjectCutoff, error) {
 	ec, err := s.GetExamCohort(ctx, examID, cohortID)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT "key", track, cutoff FROM exam_cutoffs
-		WHERE exam_cohort_id = ? AND kind = 'subject' ORDER BY "key", track`, ec.ID)
+	rows, err := s.db.Query(ctx, `SELECT ec."key", ec.tier_key, ec.track, ec.cutoff
+		FROM exam_cutoffs ec
+		LEFT JOIN subjects subj ON subj."key" = ec."key"
+		WHERE ec.exam_cohort_id = ? AND ec.kind = 'subject' AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY ec."key", ec.tier_key, ec.track`, ec.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]SubjectCutoff, 0, len(rows.Values))
 	for _, r := range rows.Values {
-		v := floatValue(r[2])
+		v := floatValue(r[3])
 		out = append(out, SubjectCutoff{
 			Subject: stringValue(r[0]),
-			Track:   stringValue(r[1]),
+			TierKey: stringValue(r[1]),
+			Track:   stringValue(r[2]),
 			Value:   v,
 			Cutoff:  v,
 		})
@@ -886,18 +764,126 @@ func (s *Store) ListExamTierCutoffs(ctx context.Context, examID, cohortID int64)
 	return out, nil
 }
 
-// ExamCutoffImpacts 计算各科各选科分数线下的达线情况。
+// SaveExamCutoffs 原子替换一场考试指定年级的全部总分与单科各档位分数线，并标记对应考核为需重算。
+func (s *Store) SaveExamCutoffs(ctx context.Context, examID, cohortID int64, subjectCutoffs []SubjectCutoff, tierCutoffs []TierCutoff) error {
+	ec, err := s.GetExamCohort(ctx, examID, cohortID)
+	if err != nil {
+		return err
+	}
+	assessedSubjects, err := s.assessedSubjectFullMarksMap(ctx)
+	if err != nil {
+		return err
+	}
+	stmts := []sqlite.Statement{
+		{SQL: `DELETE FROM exam_cutoffs WHERE exam_cohort_id = ?`, Args: []any{ec.ID}},
+	}
+	for _, c := range tierCutoffs {
+		val := c.Value
+		if val == 0 {
+			val = c.Cutoff
+		}
+		if math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
+			continue
+		}
+		tierKey := strings.TrimSpace(c.TierKey)
+		track := strings.TrimSpace(c.Track)
+		if tierKey == "" || track == "" {
+			continue
+		}
+		stmts = append(stmts, sqlite.Statement{
+			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
+				VALUES (?, 'tier', ?, ?, ?, ?)
+				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+			Args: []any{ec.ID, tierKey, tierKey, track, val},
+		})
+	}
+	for _, c := range subjectCutoffs {
+		val := c.Value
+		if val == 0 {
+			val = c.Cutoff
+		}
+		if math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
+			continue
+		}
+		subj := strings.TrimSpace(c.Subject)
+		maxMark, ok := assessedSubjects[subj]
+		if !ok {
+			continue
+		}
+		if maxMark > 0 && val > maxMark {
+			return fmt.Errorf("学科 %s 分数线 %.1f 超出满分 %.1f", subj, val, maxMark)
+		}
+		tierKey := strings.TrimSpace(c.TierKey)
+		if tierKey == "" {
+			tierKey = "undergraduate"
+		}
+		track := strings.TrimSpace(c.Track)
+		if track == "" {
+			continue
+		}
+		stmts = append(stmts, sqlite.Statement{
+			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
+				VALUES (?, 'subject', ?, ?, ?, ?)
+				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+			Args: []any{ec.ID, subj, tierKey, track, val},
+		})
+	}
+	if _, err := s.db.Transaction(ctx, stmts); err != nil {
+		return err
+	}
+	if ac, aErr := s.AssessmentForExamCohort(ctx, ec.ID); aErr == nil && ac.ID > 0 {
+		return s.markAssessmentStale(ctx, 0, ac.ID)
+	}
+	return nil
+}
+
+// ExamCutoffImpacts 计算总分各档位及各科各档位分数线下的达线人数与占比。
 func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) ([]ExamCutoffImpact, error) {
 	ec, err := s.GetExamCohort(ctx, examID, cohortID)
 	if err != nil {
 		return nil, err
 	}
-	cutoffs, err := s.ListExamSubjectCutoffs(ctx, examID, cohortID)
+	tierCutoffs, err := s.ListExamTierCutoffs(ctx, examID, cohortID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ExamCutoffImpact, 0, len(cutoffs))
-	for _, c := range cutoffs {
+	subjCutoffs, err := s.ListExamSubjectCutoffs(ctx, examID, cohortID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ExamCutoffImpact, 0, len(tierCutoffs)+len(subjCutoffs))
+	for _, c := range tierCutoffs {
+		rows, err := s.db.Query(ctx, `SELECT
+			COUNT(*),
+			COALESCE(SUM(CASE WHEN ep.total_score >= ? THEN 1 ELSE 0 END), 0)
+			FROM exam_participants ep
+			WHERE ep.exam_cohort_id = ? AND ep.track_snapshot = ?
+			AND ep.is_valid_for_calc = 1 AND ep.total_score IS NOT NULL AND ep.total_score > 0`,
+			c.Value, ec.ID, c.Track)
+		if err != nil {
+			return nil, err
+		}
+		rostered, reached := 0, 0
+		if len(rows.Values) > 0 {
+			rostered = int(intValue(rows.Values[0][0]))
+			reached = int(intValue(rows.Values[0][1]))
+		}
+		ratio := 0.0
+		if rostered > 0 {
+			ratio = float64(reached) / float64(rostered)
+		}
+		out = append(out, ExamCutoffImpact{
+			Kind:         "tier",
+			Subject:      "total",
+			TierKey:      c.TierKey,
+			Track:        c.Track,
+			Cutoff:       c.Value,
+			Rostered:     rostered,
+			Reached:      reached,
+			ReachedRatio: ratio,
+		})
+	}
+	for _, c := range subjCutoffs {
 		rows, err := s.db.Query(ctx, `SELECT
 			COUNT(*),
 			COALESCE(SUM(CASE WHEN es.score >= ? THEN 1 ELSE 0 END), 0)
@@ -919,7 +905,9 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 			ratio = float64(reached) / float64(rostered)
 		}
 		out = append(out, ExamCutoffImpact{
+			Kind:         "subject",
 			Subject:      c.Subject,
+			TierKey:      c.TierKey,
 			Track:        c.Track,
 			Cutoff:       c.Value,
 			Rostered:     rostered,
@@ -930,8 +918,8 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 	return out, nil
 }
 
-// UpdateExamRosterTrack 修改考生在单场考试内的选科类别，并原子重算排名快照。
-func (s *Store) UpdateExamRosterTrack(ctx context.Context, examID, cohortID, studentID int64, track string) error {
+// UpdateExamParticipantTrack 修改考生在单场考试内的选科类别，并原子重算排名快照。
+func (s *Store) UpdateExamParticipantTrack(ctx context.Context, examID, cohortID, studentID int64, track string) error {
 	ec, err := s.GetExamCohort(ctx, examID, cohortID)
 	if err != nil {
 		return err
@@ -1235,143 +1223,6 @@ func (s *Store) ArchiveExam(ctx context.Context, examID int64) error {
 	return err
 }
 
-// ListExamRosterDrift 对比参考名单快照与当前学生主档，找出班级或选科发生变化的考生。
-func (s *Store) ListExamRosterDrift(ctx context.Context, examID, cohortID int64) ([]ExamRosterDriftItem, error) {
-	ec, err := s.GetExamCohort(ctx, examID, cohortID)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.db.Query(ctx, `SELECT ep.student_id, st.student_no, st.name,
-		COALESCE(ep.class_id, 0), COALESCE(NULLIF(ep.class_name_snapshot, ''), COALESCE(ec_cls.name, '')),
-		ep.track_snapshot, ep.elective_snapshot,
-		COALESCE(st.current_class_id, 0), COALESCE(st_cls.name, ''),
-		st.current_track, st.elective_combo
-		FROM exam_participants ep
-		JOIN students st ON st.id = ep.student_id
-		LEFT JOIN classes ec_cls ON ec_cls.id = ep.class_id
-		LEFT JOIN classes st_cls ON st_cls.id = st.current_class_id
-		WHERE ep.exam_cohort_id = ?
-		ORDER BY st.student_no, ep.id`, ec.ID)
-	if err != nil {
-		return nil, err
-	}
-	var out []ExamRosterDriftItem
-	for _, r := range rows.Values {
-		examCID := intValue(r[3])
-		examClass := strings.TrimSpace(stringValue(r[4]))
-		examTrack := normalizeTrackValue(stringValue(r[5]))
-		examElective := strings.TrimSpace(stringValue(r[6]))
-		curCID := intValue(r[7])
-		curClass := strings.TrimSpace(stringValue(r[8]))
-		curTrack := normalizeTrackValue(stringValue(r[9]))
-		curElective := strings.TrimSpace(stringValue(r[10]))
-
-		classChanged := false
-		if examClass != "" && ClassNameMatchKey(examClass) != ClassNameMatchKey(curClass) {
-			classChanged = true
-		} else if examCID > 0 && curCID > 0 && examCID != curCID {
-			classChanged = true
-		}
-
-		trackChanged := false
-		if examTrack != "" && examTrack != curTrack {
-			trackChanged = true
-		} else if examElective != "" && examElective != curElective {
-			trackChanged = true
-		}
-
-		if !classChanged && !trackChanged {
-			continue
-		}
-		out = append(out, ExamRosterDriftItem{
-			StudentID:     intValue(r[0]),
-			StudentNo:     stringValue(r[1]),
-			StudentName:   stringValue(r[2]),
-			ExamClassID:   examCID,
-			ExamClassName: examClass,
-			ExamTrack:     examTrack,
-			ExamElective:  examElective,
-			CurClassID:    curCID,
-			CurClassName:  curClass,
-			CurTrack:      curTrack,
-			CurElective:   curElective,
-			ClassChanged:  classChanged,
-			TrackChanged:  trackChanged,
-		})
-	}
-	return out, nil
-}
-
-// SyncExamRosterToStudents 将参考名单中变更的班级和选科同步更新至学生主档，并记录学籍异动时间线事件。
-func (s *Store) SyncExamRosterToStudents(ctx context.Context, examID, cohortID int64) (int, error) {
-	drifts, err := s.ListExamRosterDrift(ctx, examID, cohortID)
-	if err != nil || len(drifts) == 0 {
-		return 0, err
-	}
-	ec, err := s.GetExamCohort(ctx, examID, cohortID)
-	if err != nil {
-		return 0, err
-	}
-	phase := phaseForStage(ec.GradeLevelAtExam)
-	classMap, err := s.phaseClassIDMap(ctx, cohortID, phase)
-	if err != nil {
-		return 0, err
-	}
-
-	now := s.now().Format(time.RFC3339Nano)
-	var statements []sqlite.Statement
-	for _, item := range drifts {
-		nextClassID := item.CurClassID
-		if item.ClassChanged {
-			if item.ExamClassID > 0 {
-				nextClassID = item.ExamClassID
-			} else if cid := lookupClassID(classMap, item.ExamClassName); cid > 0 {
-				nextClassID = cid
-			}
-		}
-		nextTrack := item.CurTrack
-		if item.ExamTrack != "" {
-			nextTrack = item.ExamTrack
-		}
-		nextElective := item.CurElective
-		if item.ExamElective != "" {
-			nextElective = item.ExamElective
-		}
-		statements = append(statements, sqlite.Statement{
-			SQL: `UPDATE students
-				SET current_class_id = ?, current_track = ?, elective_combo = ?, updated_at = ?
-				WHERE id = ?`,
-			Args: []any{nullableID(nextClassID), nextTrack, nextElective, now, item.StudentID},
-		})
-		if item.ClassChanged {
-			beforeJSON, _ := json.Marshal(map[string]any{"class_id": item.CurClassID, "class_name": item.CurClassName})
-			afterJSON, _ := json.Marshal(map[string]any{"class_id": nextClassID, "class_name": item.ExamClassName})
-			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO student_events(student_id, cohort_id, exam_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, ?, 'class_changed', ?, ?, '', ?)`,
-				Args: []any{item.StudentID, cohortID, examID, phase, string(beforeJSON), string(afterJSON), now},
-			})
-		}
-		if item.TrackChanged {
-			beforeJSON, _ := json.Marshal(map[string]any{"track": item.CurTrack, "elective": item.CurElective})
-			afterJSON, _ := json.Marshal(map[string]any{"track": nextTrack, "elective": nextElective})
-			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO student_events(student_id, cohort_id, exam_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, ?, 'track_changed', ?, ?, '', ?)`,
-				Args: []any{item.StudentID, cohortID, examID, phase, string(beforeJSON), string(afterJSON), now},
-			})
-		}
-	}
-	statements = append(statements,
-		bumpRevisionStatement(fmt.Sprintf("cohort:%d", cohortID), now),
-		auditLogStatement("sync_exam_roster", "exam_cohort", ec.ID, map[string]any{"synced": len(drifts)}, now),
-	)
-	if _, err := s.db.Transaction(ctx, statements); err != nil {
-		return 0, err
-	}
-	return len(drifts), nil
-}
-
 func competitionRanksAny[T any](items []T, idFn func(T) int64, scoreFn func(T) float64) (map[int64]int, int) {
 	sorted := append([]T(nil), items...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -1425,14 +1276,9 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return ExamPrepSummary{}, nil, err
 	}
-	statGroupCnt := 0
 	targetCnt := 0
 	zeroTarget := 0
 	if err == nil {
-		statGroupCnt, err = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_stat_groups WHERE assessment_id = ?`, assessment.ID)
-		if err != nil {
-			return ExamPrepSummary{}, nil, err
-		}
 		targetCnt, err = s.countQuery(ctx, `SELECT COUNT(*) FROM assessment_class_targets WHERE assessment_id = ?`, assessment.ID)
 		if err != nil {
 			return ExamPrepSummary{}, nil, err
@@ -1448,9 +1294,6 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 	}
 
 	var issues []ExamQualityIssue
-	if ec.RosterCount == 0 {
-		issues = append(issues, ExamQualityIssue{Severity: "blocking", Code: "no_roster"})
-	}
 	if missingTrack > 0 {
 		mtRows, err := s.db.Query(ctx, `SELECT st.student_no, st.name, ep.source_row, COALESCE(ep.import_run_id, 0), ep.class_name_snapshot
 			FROM exam_participants ep JOIN students st ON st.id = ep.student_id
@@ -1559,28 +1402,10 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 				})
 			}
 		}
-		groups, gErr := s.ListExamStatGroups(ctx, assessment.ID)
-		if gErr != nil {
-			return ExamPrepSummary{}, nil, gErr
-		}
-		for _, group := range groups {
-			if len(group.Members) == 0 {
-				issues = append(issues, ExamQualityIssue{
-					Severity: "blocking",
-					Code:     "empty_stat_group",
-					Subject:  group.Subject,
-					Args:     []string{group.Name},
-				})
-			}
-			if group.Target == nil || *group.Target == 0 {
-				issues = append(issues, ExamQualityIssue{
-					Severity: "warning",
-					Code:     "zero_stat_group_target",
-					Subject:  group.Subject,
-					Args:     []string{group.Name},
-				})
-			}
-		}
+	}
+	assessedSubjMap, err := s.assessedSubjectFullMarksMap(ctx)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
 	}
 	existingSubjectCutoffs := map[string]bool{}
 	cutRows, err := s.db.Query(ctx, `SELECT DISTINCT "key" FROM exam_cutoffs WHERE exam_cohort_id = ? AND kind = 'subject'`, ec.ID)
@@ -1591,7 +1416,13 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		existingSubjectCutoffs[stringValue(r[0])] = true
 	}
 	for _, sub := range examSubjects {
-		if sub.Enabled && !existingSubjectCutoffs[sub.Subject] {
+		if !sub.Enabled {
+			continue
+		}
+		if _, assessed := assessedSubjMap[sub.Subject]; !assessed {
+			continue
+		}
+		if !existingSubjectCutoffs[sub.Subject] {
 			issues = append(issues, ExamQualityIssue{
 				Severity: "warning",
 				Code:     "missing_cutoff",
@@ -1610,14 +1441,10 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		CohortID:     cohortID,
 		CohortName:   ec.CohortName,
 		GradeLevel:   ec.GradeLevelAtExam,
-		RosterCount:  ec.RosterCount,
-		Roster:       ec.RosterCount,
 		Scores:       scoreCnt,
 		Cutoffs:      cutoffCnt,
 		Targets:      targetCnt,
 		ClassCount:   classCnt,
-		GroupCount:   statGroupCnt,
-		StatGroups:   statGroupCnt,
 		TargetCount:  targetCnt,
 		SubjectCount: ec.SubjectCount,
 		MissingTrack: missingTrack,
@@ -1630,21 +1457,28 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 // Internal Exam Helpers
 // -----------------------------------------------------------------------------
 
-type rosterIndex struct {
-	byStudentNo map[string]ExamRosterEntry
-	byCandCode  map[string]ExamRosterEntry
-	byNameClass map[string]ExamRosterEntry
+type examParticipantRef struct {
+	ID          int64
+	StudentID   int64
+	StudentNo   string
+	CandidateNo string
+	ExamNo      string
+	Name        string
+	ClassID     int64
+	ClassName   string
+	Track       string
+}
+
+type participantIndex struct {
+	byStudentNo map[string]examParticipantRef
+	byCandCode  map[string]examParticipantRef
+	byNameClass map[string]examParticipantRef
 	ambigName   map[string]bool
 	byName      map[string][]string
 	classNames  map[string]string
 }
 
-func (r rosterIndex) find(studentNo string) (ExamRosterEntry, bool) {
-	entry, ok := r.byStudentNo[strings.TrimSpace(studentNo)]
-	return entry, ok
-}
-
-func (r rosterIndex) findMulti(studentNo, candidateCode, name, className string) (ExamRosterEntry, bool) {
+func (r participantIndex) findMulti(studentNo, candidateCode, name, className string) (examParticipantRef, bool) {
 	if s := strings.TrimSpace(studentNo); s != "" {
 		if e, ok := r.byStudentNo[s]; ok {
 			return e, true
@@ -1665,14 +1499,14 @@ func (r rosterIndex) findMulti(studentNo, candidateCode, name, className string)
 			}
 		}
 	}
-	return ExamRosterEntry{}, false
+	return examParticipantRef{}, false
 }
 
-func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterIndex, error) {
-	idx := rosterIndex{
-		byStudentNo: map[string]ExamRosterEntry{},
-		byCandCode:  map[string]ExamRosterEntry{},
-		byNameClass: map[string]ExamRosterEntry{},
+func (s *Store) examParticipantUserIndex(ctx context.Context, ec ExamCohort) (participantIndex, error) {
+	idx := participantIndex{
+		byStudentNo: map[string]examParticipantRef{},
+		byCandCode:  map[string]examParticipantRef{},
+		byNameClass: map[string]examParticipantRef{},
 		ambigName:   map[string]bool{},
 		byName:      map[string][]string{},
 		classNames:  map[string]string{},
@@ -1686,7 +1520,7 @@ func (s *Store) examRosterUserIndex(ctx context.Context, ec ExamCohort) (rosterI
 		return idx, err
 	}
 	for _, r := range rows.Values {
-		entry := ExamRosterEntry{
+		entry := examParticipantRef{
 			ID:          intValue(r[0]),
 			StudentID:   intValue(r[1]),
 			StudentNo:   stringValue(r[2]),

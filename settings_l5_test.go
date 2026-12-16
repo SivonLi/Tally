@@ -124,8 +124,8 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 	if tt.HasText(locales.UnsavedGuardTitle()) || tt.HasText(locales.UnsavedGuardDiscard()) {
 		t.Fatalf("unexpected dirty indicator on clean plan: %q", tt.Texts())
 	}
-	if !tt.HasText(locales.PlanSaveHint()) {
-		t.Fatalf("missing clean save hint in %q", tt.Texts())
+	if !tt.HasText(locales.PlanSaveUpdateBtn()) {
+		t.Fatalf("missing save button in %q", tt.Texts())
 	}
 
 	version := a.selectedVersion()
@@ -172,7 +172,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 			a.planConfigDirty(), a.planConfig.Description,
 			a.planConfig.Indicators[0].Points, a.planConfig.Tiers[0].Weight, a.planError)
 	}
-	if tt.HasText(locales.UnsavedGuardTitle()) || !tt.HasText(locales.PlanSaveHint()) {
+	if tt.HasText(locales.UnsavedGuardTitle()) || tt.HasText(locales.UnsavedGuardDiscard()) {
 		t.Fatalf("save bar did not return to clean state: %q", tt.Texts())
 	}
 }

@@ -233,21 +233,43 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 	}
 	metaMap := map[string]baselineMetricMeta{}
 
-	// 1. 查询阶段内全部行政班及其元信息。
-	clsRows, err := s.db.Query(ctx, `SELECT id, name, class_type, elective_hint
+	// 1. 查询阶段内全部行政班及其元信息，按统一班级规则排序（物理类优先，小班 -> 精英/重点 -> 普通/平行 -> 自然班号）。
+	clsRows, err := s.db.Query(ctx, `SELECT id, name, class_type, elective_hint, track_hint
 		FROM classes WHERE cohort_id = ? AND phase = ? ORDER BY name, id`, cohortID, resolvedPhase)
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
 	}
-	classIndexByID := make(map[int64]int, len(clsRows.Values))
+	type clsRowInfo struct {
+		id           int64
+		name         string
+		classType    string
+		electiveHint string
+		trackHint    string
+	}
+	clsList := make([]clsRowInfo, 0, len(clsRows.Values))
 	for _, r := range clsRows.Values {
-		cid := intValue(r[0])
-		classIndexByID[cid] = len(summary.Classes)
+		clsList = append(clsList, clsRowInfo{
+			id:           intValue(r[0]),
+			name:         stringValue(r[1]),
+			classType:    stringValue(r[2]),
+			electiveHint: stringValue(r[3]),
+			trackHint:    stringValue(r[4]),
+		})
+	}
+	sort.SliceStable(clsList, func(i, j int) bool {
+		return CompareClassOrder(
+			clsList[i].trackHint, clsList[i].classType, clsList[i].name, clsList[i].id,
+			clsList[j].trackHint, clsList[j].classType, clsList[j].name, clsList[j].id,
+		) < 0
+	})
+	classIndexByID := make(map[int64]int, len(clsList))
+	for _, item := range clsList {
+		classIndexByID[item.id] = len(summary.Classes)
 		summary.Classes = append(summary.Classes, BaselineClassSummary{
-			ClassID:      cid,
-			ClassName:    stringValue(r[1]),
-			ClassType:    stringValue(r[2]),
-			ElectiveHint: stringValue(r[3]),
+			ClassID:      item.id,
+			ClassName:    item.name,
+			ClassType:    item.classType,
+			ElectiveHint: item.electiveHint,
 			Metrics:      map[string]BaselineSubjectMetric{},
 		})
 	}
@@ -751,6 +773,232 @@ func CompareComputedWithImportedBaselines(computed CohortBaselineSummary, import
 		return diffs[i].Subject < diffs[j].Subject
 	})
 	return diffs
+}
+
+// SyncCohortWalkingGroups 根据行政班主选科与学生个人选科的差异，自动维护走班教学班及走班学生名单。
+// 例如物化生 a 班中有 3 名学生选修物化地，系统自动为 a 班建立地理走班教学班（kind='walking', admin_class_id=a班）
+// 并将这 3 名学生纳入 teaching_group_students；若 a 班该科已有任课教师，同时自动绑定至该走班。
+func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, phase string) error {
+	cohort, resolvedPhase, err := s.resolveCohortPhaseScope(ctx, cohortID, EncodeStageID(cohortID, phase))
+	if err != nil {
+		return err
+	}
+	if cohort.CurrentPhase == PhaseGraduated {
+		return nil
+	}
+	clsRows, err := s.db.Query(ctx, `SELECT id, name, elective_hint FROM classes
+		WHERE cohort_id = ? AND phase = ? AND status = 'active'`, cohort.ID, resolvedPhase)
+	if err != nil {
+		return err
+	}
+	if len(clsRows.Values) == 0 {
+		return nil
+	}
+	type classInfo struct {
+		id           int64
+		name         string
+		electiveHint string
+	}
+	classes := make([]classInfo, 0, len(clsRows.Values))
+	classByID := make(map[int64]classInfo, len(clsRows.Values))
+	for _, r := range clsRows.Values {
+		ci := classInfo{id: intValue(r[0]), name: stringValue(r[1]), electiveHint: stringValue(r[2])}
+		classes = append(classes, ci)
+		classByID[ci.id] = ci
+	}
+
+	subjRows, err := s.db.Query(ctx, `SELECT "key", name FROM subjects WHERE enabled = 1 AND assessed = 1`)
+	if err != nil {
+		return err
+	}
+	assessedName := make(map[string]string, len(subjRows.Values))
+	for _, r := range subjRows.Values {
+		assessedName[stringValue(r[0])] = stringValue(r[1])
+	}
+
+	stuRows, err := s.db.Query(ctx, `SELECT id, COALESCE(current_class_id, 0), elective_combo
+		FROM students
+		WHERE cohort_id = ? AND current_class_id IS NOT NULL AND status = 'active'`, cohort.ID)
+	if err != nil {
+		return err
+	}
+	type stuInfo struct {
+		id       int64
+		classID  int64
+		elective string
+	}
+	studentsByClass := map[int64][]stuInfo{}
+	for _, r := range stuRows.Values {
+		cid := intValue(r[1])
+		if _, ok := classByID[cid]; !ok {
+			continue
+		}
+		studentsByClass[cid] = append(studentsByClass[cid], stuInfo{
+			id:       intValue(r[0]),
+			classID:  cid,
+			elective: strings.TrimSpace(stringValue(r[2])),
+		})
+	}
+
+	// 读取已有活跃走班成员，尊重用户手动配置的跨班走班归属，不强制覆盖其他走班组。
+	activeWalkRows, err := s.db.Query(ctx, `SELECT student_id, subject, teaching_group_id
+		FROM teaching_group_students
+		WHERE cohort_id = ? AND phase = ? AND ended_at IS NULL`, cohort.ID, resolvedPhase)
+	if err != nil {
+		return err
+	}
+	existingWalkByStuSubj := make(map[string]int64, len(activeWalkRows.Values))
+	for _, r := range activeWalkRows.Values {
+		existingWalkByStuSubj[fmt.Sprintf("%d\x00%s", intValue(r[0]), stringValue(r[1]))] = intValue(r[2])
+	}
+
+	// 读取已有的按行政班归属的走班教学班（kind='walking' 且 admin_class_id>0）。
+	walkTGRows, err := s.db.Query(ctx, `SELECT id, subject, COALESCE(admin_class_id, 0), name
+		FROM teaching_groups
+		WHERE cohort_id = ? AND phase = ? AND kind = 'walking' AND admin_class_id IS NOT NULL`, cohort.ID, resolvedPhase)
+	if err != nil {
+		return err
+	}
+	walkTGByClassSubj := make(map[string]int64, len(walkTGRows.Values))
+	for _, r := range walkTGRows.Values {
+		walkTGByClassSubj[fmt.Sprintf("%d\x00%s", intValue(r[2]), stringValue(r[1]))] = intValue(r[0])
+	}
+
+	now := s.now().Format(time.RFC3339Nano)
+	for _, cls := range classes {
+		stus := studentsByClass[cls.id]
+		if len(stus) == 0 {
+			continue
+		}
+		elecCounts := map[string]int{}
+		elecLabel := map[string]string{}
+		for _, st := range stus {
+			if st.elective == "" {
+				continue
+			}
+			ek := canonicalElectiveKey(st.elective)
+			elecCounts[ek]++
+			if elecLabel[ek] == "" {
+				elecLabel[ek] = st.elective
+			}
+		}
+		dominantKey, dominantCount := "", 0
+		for ek, cnt := range elecCounts {
+			if cnt > dominantCount || (cnt == dominantCount && ek < dominantKey) {
+				dominantKey = ek
+				dominantCount = cnt
+			}
+		}
+		mainElective := elecLabel[dominantKey]
+		if mainElective == "" {
+			mainElective = cls.electiveHint
+		}
+		if mainElective == "" {
+			continue
+		}
+		mainSet := map[string]bool{}
+		for _, subj := range electiveSubjects(mainElective) {
+			mainSet[subj] = true
+		}
+
+		walkingBySubj := map[string][]int64{}
+		for _, st := range stus {
+			if st.elective == "" || sameElectiveCombo(st.elective, mainElective) {
+				continue
+			}
+			for _, subj := range electiveSubjects(st.elective) {
+				if mainSet[subj] {
+					continue
+				}
+				if _, ok := assessedName[subj]; !ok {
+					continue
+				}
+				walkingBySubj[subj] = append(walkingBySubj[subj], st.id)
+			}
+		}
+
+		for subj, stuIDs := range walkingBySubj {
+			if len(stuIDs) == 0 {
+				continue
+			}
+			key := fmt.Sprintf("%d\x00%s", cls.id, subj)
+			tgID := walkTGByClassSubj[key]
+			if tgID == 0 {
+				tgName := fmt.Sprintf("%s走班%s", cls.name, assessedName[subj])
+				res, insErr := s.db.Execute(ctx, `INSERT INTO teaching_groups(
+					cohort_id, phase, subject, name, kind, admin_class_id, status, created_at)
+					VALUES (?, ?, ?, ?, 'walking', ?, 'active', ?)
+					ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+						kind = 'walking',
+						admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
+					cohort.ID, resolvedPhase, subj, tgName, cls.id, now)
+				if insErr != nil {
+					return insErr
+				}
+				tgID = res.LastInsertID
+				if tgID == 0 {
+					qRows, qErr := s.db.Query(ctx, `SELECT id FROM teaching_groups
+						WHERE cohort_id = ? AND phase = ? AND subject = ? AND name = ?`,
+						cohort.ID, resolvedPhase, subj, tgName)
+					if qErr != nil || len(qRows.Values) == 0 {
+						if qErr != nil {
+							return qErr
+						}
+						continue
+					}
+					tgID = intValue(qRows.Values[0][0])
+				}
+				walkTGByClassSubj[key] = tgID
+			}
+
+			var stmts []sqlite.Statement
+			for _, sid := range stuIDs {
+				if curTG := existingWalkByStuSubj[fmt.Sprintf("%d\x00%s", sid, subj)]; curTG > 0 {
+					continue
+				}
+				stmts = append(stmts, sqlite.Statement{
+					SQL: `INSERT INTO teaching_group_students(teaching_group_id, student_id, cohort_id, phase, subject, started_at, ended_at)
+						VALUES (?, ?, ?, ?, ?, ?, NULL)
+						ON CONFLICT(teaching_group_id, student_id) DO UPDATE SET ended_at = NULL, started_at = excluded.started_at`,
+					Args: []any{tgID, sid, cohort.ID, resolvedPhase, subj, now},
+				})
+				existingWalkByStuSubj[fmt.Sprintf("%d\x00%s", sid, subj)] = tgID
+			}
+			if len(stmts) > 0 {
+				if _, err := s.db.Transaction(ctx, stmts); err != nil {
+					return err
+				}
+			}
+
+			// 若该走班尚未分配教师，且原行政班同科常规教学班已有活跃任课教师（例如导入任课总表时填在了 a 班地理列），
+			// 自动将该教师同步绑定到该走班，避免遗漏走班老师量化。
+			hasTeacher, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments
+				WHERE teaching_group_id = ? AND status = 'active'`, tgID)
+			if err != nil {
+				return err
+			}
+			if hasTeacher == 0 {
+				tRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, ta.role
+					FROM teaching_assignments ta
+					JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+					WHERE tg.cohort_id = ? AND tg.phase = ? AND tg.kind = 'admin'
+						AND tg.admin_class_id = ? AND tg.subject = ? AND ta.status = 'active'`,
+					cohort.ID, resolvedPhase, cls.id, subj)
+				if err != nil {
+					return err
+				}
+				for _, tr := range tRows.Values {
+					if _, err := s.db.Execute(ctx, `INSERT OR IGNORE INTO teaching_assignments(
+						teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at)
+						VALUES (?, ?, ?, ?, ?, 'active', ?)`,
+						intValue(tr[0]), cohort.ID, resolvedPhase, tgID, stringValue(tr[1]), now); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func resolveBaselinePhase(cohort Cohort, phase string) string {

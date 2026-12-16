@@ -32,18 +32,18 @@ func TestExportAnalysis(t *testing.T) {
 				PersonalScore: 96.0,
 				Rows: []store.TeacherTrendRow{
 					{
-						StatGroupName:    "501班语文",
-						LeadClassName:    "501班",
-						Subject:          "chinese",
-						ClassAverage:     88.5,
-						GradeAverage:     85.0,
-						ImprovementScore: 38.0,
-						PassRateScore:    39.0,
-						CompletionScore:  19.0,
-						Total:            96.0,
-						Rank:             1,
-						Tier:             "第1档",
-						Points:           70.0,
+						TeachingGroupName: "501班语文",
+						ClassName:         "501班",
+						Subject:           "chinese",
+						ClassAverage:      88.5,
+						GradeAverage:      85.0,
+						ImprovementScore:  38.0,
+						PassRateScore:     39.0,
+						CompletionScore:   19.0,
+						Total:             96.0,
+						Rank:              1,
+						Tier:              "第1档",
+						Points:            70.0,
 					},
 				},
 			},
@@ -68,18 +68,18 @@ func TestExportAnalysis(t *testing.T) {
 				CompletionScore: 19.5,
 				Rows: []store.ClassTrendRow{
 					{
-						Subject:          "chinese",
-						StatGroupName:    "501班语文",
-						ClassAverage:     88.5,
-						GradeAverage:     85.0,
-						ImprovementScore: 38.0,
-						PassRateScore:    39.0,
-						CompletionScore:  19.5,
-						Total:            96.5,
-						Rank:             1,
-						Tier:             "第1档",
-						Points:           70.0,
-						TeacherNames:     []string{"李老师"},
+						Subject:           "chinese",
+						TeachingGroupName: "501班语文",
+						ClassAverage:      88.5,
+						GradeAverage:      85.0,
+						ImprovementScore:  38.0,
+						PassRateScore:     39.0,
+						CompletionScore:   19.5,
+						Total:             96.5,
+						Rank:              1,
+						Tier:              "第1档",
+						Points:            70.0,
+						TeacherNames:      []string{"李老师"},
 					},
 				},
 			},
@@ -101,18 +101,18 @@ func TestExportAnalysis(t *testing.T) {
 		AveragePassRate:    39.0,
 		Groups: []store.SubjectComparisonGroup{
 			{
-				StatGroupName:    "501班语文",
-				LeadClassName:    "501班",
-				TeacherNames:     []string{"李老师"},
-				ClassAverage:     88.5,
-				GradeAverage:     85.0,
-				ImprovementScore: 38.0,
-				PassRateScore:    39.0,
-				CompletionScore:  19.5,
-				Total:            96.5,
-				Rank:             1,
-				Tier:             "第1档",
-				Points:           70.0,
+				TeachingGroupName: "501班语文",
+				ClassName:         "501班",
+				TeacherNames:      []string{"李老师"},
+				ClassAverage:      88.5,
+				GradeAverage:      85.0,
+				ImprovementScore:  38.0,
+				PassRateScore:     39.0,
+				CompletionScore:   19.5,
+				Total:             96.5,
+				Rank:              1,
+				Tier:              "第1档",
+				Points:            70.0,
 			},
 		},
 	})
@@ -272,22 +272,12 @@ func TestExportAnalysis(t *testing.T) {
 func TestExportExamScoresOmitsCandidateNoAndUsesTypedCells(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "exam_scores.xlsx")
-	tot := 612.5
 	scoreVal := 118.0
 	rank := 1
 	err := exporter.ExportExamScores(
 		path,
 		store.Exam{Name: "期中考试"},
 		store.ExamCohort{CohortName: "2026级", GradeLevelAtExam: "g1"},
-		[]store.ExamRosterEntry{{
-			StudentNo:   "00123",
-			CandidateNo: "CAND999",
-			Name:        "甲",
-			ClassName:   "1班",
-			Track:       "physics",
-			TotalScore:  &tot,
-			GradeRank:   &rank,
-		}},
 		[]store.ExamScoreRow{{
 			StudentNo:        "00123",
 			Name:             "甲",
@@ -317,11 +307,10 @@ func TestExportExamScoresOmitsCandidateNoAndUsesTypedCells(t *testing.T) {
 			t.Fatalf("ExportExamScores leaked forbidden value %q", forbidden)
 		}
 	}
-	assertCellNumFmt(t, wb, "总分与排名", "A4", 49)
-	assertCellNumFmt(t, wb, "单科成绩明细", "A2", 49)
-	ct, err := wb.GetCellType("总分与排名", "E4")
+	assertCellNumFmt(t, wb, "单科成绩明细", "A4", 49)
+	ct, err := wb.GetCellType("单科成绩明细", "E4")
 	if err != nil || ct == excelize.CellTypeInlineString || ct == excelize.CellTypeSharedString {
-		t.Fatalf("expected numeric total score cell, got type=%v err=%v", ct, err)
+		t.Fatalf("expected numeric score cell, got type=%v err=%v", ct, err)
 	}
 	avgType, err := wb.GetCellType("班级均分汇总", "D2")
 	if err != nil || avgType == excelize.CellTypeInlineString || avgType == excelize.CellTypeSharedString {
@@ -390,7 +379,7 @@ func TestExportTeacherProfile(t *testing.T) {
 				AcademicYearStart: 2026, Term: "autumn", ExamType: "midterm", GradeLevel: "g2",
 				Subject: "chinese", GroupPoints: []float64{96.5, 88}, PlanVersionID: 3, PersonalScore: 96.5,
 				Rows: []store.TeacherTrendRow{{
-					StatGroupName: "1班语文", LeadClassName: "1班", Subject: "chinese",
+					TeachingGroupName: "1班语文", ClassName: "1班", Subject: "chinese",
 					ClassAverage: 108.5, GradeAverage: 102, BaselineAverage: 100, BaselineRatio: 1.085,
 					ImprovementScore: 103, PassRateScore: 96, CompletionScore: 92,
 					Total: 97.8, Rank: 1, Tier: "第1档", Points: 96.5,
@@ -401,7 +390,7 @@ func TestExportTeacherProfile(t *testing.T) {
 				AcademicYearStart: 2026, Term: "spring", ExamType: "final", GradeLevel: "g1",
 				Subject: "chinese", GroupPoints: []float64{91.2}, PlanVersionID: 3, PersonalScore: 91.2,
 				Rows: []store.TeacherTrendRow{{
-					StatGroupName: "2班语文", LeadClassName: "2班", Subject: "chinese",
+					TeachingGroupName: "2班语文", ClassName: "2班", Subject: "chinese",
 					ClassAverage: 101.5, GradeAverage: 98, BaselineAverage: 96, BaselineRatio: 1.057,
 					ImprovementScore: 99, PassRateScore: 90, CompletionScore: 88,
 					Total: 92.3, Rank: 2, Tier: "第2档", Points: 91.2,
@@ -430,7 +419,7 @@ func TestExportTeacherProfile(t *testing.T) {
 					CohortID: 25, EnrollmentYear: 2025, PhaseAtExam: "g2", Subject: "chinese",
 					Score: 96.5, GroupPoints: []float64{96.5},
 					ClassRows: []store.StoredResultRow{{
-						StatGroupName: "1班语文", LeadClassName: "1班", Subject: "chinese",
+						TeachingGroupName: "1班语文", ClassName: "1班", Subject: "chinese",
 						ClassAverage: 108.5, GradeAverage: 102, BaselineAverage: 100, BaselineRatio: 1.085,
 						ImprovementScore: 103, PassScore: 96, CompletionScore: 92,
 						Total: 97.8, Rank: 1, TierIndex: 0, Points: 96.5,

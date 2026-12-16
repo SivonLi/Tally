@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/store"
 	"tally/locales"
 )
 
@@ -18,7 +19,6 @@ func (a *app) analysisPage(p uiPalette) {
 	ctx := context.Background()
 
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
-		a.examHubSubnav(p, 2)
 		cohort := a.selectedCohort()
 		var actions func()
 		if cohort != nil {
@@ -50,7 +50,7 @@ func (a *app) analysisPage(p uiPalette) {
 		}
 
 		// 顶栏：标题 + 视图操作 + 导出按钮
-		pageHeading(p, locales.NavAnalysis(), locales.AnalysisPageSubtitle(), actions)
+		pageHeading(p, locales.NavAnalysis(), "", actions)
 
 		if cohort == nil {
 			emptyState(p, iconCohort, locales.CohortEmptyActive(), locales.CohortEmptyActiveHint(), func() {
@@ -192,8 +192,9 @@ func (a *app) analysisSaveViewModal(p uiPalette) {
 		},
 	}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-			ui.Text(locales.AnalysisSaveViewPrompt()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
-			textField(&a.analysisSaveViewName, locales.AnalysisSaveViewPrompt(), "")
+			a.dialogField("analysis-save-view-name", locales.AnalysisViewName(), "", func() {
+				textField(&a.analysisSaveViewName, locales.AnalysisViewName(), "")
+			})
 			if a.analysisSaveViewError != "" {
 				notice(p, noticeDanger, a.analysisSaveViewError)
 			}
@@ -415,19 +416,27 @@ func (a *app) analysisTeacherTrendTab(p uiPalette) {
 	// 历次明细列表
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisHistoryDetails(), -1)
-		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+		listCard(p, func() {
 			for _, pt := range res.Points {
 				pt := pt
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), 0), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1.5))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 						ui.Textf(locales.AnalysisScorePoints(), formatScore(pt.PersonalScore)).
 							Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.FontFeatures("tnum"), style.NoShrink(true))
 					})
-					for _, r := range pt.Rows {
+					rows := append([]store.TeacherTrendRow(nil), pt.Rows...)
+					sort.SliceStable(rows, func(i, j int) bool {
+						ri, rj := subjectSortRank(rows[i].Subject), subjectSortRank(rows[j].Subject)
+						if ri != rj {
+							return ri < rj
+						}
+						return rows[i].ClassName < rows[j].ClassName
+					})
+					for _, r := range rows {
 						r := r
-						groupTitle := strings.TrimSpace(r.LeadClassName + " " + a.subjectName(r.Subject, r.Subject))
+						groupTitle := strings.TrimSpace(r.ClassName + " " + a.subjectName(r.Subject, r.Subject))
 						ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1)), style.Padding(t.Space(1), 0)).Children(func() {
 							ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 								ui.Text(dashOr(groupTitle)).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(groupTitle)
@@ -501,17 +510,25 @@ func (a *app) analysisClassTrendTab(p uiPalette) {
 	// 历次学科表现
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisHistoryDetails(), -1)
-		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+		listCard(p, func() {
 			for _, pt := range res.Points {
 				pt := pt
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), 0), style.Gap(t.Space(1.5))).Children(func() {
+				rows := append([]store.ClassTrendRow(nil), pt.Rows...)
+				sort.SliceStable(rows, func(i, j int) bool {
+					ri, rj := subjectSortRank(rows[i].Subject), subjectSortRank(rows[j].Subject)
+					if ri != rj {
+						return ri < rj
+					}
+					return rows[i].Subject < rows[j].Subject
+				})
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1.5))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 						ui.Textf("%s %s", locales.AnalysisCompletionScore(), formatScore(pt.CompletionScore)).
 							Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 					})
-					for _, r := range pt.Rows {
+					for _, r := range rows {
 						r := r
 						teachers := strings.Join(r.TeacherNames, locales.ListSeparator())
 						subjectText := a.subjectName(r.Subject, r.Subject)
@@ -583,15 +600,39 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 		}
 	})
 
+	groups := append([]store.SubjectComparisonGroup(nil), res.Groups...)
+	if res.Subject == "" {
+		sort.SliceStable(groups, func(i, j int) bool {
+			ri, rj := subjectSortRank(groups[i].Subject), subjectSortRank(groups[j].Subject)
+			if ri != rj {
+				return ri < rj
+			}
+			if groups[i].Subject != groups[j].Subject {
+				return groups[i].Subject < groups[j].Subject
+			}
+			if groups[i].Rank != groups[j].Rank {
+				return groups[i].Rank < groups[j].Rank
+			}
+			return groups[i].ClassName < groups[j].ClassName
+		})
+	}
+
 	// 柱状图横向对比
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisByClass(), -1)
-		labels := make([]string, 0, len(res.Groups))
-		values := make([]float64, 0, len(res.Groups))
-		for _, g := range res.Groups {
-			lbl := g.LeadClassName
-			if res.Subject == "" && len(g.TeacherNames) > 0 {
-				lbl = g.LeadClassName + " · " + g.TeacherNames[0]
+		labels := make([]string, 0, len(groups))
+		values := make([]float64, 0, len(groups))
+		for _, g := range groups {
+			lbl := g.ClassName
+			if res.Subject == "" {
+				parts := []string{g.ClassName}
+				if g.Subject != "" {
+					parts = append(parts, a.subjectName(g.Subject, g.Subject))
+				}
+				if len(g.TeacherNames) > 0 {
+					parts = append(parts, g.TeacherNames[0])
+				}
+				lbl = strings.Join(parts, " · ")
 			}
 			labels = append(labels, lbl)
 			values = append(values, g.Total)
@@ -602,14 +643,17 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 	// 详细排名列表（两行结构：主行展示排名/班级/教师/总分，次行 Wrap 展示指标明细）
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisRankings(), -1)
-		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
-			for _, g := range res.Groups {
+		listCard(p, func() {
+			for _, g := range groups {
 				g := g
 				teachers := strings.Join(g.TeacherNames, locales.ListSeparator())
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2), t.Space(3)), style.Gap(t.Space(1))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2.5), t.Space(3.5)), style.Gap(t.Space(1))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text("#"+formatRank(g.Rank)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.FontFeatures("tnum"), style.MinWidth(t.Space(10)), style.NoShrink(true))
-						ui.Text(dashOr(g.LeadClassName)).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.SingleLine(true), style.NoShrink(true)).Tooltip(g.LeadClassName)
+						if res.Subject == "" && g.Subject != "" {
+							badge(p, a.subjectName(g.Subject, g.Subject), toneNeutral)
+						}
+						ui.Text(dashOr(g.ClassName)).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.SingleLine(true), style.NoShrink(true)).Tooltip(g.ClassName)
 						ui.Text(dashOr(teachers)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(teachers)
 						ui.Text(formatScore(g.Total)).Style(style.FontSize(bodySize(t)), style.FontFeatures("tnum"), style.FontWeight(600), style.NoShrink(true))
 						ui.Text(a.analysisDelta(g.Total, res.AverageScore)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.MinWidth(t.Space(12)), style.TextAlign(style.End), style.NoShrink(true))
@@ -697,10 +741,10 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 	// 历次学科成绩列表
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisHistoryDetails(), -1)
-		ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+		listCard(p, func() {
 			for _, pt := range res.Points {
 				pt := pt
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), 0), style.Gap(t.Space(1))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -714,7 +758,7 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 					for k := range pt.Scores {
 						subjKeys = append(subjKeys, k)
 					}
-					sort.Strings(subjKeys)
+					sortSubjectCodes(subjKeys)
 					ui.Row().Style(style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
 						for _, k := range subjKeys {
 							sc := pt.Scores[k]
@@ -840,7 +884,7 @@ func (a *app) allSubjectKeys() []string {
 	for k := range set {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	sortSubjectCodes(keys)
 	return keys
 }
 

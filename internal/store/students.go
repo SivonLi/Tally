@@ -735,6 +735,9 @@ func (s *Store) CreateStudent(ctx context.Context, cohortID int64, input ImportS
 			return DataStudent{}, err
 		}
 	}
+	if err := s.SyncCohortWalkingGroups(ctx, cohortID, cohort.CurrentPhase); err != nil {
+		return DataStudent{}, err
+	}
 	return s.GetStudent(ctx, EncodeStageID(cohortID, cohort.CurrentPhase), sid)
 }
 

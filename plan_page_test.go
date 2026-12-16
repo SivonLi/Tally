@@ -13,10 +13,10 @@ func scrollPlanTo(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	for range 20 {
 		if box, ok := tt.Find(label); ok &&
-			box.X > 0 && box.Y > 0 && box.X < 1280 && box.Y < 800 && box.W > 0 && box.H > 0 {
+			box.X > 0 && box.Y >= 170 && box.X < 1280 && box.Y+box.H <= 720 && box.W > 0 && box.H > 0 {
 			return
 		}
-		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 500)
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 320)
 		tt.Frame()
 	}
 	t.Fatalf("%q is not visible in the plan page", label)
@@ -29,7 +29,7 @@ func TestPlanFormulaShapeSelector(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Class average ÷ grade average ÷ baseline ratio",
-		"Students at or above the cutoff ÷ target",
+		"Class pass count ÷ class target",
 		"Weighted actual ÷ weighted target base",
 	} {
 		if !tt.HasText(text) {

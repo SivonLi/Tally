@@ -188,18 +188,6 @@ func (a *app) loadAssessmentDetail(ctx context.Context) {
 	}
 	a.assessmentContext = detail
 	if !detail.Assessment.Archived {
-		if err := a.store.EnsureAssessmentStatGroups(ctx, a.selectedAssessmentID); err != nil {
-			a.assessmentError = localizeErrorMessage(err.Error())
-			return
-		}
-		if groups, gerr := a.store.ListExamStatGroups(ctx, a.selectedAssessmentID); gerr == nil {
-			for i := range a.assessments {
-				if a.assessments[i].AssessmentID == a.selectedAssessmentID {
-					a.assessments[i].GroupCount = len(groups)
-					break
-				}
-			}
-		}
 		if classes, cerr := a.store.ListClasses(ctx, detail.Cohort.ID, detail.Stage.ID); cerr == nil {
 			a.boundaryState().stageHasClasses = len(classes) > 0
 		} else {
@@ -364,15 +352,7 @@ func (a *app) assessmentPage(p uiPalette) {
 		return
 	}
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
-		a.examHubSubnav(p, 1)
-		pageHeading(p, locales.AssessmentTitle(), "", func() {
-			labelledButton(locales.AssessmentNewExam(), iconPlus, len(a.assessments) == 0).OnClick(func() {
-				a.page = pageExams
-				a.openNewExam()
-				a.bump()
-			})
-		})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(2.5))).Children(func() {
 		if a.assessmentError != "" {
 			notice(p, noticeDanger, a.assessmentError)
 			if st := a.boundaryState(); len(st.staleIssues) > 0 {
@@ -387,9 +367,9 @@ func (a *app) assessmentPage(p uiPalette) {
 			}
 		}
 		if len(a.assessments) == 0 {
+			pageHeading(p, locales.AssessmentTitle(), "", nil)
 			emptyState(p, iconEmptyBatch, locales.AssessmentEmpty(), locales.AssessmentEmptyHint(), func() {
 				labelledButton(locales.AssessmentNewExam(), iconPlus, true).OnClick(func() {
-					a.page = pageExams
 					a.openNewExam()
 					a.bump()
 				})
@@ -456,7 +436,7 @@ func (a *app) assessmentList(p uiPalette) {
 							ui.Text(label).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(label)
 							meta := fmt.Sprintf(locales.AssessmentListMeta(), a.academicYearLabel(item.AcademicYearStart),
 								a.examTermName(item.Term),
-								fmt.Sprintf(locales.AssessmentStudentCount(), formatInt(item.RosterCount)))
+								fmt.Sprintf(locales.AssessmentCountScores(), formatInt(item.ScoreCount)))
 							ui.Text(meta).
 								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(meta)
 						})
@@ -476,19 +456,13 @@ func (a *app) assessmentOverviewLabel(item store.AssessmentOverview) string {
 }
 
 func (a *app) assessmentMissingItems(overview store.AssessmentOverview) []string {
-	groupCount := overview.GroupCount
-	if groupCount == 0 && a.boundaryState().stageHasClasses {
-		groupCount = 1
-	}
 	items := []struct {
 		label string
 		count int
 	}{
-		{locales.ExamTabRoster(), overview.RosterCount},
 		{locales.ExamTabScores(), overview.ScoreCount},
 		{locales.ExamTabCutoffs(), overview.CutoffCount},
 		{locales.ExamTabTargets(), overview.TargetCount},
-		{locales.ExamTabGroups(), groupCount},
 	}
 	missing := make([]string, 0, len(items))
 	for _, item := range items {
@@ -514,8 +488,6 @@ func (a *app) assessmentDetail(p uiPalette) {
 	switch {
 	case overview.Archived:
 		stage = 2
-	case overview.RosterCount == 0:
-		stage = 0
 	case !a.assessmentReady(*overview):
 		stage = 0
 	case overview.Status == "calculated" && !a.assessmentOfficialStale:
@@ -523,12 +495,12 @@ func (a *app) assessmentDetail(p uiPalette) {
 	default:
 		stage = 1
 	}
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(1.5))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(2))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
 				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-					ui.Text(overview.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(style.Semibold), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(overview.ExamName).
-						Role(ui.RoleHeading).Level(2)
+					ui.Text(overview.ExamName).Style(style.FontSize(titleSize(t)), style.FontWeight(style.Medium), style.LineHeight(1.3), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(overview.ExamName).
+						Role(ui.RoleHeading).Level(1)
 					badge(p, a.examTypeName(overview.ExamType), toneAccent)
 					badge(p, overview.CohortName, toneNeutral)
 					badge(p, a.stageName(overview.GradeLevel), toneNeutral)
@@ -542,7 +514,9 @@ func (a *app) assessmentDetail(p uiPalette) {
 			status, statusLabel := a.assessmentStatusDisplay(*overview)
 			statusBadge(p, status, statusLabel)
 		})
-		a.assessmentSteps(p, stage)
+		if len(a.assessmentRows) == 0 {
+			a.assessmentSteps(p, stage)
+		}
 		a.assessmentActions(p, *overview)
 		if len(a.assessmentRows) == 0 {
 			ui.ScrollView().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
@@ -585,16 +559,14 @@ func (a *app) assessmentStatusDisplay(overview store.AssessmentOverview) (string
 // staleItemLabel 把输入摘要的数据项标识映射为界面名称。
 func (a *app) staleItemLabel(key string) string {
 	switch key {
-	case "roster":
-		return locales.ExamTabRoster()
+	case "students":
+		return locales.ImportKindStudents()
 	case "scores":
 		return locales.ExamTabScores()
 	case "cutoffs":
 		return locales.ExamTabCutoffs()
 	case "targets":
 		return locales.ExamTabTargets()
-	case "groups":
-		return locales.ExamTabGroups()
 	case "baseline":
 		return locales.AssessmentItemBaseline()
 	case "assignments":
@@ -637,16 +609,12 @@ func (a *app) assessmentChecklist(p uiPalette, overview store.AssessmentOverview
 		Meta  string
 		Tab   int
 	}{
-		{locales.ExamTabRoster(), overview.RosterCount,
-			fmt.Sprintf(locales.AssessmentCountStudents(), formatInt(overview.RosterCount)), 0},
 		{locales.ExamTabScores(), overview.ScoreCount,
-			fmt.Sprintf(locales.AssessmentCountScores(), formatInt(overview.ScoreCount)), 1},
+			fmt.Sprintf(locales.AssessmentCountScores(), formatInt(overview.ScoreCount)), 0},
 		{locales.ExamTabCutoffs(), overview.CutoffCount,
-			fmt.Sprintf(locales.AssessmentCountCutoffs(), formatInt(overview.CutoffCount)), 2},
+			fmt.Sprintf(locales.AssessmentCountCutoffs(), formatInt(overview.CutoffCount)), 1},
 		{locales.ExamTabTargets(), overview.TargetCount,
-			fmt.Sprintf(locales.AssessmentCountTargets(), formatInt(overview.TargetCount)), 3},
-		{locales.ExamTabGroups(), overview.GroupCount,
-			fmt.Sprintf(locales.AssessmentCountGroups(), formatInt(overview.GroupCount)), 4},
+			fmt.Sprintf(locales.AssessmentCountTargets(), formatInt(overview.TargetCount)), 2},
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1))).Children(func() {
 		ui.Row().Style(style.Align(style.Center)).Children(func() {
@@ -854,35 +822,6 @@ func (a *app) filteredAssessmentRows() []store.StoredResultRow {
 func (a *app) assessmentSubjectResults(p uiPalette) {
 	a.ensureSignals()
 	t := p.theme
-	subjects := a.distinctAssessmentSubjects()
-	if len(subjects) > 1 {
-		options := []string{locales.AssessmentFilterAllSubjects()}
-		for _, s := range subjects {
-			options = append(options, subjectLabel(s))
-		}
-		chosen := locales.AssessmentFilterAllSubjects()
-		if a.assessmentSubjectFilter != "" && a.assessmentSubjectFilter != "all" {
-			chosen = subjectLabel(a.assessmentSubjectFilter)
-		}
-		next := chosen
-		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			selectField("workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects(), func() {
-				if next != chosen {
-					if next == locales.AssessmentFilterAllSubjects() {
-						a.assessmentSubjectFilter = "all"
-					} else {
-						for _, s := range subjects {
-							if subjectLabel(s) == next {
-								a.assessmentSubjectFilter = s
-								break
-							}
-						}
-					}
-					a.bump()
-				}
-			}).Style(style.Width(t.Space(48))).Label(locales.ColumnSubject())
-		})
-	}
 	rawRows := a.filteredAssessmentRows()
 	st := a.boundaryState()
 	sortSig := ui.NewSignal(st.subjectResultSort)
@@ -899,7 +838,7 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 				var less bool
 				switch order.Column {
 				case "class":
-					less = rows[i].LeadClassName < rows[j].LeadClassName
+					less = rows[i].ClassName < rows[j].ClassName
 				case "total":
 					less = rows[i].Total < rows[j].Total
 				case "rank":
@@ -916,58 +855,67 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 				}
 				return less
 			})
+		} else {
+			sort.SliceStable(rows, func(i, j int) bool {
+				ri, rj := subjectSortRank(rows[i].Subject), subjectSortRank(rows[j].Subject)
+				if ri != rj {
+					return ri < rj
+				}
+				if rows[i].Subject != rows[j].Subject {
+					return rows[i].Subject < rows[j].Subject
+				}
+				return rows[i].Rank < rows[j].Rank
+			})
 		}
 		return rows
 	}
 	rowKey := func(r store.StoredResultRow) string {
-		return fmt.Sprintf("%d:%d:%s:%s:%s", r.ID, r.StatGroupID, r.Subject, r.LeadClassName, r.StatGroupName)
+		return fmt.Sprintf("%d:%d:%s:%s:%s", r.ID, r.TeachingGroupID, r.Subject, r.ClassName, r.TeachingGroupName)
 	}
 	columns := []ui.TableColumn{
 		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 0)},
 		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(18), locales.ColumnSubject(), "思想政治", 0)},
-		{ID: "group", Title: locales.ColumnStatGroup(), Width: tableColWidth(t.Space(18), locales.ColumnStatGroup(), "1班+2班", 0)},
 		{ID: "teachers", Title: locales.ColumnTeachers(), Width: 0, MinWidth: tableColWidth(t.Space(20), locales.ColumnTeachers(), "张老师", 0)},
 		{ID: "total", Title: locales.ColumnTotal(), Width: tableColWidth(t.Space(22), locales.ColumnTotal(), "100.0", 12), Align: style.End, Sortable: true},
 		{ID: "rank", Title: locales.ColumnRank(), Width: tableColWidth(t.Space(16), locales.ColumnRank(), "999", 12), Align: style.End, Sortable: true},
 		{ID: "tier", Title: locales.ColumnTier(), Width: tableColWidth(t.Space(18), locales.ColumnTier(), locales.LevelFirst(), 12)},
 		{ID: "points", Title: locales.ColumnPoints(), Width: tableColWidth(t.Space(16), locales.ColumnPoints(), "100.0", 12), Align: style.End, Sortable: true},
 	}
-	rule()
-	ui.Table(sortedRows, rowKey, columns, func(item store.StoredResultRow, col int) {
-		switch col {
-		case 0:
-			cellText(p, item.LeadClassName)
-		case 1:
-			cellText(p, subjectLabel(item.Subject))
-		case 2:
-			cellText(p, item.StatGroupName)
-		case 3:
-			cellText(p, decodeNames(item.TeacherNames))
-		case 4:
-			ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
-		case 5:
-			ui.Text(formatRank(item.Rank)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
-		case 6:
-			tierTone := toneNeutral
-			switch item.TierIndex {
+	tableSurface(p, func() {
+		ui.Table(sortedRows, rowKey, columns, func(item store.StoredResultRow, col int) {
+			switch col {
 			case 0:
-				tierTone = toneSuccess
+				cellText(p, item.ClassName)
+			case 1:
+				cellText(p, subjectLabel(item.Subject))
 			case 2:
-				tierTone = toneWarning
+				cellText(p, decodeNames(item.TeacherNames))
+			case 3:
+				ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
+			case 4:
+				ui.Text(formatRank(item.Rank)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
+			case 5:
+				tierTone := toneNeutral
+				switch item.TierIndex {
+				case 0:
+					tierTone = toneSuccess
+				case 2:
+					tierTone = toneWarning
+				}
+				badge(p, levelLabel(item.TierIndex), tierTone)
+			case 6:
+				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"))
 			}
-			badge(p, levelLabel(item.TierIndex), tierTone)
-		case 7:
-			ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"))
-		}
-	}).RowHeight(tableRowHeight(t)).
-		Sort(sortSig).
-		SelectMany(a.resultSelection).
-		OnActivate(func(item store.StoredResultRow) {
-			a.openResultDetail(item)
-			a.bump()
-		}).
-		Label(locales.AssessmentViewBySubject()).
-		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
+		}).RowHeight(tableRowHeight(t)).
+			Sort(sortSig).
+			SelectMany(a.resultSelection).
+			OnActivate(func(item store.StoredResultRow) {
+				a.openResultDetail(item)
+				a.bump()
+			}).
+			Label(locales.AssessmentViewBySubject()).
+			Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+	})
 }
 
 type classSummaryItem struct {
@@ -994,15 +942,15 @@ func (a *app) classSummaryData() ([]string, []classSummaryItem) {
 	classOrder := make([]string, 0)
 	classMap := make(map[string]*classSummaryItem)
 	for _, row := range a.assessmentRows {
-		item, exists := classMap[row.LeadClassName]
+		item, exists := classMap[row.ClassName]
 		if !exists {
 			item = &classSummaryItem{
-				ClassName:       row.LeadClassName,
+				ClassName:       row.ClassName,
 				SubjectScores:   make(map[string]float64),
 				SubjectTeachers: make(map[string]string),
 			}
-			classMap[row.LeadClassName] = item
-			classOrder = append(classOrder, row.LeadClassName)
+			classMap[row.ClassName] = item
+			classOrder = append(classOrder, row.ClassName)
 		}
 		if row.CompletionParticipate {
 			item.CompletionScore = row.CompletionScore
@@ -1078,69 +1026,63 @@ func (a *app) assessmentClassResults(p uiPalette) {
 		return item.ClassName
 	}
 	columns := []ui.TableColumn{
-		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(20), locales.ColumnClass(), "高一10班", 16), Fixed: true, Sortable: true},
-		{ID: "completion", Title: locales.ColumnClassCompletionScore(), Width: tableColWidth(t.Space(26), locales.ColumnClassCompletionScore(), "100.0", 16), Align: style.End, Sortable: true},
+		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 12), Fixed: true, Sortable: true},
+		{ID: "total", Title: locales.ColumnClassTotal(), Width: tableColWidth(t.Space(20), locales.ColumnClassTotal(), "1000.0", 12), Fixed: true, Align: style.End, Sortable: true},
+		{ID: "completion", Title: locales.ColumnClassCompletionScore(), Width: tableColWidth(t.Space(22), locales.ColumnClassCompletionScore(), "100.0", 12), Align: style.End, Sortable: true},
 	}
 	for _, s := range subjects {
 		lbl := subjectLabel(s)
 		columns = append(columns, ui.TableColumn{
 			ID:       "sub:" + s,
 			Title:    lbl,
-			Width:    tableColWidth(t.Space(22), lbl, "欧阳老师", 16),
+			Width:    tableColWidth(t.Space(19), lbl, "欧阳老师", 12),
 			Align:    style.End,
 			Sortable: true,
 		})
 	}
-	columns = append(columns, ui.TableColumn{
-		ID:       "total",
-		Title:    locales.ColumnClassTotal(),
-		Width:    tableColWidth(t.Space(24), locales.ColumnClassTotal(), "1000.0", 16),
-		Align:    style.End,
-		Sortable: true,
-	})
-	ui.Text(locales.WorkbenchClassTotalHint()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
-	rule()
-	ui.Table(sortedItems, itemKey, columns, func(item classSummaryItem, col int) {
-		switch {
-		case col == 0:
-			ui.Text(dashOr(item.ClassName)).Style(style.FontWeight(500), style.SingleLine(true))
-		case col == 1:
-			if item.HasCompletion {
-				ui.Text(formatScore(item.CompletionScore)).Style(style.FontWeight(500), style.FontFeatures("tnum"))
-			} else {
-				ui.Text("-").Style(style.TextColor(p.muted))
-			}
-		case col < len(columns)-1:
-			s := subjects[col-2]
-			score, ok := item.SubjectScores[s]
-			teacher := strings.TrimSpace(item.SubjectTeachers[s])
-			ui.Column().Style(style.Align(style.End), style.Gap(0)).Children(func() {
-				if ok {
-					ui.Text(formatScore(score)).Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
+	tableSurface(p, func() {
+		ui.Table(sortedItems, itemKey, columns, func(item classSummaryItem, col int) {
+			switch {
+			case col == 0:
+				ui.Text(dashOr(item.ClassName)).Style(style.FontWeight(500), style.SingleLine(true))
+			case col == 1:
+				ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
+			case col == 2:
+				if item.HasCompletion {
+					ui.Text(formatScore(item.CompletionScore)).Style(style.FontWeight(500), style.FontFeatures("tnum"))
 				} else {
-					ui.Text("-").Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.TextColor(p.muted), style.SingleLine(true))
+					ui.Text("-").Style(style.TextColor(p.muted))
 				}
-				if teacher != "" {
-					ui.Text(teacher).Style(style.FontSize(max(10, captionSize(t)-1)), style.LineHeight(1.1), style.TextColor(p.muted), style.SingleLine(true)).Tooltip(teacher)
-				}
-			})
-		case col == len(columns)-1:
-			ui.Text(formatScore(item.Total)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
-		}
-	}).RowHeight(tableRowHeight(t)).
-		Sort(sortSig).
-		SelectMany(a.classSelection).
-		OnActivate(func(item classSummaryItem) {
-			for _, row := range a.assessmentRows {
-				if row.LeadClassName == item.ClassName {
-					a.openResultDetail(row)
-					a.bump()
-					break
-				}
+			default:
+				s := subjects[col-3]
+				score, ok := item.SubjectScores[s]
+				teacher := strings.TrimSpace(item.SubjectTeachers[s])
+				ui.Column().Style(style.Align(style.End), style.Gap(0)).Children(func() {
+					if ok {
+						ui.Text(formatScore(score)).Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.FontWeight(600), style.FontFeatures("tnum"), style.SingleLine(true))
+					} else {
+						ui.Text("-").Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.TextColor(p.muted), style.SingleLine(true))
+					}
+					if teacher != "" {
+						ui.Text(teacher).Style(style.FontSize(max(10, captionSize(t)-1)), style.LineHeight(1.1), style.TextColor(p.muted), style.SingleLine(true)).Tooltip(teacher)
+					}
+				})
 			}
-		}).
-		Label(locales.AssessmentViewByClass()).
-		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
+		}).RowHeight(tableRowHeight(t)).
+			Sort(sortSig).
+			SelectMany(a.classSelection).
+			OnActivate(func(item classSummaryItem) {
+				for _, row := range a.assessmentRows {
+					if row.ClassName == item.ClassName {
+						a.openResultDetail(row)
+						a.bump()
+						break
+					}
+				}
+			}).
+			Label(locales.AssessmentViewByClass()).
+			Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+	})
 }
 
 func (a *app) assessmentTeacherResults(p uiPalette) {
@@ -1156,6 +1098,24 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 	ui.Watch(sortSig.Get, func(order, _ ui.SortOrder) {
 		st.teacherResultSort = order
 	})
+	// 构建「教师 + 学科 -> 任教教学班与赋分」明细，避免只展示裸分数看不出对应班级。
+	teacherGroupDetails := map[string][]string{}
+	for _, row := range a.assessmentRows {
+		names := strings.Split(decodeNames(row.TeacherNames), locales.ListSeparator())
+		for _, rawName := range names {
+			tName := strings.TrimSpace(rawName)
+			if tName == "" {
+				continue
+			}
+			key := tName + "|" + row.Subject
+			groupLbl := strings.TrimSpace(row.TeachingGroupName)
+			if groupLbl == "" {
+				groupLbl = row.ClassName
+			}
+			pts := strconv.FormatFloat(row.Points, 'f', -1, 64)
+			teacherGroupDetails[key] = append(teacherGroupDetails[key], fmt.Sprintf("%s (%s)", groupLbl, pts))
+		}
+	}
 	sortedScores := func() []store.StoredPersonalScore {
 		scores := make([]store.StoredPersonalScore, len(rawScores))
 		copy(scores, rawScores)
@@ -1168,7 +1128,12 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 				case "teacher":
 					less = scores[i].TeacherName < scores[j].TeacherName
 				case "subject":
-					less = scores[i].Subject < scores[j].Subject
+					ri, rj := subjectSortRank(scores[i].Subject), subjectSortRank(scores[j].Subject)
+					if ri != rj {
+						less = ri < rj
+					} else {
+						less = scores[i].Subject < scores[j].Subject
+					}
 				case "score":
 					less = scores[i].Score < scores[j].Score
 				default:
@@ -1178,6 +1143,17 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 					return !less
 				}
 				return less
+			})
+		} else {
+			sort.SliceStable(scores, func(i, j int) bool {
+				if scores[i].Score != scores[j].Score {
+					return scores[i].Score > scores[j].Score
+				}
+				ri, rj := subjectSortRank(scores[i].Subject), subjectSortRank(scores[j].Subject)
+				if ri != rj {
+					return ri < rj
+				}
+				return scores[i].TeacherName < scores[j].TeacherName
 			})
 		}
 		return scores
@@ -1192,34 +1168,39 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 		{ID: "points", Title: locales.ColumnGroupPoints(), Width: 0},
 		{ID: "score", Title: locales.ColumnPersonalScore(), Width: tableColWidth(t.Space(26), locales.ColumnPersonalScore(), "100.0", 16), Align: style.End, Sortable: true},
 	}
-	rule()
-	ui.Table(sortedScores, scoreKey, columns, func(item store.StoredPersonalScore, col int) {
-		switch col {
-		case 0:
-			cellText(p, item.TeacherName)
-		case 1:
-			cellText(p, gradeLabel(item.Grade))
-		case 2:
-			cellText(p, subjectLabel(item.Subject))
-		case 3:
-			cellText(p, formatPoints(item.GroupPoints))
-		case 4:
-			ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
-		}
-	}).RowHeight(tableRowHeight(t)).
-		Sort(sortSig).
-		SelectMany(a.teacherSelection).
-		OnActivate(func(item store.StoredPersonalScore) {
-			for _, row := range a.assessmentRows {
-				if (item.Subject == "" || row.Subject == item.Subject) && strings.Contains(decodeNames(row.TeacherNames), item.TeacherName) {
-					a.openResultDetail(row)
-					a.bump()
-					break
+	tableSurface(p, func() {
+		ui.Table(sortedScores, scoreKey, columns, func(item store.StoredPersonalScore, col int) {
+			switch col {
+			case 0:
+				cellText(p, item.TeacherName)
+			case 1:
+				cellText(p, gradeLabel(item.Grade))
+			case 2:
+				cellText(p, subjectLabel(item.Subject))
+			case 3:
+				if parts := teacherGroupDetails[item.TeacherName+"|"+item.Subject]; len(parts) > 0 {
+					cellText(p, strings.Join(parts, locales.ListSeparator()))
+				} else {
+					cellText(p, formatPoints(item.GroupPoints))
 				}
+			case 4:
+				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 			}
-		}).
-		Label(locales.AssessmentViewByTeacher()).
-		Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
+		}).RowHeight(tableRowHeight(t)).
+			Sort(sortSig).
+			SelectMany(a.teacherSelection).
+			OnActivate(func(item store.StoredPersonalScore) {
+				for _, row := range a.assessmentRows {
+					if (item.Subject == "" || row.Subject == item.Subject) && strings.Contains(decodeNames(row.TeacherNames), item.TeacherName) {
+						a.openResultDetail(row)
+						a.bump()
+						break
+					}
+				}
+			}).
+			Label(locales.AssessmentViewByTeacher()).
+			Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+	})
 }
 
 func gradeLabel(grade string) string {
@@ -1249,20 +1230,41 @@ func formatPoints(value string) string {
 
 func (a *app) assessmentResultsHeader(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.NoShrink(true)).Children(func() {
-				ui.Text(locales.AssessmentResults()).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true))
-				ui.Text(formatInt(len(a.assessmentRows))).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
-			})
-			if a.assessmentRun.ID != 0 {
-				kind := locales.AssessmentTrialResults()
-				tone := toneNeutral
-				if a.assessmentRun.IsOfficial {
-					kind = locales.AssessmentOfficialResults()
-					tone = toneAccent
+			segmentedField(&a.assessmentResultTab, []string{
+				locales.AssessmentViewBySubject(),
+				locales.AssessmentViewByClass(),
+				locales.AssessmentViewByTeacher(),
+			}, locales.AssessmentViewMode(), a.bump)
+			if a.assessmentResultTab == 0 {
+				subjects := a.distinctAssessmentSubjects()
+				if len(subjects) > 1 {
+					options := []string{locales.AssessmentFilterAllSubjects()}
+					for _, s := range subjects {
+						options = append(options, subjectLabel(s))
+					}
+					chosen := locales.AssessmentFilterAllSubjects()
+					if a.assessmentSubjectFilter != "" && a.assessmentSubjectFilter != "all" {
+						chosen = subjectLabel(a.assessmentSubjectFilter)
+					}
+					next := chosen
+					selectField("workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects(), func() {
+						if next != chosen {
+							if next == locales.AssessmentFilterAllSubjects() {
+								a.assessmentSubjectFilter = "all"
+							} else {
+								for _, s := range subjects {
+									if subjectLabel(s) == next {
+										a.assessmentSubjectFilter = s
+										break
+									}
+								}
+							}
+							a.bump()
+						}
+					}).Style(style.Width(t.Space(34))).Label(locales.ColumnSubject())
 				}
-				badge(p, kind, tone)
 			}
 			if len(a.assessmentRuns) > 1 {
 				chosen := a.runOptionLabelForID(a.assessmentRunID)
@@ -1274,23 +1276,38 @@ func (a *app) assessmentResultsHeader(p uiPalette) {
 							a.bump()
 						}
 					}
-				}).Style(style.MinWidth(240), style.MaxWidth(380), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
+				}).Style(style.MinWidth(200), style.MaxWidth(320), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
 				labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
 					a.openRunCompare()
 				})
 			}
 			ui.Spacer()
-			if a.assessmentRun.ID != 0 {
-				ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
-					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
-			}
-		})
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			segmentedField(&a.assessmentResultTab, []string{
-				locales.AssessmentViewBySubject(),
-				locales.AssessmentViewByClass(),
-				locales.AssessmentViewByTeacher(),
-			}, locales.AssessmentViewMode(), a.bump)
+			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.NoShrink(true)).Children(func() {
+				ui.Text(locales.AssessmentResults()+" "+formatInt(len(a.assessmentRows))).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				if a.assessmentRun.ID != 0 {
+					kind := locales.AssessmentTrialResults()
+					tone := toneNeutral
+					if a.assessmentRun.IsOfficial {
+						kind = locales.AssessmentOfficialResults()
+						tone = toneAccent
+					}
+					badge(p, kind, tone)
+					ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
+						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				}
+				if a.normalizedPage() == pageExams {
+					exportDisabled := a.assessmentBusy || !a.officialExportReady()
+					exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
+					exportBtn.Key("exam-results-export").Disabled(exportDisabled)
+					if exportDisabled {
+						exportBtn.Tooltip(locales.WorkbenchTrialExportTooltip())
+					}
+					exportBtn.OnClick(func() {
+						a.chooseAssessmentExport()
+					})
+				}
+			})
 		})
 	})
 }
@@ -1325,7 +1342,7 @@ func (a *app) consumeResultRowSelection() {
 	if a.classSelection.PeekLen() > 0 {
 		for _, className := range a.classSelection.PeekKeys() {
 			for _, row := range a.assessmentRows {
-				if row.LeadClassName == className {
+				if row.ClassName == className {
 					a.openResultDetail(row)
 					break
 				}
@@ -1370,8 +1387,8 @@ func (a *app) resultRowByKey(key string) *store.StoredResultRow {
 		if err2 == nil {
 			for index := range a.assessmentRows {
 				row := &a.assessmentRows[index]
-				if row.StatGroupID == sgID && row.Subject == subject &&
-					row.LeadClassName == leadClass && row.StatGroupName == sgName {
+				if row.TeachingGroupID == sgID && row.Subject == subject &&
+					row.ClassName == leadClass && row.TeachingGroupName == sgName {
 					return row
 				}
 			}
@@ -1384,7 +1401,7 @@ func (a *app) resultRowByKey(key string) *store.StoredResultRow {
 		}
 		for index := range a.assessmentRows {
 			row := &a.assessmentRows[index]
-			if row.StatGroupID == id && row.Subject == parts[1] {
+			if row.TeachingGroupID == id && row.Subject == parts[1] {
 				return row
 			}
 		}
@@ -1405,7 +1422,6 @@ type resultDetail struct {
 	Row       store.StoredResultRow
 	PlanLabel string
 	Formulas  map[string]string
-	Group     store.ExamStatGroup
 	Students  []store.ResultRowStudent
 	Teachers  []resultDetailTeacher
 	Boundary  *store.ResultRunBoundary
@@ -1435,19 +1451,7 @@ func (a *app) openResultDetail(row store.StoredResultRow) {
 		a.assessmentError = localizeErrorMessage(err.Error())
 		return
 	}
-	groups, err := a.store.ListExamStatGroups(ctx, a.selectedAssessmentID)
-	if err != nil {
-		a.assessmentError = localizeErrorMessage(err.Error())
-		return
-	}
-	var group store.ExamStatGroup
-	for _, item := range groups {
-		if item.ID == row.StatGroupID {
-			group = item
-			break
-		}
-	}
-	students, err := a.store.AssessmentRowStudents(ctx, a.assessmentRun.ID, row.StatGroupID, row.Subject)
+	students, err := a.store.AssessmentRowStudents(ctx, a.assessmentRun.ID, row.TeachingGroupID, row.Subject)
 	if err != nil {
 		a.assessmentError = localizeErrorMessage(err.Error())
 		return
@@ -1487,7 +1491,6 @@ func (a *app) openResultDetail(row store.StoredResultRow) {
 		Row:       row,
 		PlanLabel: a.labelForVersionID(version.ID),
 		Formulas:  assessment.EffectiveFormulas(version.Config, a.assessmentContext.Exam.ExamType, a.assessmentContext.Grade),
-		Group:     group,
 		Students:  students,
 		Teachers:  teacherLinks,
 		Boundary:  boundaryPtr,
@@ -1590,6 +1593,9 @@ func (a *app) finishAssessmentCalculate(reqID uint64, result calc.Result, err er
 	a.assessmentRunChosen = false
 	ctx := context.Background()
 	a.reloadAssessments(ctx)
+	if a.selectedExamID != 0 {
+		a.reloadExamData(ctx)
+	}
 	a.reloadWorkspaceSummary(ctx)
 }
 
@@ -1717,14 +1723,6 @@ func (a *app) zeroModal(p uiPalette) {
 		OnClose: a.bump,
 	}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
-			ui.Row().Style(style.Align(style.Start), style.Gap(t.Space(3))).Children(func() {
-				ui.Box().Style(style.Width(t.Space(11)), style.Height(t.Space(11)), style.Radius(t.Space(3)), style.Background(p.warningSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-					ui.Icon(iconAlert).Style(style.Width(iconSizeMD), style.Height(iconSizeMD), style.TextColor(p.warning))
-				})
-				ui.Column().Style(style.Grow(1), style.Gap(t.Space(1))).Children(func() {
-					ui.Text(locales.ZeroIntro()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
-				})
-			})
 			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 				for index := range a.zeroIssues {
 					if index > 0 {
@@ -1792,14 +1790,14 @@ type detailOperand struct {
 }
 
 // resultDetailModal 是右侧滑出的结果行穿透详情抽屉：
-// 保留主表视野的同时展示指标公式明细、合并组成员与每位参与学生的实考成绩、分科方向与达线状态。
+// 保留主表视野的同时展示指标公式明细与每位参与学生的实考成绩、分科方向与达线状态。
 func (a *app) resultDetailModal(p uiPalette) {
 	t := p.theme
 	detail := a.resultDetail
 	row := detail.Row
 	subtitle := ""
-	if row.LeadClassName != "" || row.Subject != "" {
-		subtitle = row.LeadClassName + " · " + subjectLabel(row.Subject)
+	if row.ClassName != "" || row.Subject != "" {
+		subtitle = row.ClassName + " · " + subjectLabel(row.Subject)
 	}
 	sideDrawer(&a.resultDetailOpen, sideDrawerProps{
 		Key:      "result-detail",
@@ -1808,28 +1806,28 @@ func (a *app) resultDetailModal(p uiPalette) {
 		Width:    560,
 	}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-			if row.StatGroupName != "" {
+			if row.TeachingGroupName != "" && row.TeachingGroupName != row.ClassName {
 				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(1))).Children(func() {
-					badge(p, row.StatGroupName, toneNeutral)
+					badge(p, row.TeachingGroupName, toneNeutral)
 				})
 			}
 			sectionHeading(p, locales.AssessmentDetailIndicators(), -1)
 			rule()
-			a.detailIndicator(p, locales.PlanIndicatorImprovement(), detail.Formulas["improvement"],
+			a.detailIndicator(p, locales.PlanIndicatorImprovement(), formatIndicatorFormula(detail.Formulas["improvement"]),
 				[]detailOperand{
 					{Label: locales.AssessmentDetailClassAverage(), Value: formatScore(row.ClassAverage)},
 					{Label: locales.AssessmentDetailGradeAverage(), Value: formatScore(row.GradeAverage)},
 					{Label: locales.AssessmentDetailBaselineRatio(), Value: formatBaselineRatio(row.BaselineRatio)},
 				},
 				formatScore(row.ImprovementRaw), formatScore(row.ImprovementScore))
-			a.detailIndicator(p, locales.PlanIndicatorPass(), detail.Formulas["pass"],
+			a.detailIndicator(p, locales.PlanIndicatorPass(), formatIndicatorFormula(detail.Formulas["pass"]),
 				[]detailOperand{
 					{Label: locales.AssessmentDetailPassCount(), Value: formatInt(row.PassCount)},
 					{Label: locales.AssessmentDetailPassTarget(), Value: formatTargetCount(row.PassTarget)},
 				},
 				formatScore(row.PassRaw), formatScore(row.PassScore))
 			if row.CompletionParticipate {
-				a.detailIndicator(p, locales.PlanIndicatorCompletion(), detail.Formulas["completion"],
+				a.detailIndicator(p, locales.PlanIndicatorCompletion(), formatIndicatorFormula(detail.Formulas["completion"]),
 					[]detailOperand{
 						{Label: locales.AssessmentDetailCompletionActual(), Value: formatScore(row.CompletionActual)},
 						{Label: locales.AssessmentDetailCompletionBase(), Value: formatScore(row.CompletionBase)},
@@ -1842,7 +1840,7 @@ func (a *app) resultDetailModal(p uiPalette) {
 					ui.Text(locales.AssessmentDetailNoCompletion()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
 				})
 			}
-			a.detailRow(p, locales.AssessmentDetailBasis(), detail.PlanLabel)
+			a.detailMetaRow(p, locales.AssessmentDetailBasis(), detail.PlanLabel)
 			if detail.Boundary != nil {
 				b := detail.Boundary
 				src := locales.AssessmentDetailBoundarySourceDefault()
@@ -1859,13 +1857,12 @@ func (a *app) resultDetailModal(p uiPalette) {
 					badge(p, src, srcTone)
 				})
 				if b.Source == "override" && strings.TrimSpace(b.Reason) != "" {
-					a.detailRow(p, locales.BoundaryReason(), b.Reason)
+					a.detailMetaRow(p, locales.BoundaryReason(), b.Reason)
 				}
 			}
-			a.detailRow(p, locales.AssessmentDetailGroup(), a.detailGroupMembers(detail))
-			a.detailRow(p, locales.AssessmentDetailLeadClass(), row.LeadClassName)
+			a.detailMetaRow(p, locales.ColumnClass(), row.ClassName)
 			if len(detail.Teachers) == 0 {
-				a.detailRow(p, locales.AssessmentDetailTeachers(), decodeNames(row.TeacherNames))
+				a.detailMetaRow(p, locales.AssessmentDetailTeachers(), decodeNames(row.TeacherNames))
 			} else {
 				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					ui.Text(locales.AssessmentDetailTeachers()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
@@ -1982,19 +1979,22 @@ func (a *app) detailIndicator(p uiPalette, name, formulaText string,
 	})
 }
 
-// detailGroupMembers 返回合并组名称与组内教学班名称。
-func (a *app) detailGroupMembers(detail resultDetail) string {
-	if detail.Group.ID == 0 {
-		return detail.Row.StatGroupName
-	}
-	names := make([]string, 0, len(detail.Group.Members))
-	for _, member := range detail.Group.Members {
-		names = append(names, member.Name)
-	}
-	if len(names) == 0 {
-		return detail.Group.Name
-	}
-	return fmt.Sprintf(locales.LabelQualifier(), detail.Group.Name, strings.Join(names, locales.ListSeparator()))
+// detailMetaRow 在抽屉内以统一“左标签 / 右数值”对齐渲染元数据行。
+func (a *app) detailMetaRow(p uiPalette, label, value string) {
+	t := p.theme
+	shown := dashOr(value)
+	ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
+		ui.Text(label).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true), style.SingleLine(true)).Tooltip(label)
+		ui.Spacer()
+		attrs := []style.Attr{style.FontSize(bodySize(t)), style.FontFeatures("tnum"), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)}
+		if strings.TrimSpace(value) == "" {
+			attrs = append(attrs, style.TextColor(p.muted))
+		}
+		txt := ui.Text(shown).Style(attrs...)
+		if strings.TrimSpace(value) != "" {
+			txt.Tooltip(value)
+		}
+	})
 }
 
 func (a *app) startFillZero() {
@@ -2132,6 +2132,9 @@ func (a *app) finishZeroWork(reqID uint64, result calc.Result, err error) {
 	a.assessmentRunChosen = false
 	ctx := context.Background()
 	a.reloadAssessments(ctx)
+	if a.selectedExamID != 0 {
+		a.reloadExamData(ctx)
+	}
 	a.reloadWorkspaceSummary(ctx)
 }
 
@@ -2139,7 +2142,7 @@ func (a *app) resultsPage(p uiPalette) {
 	a.consumeExportToast()
 	t := p.theme
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavResults(), locales.ResultsSubtitle(), func() {
+		pageHeading(p, locales.NavResults(), "", func() {
 			export := labelledButton(locales.AssessmentExport(), iconExport, false)
 			export.Disabled(a.assessmentBusy || !a.officialExportReady())
 			export.OnClick(func() {
@@ -2325,11 +2328,21 @@ func (a *app) openBoundaryModal() {
 		return
 	}
 	ctx := context.Background()
-	groups, err := a.store.ListExamStatGroups(ctx, a.selectedAssessmentID)
-	if err != nil {
-		st.errorText = localizeErrorMessage(err.Error())
-		st.open = true
-		return
+	counts := map[string]int{}
+	if len(a.assessmentRows) > 0 {
+		for _, r := range a.assessmentRows {
+			counts[r.Subject]++
+		}
+	} else {
+		groups, err := a.store.ListTeachingGroups(ctx, a.assessmentContext.Stage.ID, "")
+		if err != nil {
+			st.errorText = localizeErrorMessage(err.Error())
+			st.open = true
+			return
+		}
+		for _, g := range groups {
+			counts[g.Subject]++
+		}
 	}
 	overrides, err := a.store.ListAssessmentBoundaryOverrides(ctx, a.selectedAssessmentID)
 	if err != nil {
@@ -2338,11 +2351,6 @@ func (a *app) openBoundaryModal() {
 		return
 	}
 	st.overrideCount = len(overrides)
-
-	counts := map[string]int{}
-	for _, g := range groups {
-		counts[g.Subject]++
-	}
 	subjectSet := make(map[string]bool, len(counts)+len(overrides))
 	for subj := range counts {
 		subjectSet[subj] = true
@@ -2354,7 +2362,7 @@ func (a *app) openBoundaryModal() {
 	for subj := range subjectSet {
 		subjects = append(subjects, subj)
 	}
-	sort.Strings(subjects)
+	sortSubjectCodes(subjects)
 
 	overrideMap := make(map[string]store.AssessmentBoundaryOverride, len(overrides))
 	for _, o := range overrides {
@@ -2419,9 +2427,8 @@ func (a *app) boundaryModal(p uiPalette) {
 		OnClose: a.bump,
 	}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-				ui.Text(locales.BoundaryModalIntro()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.Pretty(true))
-				if len(st.rows) > 0 {
+			if len(st.rows) > 0 {
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Justify(style.End), style.Gap(t.Space(2))).Children(func() {
 					btn := plainButton(locales.BoundaryResetAll())
 					btn.Disabled(func() bool {
 						a.dirtyRev.Get()
@@ -2436,8 +2443,8 @@ func (a *app) boundaryModal(p uiPalette) {
 						a.resetAllBoundaries()
 						a.bump()
 					})
-				}
-			})
+				})
+			}
 			if len(st.rows) == 0 {
 				emptyState(p, iconSliders, locales.BoundaryModalEmpty(), "", nil)
 			} else {

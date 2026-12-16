@@ -70,12 +70,13 @@ func TestImprovementFormulaUsesClassGradeAndBaseline(t *testing.T) {
 	}
 }
 
-func TestPassFormulaUsesStatGroup(t *testing.T) {
+func TestPassFormulaUsesClassTarget(t *testing.T) {
 	source := assessment.DefaultConfig().Indicators[1].Formula
 	env := formula.Env{
-		"statGroup": formula.Object(map[string]formula.Value{
-			"passCount": formula.Number(49),
-			"target":    formula.Number(11),
+		"subject": formula.String("chinese"),
+		"class": formula.Object(map[string]formula.Value{
+			"passCount": formula.Object(map[string]formula.Value{"chinese": formula.Number(49)}),
+			"target":    formula.Object(map[string]formula.Value{"chinese": formula.Number(11)}),
 		}),
 	}
 	if got := mustEval(t, source, env); got != 49.0/11.0 {
@@ -98,11 +99,12 @@ func TestGaokaoCompletionFormula(t *testing.T) {
 }
 
 func TestConditionalAndFunctions(t *testing.T) {
-	source := `if(statGroup.target == 0, 0, round(max(statGroup.passCount / statGroup.target, 1) * 100))`
+	source := `if(class.target[subject] == 0, 0, round(max(class.passCount[subject] / class.target[subject], 1) * 100))`
 	env := formula.Env{
-		"statGroup": formula.Object(map[string]formula.Value{
-			"passCount": formula.Number(3),
-			"target":    formula.Number(2),
+		"subject": formula.String("chinese"),
+		"class": formula.Object(map[string]formula.Value{
+			"passCount": formula.Object(map[string]formula.Value{"chinese": formula.Number(3)}),
+			"target":    formula.Object(map[string]formula.Value{"chinese": formula.Number(2)}),
 		}),
 	}
 	if got := mustEval(t, source, env); got != 150 {
@@ -111,15 +113,27 @@ func TestConditionalAndFunctions(t *testing.T) {
 }
 
 func TestRuntimeDivisionByZeroIsAnError(t *testing.T) {
-	expr := mustCompile(t, "statGroup.passCount / statGroup.target")
+	expr := mustCompile(t, "class.passCount[subject] / class.target[subject]")
 	_, err := expr.Eval(formula.Env{
-		"statGroup": formula.Object(map[string]formula.Value{
-			"passCount": formula.Number(1),
-			"target":    formula.Number(0),
+		"subject": formula.String("chinese"),
+		"class": formula.Object(map[string]formula.Value{
+			"passCount": formula.Object(map[string]formula.Value{"chinese": formula.Number(1)}),
+			"target":    formula.Object(map[string]formula.Value{"chinese": formula.Number(0)}),
 		}),
 	})
 	if err == nil || !strings.Contains(err.Error(), "除数不能为零") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCompileRejectsRemovedStatGroupVariables(t *testing.T) {
+	for _, src := range []string{
+		"statGroup.passCount / statGroup.target",
+		"statGroup.memberCount",
+	} {
+		if _, err := formula.Compile(src, formula.Options{}); err == nil {
+			t.Fatalf("removed statGroup variable %q was accepted", src)
+		}
 	}
 }
 

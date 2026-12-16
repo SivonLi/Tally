@@ -129,9 +129,6 @@ func seedThreeYearStudentFixture(t *testing.T, a *app) (prevCohortID, prevStuID,
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.store.GenerateExamRoster(ctx, ex.ID, c2026.ID, "physics"); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
 			ExamID:   ex.ID,
 			CohortID: c2026.ID,
@@ -462,22 +459,22 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 	if _, err := a.store.SaveAssessmentRun(ctx, assess2025.ID, a.versions[0].ID, "h-2025", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID:      strconv.FormatInt(grp2025.ID, 10),
-			StatGroupName:    "1班语文",
-			Subject:          "chinese",
-			LeadClassID:      strconv.FormatInt(cls2025.ID, 10),
-			LeadClassName:    "1班",
-			TeacherIDs:       []string{strconv.FormatInt(zhangID, 10)},
-			TeacherNames:     []string{"张老师"},
-			ClassAverage:     108.5,
-			GradeAverage:     102.0,
-			ImprovementScore: 103.0,
-			PassScore:        96.0,
-			CompletionScore:  92.0,
-			Total:            97.8,
-			Rank:             1,
-			TierIndex:        1,
-			Points:           96.5,
+			TeachingGroupID:   strconv.FormatInt(grp2025.ID, 10),
+			TeachingGroupName: "1班语文",
+			Subject:           "chinese",
+			ClassID:           strconv.FormatInt(cls2025.ID, 10),
+			ClassName:         "1班",
+			TeacherIDs:        []string{strconv.FormatInt(zhangID, 10)},
+			TeacherNames:      []string{"张老师"},
+			ClassAverage:      108.5,
+			GradeAverage:      102.0,
+			ImprovementScore:  103.0,
+			PassScore:         96.0,
+			CompletionScore:   92.0,
+			Total:             97.8,
+			Rank:              1,
+			TierIndex:         1,
+			Points:            96.5,
 		}},
 		Personal: []calc.PersonalScore{{
 			TeacherID:   strconv.FormatInt(zhangID, 10),
@@ -545,7 +542,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	ttDir.Scroll(ui.Point{X: 600, Y: 400}, 0, 700)
 	settleTester(ttDir)
 	beforeExpanded := a.teacherCohortExpanded[c2025.ID]
-	summary2025 := a.cohortName(2025) + locales.ListSeparator() + locales.TeacherProfileHistoryCohortActive()
+	summary2025 := a.cohortName(2025) + " · " + locales.TeacherProfileHistoryCohortActive()
 	for _, info := range ttDir.AccessAll() {
 		if info.Role == ui.RoleDisclosure || info.Role == ui.RoleButton {
 			if len(info.Name) >= len(summary2025) && info.Name[:len(summary2025)] == summary2025 {

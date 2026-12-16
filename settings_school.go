@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -204,4 +205,142 @@ func (a *app) reopenStore() bool {
 	}
 	a.store = opened
 	return true
+}
+
+func (a *app) reloadAllAfterDBChange(ctx context.Context) {
+	a.selectedExamID = 0
+	a.exam = store.Exam{}
+	a.examCohortID = 0
+	a.examCohort = store.ExamCohort{}
+	a.selectedAssessmentID = 0
+	a.selectedCohortID = ""
+	a.cohortDetailOpen = false
+	a.studentProfileOpen = false
+	a.studentProfileStack = nil
+	a.selectedStudentID = 0
+	a.teacherProfileOpen = false
+	a.selectedTeacherID = 0
+	a.importWizard = nil
+	a.importReturn = nil
+	a.page = pageOverview
+	a.lastPage = pageOverview
+	a.reloadPlans(ctx)
+	a.reloadCohorts(ctx)
+	a.reloadExams(ctx)
+	a.reloadAssessments(ctx)
+	a.reloadSchoolSettings(ctx)
+	if soffice, err := a.store.SofficePath(ctx); err != nil {
+		a.settingsError = err.Error()
+	} else {
+		a.sofficePath = soffice
+		a.sofficeDraft = soffice
+		a.refreshSofficeStatus()
+	}
+	a.bump()
+}
+
+func (a *app) exportDatabaseDialog() {
+	if a.store == nil {
+		return
+	}
+	settingsWin := a.settingsWin
+	mainWin := a.win
+	defaultName := fmt.Sprintf("tally-%s.db", time.Now().Format("20060102-150405"))
+	go func() {
+		dst, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Title:       locales.SettingsExportDBTitle(),
+			DefaultPath: defaultName,
+			Parent:      settingsWin,
+			Filters: []mygo.FileFilter{
+				{Name: "SQLite Database", Extensions: []string{"db", "sqlite", "sqlite3"}},
+			},
+		})
+		if err != nil || strings.TrimSpace(dst) == "" {
+			return
+		}
+		expErr := a.store.ExportDatabase(context.Background(), dst)
+		apply := func() {
+			if expErr != nil {
+				a.settingsError = expErr.Error()
+				a.invalidateSettings()
+				return
+			}
+			a.settingsError = ""
+			a.notifySettings(fmt.Sprintf(locales.SettingsExportDBDone(), filepath.Base(dst)))
+			a.invalidateSettings()
+		}
+		switch {
+		case settingsWin != nil:
+			settingsWin.Update(apply)
+		case mainWin != nil:
+			mainWin.Update(apply)
+		default:
+			apply()
+		}
+	}()
+}
+
+func (a *app) importDatabaseDialog() {
+	settingsWin := a.settingsWin
+	mainWin := a.win
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Title:  locales.SettingsImportDBTitle(),
+			Parent: settingsWin,
+			Filters: []mygo.FileFilter{
+				{Name: "SQLite Database", Extensions: []string{"db", "sqlite", "sqlite3"}},
+			},
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		src := paths[0]
+		valErr := store.ValidateDatabaseFile(context.Background(), src)
+		apply := func() {
+			if valErr != nil {
+				a.settingsError = valErr.Error()
+				a.invalidateSettings()
+				return
+			}
+			a.settingsError = ""
+			a.importDBPath = src
+			a.importDBOpen = true
+			a.invalidateSettings()
+		}
+		switch {
+		case settingsWin != nil:
+			settingsWin.Update(apply)
+		case mainWin != nil:
+			mainWin.Update(apply)
+		default:
+			apply()
+		}
+	}()
+}
+
+func (a *app) confirmImportDatabase() {
+	src := strings.TrimSpace(a.importDBPath)
+	if src == "" {
+		a.importDBOpen = false
+		a.invalidateSettings()
+		return
+	}
+	a.runBackupOp(func(dataDir string) error {
+		return store.ReplaceDatabase(dataDir, src)
+	}, func(ctx context.Context) {
+		a.importDBOpen = false
+		a.importDBPath = ""
+		a.reloadAllAfterDBChange(ctx)
+		a.notifySettings(locales.SettingsImportDBDone())
+	})
+}
+
+func (a *app) confirmResetDatabase() {
+	a.runBackupOp(func(dataDir string) error {
+		return store.ResetDatabase(dataDir)
+	}, func(ctx context.Context) {
+		a.resetDBOpen = false
+		a.reloadAllAfterDBChange(ctx)
+		a.notifySettings(locales.SettingsResetDBDone())
+	})
 }

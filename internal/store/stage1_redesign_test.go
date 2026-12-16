@@ -6,13 +6,15 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/egoist/mygo/plugins/sqlite"
+
 	"tally/internal/calc"
 	"tally/internal/store"
 )
 
-func TestSchemaVersion1AndLegacyRejection(t *testing.T) {
-	if store.SchemaVersion != 1 {
-		t.Fatalf("SchemaVersion = %d, want 1", store.SchemaVersion)
+func TestSchemaVersion2AndLegacyRejection(t *testing.T) {
+	if store.SchemaVersion != 2 {
+		t.Fatalf("SchemaVersion = %d, want 2", store.SchemaVersion)
 	}
 	s := openL1Store(t)
 	ctx := context.Background()
@@ -22,6 +24,25 @@ func TestSchemaVersion1AndLegacyRejection(t *testing.T) {
 	}
 	if cohort.CurrentPhase != store.PhaseG1 || cohort.GraduationYear != 2029 {
 		t.Fatalf("cohort = %+v", cohort)
+	}
+	// Verify v1 DB with assessment_stat_groups is rejected as incompatible.
+	legacyPath := t.TempDir() + "/legacy_v1.db"
+	rawDB, err := sqlite.Open(ctx, legacyPath, sqlite.OpenOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rawDB.Transaction(ctx, []sqlite.Statement{
+		{SQL: `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`},
+		{SQL: `INSERT INTO schema_migrations(version, applied_at) VALUES (1, '2026-01-01T00:00:00Z')`},
+		{SQL: `CREATE TABLE assessment_stat_groups (id INTEGER PRIMARY KEY)`},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rawDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Open(ctx, legacyPath); !errors.Is(err, store.ErrIncompatibleDatabase) {
+		t.Fatalf("expected ErrIncompatibleDatabase for v1 db, got %v", err)
 	}
 }
 
@@ -65,8 +86,8 @@ func TestPromoteCohortDirectAndReclassifyAndClassChain(t *testing.T) {
 	}
 	if _, err := s.SaveAssessmentRun(ctx, a1.ID, plan.ID, "h1", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "1班", Subject: "chinese",
-			LeadClassID: strconv.FormatInt(g1Classes[0].ID, 10), LeadClassName: "1班",
+			TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese",
+			ClassID: strconv.FormatInt(g1Classes[0].ID, 10), ClassName: "1班",
 			ClassAverage: 92, GradeAverage: 88, Total: 88, Rank: 1, TierIndex: 0, Points: 70,
 		}},
 	}, true); err != nil {
@@ -117,8 +138,8 @@ func TestPromoteCohortDirectAndReclassifyAndClassChain(t *testing.T) {
 	}
 	if _, err := s.SaveAssessmentRun(ctx, a2.ID, plan.ID, "h2", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "2", StatGroupName: "1班", Subject: "chinese",
-			LeadClassID: strconv.FormatInt(g2Classes[0].ID, 10), LeadClassName: "1班",
+			TeachingGroupID: "2", TeachingGroupName: "1班", Subject: "chinese",
+			ClassID: strconv.FormatInt(g2Classes[0].ID, 10), ClassName: "1班",
 			ClassAverage: 96, GradeAverage: 90, Total: 91, Rank: 1, TierIndex: 0, Points: 70,
 		}},
 	}, true); err != nil {
@@ -301,8 +322,8 @@ func TestTeacherOccupancyCrossGradeAndGraduateRelease(t *testing.T) {
 	a25, _ := s.AssessmentForExamCohort(ctx, ec25.ID)
 	if _, err := s.SaveAssessmentRun(ctx, a25.ID, plan.ID, "h25", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "1班", Subject: "chinese",
-			LeadClassName: "1班", TeacherIDs: []string{strconv.FormatInt(crossT.ID, 10)},
+			TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese",
+			ClassName: "1班", TeacherIDs: []string{strconv.FormatInt(crossT.ID, 10)},
 			Total: 90, Rank: 1, Points: 70,
 		}},
 		Personal: []calc.PersonalScore{{
@@ -322,7 +343,7 @@ func TestTeacherOccupancyCrossGradeAndGraduateRelease(t *testing.T) {
 	foundExamClassRow := false
 	for _, ch := range tProfile.CohortHistories {
 		if ch.CohortID == c2025.ID {
-			if len(ch.Exams) != 1 || len(ch.Exams[0].ClassRows) != 1 || ch.Exams[0].ClassRows[0].StatGroupName != "1班" {
+			if len(ch.Exams) != 1 || len(ch.Exams[0].ClassRows) != 1 || ch.Exams[0].ClassRows[0].TeachingGroupName != "1班" {
 				t.Fatalf("expected populated ClassRows on TeacherExamHistory, got %+v", ch.Exams)
 			}
 			foundExamClassRow = true
@@ -447,9 +468,6 @@ func TestStudentProfilePreviousLinkMergeAndWalkingSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.GenerateExamRoster(ctx, exam.ID, c2026.ID, "physics"); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: c2026.ID, Kind: store.ExamImportScores,
 		Data: store.ImportData{
@@ -464,13 +482,6 @@ func TestStudentProfilePreviousLinkMergeAndWalkingSnapshot(t *testing.T) {
 		t.Fatalf("ApplyExamImport scores: %v", err)
 	}
 
-	roster, _, err := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam.ID, CohortID: c2026.ID})
-	if err != nil || len(roster) != 1 {
-		t.Fatalf("roster = %+v err=%v", roster, err)
-	}
-	if roster[0].TotalScore == nil || *roster[0].TotalScore != 204 || roster[0].GradeRank == nil || *roster[0].GradeRank != 1 {
-		t.Fatalf("expected precomputed total_score=204 & grade_rank=1, got %+v", roster[0])
-	}
 	scores, _, err := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam.ID, CohortID: c2026.ID})
 	if err != nil || len(scores) != 2 {
 		t.Fatalf("scores = %+v err=%v", scores, err)
@@ -490,8 +501,8 @@ func TestStudentProfilePreviousLinkMergeAndWalkingSnapshot(t *testing.T) {
 	assess, _ := s.AssessmentForExamCohort(ctx, ec.ID)
 	if _, err := s.SaveAssessmentRun(ctx, assess.ID, plan.ID, "h-walk", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "1班", Subject: "chinese",
-			LeadClassID: strconv.FormatInt(classes26[0].ID, 10), LeadClassName: "1班",
+			TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese",
+			ClassID: strconv.FormatInt(classes26[0].ID, 10), ClassName: "1班",
 			Total: 90, Rank: 1, Points: 70,
 			Participants: []calc.Participant{{StudentNo: "2026001", Name: "王复读"}},
 		}},
@@ -507,6 +518,9 @@ func TestStudentProfilePreviousLinkMergeAndWalkingSnapshot(t *testing.T) {
 	}
 	if len(profile.EntryScores) != 2 || len(profile.Events) < 3 || len(profile.Exams) != 1 {
 		t.Fatalf("student profile counts: entry=%d events=%d exams=%d", len(profile.EntryScores), len(profile.Events), len(profile.Exams))
+	}
+	if profile.Exams[0].TotalScore != 204 || profile.Exams[0].GradeRank != 1 {
+		t.Fatalf("expected precomputed total_score=204 & grade_rank=1, got %+v", profile.Exams[0])
 	}
 }
 
@@ -783,7 +797,7 @@ func TestDeleteClassChecksAllForeignKeys(t *testing.T) {
 	if err := s.DeleteClass(ctx, c1.ID); !errors.Is(err, store.ErrClassNotEmpty) {
 		t.Fatalf("expected ErrClassNotEmpty for active teaching_groups, got %v", err)
 	}
-	// 3. assessment_stat_groups.lead_class_id 引用阻断
+	// 3. assessment_class_targets.class_id 引用阻断
 	c3, err := s.CreateClass(ctx, cohort.ID, store.PhaseG1, "3班", "", "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -795,28 +809,19 @@ func TestDeleteClassChecksAllForeignKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ec, _ := s.GetExamCohort(ctx, exam.ID, cohort.ID)
-	assess, _ := s.AssessmentForExamCohort(ctx, ec.ID)
-	tgt := 5.0
-	tg3, err := s.ListTeachingGroups(ctx, store.EncodeStageID(cohort.ID, store.PhaseG1), "chinese")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var c3ChineseID int64
-	for _, g := range tg3 {
-		if g.AdminClassID == c3.ID {
-			c3ChineseID = g.ID
-			break
-		}
-	}
-	if _, err := s.SaveStatGroup(ctx, store.StatGroupInput{
-		AssessmentID: assess.ID, Subject: "chinese", Name: "3班合并组",
-		LeadClassID: c3.ID, Target: &tgt, MemberGroupIDs: []int64{c3ChineseID},
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets,
+		Data: store.ImportData{
+			ClassTargets: []store.ImportClassTarget{
+				{ClassName: "3班", Counts: map[string]*float64{"undergraduate": fp64(5)}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "fk-tgt", Path: "tgt.xlsx", RowCount: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteClass(ctx, c3.ID); !errors.Is(err, store.ErrClassNotEmpty) {
-		t.Fatalf("expected ErrClassNotEmpty for lead_class_id, got %v", err)
+		t.Fatalf("expected ErrClassNotEmpty for assessment_class_targets, got %v", err)
 	}
 }
 
@@ -901,7 +906,7 @@ func TestTeacherDisambiguationAndCandidateNoSnapshot(t *testing.T) {
 		t.Fatalf("expected unique constraint error for duplicate (name, primary_subject) without teacher_no")
 	}
 
-	// 导入学生与考务报名快照，验证 exam_participants.candidate_no 优先作为快照返回。
+	// 导入学生与考试成绩快照，验证 exam_participants 自动固化班级快照不受后续学生转班影响。
 	if _, err := s.ApplyStageImport(ctx, c2026.ID, st2026.ID, store.StageImportRequest{
 		Kind: "students",
 		Data: store.ImportData{
@@ -915,37 +920,37 @@ func TestTeacherDisambiguationAndCandidateNoSnapshot(t *testing.T) {
 	}
 	exam, err := s.CreateExam(ctx, store.CreateExamInput{
 		AcademicYearStart: 2026, Term: store.ExamTermFirst, ExamType: store.ExamMidterm,
-		Name: "考生号快照测试", ExamDate: "2026-11-10", CohortIDs: []int64{c2026.ID},
+		Name: "考试快照测试", ExamDate: "2026-11-10", CohortIDs: []int64{c2026.ID},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: c2026.ID, Kind: store.ExamImportRoster,
+		ExamID: exam.ID, CohortID: c2026.ID, Kind: store.ExamImportScores,
 		Data: store.ImportData{
-			Roster: []store.ImportRoster{
-				{StudentNo: "S100", CandidateNo: "EXAM-CAND-999", Name: "快照生", ClassName: "1班", Track: "physics", SourceRow: 2},
+			Students: []store.ImportStudent{
+				{StudentNo: "S100", CandidateCode: "EXAM-CAND-999", Name: "快照生", ClassName: "1班", Track: "physics", Scores: map[string]float64{"chinese": 100}, SourceRow: 2},
 			},
 		},
-		Report: store.ImportReport{FileHash: "snap-roster", Path: "roster.xlsx", RowCount: 1},
+		Report: store.ImportReport{FileHash: "snap-scores", Path: "scores.xlsx", RowCount: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// 更新学生主档的 candidate_code，考务名单仍应优先返回考试当时的 candidate_no 快照。
+	// 更新学生主档的班级，考试成绩记录仍应保留考试当时的班级快照。
 	if _, err := s.ApplyStageImport(ctx, c2026.ID, st2026.ID, store.StageImportRequest{
 		Kind: "students",
 		Data: store.ImportData{
 			Students: []store.ImportStudent{
-				{StudentNo: "S100", CandidateCode: "ARCH-CAND-NEW", Name: "快照生", ClassName: "1班", Track: "physics", Status: "active", SourceRow: 2},
+				{StudentNo: "S100", CandidateCode: "ARCH-CAND-NEW", Name: "快照生", ClassName: "2班", Track: "physics", Status: "active", SourceRow: 2},
 			},
 		},
 		Report: store.ImportReport{FileHash: "snap-stu-upd", Path: "stu2.xlsx", RowCount: 1},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	roster, _, err := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam.ID, CohortID: c2026.ID, Query: "EXAM-CAND-999"})
-	if err != nil || len(roster) != 1 || roster[0].CandidateNo != "EXAM-CAND-999" {
-		t.Fatalf("expected snapshot candidate_no=EXAM-CAND-999, got %+v err=%v", roster, err)
+	scores, _, err := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam.ID, CohortID: c2026.ID, Query: "S100"})
+	if err != nil || len(scores) != 1 || scores[0].ClassName != "1班" {
+		t.Fatalf("expected snapshot class_name=1班, got %+v err=%v", scores, err)
 	}
 }
 
@@ -1096,9 +1101,12 @@ func TestGetStudentProfilePreviousChainExams(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: ex1.ID, CohortID: c1.ID, Kind: store.ExamImportRoster,
+		ExamID: ex1.ID, CohortID: c1.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "chain-r1", Path: "r1.xlsx", RowCount: 1},
-		Data:   store.ImportData{Roster: []store.ImportRoster{{StudentNo: "OLD01", Name: "复读生", ClassName: "1班", Track: "physics", TotalScore: fp64(500)}}},
+		Data: store.ImportData{Students: []store.ImportStudent{{
+			StudentNo: "OLD01", Name: "复读生", ClassName: "1班", Track: "physics",
+			TotalScore: fp64(500), Scores: map[string]float64{"chinese": 100},
+		}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -1111,9 +1119,12 @@ func TestGetStudentProfilePreviousChainExams(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: ex2.ID, CohortID: c2.ID, Kind: store.ExamImportRoster,
+		ExamID: ex2.ID, CohortID: c2.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "chain-r2", Path: "r2.xlsx", RowCount: 1},
-		Data:   store.ImportData{Roster: []store.ImportRoster{{StudentNo: "NEW01", Name: "复读生", ClassName: "1班", Track: "physics", TotalScore: fp64(560)}}},
+		Data: store.ImportData{Students: []store.ImportStudent{{
+			StudentNo: "NEW01", Name: "复读生", ClassName: "1班", Track: "physics",
+			TotalScore: fp64(560), Scores: map[string]float64{"chinese": 110},
+		}}},
 	}); err != nil {
 		t.Fatal(err)
 	}

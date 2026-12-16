@@ -33,9 +33,9 @@ func assertNoOverflowInScrollable(t *testing.T, tt *ui.Tester, width, height flo
 	}
 }
 
-// TestBreakUI_ExamRosterDoesNotPanicAfterStudentTableKey 回归 #1：
-// 学生页为 studentTable 绑定 Key 后，切到行数更多的考试报名名单表不得因复用 ListState 触发越界 panic。
-func TestBreakUI_ExamRosterDoesNotPanicAfterStudentTableKey(t *testing.T) {
+// TestBreakUI_ExamScoresDoesNotPanicAfterStudentTableKey 回归 #1：
+// 学生页为 studentTable 绑定 Key 后，切到行数更多的考试成绩表不得因复用 ListState 触发越界 panic。
+func TestBreakUI_ExamScoresDoesNotPanicAfterStudentTableKey(t *testing.T) {
 	useChineseUI(t)
 	f := newExamPageFixture(t)
 	a := f.App
@@ -50,24 +50,31 @@ func TestBreakUI_ExamRosterDoesNotPanicAfterStudentTableKey(t *testing.T) {
 	a.page = pageExams
 	a.selectExam(f.ExamID)
 	a.examCohortID = f.CohortID
+	a.examTab = examTabScores
 	a.reloadExamData(context.Background())
-	// 造出比 a.students 更多行的报名名单
+	// 造出比 a.students 更多行的成绩单宽表
+	score := 118.0
 	for i := 0; i < 12; i++ {
-		a.examRoster = append(a.examRoster, store.ExamRosterEntry{
-			StudentID: int64(5000 + i),
-			StudentNo: fmt.Sprintf("2026%04d", i),
-			Name:      "Aleksandra Wiśniewska-Kowalczyk",
-			ClassName: "高一实验创新一班",
-			ExamNo:    fmt.Sprintf("E%06d", i),
-			Track:     "physics",
-			Status:    "active",
+		tot := 612.0 - float64(i)
+		a.examScoreSheet = append(a.examScoreSheet, store.ExamScoreSheetRow{
+			ParticipantID: int64(9000 + i),
+			StudentID:     int64(5000 + i),
+			StudentNo:     fmt.Sprintf("2026%04d", i),
+			Name:          "Aleksandra Wiśniewska-Kowalczyk",
+			ClassName:     "高一实验创新一班",
+			Track:         "physics",
+			TotalScore:    &tot,
+			GradeRank:     i + 1,
+			ClassRank:     i + 1,
+			Scores:        map[string]*float64{"chinese": &score},
+			Flags:         map[string]string{},
 		})
 	}
-	a.examRosterTotal = len(a.examRoster)
+	a.examScoreSheetTotal = len(a.examScoreSheet)
 	settleTester(tt)
 
-	if _, ok := findNode(tt, ui.RoleTable, locales.ExamTabRoster()); !ok {
-		t.Fatalf("切换后找不到报名名单表")
+	if _, ok := findNode(tt, ui.RoleTable, locales.SidebarExamSubScores()); !ok {
+		t.Fatalf("切换后找不到成绩表")
 	}
 }
 
@@ -137,11 +144,11 @@ func TestBreakUI_ExamScoresMinWindowFitsTableAndCollapsible(t *testing.T) {
 	a.selectExam(f.ExamID)
 	a.examCohortID = f.CohortID
 	a.reloadExamData(context.Background())
-	a.examTab = 1
+	a.examTab = examTabScores
 	a.examScoresStatsOpen = false
 
 	tt := newChineseTester(t, a.view, 1024, 640)
-	table, ok := findNode(tt, ui.RoleTable, locales.ExamTabScores())
+	table, ok := findNode(tt, ui.RoleTable, locales.SidebarExamSubScores())
 	if !ok {
 		t.Fatal("1024×640 下找不到成绩表")
 	}
@@ -185,7 +192,7 @@ func TestBreakUI_WorstCaseLongTextAndNarrowLayouts(t *testing.T) {
 					ExamDate:      "2026-11-20",
 					PersonalScore: 128.6,
 					Rows: []store.TeacherTrendRow{{
-						LeadClassName:    "高一物理强基实验创新12班",
+						ClassName:        "高一物理强基实验创新12班",
 						Subject:          "chinese",
 						ClassAverage:     112.4,
 						BaselineRatio:    1.1234,
@@ -205,7 +212,7 @@ func TestBreakUI_WorstCaseLongTextAndNarrowLayouts(t *testing.T) {
 				AverageScore: 98.0,
 				Groups: []store.SubjectComparisonGroup{{
 					Rank:            1,
-					LeadClassName:   "高一实验12班",
+					ClassName:       "高一实验12班",
 					TeacherNames:    longTeachers,
 					ClassAverage:    112.4,
 					BaselineRatio:   1.0856,

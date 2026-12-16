@@ -886,6 +886,13 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return SchoolRosterSummary{}, err
 	}
+	for grade, cid := range cohortIDByGrade {
+		if cid > 0 && ValidSchoolPhase(grade) {
+			if err := s.SyncCohortWalkingGroups(ctx, cid, grade); err != nil {
+				return SchoolRosterSummary{}, err
+			}
+		}
+	}
 	return summary, nil
 }
 

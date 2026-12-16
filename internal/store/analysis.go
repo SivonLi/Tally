@@ -59,24 +59,24 @@ type TeacherTrendPoint struct {
 	Rows              []TeacherTrendRow `json:"rows"`
 }
 
-// TeacherTrendRow 教师在某个教学/统计组中的考核结果。
+// TeacherTrendRow 教师在某个教学班中的考核结果。
 type TeacherTrendRow struct {
-	StatGroupID      int64   `json:"statGroupId"`
-	StatGroupName    string  `json:"statGroupName"`
-	LeadClassName    string  `json:"leadClassName"`
-	Subject          string  `json:"subject"`
-	ClassAverage     float64 `json:"classAverage"`
-	GradeAverage     float64 `json:"gradeAverage"`
-	BaselineAverage  float64 `json:"baselineAverage"`
-	BaselineRatio    float64 `json:"baselineRatio"`
-	ImprovementScore float64 `json:"improvementScore"`
-	PassRateScore    float64 `json:"passRateScore"`
-	CompletionScore  float64 `json:"completionScore"`
-	Total            float64 `json:"total"`
-	Rank             int     `json:"rank"`
-	TierIndex        int     `json:"tierIndex"`
-	Tier             string  `json:"tier"`
-	Points           float64 `json:"points"`
+	TeachingGroupID   int64   `json:"teachingGroupId"`
+	TeachingGroupName string  `json:"teachingGroupName"`
+	ClassName         string  `json:"className"`
+	Subject           string  `json:"subject"`
+	ClassAverage      float64 `json:"classAverage"`
+	GradeAverage      float64 `json:"gradeAverage"`
+	BaselineAverage   float64 `json:"baselineAverage"`
+	BaselineRatio     float64 `json:"baselineRatio"`
+	ImprovementScore  float64 `json:"improvementScore"`
+	PassRateScore     float64 `json:"passRateScore"`
+	CompletionScore   float64 `json:"completionScore"`
+	Total             float64 `json:"total"`
+	Rank              int     `json:"rank"`
+	TierIndex         int     `json:"tierIndex"`
+	Tier              string  `json:"tier"`
+	Points            float64 `json:"points"`
 }
 
 // TeacherTrendResult 包含教师在历次考试中的变化趋势。
@@ -103,21 +103,21 @@ type ClassTrendPoint struct {
 
 // ClassTrendRow 班级在特定学科的结果。
 type ClassTrendRow struct {
-	Subject          string   `json:"subject"`
-	StatGroupName    string   `json:"statGroupName"`
-	ClassAverage     float64  `json:"classAverage"`
-	GradeAverage     float64  `json:"gradeAverage"`
-	BaselineAverage  float64  `json:"baselineAverage"`
-	BaselineRatio    float64  `json:"baselineRatio"`
-	ImprovementScore float64  `json:"improvementScore"`
-	PassRateScore    float64  `json:"passRateScore"`
-	CompletionScore  float64  `json:"completionScore"`
-	Total            float64  `json:"total"`
-	Rank             int      `json:"rank"`
-	TierIndex        int      `json:"tierIndex"`
-	Tier             string   `json:"tier"`
-	Points           float64  `json:"points"`
-	TeacherNames     []string `json:"teacherNames"`
+	Subject           string   `json:"subject"`
+	TeachingGroupName string   `json:"teachingGroupName"`
+	ClassAverage      float64  `json:"classAverage"`
+	GradeAverage      float64  `json:"gradeAverage"`
+	BaselineAverage   float64  `json:"baselineAverage"`
+	BaselineRatio     float64  `json:"baselineRatio"`
+	ImprovementScore  float64  `json:"improvementScore"`
+	PassRateScore     float64  `json:"passRateScore"`
+	CompletionScore   float64  `json:"completionScore"`
+	Total             float64  `json:"total"`
+	Rank              int      `json:"rank"`
+	TierIndex         int      `json:"tierIndex"`
+	Tier              string   `json:"tier"`
+	Points            float64  `json:"points"`
+	TeacherNames      []string `json:"teacherNames"`
 }
 
 // ClassTrendResult 包含班级在历次考试中的变化趋势。
@@ -128,24 +128,25 @@ type ClassTrendResult struct {
 	AverageCompletionScore float64           `json:"averageCompletionScore"`
 }
 
-// SubjectComparisonGroup 单个统计组在学科对比中的数据。
+// SubjectComparisonGroup 单个教学班在学科对比中的数据。
 type SubjectComparisonGroup struct {
-	StatGroupID      int64    `json:"statGroupId"`
-	StatGroupName    string   `json:"statGroupName"`
-	LeadClassName    string   `json:"leadClassName"`
-	TeacherNames     []string `json:"teacherNames"`
-	ClassAverage     float64  `json:"classAverage"`
-	GradeAverage     float64  `json:"gradeAverage"`
-	BaselineAverage  float64  `json:"baselineAverage"`
-	BaselineRatio    float64  `json:"baselineRatio"`
-	ImprovementScore float64  `json:"improvementScore"`
-	PassRateScore    float64  `json:"passRateScore"`
-	CompletionScore  float64  `json:"completionScore"`
-	Total            float64  `json:"total"`
-	Rank             int      `json:"rank"`
-	TierIndex        int      `json:"tierIndex"`
-	Tier             string   `json:"tier"`
-	Points           float64  `json:"points"`
+	TeachingGroupID   int64    `json:"teachingGroupId"`
+	TeachingGroupName string   `json:"teachingGroupName"`
+	ClassName         string   `json:"className"`
+	Subject           string   `json:"subject"`
+	TeacherNames      []string `json:"teacherNames"`
+	ClassAverage      float64  `json:"classAverage"`
+	GradeAverage      float64  `json:"gradeAverage"`
+	BaselineAverage   float64  `json:"baselineAverage"`
+	BaselineRatio     float64  `json:"baselineRatio"`
+	ImprovementScore  float64  `json:"improvementScore"`
+	PassRateScore     float64  `json:"passRateScore"`
+	CompletionScore   float64  `json:"completionScore"`
+	Total             float64  `json:"total"`
+	Rank              int      `json:"rank"`
+	TierIndex         int      `json:"tierIndex"`
+	Tier              string   `json:"tier"`
+	Points            float64  `json:"points"`
 }
 
 // SubjectComparisonResult 单次考核内同科各班/统计组的横向对比。
@@ -300,14 +301,14 @@ func (s *Store) QueryTeacherTrends(ctx context.Context, cohortID int64, teacherN
 			rrArgs = append(rrArgs, tid)
 		}
 		rrRows, err := s.db.Query(ctx, `SELECT rr.run_id, rrt.teacher_id,
-			rr.stat_group_id, rr.stat_group_name, rr.lead_class_name, rr.subject,
+			rr.teaching_group_id, rr.teaching_group_name, rr.class_name, rr.subject,
 			rr.class_average, rr.grade_average, rr.baseline_average, rr.baseline_ratio,
 			rr.improvement_score, rr.pass_score, rr.completion_score, rr.total_score,
 			rr.rank, rr.tier_index, rr.points
 			FROM result_rows rr
 			JOIN result_row_teachers rrt ON rrt.result_row_id = rr.id
 			WHERE rr.run_id IN (`+placeholders(len(runIDSet))+`) AND rrt.teacher_id IN (`+placeholders(len(teacherIDSet))+`)
-			ORDER BY rr.subject, rr.stat_group_name`, rrArgs...)
+			ORDER BY rr.subject, rr.teaching_group_name`, rrArgs...)
 		if err != nil {
 			return result, err
 		}
@@ -315,22 +316,22 @@ func (s *Store) QueryTeacherTrends(ctx context.Context, cohortID int64, teacherN
 			key := [2]int64{intValue(rr[0]), intValue(rr[1])}
 			tierIdx := int(intValue(rr[15]))
 			trendRowsByKey[key] = append(trendRowsByKey[key], TeacherTrendRow{
-				StatGroupID:      intValue(rr[2]),
-				StatGroupName:    stringValue(rr[3]),
-				LeadClassName:    stringValue(rr[4]),
-				Subject:          stringValue(rr[5]),
-				ClassAverage:     floatValue(rr[6]),
-				GradeAverage:     floatValue(rr[7]),
-				BaselineAverage:  floatValue(rr[8]),
-				BaselineRatio:    floatValue(rr[9]),
-				ImprovementScore: floatValue(rr[10]),
-				PassRateScore:    floatValue(rr[11]),
-				CompletionScore:  floatValue(rr[12]),
-				Total:            floatValue(rr[13]),
-				Rank:             int(intValue(rr[14])),
-				TierIndex:        tierIdx,
-				Tier:             tierLabel(tierIdx),
-				Points:           floatValue(rr[16]),
+				TeachingGroupID:   intValue(rr[2]),
+				TeachingGroupName: stringValue(rr[3]),
+				ClassName:         stringValue(rr[4]),
+				Subject:           stringValue(rr[5]),
+				ClassAverage:      floatValue(rr[6]),
+				GradeAverage:      floatValue(rr[7]),
+				BaselineAverage:   floatValue(rr[8]),
+				BaselineRatio:     floatValue(rr[9]),
+				ImprovementScore:  floatValue(rr[10]),
+				PassRateScore:     floatValue(rr[11]),
+				CompletionScore:   floatValue(rr[12]),
+				Total:             floatValue(rr[13]),
+				Rank:              int(intValue(rr[14])),
+				TierIndex:         tierIdx,
+				Tier:              tierLabel(tierIdx),
+				Points:            floatValue(rr[16]),
 			})
 		}
 	}
@@ -392,16 +393,16 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 
 	var classMatchSQL string
 	if len(classIDs) > 0 {
-		classMatchSQL = "rrow.lead_class_id IN (" + placeholders(len(classIDs)) + ")"
+		classMatchSQL = "rrow.class_id IN (" + placeholders(len(classIDs)) + ")"
 		for _, id := range classIDs {
 			args = append(args, id)
 		}
 		if !strictByID && result.ClassName != "" {
-			classMatchSQL = "(" + classMatchSQL + " OR rrow.lead_class_name = ?)"
+			classMatchSQL = "(" + classMatchSQL + " OR rrow.class_name = ?)"
 			args = append(args, result.ClassName)
 		}
 	} else if result.ClassName != "" {
-		classMatchSQL = "rrow.lead_class_name = ?"
+		classMatchSQL = "rrow.class_name = ?"
 		args = append(args, result.ClassName)
 	} else {
 		return result, nil
@@ -409,7 +410,7 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 	where = append(where, classMatchSQL)
 
 	rows, err := s.db.Query(ctx, `SELECT e.id, a.id, e.name, e.exam_date, e.academic_year_start, e.term,
-		rrow.id, rrow.subject, rrow.stat_group_name, rrow.class_average, rrow.grade_average,
+		rrow.id, rrow.subject, rrow.teaching_group_name, rrow.class_average, rrow.grade_average,
 		rrow.baseline_average, rrow.baseline_ratio, rrow.improvement_score, rrow.pass_score,
 		rrow.completion_score, rrow.total_score, rrow.rank, rrow.tier_index, rrow.points
 		FROM result_rows rrow
@@ -470,21 +471,21 @@ func (s *Store) queryClassTrendsByIDs(ctx context.Context, cohortID int64, class
 		tierIdx := int(intValue(r[18]))
 		compScore := floatValue(r[15])
 		row := ClassTrendRow{
-			Subject:          stringValue(r[7]),
-			StatGroupName:    stringValue(r[8]),
-			ClassAverage:     floatValue(r[9]),
-			GradeAverage:     floatValue(r[10]),
-			BaselineAverage:  floatValue(r[11]),
-			BaselineRatio:    floatValue(r[12]),
-			ImprovementScore: floatValue(r[13]),
-			PassRateScore:    floatValue(r[14]),
-			CompletionScore:  compScore,
-			Total:            floatValue(r[16]),
-			Rank:             int(intValue(r[17])),
-			TierIndex:        tierIdx,
-			Tier:             tierLabel(tierIdx),
-			Points:           floatValue(r[19]),
-			TeacherNames:     teacherNamesByRow[rrID],
+			Subject:           stringValue(r[7]),
+			TeachingGroupName: stringValue(r[8]),
+			ClassAverage:      floatValue(r[9]),
+			GradeAverage:      floatValue(r[10]),
+			BaselineAverage:   floatValue(r[11]),
+			BaselineRatio:     floatValue(r[12]),
+			ImprovementScore:  floatValue(r[13]),
+			PassRateScore:     floatValue(r[14]),
+			CompletionScore:   compScore,
+			Total:             floatValue(r[16]),
+			Rank:              int(intValue(r[17])),
+			TierIndex:         tierIdx,
+			Tier:              tierLabel(tierIdx),
+			Points:            floatValue(r[19]),
+			TeacherNames:      teacherNamesByRow[rrID],
 		}
 		result.Points[idx].Rows = append(result.Points[idx].Rows, row)
 	}
@@ -540,22 +541,23 @@ func (s *Store) QuerySubjectComparison(ctx context.Context, assessmentID int64, 
 		sumImp += r.ImprovementScore
 		sumPass += r.PassScore
 		res.Groups = append(res.Groups, SubjectComparisonGroup{
-			StatGroupID:      r.StatGroupID,
-			StatGroupName:    r.StatGroupName,
-			LeadClassName:    r.LeadClassName,
-			TeacherNames:     decodeTeacherNames(r.TeacherNames),
-			ClassAverage:     r.ClassAverage,
-			GradeAverage:     r.GradeAverage,
-			BaselineAverage:  r.BaselineAverage,
-			BaselineRatio:    r.BaselineRatio,
-			ImprovementScore: r.ImprovementScore,
-			PassRateScore:    r.PassScore,
-			CompletionScore:  r.CompletionScore,
-			Total:            r.Total,
-			Rank:             r.Rank,
-			TierIndex:        r.TierIndex,
-			Tier:             tLabel,
-			Points:           r.Points,
+			TeachingGroupID:   r.TeachingGroupID,
+			TeachingGroupName: r.TeachingGroupName,
+			ClassName:         r.ClassName,
+			Subject:           r.Subject,
+			TeacherNames:      decodeTeacherNames(r.TeacherNames),
+			ClassAverage:      r.ClassAverage,
+			GradeAverage:      r.GradeAverage,
+			BaselineAverage:   r.BaselineAverage,
+			BaselineRatio:     r.BaselineRatio,
+			ImprovementScore:  r.ImprovementScore,
+			PassRateScore:     r.PassScore,
+			CompletionScore:   r.CompletionScore,
+			Total:             r.Total,
+			Rank:              r.Rank,
+			TierIndex:         r.TierIndex,
+			Tier:              tLabel,
+			Points:            r.Points,
 		})
 	}
 	res.GroupCount = len(res.Groups)

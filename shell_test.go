@@ -36,7 +36,7 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText(locales.OverviewActiveCohortsEmpty()) {
+	if !tt.HasText(locales.OverviewFirstGuideTitle()) || !tt.HasText(locales.OverviewQuickInitBtn()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	if err := tt.Click(locales.OverviewCustomCohortBtn()); err != nil {
@@ -133,7 +133,7 @@ func TestCohortSwitcher(t *testing.T) {
 		t.Fatalf("selected cohort = %+v detailOpen=%v", cohort, a.cohortDetailOpen)
 	}
 	tt.Frame()
-	if !tt.HasText("Class of 2028 (2026-2027 academic year)") {
+	if !tt.HasText("Class of 2028") || !tt.HasText("Grade 11 (2026-2027)") {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -147,7 +147,7 @@ func TestCohortSwitcherHiddenWithoutCohorts(t *testing.T) {
 	if _, ok := tt.Find("Current cohort"); ok {
 		t.Error("the cohort switcher shows without a cohort")
 	}
-	if !tt.HasText(locales.OverviewActiveCohortsEmpty()) {
+	if !tt.HasText(locales.OverviewFirstGuideTitle()) {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -331,7 +331,7 @@ func TestShellExamHubDefaultPageWhenNoPendingAssessment(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click(locales.NavExamHub()); err != nil {
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -360,7 +360,7 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	if a.page != pageFaculty || !tt.HasText(locales.TeachersDirectoryTitle()) {
 		t.Fatalf("page = %q texts = %q", a.page, tt.Texts())
 	}
-	if err := tt.Click(locales.NavSettingsSync()); err != nil {
+	if err := tt.Click(locales.NavSettings()); err != nil {
 		t.Fatal(err)
 	}
 	settings := ui.NewTester(a.settingsView, 760, 620)
@@ -383,7 +383,7 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	if a.page != pageHelp {
 		t.Fatalf("page = %q", a.page)
 	}
-	if !tt.HasText("Import guide") || !tt.HasText("Merged group") {
+	if !tt.HasText("Import guide") || !tt.HasText("Entry scores (baseline)") {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -540,4 +540,42 @@ func TestLoadDefaultsToOverviewAndDerivesLegacyCohort(t *testing.T) {
 	if len(a.schoolOverview.ActiveCohorts) != 1 || a.schoolOverview.ActiveCohorts[0].Cohort.CurrentPhase != "g1" {
 		t.Fatalf("active cohorts = %+v", a.schoolOverview.ActiveCohorts)
 	}
+}
+
+func TestSidebarItemsHaveVerticalSpacing(t *testing.T) {
+	t.Setenv("MYGO_LOCALE", "zh-Hans")
+	a := newTestApp(t)
+	a.language = "zh-Hans"
+	addCohort(t, a, 2026)
+
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("zh-Hans")
+	settleTester(tt)
+
+	assertGap := func(tester *ui.Tester, upperLabel, lowerLabel string) {
+		t.Helper()
+		upper, ok := tester.AccessByRole(ui.RoleButton, upperLabel)
+		if !ok {
+			t.Fatalf("missing button %q", upperLabel)
+		}
+		lower, ok := tester.AccessByRole(ui.RoleButton, lowerLabel)
+		if !ok {
+			t.Fatalf("missing button %q", lowerLabel)
+		}
+		gap := lower.Bounds.Y - (upper.Bounds.Y + upper.Bounds.H)
+		if gap < 3.5 {
+			t.Fatalf("vertical gap between %q and %q = %.1f DIP, want >= 4 DIP", upperLabel, lowerLabel, gap)
+		}
+	}
+
+	assertGap(tt, locales.NavOverview(), locales.NavDataImport())
+	assertGap(tt, locales.SidebarExamsAll(), locales.ExamHubTabAnalysis())
+	assertGap(tt, locales.ExamHubTabAnalysis(), locales.NavPlans())
+	assertGap(tt, locales.NavSettings(), locales.NavHelp())
+
+	stt := ui.NewTester(a.settingsView, 800, 620)
+	stt.SetLocale("zh-Hans")
+	settleTester(stt)
+	assertGap(stt, locales.SettingsNavSchoolShort(), locales.SettingsSubjects())
+	assertGap(stt, locales.SettingsSubjects(), locales.SettingsData())
 }

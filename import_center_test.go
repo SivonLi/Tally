@@ -28,7 +28,7 @@ func TestImportCenterMultiSheetDetectAndChecklist(t *testing.T) {
 	if len(a.importCenterSheets) < 2 {
 		t.Fatalf("expected multi-sheet classifications, got %+v", a.importCenterSheets)
 	}
-	if !tt.HasText("学生名单") || !tt.HasText(locales.ImportCenterSheetReady()) {
+	if !tt.HasText("学生名单") || !tt.HasText(locales.ImportCenterSheetRecommended()) {
 		t.Fatalf("missing detected sheet info in %q", tt.Texts())
 	}
 	if err := tt.Click(locales.ImportCenterGoImport() + " 学生名单"); err != nil {
@@ -205,7 +205,7 @@ func TestImportCenterAutoSelectsCohortAndExamCohortSelector(t *testing.T) {
 	if !tt.HasText(locales.ImportTargetExamCohortLabel()) {
 		t.Fatalf("missing exam target cohort label in %q", tt.Texts())
 	}
-	if err := tt.Click(locales.ImportCenterGoImport() + " " + locales.ExamKindRoster()); err != nil {
+	if err := tt.Click(locales.ImportCenterGoImport() + " " + locales.ExamKindScores()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)

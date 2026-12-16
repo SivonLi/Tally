@@ -50,7 +50,7 @@ func TestEnsureDefaultPlanIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Status != "published" || first.Version != 1 || first.Config.SchemaVersion != 1 {
+	if first.Status != "published" || first.Version != 1 || first.Config.SchemaVersion != assessment.CurrentSchemaVersion {
 		t.Fatalf("version = %+v", first)
 	}
 	second, err := s.EnsureDefaultPlan(ctx)

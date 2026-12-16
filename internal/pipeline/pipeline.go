@@ -196,8 +196,8 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	if len(data.Students) == 0 {
 		add("missing_students", "批次没有学生")
 	}
-	if len(data.StatGroups) == 0 {
-		add("missing_stat_groups", "批次没有统计组")
+	if len(data.TeachingGroups) == 0 {
+		add("missing_teaching_groups", "批次没有教学班")
 	}
 	validStudents := make([]store.Student, 0, len(data.Students))
 	for _, student := range data.Students {
@@ -322,15 +322,7 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 		})
 	}
 	teachingGroups := make([]calc.TeachingGroup, 0, len(data.TeachingGroups))
-	for _, group := range data.TeachingGroups {
-		teachingGroups = append(teachingGroups, calc.TeachingGroup{
-			ID:           strconv.FormatInt(group.ID, 10),
-			Name:         group.Name,
-			Subject:      group.Subject,
-			AdminClassID: strconv.FormatInt(group.ClassID, 10),
-		})
-	}
-	statGroups := make([]calc.StatGroup, 0, len(data.StatGroups))
+	activeTeachingGroupIDs := map[int64]bool{}
 	targetClasses := map[int64]bool{}
 	for _, target := range data.ClassTargets {
 		targetClasses[target.ClassID] = true
@@ -339,62 +331,56 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	for _, assignment := range data.Assignments {
 		assignedGroups[assignment.TeachingGroupID] = true
 	}
-	for _, group := range data.StatGroups {
-		participates := targetClasses[group.LeadClassID]
-		for _, memberID := range group.MemberGroupIDs {
-			if assignedGroups[memberID] {
-				participates = true
-				break
-			}
-		}
+	for _, group := range data.TeachingGroups {
+		participates := targetClasses[group.ClassID] || assignedGroups[group.ID]
 		if !participates {
 			continue
 		}
-		members := make([]string, 0, len(group.MemberGroupIDs))
-		for _, id := range group.MemberGroupIDs {
-			members = append(members, strconv.FormatInt(id, 10))
-		}
-		if len(members) == 0 {
-			add("missing_stat_member", fmt.Sprintf("统计组 %s %s 没有成员教学班", group.Subject, group.Name))
-			continue
-		}
-		if !statGroupHasStudents(data, group, plan.Data) {
+		if !teachingGroupHasStudents(data, group, plan.Data) {
 			continue
 		}
 		baseline := group.BaselineAverage
 		ratio := group.BaselineRatio
 		if baseline <= 0 && ratio <= 0 {
-			leadKey := strconv.FormatInt(group.LeadClassID, 10)
-			if r, ok := data.ClassBaselineRatios[group.Subject][leadKey]; ok && r > 0 {
+			classKey := strconv.FormatInt(group.ClassID, 10)
+			if r, ok := data.ClassBaselineRatios[group.Subject][classKey]; ok && r > 0 {
 				ratio = r
-			} else if b, ok := data.ClassBaselines[group.Subject][leadKey]; ok && b > 0 {
+			} else if b, ok := data.ClassBaselines[group.Subject][classKey]; ok && b > 0 {
 				baseline = b
-			} else {
-				baseline = statGroupBaseline(data, group)
 			}
 		}
 		if baseline <= 0 && ratio <= 0 {
-			add("missing_stat_baseline", fmt.Sprintf("统计组 %s %s 缺少基数均分", group.Subject, group.Name))
+			add("missing_teaching_group_baseline", fmt.Sprintf("教学班 %s %s 缺少基数均分", group.Subject, group.Name))
 			continue
 		}
 		if group.Target < 0 {
-			add("missing_stat_target", fmt.Sprintf("统计组 %s %s 单科目标不能为负数", group.Subject, group.Name))
+			add("missing_teaching_group_target", fmt.Sprintf("教学班 %s %s 单科目标不能为负数", group.Subject, group.Name))
 			continue
 		}
-		statGroups = append(statGroups, calc.StatGroup{
-			ID:                     strconv.FormatInt(group.ID, 10),
-			Name:                   group.Name,
-			Subject:                group.Subject,
-			LeadClassID:            strconv.FormatInt(group.LeadClassID, 10),
-			MemberTeachingGroupIDs: members,
-			Target:                 group.Target,
-			BaselineAverage:        baseline,
-			BaselineRatio:          ratio,
+		teachingGroups = append(teachingGroups, calc.TeachingGroup{
+			ID:              strconv.FormatInt(group.ID, 10),
+			Name:            group.Name,
+			Subject:         group.Subject,
+			AdminClassID:    strconv.FormatInt(group.ClassID, 10),
+			Target:          group.Target,
+			BaselineAverage: baseline,
+			BaselineRatio:   ratio,
 		})
+		activeTeachingGroupIDs[group.ID] = true
 	}
 	students := make([]calc.Student, 0, len(validStudents))
 	for _, student := range validStudents {
-		students = append(students, toCalcStudent(student))
+		cs := toCalcStudent(student)
+		if len(cs.TeachingGroups) > 0 {
+			filtered := make(map[string]string, len(cs.TeachingGroups))
+			for subject, id := range student.TeachingGroups {
+				if activeTeachingGroupIDs[id] {
+					filtered[subject] = strconv.FormatInt(id, 10)
+				}
+			}
+			cs.TeachingGroups = filtered
+		}
+		students = append(students, cs)
 	}
 	targets := make([]calc.ClassTarget, 0, len(data.ClassTargets))
 	for _, target := range data.ClassTargets {
@@ -413,6 +399,9 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	}
 	assignments := make([]calc.Assignment, 0, len(data.Assignments))
 	for _, assignment := range data.Assignments {
+		if !activeTeachingGroupIDs[assignment.TeachingGroupID] {
+			continue
+		}
 		assignments = append(assignments, calc.Assignment{
 			TeacherID:       strconv.FormatInt(assignment.TeacherID, 10),
 			TeacherName:     assignment.TeacherName,
@@ -429,7 +418,6 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 		Plan:             plan,
 		Classes:          classes,
 		TeachingGroups:   teachingGroups,
-		StatGroups:       statGroups,
 		Students:         students,
 		ClassTargets:     targets,
 		ActualTierCounts: actualCounts,
@@ -458,7 +446,6 @@ func toCalcStudent(student store.Student) calc.Student {
 		Name:           student.Name,
 		AdminClassID:   strconv.FormatInt(student.ClassID, 10),
 		Track:          normalizeTrack(student),
-		Registered:     true,
 		Status:         student.Status,
 		Flags:          flags,
 		Scores:         student.Scores,
@@ -510,35 +497,7 @@ func weightedGradeBaseline(data store.BatchData, subject string) float64 {
 	return total / float64(count)
 }
 
-func statGroupBaseline(data store.BatchData, group store.StatGroup) float64 {
-	total := 0.0
-	count := 0
-	members := map[int64]bool{}
-	for _, id := range group.MemberGroupIDs {
-		members[id] = true
-	}
-	for _, teachingGroup := range data.TeachingGroups {
-		if !members[teachingGroup.ID] {
-			continue
-		}
-		value := data.ClassBaselines[group.Subject][strconv.FormatInt(teachingGroup.ClassID, 10)]
-		if value <= 0 {
-			continue
-		}
-		total += value
-		count++
-	}
-	if count == 0 {
-		return 0
-	}
-	return total / float64(count)
-}
-
-func statGroupHasStudents(data store.BatchData, group store.StatGroup, config assessment.DataConfig) bool {
-	members := map[int64]bool{}
-	for _, id := range group.MemberGroupIDs {
-		members[id] = true
-	}
+func teachingGroupHasStudents(data store.BatchData, group store.TeachingGroup, config assessment.DataConfig) bool {
 	for _, student := range data.Students {
 		if !calc.IsValidStudent(toCalcStudent(student), config) {
 			continue
@@ -546,7 +505,7 @@ func statGroupHasStudents(data store.BatchData, group store.StatGroup, config as
 		if score, ok := student.Scores[group.Subject]; !ok || score <= 0 {
 			continue
 		}
-		if members[student.TeachingGroups[group.Subject]] {
+		if student.TeachingGroups[group.Subject] == group.ID {
 			return true
 		}
 	}

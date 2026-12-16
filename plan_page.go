@@ -113,7 +113,6 @@ func planSubjectChoices() []planOption {
 		{"history", locales.SubjectHistory()},
 		{"geography", locales.SubjectGeography()},
 		{"politics", locales.SubjectPolitics()},
-		{"japanese", locales.SubjectJapanese()},
 	}
 }
 
@@ -143,8 +142,8 @@ func (a *app) planFormulaShapeLabel(key, code string) string {
 		return locales.PlanFormulaClassBaseline()
 	case "pass.pass_target":
 		return locales.PlanFormulaPassTarget()
-	case "pass.pass_members":
-		return locales.PlanFormulaPassMembers()
+	case "pass.pass_count":
+		return locales.PlanFormulaPassCount()
 	case "completion.tier_weighted":
 		return locales.PlanFormulaTierWeighted()
 	}
@@ -387,7 +386,7 @@ func (a *app) planBasicsSection(p uiPalette) {
 			textField(&a.planConfig.Name, locales.PlanNameLabel(), "", a.bumpDirty)
 		})
 		a.planField(locales.PlanDescriptionLabel(), "", func() {
-			textAreaField(&a.planConfig.Description, locales.PlanDescriptionLabel(), "", 2, 4, a.bumpDirty)
+			textAreaField(&a.planConfig.Description, locales.PlanDescriptionLabel(), "", 1, 3, a.bumpDirty)
 		})
 	})
 }
@@ -407,13 +406,6 @@ func (a *app) planDataSection(p uiPalette) {
 	t := p.theme
 	a.planSection(p, locales.PlanSectionData(), "", func() {
 		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(60)), s.Fr(1).Min(t.Space(60)))), s.Gap(t.Space(4))).Children(func() {
-			a.planField(locales.PlanValidStudentLabel(), "", func() {
-				a.codeField(&a.planConfig.Data.ValidStudent, []planOption{
-					{"registered_and_scored", locales.PlanValidRegisteredAndScored()},
-					{"registered", locales.PlanValidRegistered()},
-					{"scored", locales.PlanValidScored()},
-				}, locales.PlanValidStudentLabel())
-			})
 			a.planField(locales.PlanBaselineSourceLabel(), "", func() {
 				a.codeField(&a.planConfig.Data.BaselineSource, []planOption{
 					{"zhongkao", locales.PlanBaselineZhongkao()},
@@ -459,7 +451,7 @@ func (a *app) planWalkingSection(p uiPalette) {
 					{"admin_class", locales.PlanWalkingAdminClass()},
 				}, locales.PlanWalkingCountInLabel())
 			})
-			a.planField(locales.PlanWalkingDoubleCount(), "", func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(t.Space(5), 0, 0, 0)).Children(func() {
 				switchField(&a.planConfig.Data.Walking.AdminClassDoubleCount, locales.PlanWalkingDoubleCount(), a.bumpDirty)
 			})
 			a.planField(locales.PlanJapaneseEnglishLabel(), "", func() {
@@ -474,12 +466,6 @@ func (a *app) planWalkingSection(p uiPalette) {
 					{"exclude", locales.PlanJapaneseExclude()},
 				}, locales.PlanJapaneseTotalLabel())
 			})
-			a.planField(locales.PlanJapaneseRankLabel(), "", func() {
-				a.codeField(&a.planConfig.Data.Walking.Japanese.RankGroup, []planOption{
-					{"teaching_group", locales.PlanRankTeachingGroup()},
-					{"separate", locales.PlanRankSeparate()},
-				}, locales.PlanJapaneseRankLabel())
-			})
 			a.planField(locales.PlanArtSportsRankLabel(), "", func() {
 				a.codeField(&a.planConfig.Data.Walking.ArtSports.RankGroup, []planOption{
 					{"teaching_group", locales.PlanRankTeachingGroup()},
@@ -492,7 +478,7 @@ func (a *app) planWalkingSection(p uiPalette) {
 
 func (a *app) planIndicatorsSection(p uiPalette) {
 	t := p.theme
-	a.planSection(p, locales.PlanSectionIndicators(), locales.PlanSectionIndicatorsHint(), func() {
+	a.planSection(p, locales.PlanSectionIndicators(), "", func() {
 		for index := range a.planConfig.Indicators {
 			if index > 0 {
 				rule()
@@ -512,47 +498,9 @@ func (a *app) planIndicatorsSection(p uiPalette) {
 						a.planFormulaShapeField(p, key, &indicator.Formula)
 					})
 				})
-				if indicator.Merge != nil {
-					a.planMergeFields(p, indicator.Merge)
-				}
 				a.planCapFields(p, indicator)
 			})
 		}
-	})
-}
-
-func (a *app) planMergeFields(p uiPalette, merge *assessment.MergeConfig) {
-	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
-		ui.Text(locales.PlanMergeTitle()).Style(s.FontSize(captionSize(t)), s.FontWeight(600), s.TextColor(p.muted))
-		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(50)), s.Fr(1).Min(t.Space(50)))), s.Gap(t.Space(4))).Children(func() {
-			a.planField(locales.PlanMergeNumerator(), "", func() {
-				a.codeField(&merge.Numerator, []planOption{
-					{"sum_members", locales.PlanMergeSumMembers()},
-				}, locales.PlanMergeNumerator())
-			})
-			a.planField(locales.PlanMergeDenominator(), "", func() {
-				a.codeField(&merge.Denominator, []planOption{
-					{"group_target", locales.PlanMergeGroupTarget()},
-					{"sum_member_targets", locales.PlanMergeSumMemberTargets()},
-					{"lead_class_target", locales.PlanMergeLeadClassTarget()},
-				}, locales.PlanMergeDenominator())
-			})
-			a.planField(locales.PlanMergeResultRow(), "", func() {
-				a.codeField(&merge.ResultRow, []planOption{
-					{"lead_class", locales.PlanMergeLeadClass()},
-					{"each_member", locales.PlanMergeEachMember()},
-					{"new_row", locales.PlanMergeNewRow()},
-				}, locales.PlanMergeResultRow())
-			})
-			a.planField(locales.PlanMergeLeadClassField(), "", func() {
-				a.codeField(&merge.LeadClass, []planOption{
-					{"designated", locales.PlanMergeLeadDesignated()},
-					{"largest_target", locales.PlanMergeLeadLargest()},
-					{"first_by_name", locales.PlanMergeLeadFirst()},
-				}, locales.PlanMergeLeadClassField())
-			})
-		})
 	})
 }
 
@@ -560,18 +508,15 @@ func (a *app) planCapFields(p uiPalette, indicator *assessment.IndicatorConfig) 
 	t := p.theme
 	on := indicator.Cap != nil
 	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-			switchField(&on, locales.PlanCapLabel(), func() {
-				if !on {
-					indicator.Cap = nil
-				} else if indicator.Cap == nil {
-					lo := float64(0)
-					hi := indicator.Points
-					indicator.Cap = &assessment.CapConfig{Min: &lo, Max: &hi}
-				}
-				a.bump()
-			})
-			ui.Text(locales.PlanCapLabel()).Style(s.FontSize(bodySize(t)))
+		switchField(&on, locales.PlanCapLabel(), func() {
+			if !on {
+				indicator.Cap = nil
+			} else if indicator.Cap == nil {
+				lo := float64(0)
+				hi := indicator.Points
+				indicator.Cap = &assessment.CapConfig{Min: &lo, Max: &hi}
+			}
+			a.bump()
 		})
 		if indicator.Cap == nil {
 			return
@@ -597,7 +542,7 @@ func (a *app) planCapFields(p uiPalette, indicator *assessment.IndicatorConfig) 
 
 func (a *app) planTiersSection(p uiPalette) {
 	t := p.theme
-	a.planSection(p, locales.PlanSectionTiers(), locales.PlanSectionTiersHint(), func() {
+	a.planSection(p, locales.PlanSectionTiers(), "", func() {
 		for index := range a.planConfig.Tiers {
 			index := index
 			tier := &a.planConfig.Tiers[index]
@@ -896,7 +841,7 @@ func (a *app) planProgramsSection(p uiPalette) {
 	t := p.theme
 	st := a.planRuntime()
 	st.programKeys = st.syncKeys(st.programKeys, len(a.planConfig.Programs))
-	a.planSection(p, locales.PlanSectionPrograms(), locales.PlanSectionProgramsHint(), func() {
+	a.planSection(p, locales.PlanSectionPrograms(), "", func() {
 		for index := range a.planConfig.Programs {
 			if index > 0 {
 				rule()
@@ -1093,11 +1038,7 @@ func (a *app) planValidationSection(p uiPalette) {
 }
 
 func (a *app) planSwitch(value *bool, label string) {
-	t := uiPaletteFor().theme
-	ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-		switchField(value, label, a.bumpDirty)
-		ui.Text(label).Style(s.FontSize(bodySize(t)))
-	})
+	switchField(value, label, a.bumpDirty)
 }
 
 func (a *app) planSaveBar(p uiPalette) {
@@ -1117,7 +1058,7 @@ func (a *app) planSaveBar(p uiPalette) {
 					a.bump()
 				})
 			} else {
-				ui.Text(locales.PlanSaveHint()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+				ui.Spacer()
 			}
 			plainButton(locales.PlanSaveAsNewBtn()).OnClick(func() {
 				a.planError = ""

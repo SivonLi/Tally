@@ -38,7 +38,7 @@ func (a *app) studentsPage(p uiPalette) {
 	t := p.theme
 	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavStudents(), locales.StudentsPageSubtitle(), func() {
+		pageHeading(p, locales.NavStudents(), "", func() {
 			button := labelledButton(locales.ImportStudents(), iconImports, false)
 			button.Disabled(a.dataBusy || !a.stageEditable())
 			button.OnClick(func() {
@@ -399,7 +399,7 @@ func (a *app) facultyPage(p uiPalette) {
 	t := p.theme
 	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavFaculty(), locales.FacultyPageSubtitle(), func() {
+		pageHeading(p, locales.NavFaculty(), "", func() {
 			teacherButton := plainButton(locales.ImportTeachers())
 			teacherButton.Disabled(a.dataBusy || !a.stageEditable())
 			teacherButton.OnClick(func() {
@@ -546,7 +546,7 @@ func (a *app) groupsPage(p uiPalette) {
 	t := p.theme
 	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavGroups(), locales.GroupsPageSubtitle(), nil)
+		pageHeading(p, locales.NavGroups(), "", nil)
 		if !a.dataStageReady() {
 			a.noStageState(p, iconGroups)
 			return
@@ -675,7 +675,7 @@ func (a *app) baselinePage(p uiPalette) {
 	t := p.theme
 	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavBaseline(), locales.BaselinePageSubtitle(), func() {
+		pageHeading(p, locales.NavBaseline(), "", func() {
 			button := labelledButton(locales.ImportBaselines(), iconImports, false)
 			button.Disabled(a.dataBusy || !a.stageEditable())
 			button.OnClick(func() {

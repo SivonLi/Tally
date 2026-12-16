@@ -108,12 +108,11 @@ func classificationKinds(scope string) []string {
 	case "stage":
 		return []string{KindSchoolRoster, KindAssignments, KindBaselines, KindStudents, KindTeachers, KindClasses}
 	case "exam":
-		// 成绩表通常也含学号/姓名/班级，优先于报名名单参与比对，分数相同时先匹配更具体的成绩表。
-		return []string{KindScores, KindCutoffs, KindTargets, KindRoster}
+		return []string{KindScores, KindCutoffs, KindTargets}
 	default:
 		return []string{
 			KindScores, KindCutoffs, KindTargets, KindSchoolRoster, KindAssignments,
-			KindBaselines, KindRoster, KindStudents, KindTeachers, KindClasses,
+			KindBaselines, KindStudents, KindTeachers, KindClasses,
 		}
 	}
 }

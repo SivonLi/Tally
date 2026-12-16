@@ -43,7 +43,7 @@ func archiveSampleData() store.ArchivedResultData {
 	return store.ArchivedResultData{
 		Rows: []store.ImportArchivedResultRow{
 			{
-				ClassName: "卓越", Subject: "chinese", StatGroupName: "卓越",
+				ClassName: "卓越", Subject: "chinese", TeachingGroupName: "卓越",
 				TeacherNames: []string{"赵老师"}, ClassCount: 24,
 				ClassAverage: 102.65, GradeAverage: 86.01, BaselineRatio: 1.1614,
 				ImprovementScore: 41.10, PassCount: 9, PassScore: 36.66,
@@ -51,7 +51,7 @@ func archiveSampleData() store.ArchivedResultData {
 				Rank: 6, TierIndex: &tier0, Points: 70, SourceRow: 2,
 			},
 			{
-				ClassName: "卓越", Subject: "math", StatGroupName: "卓越",
+				ClassName: "卓越", Subject: "math", TeachingGroupName: "卓越",
 				TeacherNames: []string{"孙老师"}, ClassCount: 24,
 				ClassAverage: 110.30, GradeAverage: 90.11, BaselineRatio: 1.2512,
 				ImprovementScore: 62.37, PassCount: 10, PassScore: 38.33,
@@ -115,7 +115,7 @@ func TestApplyArchivedResultImportWritesRunRowsAndScores(t *testing.T) {
 		t.Fatalf("rows=%d personal=%d", len(rows), len(personal))
 	}
 	for _, row := range rows {
-		if row.LeadClassName != "卓越" || row.Points == 0 || row.Rank == 0 {
+		if row.ClassName != "卓越" || row.Points == 0 || row.Rank == 0 {
 			t.Fatalf("归档行内容不正确: %+v", row)
 		}
 		if len(row.TeacherIDs) != 1 {
@@ -337,12 +337,12 @@ func TestValidateArchivedResultImportReportsIssues(t *testing.T) {
 	data := archiveSampleData()
 	// 工作簿里的班级可能还没有档案，按名称补建后给出提示，不阻断导入。
 	data.Rows = append(data.Rows, store.ImportArchivedResultRow{
-		ClassName: "新班级", Subject: "chinese", StatGroupName: "新班级",
+		ClassName: "新班级", Subject: "chinese", TeachingGroupName: "新班级",
 		TeacherNames: []string{"无名"}, ClassCount: 10, Rank: 1, SourceRow: 9,
 	})
-	// 同一班级同一学科的同一统计组重复出现时阻断写入。
+	// 同一班级同一学科的同一教学班重复出现时阻断写入。
 	data.Rows = append(data.Rows, store.ImportArchivedResultRow{
-		ClassName: "卓越", Subject: "chinese", StatGroupName: "卓越", Rank: 3, SourceRow: 10,
+		ClassName: "卓越", Subject: "chinese", TeachingGroupName: "卓越", Rank: 3, SourceRow: 10,
 	})
 	// 个人得分缺少教师姓名时阻断写入。
 	data.Personal = append(data.Personal, store.ImportArchivedPersonalScore{
@@ -363,7 +363,7 @@ func TestValidateArchivedResultImportReportsIssues(t *testing.T) {
 	for _, issue := range preview.Issues {
 		codes = append(codes, issue.Code)
 	}
-	if !containsString(codes, "archive_stat_group_duplicate") || !containsString(codes, "missing_field") {
+	if !containsString(codes, "archive_teaching_group_duplicate") || !containsString(codes, "missing_field") {
 		t.Fatalf("问题码 = %v", codes)
 	}
 	if !containsString(codes, "classes_created") {
@@ -382,8 +382,8 @@ func TestArchiveRunIsIndependentOfOfficialCalculation(t *testing.T) {
 	// 先有一次常规正式核算，再导入归档结果：归档运行成为唯一正式版本。
 	if _, err := s.SaveAssessmentRun(ctx, assess.ID, plan.ID, "regular-hash", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "卓越", Subject: "chinese",
-			LeadClassName: "卓越", Total: 80, Rank: 1, TierIndex: 0, Points: 70,
+			TeachingGroupID: "1", TeachingGroupName: "卓越", Subject: "chinese",
+			ClassName: "卓越", Total: 80, Rank: 1, TierIndex: 0, Points: 70,
 		}},
 	}, true); err != nil {
 		t.Fatalf("SaveAssessmentRun: %v", err)
@@ -516,8 +516,8 @@ func TestUndoArchivedResultImport(t *testing.T) {
 	}
 	regularRunID, err := s2.SaveAssessmentRun(ctx, assess2.ID, plan.ID, "regular-official-hash", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "卓越", Subject: "chinese",
-			LeadClassName: "卓越", Total: 82, Rank: 1, TierIndex: 0, Points: 70,
+			TeachingGroupID: "1", TeachingGroupName: "卓越", Subject: "chinese",
+			ClassName: "卓越", Total: 82, Rank: 1, TierIndex: 0, Points: 70,
 		}},
 	}, true)
 	if err != nil {
@@ -603,8 +603,8 @@ func TestUndoArchivedResultImport(t *testing.T) {
 	}
 	regRun3, err := s3.SaveAssessmentRun(ctx, assess3.ID, plan3.ID, "reg-after-undo-hash", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "卓越", Subject: "chinese",
-			LeadClassName: "卓越", Total: 85, Rank: 1, TierIndex: 0, Points: 70,
+			TeachingGroupID: "1", TeachingGroupName: "卓越", Subject: "chinese",
+			ClassName: "卓越", Total: 85, Rank: 1, TierIndex: 0, Points: 70,
 		}},
 	}, true)
 	if err != nil {

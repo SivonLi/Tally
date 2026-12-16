@@ -197,12 +197,12 @@ func TestExamImportLinksNoStudentNoByClassNameMatchKey(t *testing.T) {
 	if err != nil || total != 1 || len(students) != 1 {
 		t.Fatalf("expected 1 student without duplicate, got %d (%v)", total, err)
 	}
-	roster, _, err := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam.ID, CohortID: cohort.ID})
-	if err != nil || len(roster) != 1 {
-		t.Fatalf("roster = %+v err=%v", roster, err)
+	scores, totalScores, err := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam.ID, CohortID: cohort.ID})
+	if err != nil || totalScores != 2 || len(scores) != 2 {
+		t.Fatalf("scores = %+v total=%d err=%v", scores, totalScores, err)
 	}
-	if roster[0].StudentID != students[0].ID || roster[0].ExamNo != "EX2026001" {
-		t.Fatalf("expected linked student with exam_no=EX2026001, got %+v", roster[0])
+	if scores[0].StudentID != students[0].ID {
+		t.Fatalf("expected linked student %d, got %+v", students[0].ID, scores[0])
 	}
 }
 
@@ -443,14 +443,14 @@ func TestSchemaV1IdempotentNoteAndWalkingMergesMigration(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy_v1.db")
 
-	// 创建一个缺少 students.note 与 cohort_walking_merges 的早期 v1 库，验证 Open 幂等补齐。
+	// 创建一个缺少 students.note 与 cohort_walking_merges 的早期 v2 库，验证 Open 幂等补齐。
 	rawDB, err := sqlite.Open(ctx, dbPath, sqlite.OpenOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rawDB.Transaction(ctx, []sqlite.Statement{
 		{SQL: `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`},
-		{SQL: `INSERT INTO schema_migrations(version, applied_at) VALUES (1, '2026-01-01T00:00:00Z')`},
+		{SQL: `INSERT INTO schema_migrations(version, applied_at) VALUES (2, '2026-01-01T00:00:00Z')`},
 		{SQL: `CREATE TABLE cohorts (id INTEGER PRIMARY KEY AUTOINCREMENT, enrollment_year INTEGER NOT NULL UNIQUE, graduation_year INTEGER NOT NULL, current_phase TEXT NOT NULL, current_academic_year_start INTEGER NOT NULL, graduated_at TEXT, created_at TEXT NOT NULL)`},
 		{SQL: `CREATE TABLE classes (id INTEGER PRIMARY KEY AUTOINCREMENT, cohort_id INTEGER NOT NULL, phase TEXT NOT NULL, name TEXT NOT NULL, continued_from_class_id INTEGER, track_hint TEXT NOT NULL DEFAULT '', room TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', import_run_id INTEGER, source_sheet TEXT NOT NULL DEFAULT '', source_row INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, UNIQUE(cohort_id, phase, name))`},
 		{SQL: `CREATE TABLE students (id INTEGER PRIMARY KEY AUTOINCREMENT, cohort_id INTEGER NOT NULL, student_no TEXT NOT NULL DEFAULT '', candidate_code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, gender TEXT NOT NULL DEFAULT '', current_class_id INTEGER, current_track TEXT NOT NULL DEFAULT '', elective_combo TEXT NOT NULL DEFAULT '', foreign_lang TEXT NOT NULL DEFAULT 'english', status TEXT NOT NULL DEFAULT 'active', entry_total_score REAL, previous_student_id INTEGER, import_run_id INTEGER, source_sheet TEXT NOT NULL DEFAULT '', source_row INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`},

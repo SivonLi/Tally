@@ -38,21 +38,6 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 		t.Fatal(err)
 	}
 	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{
-			FileHash: "roster", Path: "roster.xlsx", RowCount: 3,
-			StoredPath: filepath.Join(a.dataDir, "files", "roster.xlsx"),
-			Sheets:     []store.ImportSheet{{Name: "报名名单", Role: "roster", HeaderRow: 1, Rows: 3}},
-		},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: scorePointer(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "physics", TotalScore: scorePointer(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "2班", Track: "physics", TotalScore: scorePointer(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{
 			FileHash: "scores", Path: "scores.xlsx", RowCount: 3,
@@ -60,9 +45,9 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 			Sheets:     []store.ImportSheet{{Name: "成绩", Role: "scores", HeaderRow: 1, Rows: 3}},
 		},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100, "math": 90}, Flags: map[string]string{}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90, "math": 80}, Flags: map[string]string{}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80, "math": 70}, Flags: map[string]string{}},
+			{StudentNo: "001", Track: "physics", Status: "active", TotalScore: scorePointer(140), Scores: map[string]float64{"chinese": 100, "math": 90}, Flags: map[string]string{}},
+			{StudentNo: "002", Track: "physics", Status: "active", TotalScore: scorePointer(120), Scores: map[string]float64{"chinese": 90, "math": 80}, Flags: map[string]string{}},
+			{StudentNo: "003", Track: "physics", Status: "active", TotalScore: scorePointer(100), Scores: map[string]float64{"chinese": 80, "math": 70}, Flags: map[string]string{}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -129,9 +114,6 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.store.EnsureAssessmentStatGroups(ctx, assessment.ID); err != nil {
-		t.Fatal(err)
-	}
 	a.reloadCohorts(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
@@ -153,7 +135,7 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Assessments", "期中考试", "Midterm", "2026级", "Grade 10",
-		"Data", "Data for this assessment", "Roster", "Scores", "Cutoffs", "Targets",
+		"Data", "Data for this assessment", "Scores", "Cutoffs", "Targets",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -182,38 +164,24 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 func TestAssessmentCalculateRequiresPreparation(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	ctx := context.Background()
-	groups, err := a.store.ListExamStatGroups(ctx, fixture.AssessmentID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, group := range groups {
-		if err := a.store.DeleteStatGroup(ctx, fixture.AssessmentID, group.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.reloadAssessments(ctx)
 	overview := a.selectedAssessmentOverview()
 	if overview == nil {
 		t.Fatal("no assessment selected")
 	}
-	// 阶段存在常规教学班时，不再因 GroupCount == 0 阻塞计算
 	if !a.assessmentReady(*overview) {
-		t.Fatal("expected assessment ready when stage has classes")
+		t.Fatal("expected assessment ready when scores, cutoffs, and targets are imported")
 	}
-	// 当无教学班且 GroupCount == 0 时，应提示缺失统计组
-	a.boundaryState().stageHasClasses = false
-	overview.GroupCount = 0
+	overview.TargetCount = 0
 	if a.assessmentReady(*overview) {
-		t.Fatal("assessment is ready without stat groups and without stage classes")
+		t.Fatal("assessment is ready without targets")
 	}
-	if got := a.assessmentMissingItems(*overview); len(got) != 1 || got[0] != "Merged groups" {
+	if got := a.assessmentMissingItems(*overview); len(got) != 1 || got[0] != "Targets" {
 		t.Fatalf("missing items = %q", got)
 	}
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText("Before calculation, prepare: Merged groups.") {
+	if !tt.HasText("Before calculation, prepare: Targets.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -471,7 +439,7 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 	}
 	// 点击班级行
 	if len(a.assessmentRows) > 0 {
-		className := a.assessmentRows[0].LeadClassName
+		className := a.assessmentRows[0].ClassName
 		if err := tt.Click(className); err == nil {
 			tt.Frame()
 			if !a.resultDetailOpen {
@@ -506,10 +474,10 @@ func TestResultDetailUsesSingleContentClose(t *testing.T) {
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
-			Subject:       "chinese",
-			StatGroupName: "高一(1)班",
-			LeadClassName: "高一(1)班",
-			TeacherNames:  "张老师",
+			Subject:           "chinese",
+			TeachingGroupName: "高一(1)班",
+			ClassName:         "高一(1)班",
+			TeacherNames:      "张老师",
 		},
 		PlanLabel: "默认方案",
 	}
@@ -546,9 +514,9 @@ func TestWorkbenchSingleH1AndPopoverMenuButtonStyle(t *testing.T) {
 	if h1Count != 1 {
 		t.Fatalf("expected exactly 1 Level-1 heading in workbench, got %d", h1Count)
 	}
-	examH2, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
-	if !ok || examH2.Level != 2 {
-		t.Fatalf("expected exam name heading at Level 2, got ok=%v info=%+v", ok, examH2)
+	examH1, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
+	if !ok || examH1.Level != 1 {
+		t.Fatalf("expected exam name heading at Level 1, got ok=%v info=%+v", ok, examH1)
 	}
 
 	prepBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentStepPrepare())

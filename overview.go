@@ -71,7 +71,6 @@ func (a *app) overviewPage(p uiPalette) {
 						})
 					} else {
 						labelledButton(locales.OverviewQuickNewExam(), iconExams, true).OnClick(func() {
-							a.navigateTo(pageExams)
 							a.openNewExam()
 							a.bump()
 						})
@@ -133,24 +132,21 @@ func (a *app) quickInitActiveCohorts(years []int) error {
 
 func (a *app) overviewNextStepBanner(p uiPalette) {
 	t := p.theme
-	needsRoster := false
-	for _, card := range a.schoolOverview.ActiveCohorts {
-		if card.ClassCount == 0 || card.AssignmentCount == 0 {
-			needsRoster = true
-			break
+	nextTitle := locales.ImportKindStudents()
+	if needsRoster := func() bool {
+		for _, card := range a.schoolOverview.ActiveCohorts {
+			if card.ClassCount == 0 || card.AssignmentCount == 0 {
+				return true
+			}
 		}
-	}
-	hintText := locales.OverviewNextStepStudentHint()
-	if needsRoster {
-		hintText = locales.OverviewNextStepRosterHint()
+		return false
+	}(); needsRoster {
+		nextTitle = locales.ImportKindSchoolRoster()
 	}
 	panel(p).Style(s.Width(s.Fill), s.Radius(uiRadiusXL), s.Padding(t.Space(3), t.Space(4))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
 			ui.Icon(iconImports).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(p.ink), s.NoShrink(true))
-			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)), s.Gap(0)).Children(func() {
-				ui.Text(locales.OverviewNextStepTitle()).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-				ui.Text(hintText).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
-			})
+			ui.Text(nextTitle).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)))
 			labelledButton(locales.OverviewGoImportBtn(), iconImports, true).OnClick(func() {
 				a.navigateTo(pageImports)
 			})
@@ -170,10 +166,7 @@ func (a *app) overviewActiveCohortsSection(p uiPalette, mainW float32) {
 		g3 := ui.NewSignal(true)
 		errSig := ui.NewSignal("")
 		panel(p).Key("quick-init-grades").Style(s.Width(s.Fill), s.Padding(t.Space(6)), s.Gap(t.Space(4))).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
-				ui.Text(locales.OverviewFirstGuideTitle()).Style(s.FontSize(sectionSize(t)), s.FontWeight(500), s.TextColor(p.ink))
-				ui.Text(locales.OverviewActiveCohortsEmpty()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
-			})
+			ui.Text(locales.OverviewFirstGuideTitle()).Style(s.FontSize(sectionSize(t)), s.FontWeight(500), s.TextColor(p.ink))
 
 			// 步骤 1：内联一键初始化标准在读年级（高一 / 高二 / 高三）
 			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
@@ -264,7 +257,11 @@ func (a *app) overviewActiveCohortsSection(p uiPalette, mainW float32) {
 			}
 		}
 		cols := min(len(cards), maxCols)
-		ui.Box().Style(s.Width(s.Fill), s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(t.Space(3))).Children(func() {
+		gridStyle := []s.Attr{s.Width(s.Fill), s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(t.Space(3))}
+		if len(cards) == 1 && maxCols >= 2 {
+			gridStyle = []s.Attr{s.Width(s.Fill), s.MaxWidth(540), s.Columns(s.Repeat(1, s.Fr(1))), s.Gap(t.Space(3))}
+		}
+		ui.Box().Style(gridStyle...).Children(func() {
 			for _, card := range cards {
 				card := card
 				a.overviewCohortCard(p, card)
@@ -335,7 +332,11 @@ func (a *app) overviewCohortCard(p uiPalette, card store.CohortOverviewCard) {
 				a.openCohortDetail(cohort.ID)
 				a.navigateTo(pageCohorts)
 			})
-			examBtn := textButton(locales.OverviewViewRecentExams())
+			examBtnLabel := locales.OverviewViewAllExams()
+			if card.LatestExamID > 0 {
+				examBtnLabel = locales.OverviewOpenLatestExam()
+			}
+			examBtn := textButton(examBtnLabel)
 			examBtn.OnClick(func() {
 				if card.LatestExamID > 0 {
 					a.openExamForCohort(card.LatestExamID, cohort.ID)
@@ -369,22 +370,14 @@ func (a *app) overviewTeacherOccupancySection(p uiPalette) {
 	}
 
 	section(p, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
-			sectionHeading(p, locales.OverviewOccupancyTitle(), len(a.teacherOccupancy))
-			ui.Spacer()
-			if activeTotal > 0 {
-				occupied := singleCount + multiCount
-				ui.Textf(locales.OverviewOccupancySummary(), formatInt(occupied), formatInt(idleCount)).
-					Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
-			}
-		})
+		sectionHeading(p, locales.OverviewOccupancyTitle(), len(a.teacherOccupancy))
 		if activeTotal > 0 {
 			occupied := singleCount + multiCount
 			ratio := float32(occupied) / float32(activeTotal) * 100
 			if ratio > 100 {
 				ratio = 100
 			}
-			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(2))).Children(func() {
+			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4))).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
 					ui.Meter(float64(occupied), 0, float64(activeTotal), &ui.MeterLevels{
 						NormalColor: p.success.Alpha(0.72),
@@ -397,18 +390,6 @@ func (a *app) overviewTeacherOccupancySection(p uiPalette) {
 						s.FontSize(captionSize(t)), s.FontWeight(s.Medium),
 						s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true),
 					)
-				})
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(4))).Children(func() {
-					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
-						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.success.Alpha(0.72)), s.NoShrink(true))
-						ui.Textf("%s %s", locales.OverviewOccupancyAssigned(), formatInt(occupied)).
-							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
-					})
-					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
-						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.ink.Alpha(0.16)), s.NoShrink(true))
-						ui.Textf("%s %s", locales.OverviewOccupancyIdle(), formatInt(idleCount)).
-							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
-					})
 				})
 			})
 		}
@@ -465,7 +446,7 @@ func (a *app) overviewRecentExamsCard(p uiPalette) {
 			sectionHeading(p, locales.OverviewRecentExamsTitle(), len(exams))
 			ui.Spacer()
 			if len(exams) > 0 {
-				textButton(locales.OverviewViewRecentExams()).OnClick(func() {
+				textButton(locales.OverviewViewAllExams()).OnClick(func() {
 					a.selectedExamID = 0
 					a.navigateTo(pageExams)
 				})
@@ -498,6 +479,7 @@ func (a *app) overviewRecentExamsCard(p uiPalette) {
 								Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
 						}
 						statusBadge(p, exam.Status, a.examStatusName(exam.Status))
+						ui.Icon(iconArrowRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.NoShrink(true))
 					})
 				})
 				row.OnClick(func() {
@@ -623,9 +605,9 @@ func (a *app) overviewRemindersCard(p uiPalette) {
 			sectionHeading(p, locales.OverviewRemindersTitle(), len(alerts))
 		})
 		if len(alerts) == 0 {
-			ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(6))).Children(func() {
+			ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(2.5)), s.Padding(t.Space(4), t.Space(2))).Children(func() {
 				ui.Icon(iconCircleCheck).Style(s.Width(20), s.Height(20), s.TextColor(p.success), s.NoShrink(true))
-				ui.Text(locales.OverviewRemindersClear()).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Pretty(true))
+				ui.Text(locales.OverviewRemindersClear()).Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
 			})
 			return
 		}
@@ -717,15 +699,12 @@ func (a *app) stageReviewModal(p uiPalette) {
 		},
 		OnClose: a.bump,
 	}, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(func() {
-			ui.Text(locales.StageReviewBody()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
-			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
-				a.summaryMetricRow(p, locales.ReadinessClasses(), formatInt(a.stageCounts.Classes))
-				a.summaryMetricRow(p, locales.StageReviewTeachingGroups(),
-					formatInt(a.stageCounts.TeachingGroups))
-				a.summaryMetricRow(p, locales.ReadinessAssignments(), formatInt(a.stageCounts.Assignments))
-				a.summaryMetricRow(p, locales.ReadinessStudents(), formatInt(a.stageCounts.Students))
-			})
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+			a.summaryMetricRow(p, locales.ReadinessClasses(), formatInt(a.stageCounts.Classes))
+			a.summaryMetricRow(p, locales.StageReviewTeachingGroups(),
+				formatInt(a.stageCounts.TeachingGroups))
+			a.summaryMetricRow(p, locales.ReadinessAssignments(), formatInt(a.stageCounts.Assignments))
+			a.summaryMetricRow(p, locales.ReadinessStudents(), formatInt(a.stageCounts.Students))
 		})
 	})
 }
@@ -794,15 +773,13 @@ func (a *app) newCohortModal(p uiPalette) {
 	}, func() {
 		yearSig := ui.NewSignal(int(a.newCohortYear))
 		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(func() {
-			ui.Text(locales.NewCohortSubtitle()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
 			a.dialogForm(func() {
-				a.dialogField("enrollment-year", locales.EnrollmentYear(),
-					fmt.Sprintf(locales.CohortYearRange(), 1990, a.academicYearStart), func() {
-						numberField(&a.newCohortYear, 1990, float64(a.academicYearStart), 1,
-							locales.EnrollmentYear(), func() {
-								yearSig.Set(int(a.newCohortYear))
-							})
-					})
+				a.dialogField("enrollment-year", locales.EnrollmentYear(), "", func() {
+					numberField(&a.newCohortYear, 1990, float64(a.academicYearStart), 1,
+						locales.EnrollmentYear(), func() {
+							yearSig.Set(int(a.newCohortYear))
+						})
+				})
 			})
 			ui.Dynamic(func() {
 				year := yearSig.Get()
@@ -845,26 +822,27 @@ func (a *app) helpPage(p uiPalette) {
 		{locales.HelpTermStage(), locales.HelpTermStageBody()},
 		{locales.HelpTermYear(), locales.HelpTermYearBody()},
 		{locales.HelpTermBaseline(), locales.HelpTermBaselineBody()},
-		{locales.HelpTermMerged(), locales.HelpTermMergedBody()},
 	}
 	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(8), 0)).Children(func() {
-			pageHeading(p, locales.NavHelp(), locales.HelpSubtitle(), nil)
-			formGroup(p, locales.HelpImportGuide(), locales.HelpImportGuideHint(), nil, func() {
-				for idx, item := range importGuideItems {
-					if idx > 0 {
-						rule()
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(8), 0)).Children(func() {
+				pageHeading(p, locales.NavHelp(), "", nil)
+				formGroup(p, locales.HelpImportGuide(), "", nil, func() {
+					for idx, item := range importGuideItems {
+						if idx > 0 {
+							rule()
+						}
+						a.helpRow(p, item.label, item.body)
 					}
-					a.helpRow(p, item.label, item.body)
-				}
-			})
-			formGroup(p, locales.HelpGlossary(), "", nil, func() {
-				for idx, item := range glossaryItems {
-					if idx > 0 {
-						rule()
+				})
+				formGroup(p, locales.HelpGlossary(), "", nil, func() {
+					for idx, item := range glossaryItems {
+						if idx > 0 {
+							rule()
+						}
+						a.helpRow(p, item.label, item.body)
 					}
-					a.helpRow(p, item.label, item.body)
-				}
+				})
 			})
 		})
 	})

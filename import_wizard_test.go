@@ -84,7 +84,7 @@ func TestGuidedImportWizardRunsFromFileToResult(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Guided import", "Choose a workbook"} {
+	for _, text := range []string{locales.ImportKindStudents(), "Choose a workbook"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -645,7 +645,7 @@ func TestWizardAndPrepHeadingsAlignWithOverviewBaseline(t *testing.T) {
 	a.prepOpen = false
 	a.openImportWizard(importer.KindStudents)
 	settleTester(tt)
-	wizHead, ok := tt.AccessByRole(ui.RoleHeading, locales.ImportWizardTitle())
+	wizHead, ok := tt.AccessByRole(ui.RoleHeading, locales.ImportKindStudents())
 	if !ok {
 		t.Fatalf("missing wizard heading")
 	}

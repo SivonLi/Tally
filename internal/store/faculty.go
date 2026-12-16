@@ -463,6 +463,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 			HeadTeacherID:        intValue(row[12]),
 		})
 	}
+	SortSchoolClasses(classes)
 	return classes, nil
 }
 
@@ -547,9 +548,8 @@ func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 			EXISTS (SELECT 1 FROM teaching_assignments ta WHERE ta.teaching_group_id = g.id)
 			OR EXISTS (SELECT 1 FROM teaching_group_students tgs WHERE tgs.teaching_group_id = g.id)
 			OR EXISTS (SELECT 1 FROM exam_scores es WHERE es.teaching_group_id_snapshot = g.id)
-			OR EXISTS (SELECT 1 FROM assessment_stat_group_members sgm WHERE sgm.teaching_group_id = g.id)
 		)`, "已使用的常规教学班"},
-		{`SELECT COUNT(*) FROM assessment_stat_groups WHERE lead_class_id = ?`, "考核统计组"},
+		{`SELECT COUNT(*) FROM assessment_class_targets WHERE class_id = ?`, "考核目标"},
 	} {
 		cnt, err := s.countQuery(ctx, check.query, classID)
 		if err != nil {

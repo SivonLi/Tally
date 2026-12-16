@@ -2,7 +2,7 @@ package store
 
 import "github.com/egoist/mygo/plugins/sqlite"
 
-func schemaV1Statements() []sqlite.Statement {
+func schemaV2Statements() []sqlite.Statement {
 	return []sqlite.Statement{
 		// 2.1 全校永久配置与师资库
 		{SQL: `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -20,6 +20,7 @@ func schemaV1Statements() []sqlite.Statement {
 			full_mark REAL NOT NULL,
 			sort_order INTEGER NOT NULL,
 			enabled INTEGER NOT NULL DEFAULT 1,
+			has_exam INTEGER NOT NULL DEFAULT 1,
 			assessed INTEGER NOT NULL DEFAULT 1
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS tracks (
@@ -332,9 +333,10 @@ func schemaV1Statements() []sqlite.Statement {
 			exam_cohort_id INTEGER NOT NULL REFERENCES exam_cohorts(id) ON DELETE CASCADE,
 			kind TEXT NOT NULL CHECK(kind IN ('subject','tier')),
 			"key" TEXT NOT NULL,
+			tier_key TEXT NOT NULL DEFAULT 'undergraduate',
 			track TEXT NOT NULL,
 			cutoff REAL NOT NULL,
-			UNIQUE(exam_cohort_id, kind, "key", track)
+			UNIQUE(exam_cohort_id, kind, "key", tier_key, track)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -354,24 +356,6 @@ func schemaV1Statements() []sqlite.Statement {
 			actual_count REAL,
 			UNIQUE(assessment_id, class_id, tier_key)
 		)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS assessment_stat_groups (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
-			subject TEXT NOT NULL,
-			name TEXT NOT NULL,
-			lead_class_id INTEGER REFERENCES classes(id),
-			target_count REAL,
-			baseline_average REAL NOT NULL DEFAULT 0,
-			baseline_ratio REAL NOT NULL DEFAULT 0,
-			baseline_source TEXT NOT NULL DEFAULT '',
-			explicit INTEGER NOT NULL DEFAULT 0,
-			UNIQUE(assessment_id, subject, name)
-		)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS assessment_stat_group_members (
-			stat_group_id INTEGER NOT NULL REFERENCES assessment_stat_groups(id) ON DELETE CASCADE,
-			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
-			PRIMARY KEY (stat_group_id, teaching_group_id)
-		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessment_target_adjustments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
@@ -382,6 +366,14 @@ func schemaV1Statements() []sqlite.Statement {
 			reason TEXT NOT NULL DEFAULT '',
 			updated_at TEXT NOT NULL,
 			UNIQUE(assessment_id, class_id, tier_key)
+		)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS assessment_walking_targets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
+			target_count REAL NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(assessment_id, teaching_group_id)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessment_boundary_overrides(
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -408,11 +400,11 @@ func schemaV1Statements() []sqlite.Statement {
 		{SQL: `CREATE TABLE IF NOT EXISTS result_rows (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,
-			stat_group_id INTEGER NOT NULL,
-			stat_group_name TEXT NOT NULL,
+			teaching_group_id INTEGER NOT NULL,
+			teaching_group_name TEXT NOT NULL,
 			subject TEXT NOT NULL,
-			lead_class_id INTEGER,
-			lead_class_name TEXT NOT NULL,
+			class_id INTEGER,
+			class_name TEXT NOT NULL,
 			class_count INTEGER NOT NULL,
 			class_average REAL NOT NULL,
 			grade_average REAL NOT NULL,
@@ -438,8 +430,8 @@ func schemaV1Statements() []sqlite.Statement {
 		)`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_run
 			ON result_rows(run_id)`},
-		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_lead_class
-			ON result_rows(lead_class_id)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_class
+			ON result_rows(class_id)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS result_run_boundaries(
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,

@@ -7,20 +7,14 @@ import (
 )
 
 type personalGroup struct {
-	points      float64
-	memberCount int
+	points       float64
+	studentCount int
 }
 
 func calculatePersonal(input Input, teachingGroups map[string]TeachingGroup, rows []Row) ([]PersonalScore, error) {
-	rowsByStatGroup := make(map[string]Row, len(rows))
+	rowsByTeachingGroup := make(map[string]Row, len(rows))
 	for _, row := range rows {
-		rowsByStatGroup[row.StatGroupID] = row
-	}
-	statGroupsByTeachingGroup := map[string][]string{}
-	for _, group := range input.StatGroups {
-		for _, memberID := range group.MemberTeachingGroupIDs {
-			statGroupsByTeachingGroup[memberID] = append(statGroupsByTeachingGroup[memberID], group.ID)
-		}
+		rowsByTeachingGroup[row.TeachingGroupID] = row
 	}
 
 	type key struct {
@@ -34,20 +28,22 @@ func calculatePersonal(input Input, teachingGroups map[string]TeachingGroup, row
 		if !ok {
 			return nil, fmt.Errorf("任课关系引用了不存在的教学班 %s", assignment.TeachingGroupID)
 		}
+		row, ok := rowsByTeachingGroup[assignment.TeachingGroupID]
+		if !ok {
+			continue
+		}
 		itemKey := key{teacherID: assignment.TeacherID, subject: teachingGroup.Subject}
 		if groups[itemKey] == nil {
 			groups[itemKey] = map[string]personalGroup{}
 			names[itemKey] = assignment.TeacherName
 		}
-		for _, statGroupID := range statGroupsByTeachingGroup[assignment.TeachingGroupID] {
-			row, ok := rowsByStatGroup[statGroupID]
-			if !ok {
-				return nil, fmt.Errorf("统计组 %s 没有计算结果", statGroupID)
-			}
-			groups[itemKey][statGroupID] = personalGroup{
-				points:      row.Points,
-				memberCount: row.MemberCount,
-			}
+		weight := row.ClassCount
+		if weight <= 0 {
+			weight = 1
+		}
+		groups[itemKey][assignment.TeachingGroupID] = personalGroup{
+			points:       row.Points,
+			studentCount: weight,
 		}
 	}
 
@@ -116,8 +112,8 @@ func personalScore(mode string, items []personalGroup) (float64, error) {
 		total := 0.0
 		weight := 0
 		for _, item := range items {
-			total += item.points * float64(item.memberCount)
-			weight += item.memberCount
+			total += item.points * float64(item.studentCount)
+			weight += item.studentCount
 		}
 		if weight == 0 {
 			return 0, fmt.Errorf("个人得分的权重为零")

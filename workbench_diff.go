@@ -152,7 +152,7 @@ func (a *app) runCompareRowList(p uiPalette, rows []pipeline.RowDiff) {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
 				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-						title := item.StatGroupName + " · " + subjectLabel(item.Subject)
+						title := item.TeachingGroupName + " · " + subjectLabel(item.Subject)
 						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Tooltip(title)
 						switch item.Presence {
 						case "added":

@@ -11,7 +11,7 @@ import (
 )
 
 // CurrentSchemaVersion 是当前方案配置结构的版本。
-const CurrentSchemaVersion = 1
+const CurrentSchemaVersion = 2
 
 // Config 是一项考核方案的完整配置。
 type Config struct {
@@ -34,9 +34,8 @@ type AppliesTo struct {
 	ExamTypes []string `json:"examTypes"`
 }
 
-// DataConfig 定义有效考生、剔除范围、基数来源和走班统计口径。
+// DataConfig 定义剔除范围、基数来源和走班统计口径。
 type DataConfig struct {
-	ValidStudent   string        `json:"validStudent"`
 	ExcludeFlags   []string      `json:"excludeFlags"`
 	ExcludeStatus  []string      `json:"excludeStatus"`
 	BaselineSource string        `json:"baselineSource"`
@@ -64,27 +63,18 @@ type ArtSportsConfig struct {
 	RankGroup string `json:"rankGroup"`
 }
 
-// IndicatorConfig 定义一项指标的满分、公式、封顶和合并组算法。
+// IndicatorConfig 定义一项指标的满分、公式和封顶。
 type IndicatorConfig struct {
-	Key     string       `json:"key"`
-	Points  float64      `json:"points"`
-	Cap     *CapConfig   `json:"cap"`
-	Formula string       `json:"formula"`
-	Merge   *MergeConfig `json:"merge,omitempty"`
+	Key     string     `json:"key"`
+	Points  float64    `json:"points"`
+	Cap     *CapConfig `json:"cap"`
+	Formula string     `json:"formula"`
 }
 
 // CapConfig 定义指标得分的上下限。
 type CapConfig struct {
 	Min *float64 `json:"min"`
 	Max *float64 `json:"max"`
-}
-
-// MergeConfig 定义合并统计组的计算方式。
-type MergeConfig struct {
-	Numerator   string `json:"numerator"`
-	Denominator string `json:"denominator"`
-	ResultRow   string `json:"resultRow"`
-	LeadClass   string `json:"leadClass"`
 }
 
 // TierConfig 定义完成率档位的代码、显示名称和权重。
@@ -245,8 +235,6 @@ func validateAppliesTo(a AppliesTo, add func(string, string)) {
 }
 
 func validateData(d DataConfig, add func(string, string)) {
-	validateEnum("data.validStudent", d.ValidStudent,
-		stringSet("registered_and_scored", "registered", "scored"), add)
 	validateEnumList("data.excludeFlags", d.ExcludeFlags,
 		stringSet("absent", "violation", "cheating", "invalid", "not_selected"), false, add)
 	validateEnumList("data.excludeStatus", d.ExcludeStatus,
@@ -291,15 +279,6 @@ func validateIndicators(indicators []IndicatorConfig, add func(string, string)) 
 			add(field+".formula", "不能为空")
 		}
 		validateCap(field+".cap", indicator.Cap, add)
-		if indicator.Key == "pass" {
-			if indicator.Merge == nil {
-				add(field+".merge", "pass 指标必须配置合并组算法")
-			} else {
-				validateMerge(field+".merge", *indicator.Merge, add)
-			}
-		} else if indicator.Merge != nil {
-			add(field+".merge", "只有 pass 指标可以配置合并组算法")
-		}
 	}
 	for key, found := range required {
 		if !found {
@@ -328,16 +307,6 @@ func validateCap(field string, cap *CapConfig, add func(string, string)) {
 	if cap.Min != nil && cap.Max != nil && *cap.Min > *cap.Max {
 		add(field, "下限不能大于上限")
 	}
-}
-
-func validateMerge(field string, merge MergeConfig, add func(string, string)) {
-	validateEnum(field+".numerator", merge.Numerator, stringSet("sum_members"), add)
-	validateEnum(field+".denominator", merge.Denominator,
-		stringSet("sum_member_targets", "lead_class_target", "group_target"), add)
-	validateEnum(field+".resultRow", merge.ResultRow,
-		stringSet("lead_class", "each_member", "new_row"), add)
-	validateEnum(field+".leadClass", merge.LeadClass,
-		stringSet("designated", "largest_target", "first_by_name"), add)
 }
 
 func validateTiers(tiers []TierConfig, add func(string, string)) {

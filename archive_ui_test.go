@@ -118,10 +118,10 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 		t.Fatalf("missing archive result summary text in %q", tt.Texts())
 	}
 
-	// 5. 返回考试详情：应显示归档只读徽章与只读说明。
+	// 5. 返回考试详情：归档只读考试直接落在「考核结果」只读视图，展示归档徽章、只读说明与结果行。
 	a.returnFromImport()
 	settleTester(tt)
-	for _, want := range []string{"结果归档（只读）", "该考核以结果归档方式导入，仅作只读保存，不能试算或重新计算。", "查看量化结果"} {
+	for _, want := range []string{"结果归档（只读）", "该考核以结果归档方式导入，仅作只读保存，不能试算或重新计算。", "导出结果", "张老师"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing archived exam detail text %q in %q", want, tt.Texts())
 		}
@@ -130,17 +130,7 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 	tt.SetDark(false)
 	settleTester(tt)
 
-	// 6. 进入本次考核工作台：显示结果与「结果归档（只读）」，试算/正式计算应拒绝并给出明确中文提示。
-	if err := tt.Click("查看量化结果"); err != nil {
-		t.Fatalf("click 查看量化结果: %v", err)
-	}
-	settleTester(tt)
-	if a.page != pageAssessments {
-		t.Fatalf("expected pageAssessments, got %q", a.page)
-	}
-	if !tt.HasText("结果归档（只读）") {
-		t.Fatalf("missing archived badge on workbench: %q", tt.Texts())
-	}
+	// 6. 验证归档考核保持非 stale，且直接调用试算/正式计算仍被后端拒绝。
 	if a.assessmentOfficialStale {
 		t.Fatalf("archived assessment should never be marked stale")
 	}
@@ -159,29 +149,21 @@ func TestArchiveImportEndToEndUIAndReadOnlyWorkbench(t *testing.T) {
 	a.closeResultDetail()
 	settleTester(tt)
 
-	// 点击试算：调用 AssertAssessmentCalculable 并提示只读原因
-	if err := tt.Click("试算"); err != nil {
-		t.Fatalf("click 试算: %v", err)
+	// 归档只读结果视图不渲染「试算」「计算」操作按钮；直接调用后端计算接口仍严格拒绝。
+	if _, hasTrial := tt.AccessByRole(ui.RoleButton, "试算"); hasTrial {
+		t.Fatalf("archived read-only results view should not render 试算 button")
 	}
-	settleTester(tt)
+	if _, hasCalc := tt.AccessByRole(ui.RoleButton, "计算"); hasCalc {
+		t.Fatalf("archived read-only results view should not render 计算 button")
+	}
+	a.startAssessmentTrial()
 	if !strings.Contains(a.assessmentError, store.ErrAssessmentArchived.Error()) {
-		t.Fatalf("expected archived error after trial click, got %q", a.assessmentError)
+		t.Fatalf("expected archived error after trial, got %q", a.assessmentError)
 	}
-	if !tt.HasText(store.ErrAssessmentArchived.Error()) {
-		t.Fatalf("expected error notice rendered in UI: %q", tt.Texts())
-	}
-
-	// 清除提示后点击计算：同样拒绝
 	a.assessmentError = ""
-	tt.Frame()
-	calcInfo, ok := tt.AccessByRole(ui.RoleButton, "计算")
-	if !ok {
-		t.Fatalf("missing 计算 button in %q", tt.Texts())
-	}
-	tt.ClickAt(ui.Point{X: calcInfo.Bounds.X + calcInfo.Bounds.W/2, Y: calcInfo.Bounds.Y + calcInfo.Bounds.H/2})
-	settleTester(tt)
+	a.startAssessmentCalculate()
 	if !strings.Contains(a.assessmentError, store.ErrAssessmentArchived.Error()) {
-		t.Fatalf("expected archived error after calculate click, got %q", a.assessmentError)
+		t.Fatalf("expected archived error after calculate, got %q", a.assessmentError)
 	}
 
 	// 7. 验证导入中心「本次考试数据」同样包含结果归档入口（含英文界面）。

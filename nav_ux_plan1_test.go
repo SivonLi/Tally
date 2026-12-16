@@ -131,11 +131,11 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 		t.Fatalf("page = %q, want %q", a.page, pageImports)
 	}
 
-	// 6. 验证存在待核算考试且已打开考试详情时，点击侧栏「考试与考核」仍确定性进入考试列表（selectedExamID == 0）。
+	// 6. 验证存在待核算考试且已打开考试详情时，点击侧栏「全部考试」确定性回到考试列表（selectedExamID == 0）。
 	a.selectExam(pendingExam.ID)
 	a.page = pageAssessments
 	settleTester(tt)
-	if err := tt.Click(locales.NavExamHub()); err != nil {
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -144,6 +144,7 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 	}
 
 	// 7. 验证侧栏收起后完全隐藏（避免 macOS 红绿灯溢出），点击顶栏按钮可重新展开。
+	a.page = pagePlans
 	compact := true
 	a.sidebarManualCompact = &compact
 	a.bump()
@@ -218,7 +219,7 @@ func TestOverviewQuickInitThreeGradesAndNextStepBanner(t *testing.T) {
 	if len(a.schoolOverview.ActiveCohorts) != 3 {
 		t.Fatalf("active cohorts after quick init = %d, want 3", len(a.schoolOverview.ActiveCohorts))
 	}
-	if !tt.HasText(locales.OverviewNextStepTitle()) || !tt.HasText(locales.OverviewGoImportBtn()) {
+	if !tt.HasText(locales.ImportKindSchoolRoster()) || !tt.HasText(locales.OverviewGoImportBtn()) {
 		t.Fatalf("missing incomplete setup next-step banner in %q", tt.Texts())
 	}
 

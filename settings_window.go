@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -304,6 +305,8 @@ func (a *app) settingsView() {
 	})
 
 	mountModalSlot(func() bool { return a.restoreOpen }, a.settingsRev, a.restoreDialog)
+	mountModalSlot(func() bool { return a.importDBOpen }, a.settingsRev, a.importDBDialog)
+	mountModalSlot(func() bool { return a.resetDBOpen }, a.settingsRev, a.resetDBDialog)
 	mountModalSlot(func() bool { return a.syncConflictOpen }, a.settingsRev, a.syncConflictDialog)
 	mountModalSlot(func() bool { return a.syncUploadConflictOpen }, a.settingsRev, a.syncUploadConflictDialog)
 	mountModalSlot(func() bool { return a.settingsGuardOpen }, a.settingsRev, a.settingsUnsavedGuard)
@@ -393,7 +396,7 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(p.canvas)).Children(func() {
 		ui.Column().Style(
 			s.Width(settingsSidebarWidth), s.NoShrink(true), s.Height(s.Fill),
-			s.Padding(top, t.Space(3), t.Space(4), t.Space(3)), s.Gap(2),
+			s.Padding(top, t.Space(3), t.Space(4), t.Space(3)), s.Gap(t.Space(1)),
 			s.Background(p.panel),
 		).DragWindow().Children(func() {
 			for _, item := range pages {
@@ -480,11 +483,8 @@ func (a *app) settingsSchoolSection(p uiPalette) {
 	t := p.theme
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
 		formGroup(p, "", "", nil, func() {
-			formFieldItem(p, locales.SettingsAcademicYear(), locales.SettingsAcademicYearHint(), false, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
-					a.academicYearSelect(p)
-					ui.Text(locales.SettingsAcademicYearScopeHint()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
-				})
+			formFieldItem(p, locales.SettingsAcademicYear(), "", false, func() {
+				a.academicYearSelect(p)
 			})
 		})
 		if a.settingsError != "" {
@@ -496,41 +496,62 @@ func (a *app) settingsSchoolSection(p uiPalette) {
 func (a *app) settingsSubjectsSection(p uiPalette) {
 	t := p.theme
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
-		formGroup(p, "", locales.SettingsSubjectsHint(), nil, func() {
-			for index := range a.subjectDrafts {
-				index := index
-				subject := &a.subjectDrafts[index]
-				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
-					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-						ui.Text(a.subjectName(subject.Key, subject.Name)).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink))
-						if !subject.Assessed {
-							badge(p, locales.SubjectNonAssessedBadge(), toneNeutral)
-						}
-					})
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		formGroup(p, "", "", nil, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(0, 0, t.Space(2), 0)).Children(func() {
+					ui.Text(locales.ColumnSubject()).Style(s.Width(t.Space(34)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
+					ui.Text(locales.SubjectName()).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
+					ui.Text(locales.SubjectFullMark()).Style(s.Width(t.Space(32)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
+					ui.Text(locales.SubjectEnabled()).Style(s.Width(t.Space(11)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.TextAlign(s.End), s.SingleLine(true))
+				})
+				for index := range a.subjectDrafts {
+					index := index
+					subject := &a.subjectDrafts[index]
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+						ui.Row().Style(s.Width(t.Space(34)), s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+							ui.Text(a.subjectName(subject.Key, subject.Name)).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true))
+							if !subject.HasExam {
+								badge(p, locales.SubjectNonExamBadge(), toneNeutral)
+							} else if !subject.Assessed {
+								badge(p, locales.SubjectScoreOnlyBadge(), toneNeutral)
+							}
+						})
 						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Align(s.Stretch)).Children(func() {
 							textField(&subject.Name, locales.SubjectName(), "")
 						})
-						numberField(&subject.FullMark, 1, 300, 1, locales.SubjectFullMark()).
-							Style(s.NoShrink(true))
-						switchField(&subject.Enabled, locales.SubjectEnabled()).Style(s.NoShrink(true))
+						if subject.HasExam {
+							numberField(&subject.FullMark, 1, 300, 1, locales.SubjectFullMark()).
+								Style(s.Width(t.Space(32)), s.NoShrink(true))
+						} else {
+							ui.Box().Style(s.Width(t.Space(32)), s.NoShrink(true))
+						}
+						bareSwitchField(&subject.Enabled, locales.SubjectEnabled()).Style(s.NoShrink(true))
 					})
-				})
-			}
+				}
+			})
 		})
-		formGroup(p, locales.SettingsTracks(), locales.SettingsTracksHint(), nil, func() {
-			for index := range a.trackDrafts {
-				index := index
-				track := &a.trackDrafts[index]
-				formFieldItem(p, a.trackName(track.Key, track.Name), "", false, func() {
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+		formGroup(p, locales.SettingsTracks(), "", nil, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(0, 0, t.Space(2), 0)).Children(func() {
+					ui.Text(locales.ColumnTrack()).Style(s.Width(t.Space(34)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
+					ui.Text(locales.TrackName()).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
+					ui.Text(locales.TrackEnabled()).Style(s.Width(t.Space(11)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.TextAlign(s.End), s.SingleLine(true))
+				})
+				for index := range a.trackDrafts {
+					index := index
+					track := &a.trackDrafts[index]
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+						ui.Text(a.trackName(track.Key, track.Name)).Style(
+							s.Width(t.Space(34)), s.NoShrink(true),
+							s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true),
+						)
 						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Align(s.Stretch)).Children(func() {
 							textField(&track.Name, locales.TrackName(), "")
 						})
-						switchField(&track.Enabled, locales.TrackEnabled()).Style(s.NoShrink(true))
+						bareSwitchField(&track.Enabled, locales.TrackEnabled()).Style(s.NoShrink(true))
 					})
-				})
-			}
+				}
+			})
 		})
 		ui.Row().Children(func() {
 			labelledButton(locales.SettingsSaveSchool(), nil, true).OnClick(func() {
@@ -547,14 +568,14 @@ func (a *app) settingsSubjectsSection(p uiPalette) {
 func (a *app) settingsDataSection(p uiPalette) {
 	t := p.theme
 	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(3))).Children(func() {
-		panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5)), s.Gap(t.Space(1))).Children(func() {
+		panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5)), s.Gap(t.Space(2))).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 				ui.Text(locales.SettingsDataDir()).Style(
 					s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink),
 					s.Grow(1), s.Shrink(1), s.MinWidth(0),
 				)
 				if a.dataDir != "" {
-					textButton(locales.SettingsOpenFolderBtn()).OnClick(func() {
+					plainButton(locales.SettingsOpenFolderBtn()).OnClick(func() {
 						if err := mygo.Shell.OpenPath(a.dataDir); err != nil {
 							a.settingsError = err.Error()
 							a.invalidateSettings()
@@ -563,6 +584,20 @@ func (a *app) settingsDataSection(p uiPalette) {
 				}
 			})
 			a.settingsDataDirText(p)
+			rule()
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				labelledButton(locales.SettingsExportDB(), iconExport, false).Key("settings-export-db").OnClick(func() {
+					a.exportDatabaseDialog()
+				})
+				labelledButton(locales.SettingsImportDB(), iconImports, false).Key("settings-import-db").OnClick(func() {
+					a.importDatabaseDialog()
+				})
+				ui.Spacer()
+				dangerButton(locales.SettingsResetDB()).Key("settings-reset-db").OnClick(func() {
+					a.resetDBOpen = true
+					a.invalidateSettings()
+				})
+			})
 		})
 		items := make([]actionListItem, 0, len(a.backups))
 		for _, backup := range a.backups {
@@ -595,7 +630,7 @@ func (a *app) settingsDataSection(p uiPalette) {
 				a.invalidateSettings()
 			})
 		})
-		formGroup(p, locales.SettingsSofficeTitle(), locales.SettingsSofficeDesc(), func() {
+		formGroup(p, locales.SettingsSofficeTitle(), "", func() {
 			plainButton(locales.SettingsSofficeTest()).OnClick(func() {
 				a.refreshSofficeStatus()
 				a.notifySettings(a.sofficeStatusText())
@@ -611,13 +646,14 @@ func (a *app) settingsDataSection(p uiPalette) {
 				statusTone = toneSuccess
 				badgeLabel = locales.ImportCenterChecklistReady()
 			}
-			statusText := a.sofficeStatusText()
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 				badge(p, badgeLabel, statusTone)
-				ui.Text(statusText).Style(
-					s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary),
-					s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true),
-				).Selectable()
+				if status.Found {
+					ui.Text(status.Path).Style(
+						s.FontSize(captionSize(t)), s.TextColor(p.muted),
+						s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true),
+					).Selectable().TruncateMiddle().Tooltip(status.Path)
+				}
 			})
 			formFieldItem(p, locales.SettingsSofficePathLabel(), "", false, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
@@ -734,6 +770,24 @@ func (a *app) restoreDialog(p uiPalette) {
 		locales.PlanCancel(), locales.SettingsRestore(), func() {
 			name := a.restoreBackupName
 			a.restoreBackup(name)
+			a.invalidateSettings()
+		}, a.invalidateSettings)
+}
+
+func (a *app) importDBDialog(p uiPalette) {
+	confirmDangerModal(p, "settings-import-db-confirm", &a.importDBOpen, locales.SettingsImportDBConfirmTitle(),
+		fmt.Sprintf(locales.SettingsImportDBConfirmBody(), filepath.Base(a.importDBPath)),
+		locales.PlanCancel(), locales.SettingsImportDB(), func() {
+			a.confirmImportDatabase()
+			a.invalidateSettings()
+		}, a.invalidateSettings)
+}
+
+func (a *app) resetDBDialog(p uiPalette) {
+	confirmDangerModal(p, "settings-reset-db-confirm", &a.resetDBOpen, locales.SettingsResetDBConfirmTitle(),
+		locales.SettingsResetDBConfirmBody(),
+		locales.PlanCancel(), locales.SettingsResetDB(), func() {
+			a.confirmResetDatabase()
 			a.invalidateSettings()
 		}, a.invalidateSettings)
 }

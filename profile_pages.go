@@ -189,8 +189,18 @@ func (a *app) studentProfilePage(p uiPalette) {
 				})
 				groupSub := ""
 				if len(prof.Student.TeachingGroups) > 0 {
-					localizedGroups := make([]string, 0, len(prof.Student.TeachingGroups))
-					for _, raw := range prof.Student.TeachingGroups {
+					sortedRawGroups := append([]string(nil), prof.Student.TeachingGroups...)
+					sort.SliceStable(sortedRawGroups, func(i, j int) bool {
+						ki := strings.TrimSpace(strings.SplitN(sortedRawGroups[i], ":", 2)[0])
+						kj := strings.TrimSpace(strings.SplitN(sortedRawGroups[j], ":", 2)[0])
+						ri, rj := subjectSortRank(ki), subjectSortRank(kj)
+						if ri != rj {
+							return ri < rj
+						}
+						return sortedRawGroups[i] < sortedRawGroups[j]
+					})
+					localizedGroups := make([]string, 0, len(sortedRawGroups))
+					for _, raw := range sortedRawGroups {
 						if parts := strings.SplitN(raw, ":", 2); len(parts) == 2 {
 							subjKey := strings.TrimSpace(parts[0])
 							grpName := strings.TrimSpace(parts[1])
@@ -216,10 +226,18 @@ func (a *app) studentProfilePage(p uiPalette) {
 			})
 
 			if len(prof.EntryScores) > 0 {
+				sortedEntry := append([]store.StudentEntryScore(nil), prof.EntryScores...)
+				sort.SliceStable(sortedEntry, func(i, j int) bool {
+					ri, rj := subjectSortRank(sortedEntry[i].Subject), subjectSortRank(sortedEntry[j].Subject)
+					if ri != rj {
+						return ri < rj
+					}
+					return sortedEntry[i].Subject < sortedEntry[j].Subject
+				})
 				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
-					sectionHeading(p, locales.StudentProfileEntrySummaryTitle(), len(prof.EntryScores))
+					sectionHeading(p, locales.StudentProfileEntrySummaryTitle(), len(sortedEntry))
 					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
-						for _, es := range prof.EntryScores {
+						for _, es := range sortedEntry {
 							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 								ui.Text(a.subjectName(es.Subject, es.Subject)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 								ui.Text(formatScore(es.Score)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.FontFeatures("tnum"))
@@ -332,10 +350,6 @@ func (a *app) studentProfileChartSection(p uiPalette, prof store.StudentProfile)
 			}
 			ui.Text(locales.AnalysisSingleExamHint()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Pretty(true))
 			return
-		}
-
-		if isRank {
-			ui.Text(locales.StudentProfileTrendHintRank()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Pretty(true))
 		}
 
 		// 极值/进退步摘要指标卡
@@ -560,23 +574,54 @@ func (a *app) studentChartSummaryStrip(p uiPalette, isRank bool, seriesList []st
 			return
 		}
 
-		// 分数摘要（极值 / 最新 / 均值）
-		best := validVals[0]
-		sum := 0.0
-		for _, pt := range validVals {
-			if pt.Value > best.Value {
-				best = pt
+		// 分数摘要（多系列时跨所有已选学科汇总极值/最新/均值，避免选中三科却只显示首科）
+		bestVal := validVals[0]
+		bestLabel := primary.Label
+		latestVal := validVals[len(validVals)-1]
+		latestLabel := primary.Label
+		totalSum := 0.0
+		totalCount := 0
+		for _, ser := range seriesList {
+			var serValid []studentTrendPoint
+			for _, pt := range ser.Points {
+				if pt.Valid {
+					serValid = append(serValid, pt)
+					if pt.Value > bestVal.Value {
+						bestVal = pt
+						bestLabel = ser.Label
+					}
+					totalSum += pt.Value
+					totalCount++
+				}
 			}
-			sum += pt.Value
+			if len(serValid) > 0 {
+				last := serValid[len(serValid)-1]
+				if len(seriesList) > 1 && last.Value > latestVal.Value {
+					latestVal = last
+					latestLabel = ser.Label
+				}
+			}
 		}
-		latest := validVals[len(validVals)-1]
-		avg := sum / float64(len(validVals))
+		avg := 0.0
+		if totalCount > 0 {
+			avg = totalSum / float64(totalCount)
+		}
+		avgSub := primary.Label
+		latestSub := latestVal.FullLabel
+		if len(seriesList) > 1 {
+			names := make([]string, 0, len(seriesList))
+			for _, ser := range seriesList {
+				names = append(names, ser.Label)
+			}
+			avgSub = strings.Join(names, locales.ListSeparator())
+			latestSub = fmt.Sprintf(locales.LabelQualifier(), latestLabel, latestVal.FullLabel)
+		}
 		profileInlineMetric(p, locales.StudentProfileHighestScore(),
-			formatScore(best.Value), fmt.Sprintf(locales.LabelQualifier(), primary.Label, best.FullLabel))
+			formatScore(bestVal.Value), fmt.Sprintf(locales.LabelQualifier(), bestLabel, bestVal.FullLabel))
 		profileInlineMetric(p, locales.StudentProfileLatestScore(),
-			formatScore(latest.Value), latest.FullLabel)
+			formatScore(latestVal.Value), latestSub)
 		profileInlineMetric(p, locales.StudentProfileAverageScore(),
-			formatScore(avg), primary.Label)
+			formatScore(avg), avgSub)
 	})
 }
 
@@ -759,14 +804,13 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 
 		rankSample := formatRankOf(128, 650)
 		columns := []ui.TableColumn{
-			{Title: locales.StudentProfileColPhase(), Width: tableColWidth(t.Space(16), locales.StudentProfileColPhase(), locales.StageG1(), 0)},
-			{Title: locales.StudentProfileColExam(), Width: tableColWidth(t.Space(40), locales.StudentProfileColExam(), "高三第一次模拟考试 (2028-11-08)", 0)},
-			{Title: locales.StudentProfileColClassSnapshot(), Width: tableColWidth(t.Space(22), locales.StudentProfileColClassSnapshot(), "高三(12)班", 0)},
+			{Title: locales.StudentProfileColPhase(), Width: tableColWidth(t.Space(14), locales.StudentProfileColPhase(), locales.StageG1(), 0)},
+			{Title: locales.StudentProfileColExam(), Width: 0, MinWidth: tableColWidth(t.Space(48), locales.StudentProfileColExam(), "2026年高一期中考试 (2026-04-21)", 0)},
+			{Title: locales.StudentProfileColClassSnapshot(), Width: tableColWidth(t.Space(18), locales.StudentProfileColClassSnapshot(), "高三12班", 0)},
 			{Title: locales.ColumnStudentTotal(), Width: tableColWidth(t.Space(18), locales.ColumnStudentTotal(), "750.0", 0), Align: style.End},
-			{Title: locales.StudentProfileColGradeRank(), Width: tableColWidth(t.Space(24), locales.StudentProfileColGradeRank(), rankSample, 0), Align: style.End},
-			{Title: locales.StudentProfileColTrackRank(), Width: tableColWidth(t.Space(24), locales.StudentProfileColTrackRank(), rankSample, 0), Align: style.End},
-			{Title: locales.StudentProfileColClassRank(), Width: tableColWidth(t.Space(22), locales.StudentProfileColClassRank(), formatRank(99), 0), Align: style.End},
-			{Title: locales.StudentProfileColSubjects(), Width: tableColWidth(t.Space(64), locales.StudentProfileColSubjects(), "语文 120.0、数学 130.0、英语 125.0、物理 88.0", 0)},
+			{Title: locales.StudentProfileColGradeRank(), Width: tableColWidth(t.Space(22), locales.StudentProfileColGradeRank(), rankSample, 0), Align: style.End},
+			{Title: locales.StudentProfileColTrackRank(), Width: tableColWidth(t.Space(22), locales.StudentProfileColTrackRank(), rankSample, 0), Align: style.End},
+			{Title: locales.StudentProfileColClassRank(), Width: tableColWidth(t.Space(18), locales.StudentProfileColClassRank(), formatRank(99), 0), Align: style.End},
 		}
 		tableHeight := min(float32(len(prof.Exams)+1)*tableRowHeight(t)+t.Space(2), t.Space(72))
 		tbl := ui.Table(prof.Exams, func(ex store.StudentTrackPoint) int64 { return ex.ExamID }, columns, func(ex store.StudentTrackPoint, col int) {
@@ -804,8 +848,6 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 				} else {
 					ui.Text(classRankText).Style(style.TextColor(p.muted))
 				}
-			case 7:
-				cellText(p, a.formatExamSubjectsBrief(ex))
 			}
 		}).RowHeight(tableRowHeight(t)).Select(selSig).Label(locales.StudentProfileExamTableTitle()).Style(style.Width(style.Fill), style.Height(tableHeight))
 		tbl.OnChange(func() {
@@ -819,8 +861,12 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 			}
 		})
 
-		if a.studentSelectedExamIdx >= 0 && a.studentSelectedExamIdx < len(prof.Exams) {
-			ex := prof.Exams[a.studentSelectedExamIdx]
+		detailIdx := a.studentSelectedExamIdx
+		if detailIdx < 0 || detailIdx >= len(prof.Exams) {
+			detailIdx = len(prof.Exams) - 1
+		}
+		if detailIdx >= 0 && detailIdx < len(prof.Exams) {
+			ex := prof.Exams[detailIdx]
 			rule()
 			ui.Column().Key("sp-exam-detail-"+strconv.FormatInt(ex.ExamID, 10)).
 				Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(3))).Children(func() {
@@ -831,18 +877,14 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 						a.openExamForCohort(ex.ExamID, prof.Cohort.ID)
 						a.bump()
 					})
-					modalCloseButton().OnClick(func() {
-						a.studentSelectedExamIdx = -1
-						a.bump()
-					})
 				})
 				subjKeys := a.sortedExamSubjectKeys(ex)
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(3))).Children(func() {
 					for _, subj := range subjKeys {
 						val, hasScore := ex.Scores[subj]
 						flag := ex.Flags[subj]
 						rank := ex.SubjectRanks[subj]
-						ui.Column().Style(style.MinWidth(t.Space(22)), style.Gap(t.Space(1))).Children(func() {
+						ui.Column().Style(style.MinWidth(t.Space(22)), style.Padding(t.Space(2), t.Space(3)), style.Radius(uiRadiusLG), style.Background(p.canvas), style.BorderWidth(1), style.BorderColor(p.border), style.Gap(t.Space(0.5))).Children(func() {
 							ui.Text(a.subjectName(subj, subj)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 							if hasScore {
 								ui.Text(formatScore(val)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.FontFeatures("tnum"))
@@ -861,13 +903,75 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 	})
 }
 
+func (a *app) subjectHasExam(key string) bool {
+	if key == "" {
+		return false
+	}
+	for _, s := range a.subjects {
+		if s.Key == key {
+			return s.HasExam
+		}
+	}
+	return key != "music" && key != "pe" && key != "art" && key != "it" && key != "tech"
+}
+
+func (a *app) subjectIsAssessed(key string) bool {
+	if key == "" {
+		return false
+	}
+	for _, s := range a.subjects {
+		if s.Key == key {
+			return s.Assessed
+		}
+	}
+	return key != "japanese" && key != "music" && key != "pe" && key != "art" && key != "it" && key != "tech"
+}
+
+func (a *app) teacherShowsAssessment(prof store.TeacherProfile) bool {
+	if len(prof.CrossCohortScores) > 0 {
+		return true
+	}
+	for _, ch := range prof.CohortHistories {
+		if len(ch.Exams) > 0 {
+			return true
+		}
+	}
+	if prof.Teacher.Subject != "" {
+		return a.subjectIsAssessed(prof.Teacher.Subject)
+	}
+	hasAnySubj := false
+	for _, asg := range prof.Occupancy.ActiveAssignments {
+		if asg.Subject != "" {
+			hasAnySubj = true
+			if a.subjectIsAssessed(asg.Subject) {
+				return true
+			}
+		}
+	}
+	for _, ch := range prof.CohortHistories {
+		for _, asg := range ch.Assignments {
+			if asg.Subject != "" {
+				hasAnySubj = true
+				if a.subjectIsAssessed(asg.Subject) {
+					return true
+				}
+			}
+		}
+	}
+	return !hasAnySubj
+}
+
 func (a *app) sortedExamSubjectKeys(ex store.StudentTrackPoint) []string {
 	seen := map[string]bool{}
 	for k := range ex.Scores {
-		seen[k] = true
+		if a.subjectHasExam(k) {
+			seen[k] = true
+		}
 	}
 	for k := range ex.Flags {
-		seen[k] = true
+		if a.subjectHasExam(k) {
+			seen[k] = true
+		}
 	}
 	ordered := make([]string, 0, len(seen))
 	for _, s := range a.subjects {
@@ -880,7 +984,7 @@ func (a *app) sortedExamSubjectKeys(ex store.StudentTrackPoint) []string {
 	for k := range seen {
 		rest = append(rest, k)
 	}
-	sort.Strings(rest)
+	sortSubjectCodes(rest)
 	return append(ordered, rest...)
 }
 
@@ -1241,50 +1345,69 @@ func (a *app) teacherProfilePage(p uiPalette) {
 				notice(p, noticeDanger, a.dataError)
 			}
 
-			// 3. 累计执教届数 / 考核次数 / 最高分 / 最近分 指标卡
-			bestScore := "-"
-			latestScore := "-"
-			if len(prof.CrossCohortScores) > 0 {
-				hi := prof.CrossCohortScores[0].PersonalScore
-				for _, pt := range prof.CrossCohortScores {
-					if pt.PersonalScore > hi {
-						hi = pt.PersonalScore
+			showsAssessment := a.teacherShowsAssessment(prof)
+			if showsAssessment {
+				// 3. 累计执教届数 / 考核次数 / 最高分 / 最近分 指标卡
+				bestScore := "-"
+				latestScore := "-"
+				if len(prof.CrossCohortScores) > 0 {
+					hi := prof.CrossCohortScores[0].PersonalScore
+					for _, pt := range prof.CrossCohortScores {
+						if pt.PersonalScore > hi {
+							hi = pt.PersonalScore
+						}
 					}
+					bestScore = formatScore(hi)
+					latestScore = formatScore(prof.CrossCohortScores[len(prof.CrossCohortScores)-1].PersonalScore)
 				}
-				bestScore = formatScore(hi)
-				latestScore = formatScore(prof.CrossCohortScores[len(prof.CrossCohortScores)-1].PersonalScore)
+				ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(kpiCols, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-cohorts",
+						Title: locales.TeacherProfileMetricCohorts(),
+						Value: formatInt(len(prof.CohortHistories)),
+					})
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-assessments",
+						Title: locales.TeacherProfileMetricAssessments(),
+						Value: formatInt(len(prof.CrossCohortScores)),
+					})
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-best",
+						Title: locales.TeacherProfileMetricBestScore(),
+						Value: bestScore,
+					})
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-latest",
+						Title: locales.TeacherProfileMetricLatestScore(),
+						Value: latestScore,
+					})
+				})
+			} else {
+				notice(p, noticeInfo, locales.TeacherProfileNonAssessedHint())
+				ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-cohorts",
+						Title: locales.TeacherProfileMetricCohorts(),
+						Value: formatInt(len(prof.CohortHistories)),
+					})
+					kpiCard(p, kpiCardProps{
+						Key:   "tp-active-classes",
+						Title: locales.TeacherProfileMetricActiveClasses(),
+						Value: formatInt(len(prof.Occupancy.ActiveAssignments)),
+					})
+				})
 			}
-			ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(kpiCols, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
-				kpiCard(p, kpiCardProps{
-					Key:   "tp-cohorts",
-					Title: locales.TeacherProfileMetricCohorts(),
-					Value: formatInt(len(prof.CohortHistories)),
-				})
-				kpiCard(p, kpiCardProps{
-					Key:   "tp-assessments",
-					Title: locales.TeacherProfileMetricAssessments(),
-					Value: formatInt(len(prof.CrossCohortScores)),
-				})
-				kpiCard(p, kpiCardProps{
-					Key:   "tp-best",
-					Title: locales.TeacherProfileMetricBestScore(),
-					Value: bestScore,
-				})
-				kpiCard(p, kpiCardProps{
-					Key:   "tp-latest",
-					Title: locales.TeacherProfileMetricLatestScore(),
-					Value: latestScore,
-				})
-			})
 
 			// 5. 当前在任班级与最近考核表现（含班主任徽章与空闲快捷跳转）
 			a.teacherProfileActiveSection(p, prof)
 
-			// 6. 跨届个人得分趋势图（按届分色）
-			a.teacherProfileChartSection(p, prof)
+			// 6. 跨届个人得分趋势图（按届分色；非考核学科不展示考核趋势）
+			if showsAssessment {
+				a.teacherProfileChartSection(p, prof)
+			}
 
 			// 7. 按届折叠的历史带班与历次考核履历
-			a.teacherProfileHistorySection(p, prof)
+			a.teacherProfileHistorySection(p, prof, showsAssessment)
 		})
 	})
 }
@@ -1397,23 +1520,28 @@ func (a *app) teacherProfileActiveSection(p uiPalette, prof store.TeacherProfile
 							badge(p, locales.TeacherProfileRoleHead(), toneSuccess)
 						}
 					})
-					if ex := latestByCohort[item.CohortID]; ex != nil {
-						var matchedRow *store.StoredResultRow
-						for rIdx := range ex.ClassRows {
-							r := &ex.ClassRows[rIdx]
-							if (item.TeachingGroupID > 0 && r.StatGroupName == item.TeachingGroupName) ||
-								(item.ClassName != "" && r.LeadClassName == item.ClassName) {
-								matchedRow = r
-								break
+					if item.Role != "head_teacher" {
+						if ex := latestByCohort[item.CohortID]; ex != nil {
+							var matchedRow *store.StoredResultRow
+							for rIdx := range ex.ClassRows {
+								r := &ex.ClassRows[rIdx]
+								if item.Subject != "" && r.Subject != item.Subject {
+									continue
+								}
+								if (item.TeachingGroupID > 0 && r.TeachingGroupName == item.TeachingGroupName) ||
+									(item.ClassName != "" && r.ClassName == item.ClassName) {
+									matchedRow = r
+									break
+								}
 							}
-						}
-						if matchedRow != nil {
-							ui.Textf(locales.TeacherProfileLatestPerf(),
-								ex.ExamName,
-								formatScore(ex.Score),
-								formatScore(matchedRow.ClassAverage),
-								formatScore(matchedRow.PassScore)).
-								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.Pretty(true))
+							if matchedRow != nil {
+								ui.Textf(locales.TeacherProfileLatestPerf(),
+									ex.ExamName,
+									formatScore(ex.Score),
+									formatScore(matchedRow.ClassAverage),
+									formatScore(matchedRow.PassScore)).
+									Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.Pretty(true))
+							}
 						}
 					}
 				})
@@ -1606,7 +1734,7 @@ func (a *app) teacherProfileChartSection(p uiPalette, prof store.TeacherProfile)
 	})
 }
 
-func (a *app) teacherProfileHistorySection(p uiPalette, prof store.TeacherProfile) {
+func (a *app) teacherProfileHistorySection(p uiPalette, prof store.TeacherProfile, showsAssessment bool) {
 	t := p.theme
 	if a.teacherCohortExpanded == nil {
 		a.teacherCohortExpanded = map[int64]bool{}
@@ -1632,11 +1760,15 @@ func (a *app) teacherProfileHistorySection(p uiPalette, prof store.TeacherProfil
 			if ch.CurrentPhase == store.PhaseGraduated {
 				statusLbl = locales.TeacherProfileHistoryCohortGraduated()
 			}
+			summaryPart := fmt.Sprintf(locales.TeacherProfileHistorySummary(), formatInt(len(ch.Assignments)), formatInt(len(ch.Exams)))
+			if !showsAssessment {
+				summaryPart = fmt.Sprintf(locales.TeacherProfileHistoryDutiesOnly(), formatInt(len(ch.Assignments)))
+			}
 			headerTitle := strings.Join([]string{
 				a.cohortName(ch.EnrollmentYear),
 				statusLbl,
-				fmt.Sprintf(locales.TeacherProfileHistorySummary(), formatInt(len(ch.Assignments)), formatInt(len(ch.Exams))),
-			}, locales.ListSeparator())
+				summaryPart,
+			}, " · ")
 
 			a.teacherCohortExpanded[ch.CohortID] = expanded
 			collapsibleSection(p, "tch-hist-"+strconv.FormatInt(ch.CohortID, 10), &expanded, headerTitle, func() {
@@ -1678,7 +1810,7 @@ func (a *app) teacherProfileHistorySection(p uiPalette, prof store.TeacherProfil
 						})
 					}
 
-					if len(ch.Exams) > 0 {
+					if showsAssessment && len(ch.Exams) > 0 {
 						ui.Text(locales.TeacherProfileCohortExamsTitle()).
 							Style(style.FontSize(captionSize(t)), style.FontWeight(600), style.TextColor(p.muted))
 						ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Children(func() {
@@ -1707,7 +1839,7 @@ func (a *app) teacherProfileHistorySection(p uiPalette, prof store.TeacherProfil
 									}
 									for _, row := range ex.ClassRows {
 										ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-											ui.Text(dashOr(row.StatGroupName)).Style(style.FontSize(captionSize(t)), style.FontWeight(500), style.TextColor(p.ink))
+											ui.Text(dashOr(row.TeachingGroupName)).Style(style.FontSize(captionSize(t)), style.FontWeight(500), style.TextColor(p.ink))
 											ui.Textf(locales.LabelQualifier(), locales.AnalysisClassAvg(), formatScore(row.ClassAverage)).
 												Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 											ui.Textf(locales.LabelQualifier(), locales.AnalysisImprovementScore(), formatScore(row.ImprovementScore)).
@@ -1781,11 +1913,11 @@ func (a *app) editTeacherModal(p uiPalette) {
 					}
 				}).Style(style.Width(style.Fill))
 			})
+			a.dialogField("edit-t-no", locales.TeacherNoOptional(), "", func() {
+				textField(&a.editTeacherNo, locales.TeacherNoOptional(), "")
+			})
 			a.dialogField("edit-t-note", locales.TeacherProfileNoteLabel(), "", func() {
 				textAreaField(&a.editTeacherNote, locales.TeacherProfileNoteLabel(), "", 2, 4)
-			})
-			a.dialogField("edit-t-no", locales.TeacherNoOptional(), locales.TeacherNoOptionalDesc(), func() {
-				textField(&a.editTeacherNo, locales.TeacherNoOptional(), "")
 			})
 			if a.editTeacherError != "" {
 				notice(p, noticeDanger, a.editTeacherError)

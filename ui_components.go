@@ -47,6 +47,27 @@ func panel(p uiPalette) ui.Element {
 	)
 }
 
+// tableSurface 为数据表格与列表提供统一的实底圆角卡片承托，避免内容裸铺在画布背景上。
+func tableSurface(p uiPalette, body func()) ui.Element {
+	return panel(p).Style(
+		s.Width(s.Fill),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.MinWidth(0),
+		s.Overflow(s.Clip),
+	).Children(body)
+}
+
+// listCard 为内容自适应高度的列表提供实底圆角卡片容器，不在列表下方拉出多余空白。
+func listCard(p uiPalette, body func()) ui.Element {
+	return panel(p).Style(
+		s.Width(s.Fill),
+		s.MinWidth(0),
+		s.Overflow(s.Clip),
+	).Children(body)
+}
+
 // section 是页面内的平面分区，通过统一间距划分层次。
 func section(p uiPalette, body func()) ui.Element {
 	t := p.theme
@@ -169,7 +190,7 @@ func listPanel(p uiPalette, title string, count int, body func()) {
 		})
 }
 
-var colorBadgeAccentFg = s.LightDark(s.Palette.Accent, s.Palette.AccentHover)
+var colorBadgeAccentFg = s.LightDark(s.Palette.Accent, s.Hex("#93C5FD"))
 
 // badge 使用 MyGo 原生 ui.Badge 展示低饱和语义柔底与高对比文字的胶囊徽标。
 func badge(p uiPalette, text string, tone badgeTone) {
@@ -549,18 +570,13 @@ func backButton(p uiPalette) ui.Element {
 
 // progressBar 使用 MyGo 原生 ui.ProgressBar 展示进度（percent 为 0..100）。
 func progressBar(p uiPalette, percent float32, label string) ui.Element {
-	t := p.theme
 	pct := min(max(percent, 0), 100)
 	frac := float64(pct) / 100.0
-	return ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1.5))).Children(func() {
-		if label != "" {
-			ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true))
-		}
-		bar := ui.ProgressBar(frac).Style(s.Width(s.Fill))
-		if label != "" {
-			bar.Label(label)
-		}
-	})
+	bar := ui.ProgressBar(frac).Style(s.Width(s.Fill))
+	if label != "" {
+		bar.Label(label)
+	}
+	return bar
 }
 
 // delayedBusy 在异步任务超过 250ms 后才显示加载指示器，避免短暂本地计算闪现。
@@ -882,6 +898,21 @@ func segmentedField(selected *int, labels []string, label string, onChange ...fu
 func switchField(value *bool, label string, onChange ...func()) ui.Element {
 	sig := ui.NewSignal(*value)
 	el := ui.Switch(sig, label).Label(label)
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// bareSwitchField 渲染不带重复可见文本的原生开关，仅保留无障碍名称，适用于左侧已有标签或表头的行内场景。
+func bareSwitchField(value *bool, accessLabel string, onChange ...func()) ui.Element {
+	sig := ui.NewSignal(*value)
+	el := ui.Switch(sig, "").Label(accessLabel)
 	el.OnChange(func() {
 		*value = sig.Peek()
 		for _, fn := range onChange {
@@ -1223,6 +1254,10 @@ func modal(open *bool, props modalProps, content func()) {
 			s.Padding(0),
 			s.Radius(16),
 			s.Overflow(s.Clip),
+			s.Background(colorModalSurface),
+			s.BorderWidth(1),
+			s.BorderColor(p.border),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.18)}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
 			s.Enter(s.Scale(0.96), s.Opacity(0)),
@@ -1263,7 +1298,7 @@ func modal(open *bool, props modalProps, content func()) {
 			ui.Column().Style(s.Width(s.Fill), pad).Children(content)
 		})
 		if !props.NoFooter {
-			rule()
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
 			ui.Row().Style(
 				s.Width(s.Fill),
 				s.Wrap(true),
@@ -1324,6 +1359,10 @@ func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelTe
 			s.Radius(16),
 			s.Gap(t.Space(3)),
 			s.Overflow(s.Clip),
+			s.Background(colorModalSurface),
+			s.BorderWidth(1),
+			s.BorderColor(p.border),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.18)}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
 			s.Enter(s.Scale(0.96), s.Opacity(0)),
@@ -1498,6 +1537,8 @@ func kpiCard(p uiPalette, props kpiCardProps) {
 				).Tooltip(props.Title)
 				if props.BadgeText != "" {
 					badge(p, props.BadgeText, props.BadgeTone)
+				} else if props.Clickable || props.OnClick != nil {
+					ui.Icon(iconArrowRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted.Alpha(0.75)), s.NoShrink(true))
 				}
 			})
 			ui.Text(props.Value).Style(
@@ -1831,12 +1872,11 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 			s.Shadow(s.BoxShadow{X: -6, Blur: 28, Color: s.RGBA(0, 0, 0, 0.16)}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
-			s.Enter(s.X(120), s.Opacity(0)),
-			s.Exit(s.X(120), s.Opacity(0)),
+			s.Enter(s.X(80)),
+			s.Exit(s.X(80)),
 			ui.Animate(&ui.Transition{
 				Pose:         true,
-				Opacity:      true,
-				Animation:    ui.Smooth,
+				Animation:    ui.Animation{Duration: uiDurationDrawer, Ease: ui.EaseOut},
 				ExitDuration: uiDurationDrawerExit,
 				ExitEase:     ui.EaseIn,
 			}),

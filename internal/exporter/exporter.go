@@ -118,43 +118,43 @@ func Write(input Input) error {
 
 	// 2. 量化计算
 	quantRows := [][]any{{
-		"班级", "学科", "统计组", "任课教师", "参考人数", "班级均分", "年级均分", "基数均分",
+		"班级", "学科", "教学班", "任课教师", "参考人数", "班级均分", "年级均分", "基数均分",
 		"基数比值", "均分提升率得分", "达线人数", "单科目标", "单科达线率得分", "完成率得分", "教学量化成绩",
 	}}
 	// 3. 排名赋分
-	rankRows := [][]any{{"班级", "学科", "统计组", "任课教师", "教学量化成绩", "排名", "档次", "赋分"}}
+	rankRows := [][]any{{"班级", "学科", "教学班", "任课教师", "教学量化成绩", "排名", "档次", "赋分"}}
 	// 4. 均分提升率
 	improvementRows := [][]any{{
-		"班级", "学科", "统计组", "任课教师", "参考人数", "班级均分", "年级均分", "基数均分", "基数比值", "提升率未封顶值", "均分提升率得分",
+		"班级", "学科", "教学班", "任课教师", "参考人数", "班级均分", "年级均分", "基数均分", "基数比值", "提升率未封顶值", "均分提升率得分",
 	}}
 	// 5. 达线率
 	passRows := [][]any{{
-		"班级", "学科", "统计组", "任课教师", "参考人数", "达线人数", "单科目标", "达线率未封顶值", "单科达线率得分",
+		"班级", "学科", "教学班", "任课教师", "参考人数", "达线人数", "单科目标", "达线率未封顶值", "单科达线率得分",
 	}}
 	// 6. 结果明细
-	detailRows := [][]any{{"班级", "学科", "统计组", "指标明细"}}
+	detailRows := [][]any{{"班级", "学科", "教学班", "指标明细"}}
 
 	for _, row := range input.Rows {
 		teachers := decodeNames(row.TeacherNames)
 		quantRows = append(quantRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			row.ClassName, subjectLabel(row.Subject), row.TeachingGroupName, teachers, intCell(row.ClassCount),
 			float1Cell(row.ClassAverage), float1Cell(row.GradeAverage), float1Cell(row.BaselineAverage), float4Cell(row.BaselineRatio),
 			float1Cell(row.ImprovementScore), intCell(row.PassCount), float1Cell(row.PassTarget), float1Cell(row.PassScore), float1Cell(row.CompletionScore), float1Cell(row.Total),
 		})
 		rankRows = append(rankRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, float1Cell(row.Total),
+			row.ClassName, subjectLabel(row.Subject), row.TeachingGroupName, teachers, float1Cell(row.Total),
 			intCell(row.Rank), levelLabel(row.TierIndex), float1Cell(row.Points),
 		})
 		improvementRows = append(improvementRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			row.ClassName, subjectLabel(row.Subject), row.TeachingGroupName, teachers, intCell(row.ClassCount),
 			float1Cell(row.ClassAverage), float1Cell(row.GradeAverage), float1Cell(row.BaselineAverage), float4Cell(row.BaselineRatio),
 			float1Cell(row.ImprovementRaw), float1Cell(row.ImprovementScore),
 		})
 		passRows = append(passRows, []any{
-			row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, teachers, intCell(row.ClassCount),
+			row.ClassName, subjectLabel(row.Subject), row.TeachingGroupName, teachers, intCell(row.ClassCount),
 			intCell(row.PassCount), float1Cell(row.PassTarget), float1Cell(row.PassRaw), float1Cell(row.PassScore),
 		})
-		detailRows = append(detailRows, []any{row.LeadClassName, subjectLabel(row.Subject), row.StatGroupName, row.IndicatorJSON})
+		detailRows = append(detailRows, []any{row.ClassName, subjectLabel(row.Subject), row.TeachingGroupName, row.IndicatorJSON})
 	}
 	if err := addSheet(workbook, "量化计算", quantRows, styles); err != nil {
 		return err
@@ -164,7 +164,7 @@ func Write(input Input) error {
 	}
 
 	// 7. 个人得分
-	personalRows := [][]any{{"教师", "年级", "学科", "任教统计组赋分", "个人得分"}}
+	personalRows := [][]any{{"教师", "年级", "学科", "任教教学班赋分", "个人得分"}}
 	for _, score := range input.Personal {
 		personalRows = append(personalRows, []any{
 			score.TeacherName, labelOrDefault(gradeText, score.Grade), subjectLabel(score.Subject), decodePoints(score.GroupPoints), float1Cell(score.Score),
@@ -293,15 +293,15 @@ func buildClassSummaryRows(rows []store.StoredResultRow, subjects []string) [][]
 	classOrder := make([]string, 0)
 	classMap := make(map[string]*classExportSummary)
 	for _, row := range rows {
-		item, exists := classMap[row.LeadClassName]
+		item, exists := classMap[row.ClassName]
 		if !exists {
 			item = &classExportSummary{
-				ClassName:       row.LeadClassName,
+				ClassName:       row.ClassName,
 				SubjectScores:   make(map[string]float64),
 				SubjectTeachers: make(map[string]string),
 			}
-			classMap[row.LeadClassName] = item
-			classOrder = append(classOrder, row.LeadClassName)
+			classMap[row.ClassName] = item
+			classOrder = append(classOrder, row.ClassName)
 		}
 		if row.CompletionParticipate {
 			item.CompletionScore = row.CompletionScore
@@ -340,12 +340,12 @@ func buildCompletionRows(rows []store.StoredResultRow) [][]any {
 	result := [][]any{header}
 	seen := map[string]bool{}
 	for _, row := range rows {
-		if !row.CompletionParticipate || seen[row.LeadClassName] {
+		if !row.CompletionParticipate || seen[row.ClassName] {
 			continue
 		}
-		seen[row.LeadClassName] = true
+		seen[row.ClassName] = true
 		result = append(result, []any{
-			row.LeadClassName, row.CompletionActual, row.CompletionBase, row.CompletionRaw, row.CompletionScore,
+			row.ClassName, row.CompletionActual, row.CompletionBase, row.CompletionRaw, row.CompletionScore,
 		})
 	}
 	return result

@@ -124,10 +124,6 @@ func (a *app) cohortsListPage(p uiPalette) {
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 			})
 
-			if a.cohortArchiveFilter == 1 {
-				notice(p, noticeInfo, locales.CohortRestoreHint())
-			}
-
 			if len(filtered) == 0 {
 				title, hint := locales.CohortEmptyActive(), locales.CohortEmptyActiveHint()
 				var action func()
@@ -234,11 +230,8 @@ func (a *app) cohortDetailPage(p uiPalette) {
 						phaseTone = toneNeutral
 					}
 					badge(p, a.stageName(cohort.CurrentPhase), phaseTone)
-					if cohort.CurrentPhase != store.PhaseGraduated {
-						badge(p, locales.CohortActive(), toneSuccess)
-					}
 				})
-				ui.Textf(locales.LabelQualifier(), a.classOfName(cohort.GraduationYear), a.academicYearLabel(cohort.CurrentAcademicYearStart)).
+				ui.Text(a.classOfName(cohort.GraduationYear)).
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
 			})
 
@@ -331,8 +324,30 @@ func (a *app) cohortDetailPage(p uiPalette) {
 			}
 		})
 	})
+}
+
+func (a *app) cohortClassDetailDrawerOpen() bool {
+	if a.normalizedPage() != pageCohorts && a.normalizedPage() != pageBaseData {
+		return false
+	}
+	if !a.cohortDetailOpen || a.studentProfileOpen {
+		return false
+	}
+	st := a.cohortDangerState()
+	return st.classDrawerOpen && st.classDrawerID > 0 && a.selectedCohort() != nil
+}
+
+func (a *app) cohortClassDetailDrawerModal(p uiPalette) {
+	cohort := a.selectedCohort()
+	if cohort == nil {
+		return
+	}
 	a.cohortClassDetailDrawer(p, cohort)
-	a.cohortDangerConfirmModals(p)
+}
+
+func (a *app) cohortDangerConfirmOpen() bool {
+	st := a.cohortDangerState()
+	return st.deleteClassOpen || a.cohortBaselineClearConfirmOpen
 }
 
 func (a *app) cohortDangerConfirmModals(p uiPalette) {
@@ -382,23 +397,17 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					}
 				})
 
-				progressVal := 0.25
 				stepIdx := 0
 				switch cohort.CurrentPhase {
 				case store.PhaseG1:
-					progressVal = 0.25
 					stepIdx = 0
 				case store.PhaseG2:
-					progressVal = 0.50
 					stepIdx = 1
 				case store.PhaseG3:
-					progressVal = 0.75
 					stepIdx = 2
 				case store.PhaseGraduated:
-					progressVal = 1.0
 					stepIdx = 4
 				}
-				progressBar(p, float32(progressVal*100), "")
 
 				steps := []string{
 					locales.StageG1(),
@@ -407,8 +416,15 @@ func (a *app) cohortOverviewLifecycleTab(p uiPalette, cohort *store.Cohort) {
 					locales.CohortStepGaokao(),
 					locales.StageGraduated(),
 				}
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					for i, sLabel := range steps {
+						if i > 0 {
+							lineColor := p.border
+							if i <= stepIdx {
+								lineColor = p.accent
+							}
+							ui.Box().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(3)), style.Height(2), style.Radius(uiRadiusFull), style.Background(lineColor))
+						}
 						tone := toneNeutral
 						if i < stepIdx {
 							tone = toneSuccess
@@ -573,18 +589,6 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 			}, locales.CohortTabClasses(), a.bump)
 			ui.Spacer()
 			if st.classView == 2 {
-				editBtn := labelledButton(locales.CohortBaselineEditBtn(), iconEdit, true)
-				editBtn.Disabled(!editable)
-				editBtn.OnClick(func() {
-					a.openBaselineEditModal()
-					a.bump()
-				})
-				impBaseBtn := plainButton(locales.ImportBaselinesOverrideBtn())
-				impBaseBtn.Disabled(a.dataBusy || !editable)
-				impBaseBtn.OnClick(func() {
-					a.openDataImport(importer.KindBaselines, 0, cohort.ID)
-					a.bump()
-				})
 				if hasOverride {
 					clearBtn := plainButton(locales.CohortBaselineClearOverridesBtn())
 					clearBtn.Disabled(!editable)
@@ -593,6 +597,18 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 						a.bump()
 					})
 				}
+				impBaseBtn := plainButton(locales.ImportBaselinesOverrideBtn())
+				impBaseBtn.Disabled(a.dataBusy || !editable)
+				impBaseBtn.OnClick(func() {
+					a.openDataImport(importer.KindBaselines, 0, cohort.ID)
+					a.bump()
+				})
+				editBtn := labelledButton(locales.CohortBaselineEditBtn(), iconEdit, true)
+				editBtn.Disabled(!editable)
+				editBtn.OnClick(func() {
+					a.openBaselineEditModal()
+					a.bump()
+				})
 			} else {
 				impAssignBtn := plainButton(locales.ImportAssignments())
 				impAssignBtn.Disabled(!editable)
@@ -635,68 +651,74 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort) {
 		}
 
 		ui.ScrollView().Key("cohort-tab-classes").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
 				prevPhase := prevStagePhase(a.selectedStage())
-				for _, cls := range a.classes {
-					cls := cls
-					contLabel := ""
-					if cls.ContinuedFromClassID != nil {
-						if name, ok := a.prevPhaseClasses[*cls.ContinuedFromClassID]; ok {
-							if prevPhase != "" {
-								contLabel = a.stageName(prevPhase) + " " + name
-							} else {
-								contLabel = name
-							}
-						} else {
-							contLabel = locales.CohortUnknownOriginClass()
+				listCard(p, func() {
+					for idx, cls := range a.classes {
+						cls := cls
+						if idx > 0 {
+							rule()
 						}
-					}
-					row := linkRow(p, cls.Name, func() {
-						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
-							ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-								ui.Text(cls.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
-								metaTags := make([]string, 0, 3)
-								if strings.TrimSpace(cls.ClassType) != "" {
-									metaTags = append(metaTags, cls.ClassType)
+						contLabel := ""
+						if cls.ContinuedFromClassID != nil {
+							if name, ok := a.prevPhaseClasses[*cls.ContinuedFromClassID]; ok {
+								if prevPhase != "" {
+									contLabel = a.stageName(prevPhase) + " " + name
+								} else {
+									contLabel = name
 								}
-								if cls.TrackHint != "" {
-									metaTags = append(metaTags, a.trackName(cls.TrackHint, cls.TrackHint))
+							} else {
+								contLabel = locales.CohortUnknownOriginClass()
+							}
+						}
+						row := linkRow(p, cls.Name, func() {
+							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
+								ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+									ui.Text(cls.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
+									metaTags := make([]string, 0, 3)
+									if strings.TrimSpace(cls.ClassType) != "" {
+										metaTags = append(metaTags, cls.ClassType)
+									}
+									if cls.TrackHint != "" {
+										metaTags = append(metaTags, a.trackName(cls.TrackHint, cls.TrackHint))
+									}
+									if strings.TrimSpace(cls.ElectiveHint) != "" {
+										metaTags = append(metaTags, cls.ElectiveHint)
+									}
+									if len(metaTags) > 0 {
+										ui.Text(strings.Join(metaTags, " · ")).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
+									}
+									if cls.WalkingHint {
+										badge(p, locales.ClassWalkingBadge(), toneAccent)
+									}
+									if contLabel != "" {
+										badge(p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
+									}
+								})
+								subParts := []string{
+									fmt.Sprintf("%s %s", locales.ClassHeadTeacher(), dashOr(cls.HeadTeacher)),
+									fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(cls.Students)),
 								}
-								if strings.TrimSpace(cls.ElectiveHint) != "" {
-									metaTags = append(metaTags, cls.ElectiveHint)
+								if cnt := classAssignedCount[cls.ID]; cnt > 0 {
+									subParts = append(subParts, fmt.Sprintf(locales.CohortClassAssignedCount(), formatInt(cnt)))
 								}
-								if len(metaTags) > 0 {
-									ui.Text(strings.Join(metaTags, " · ")).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
+								if bCls, ok := classBaselineByID[cls.ID]; ok {
+									if tot, hasTot := bCls.Metrics["total"]; hasTot && (tot.ValidCount > 0 || tot.IsOverridden) {
+										subParts = append(subParts, fmt.Sprintf(locales.CohortClassEntryTotalShort(), formatScore(tot.EffectiveAvg)))
+									}
 								}
-								if cls.WalkingHint {
-									badge(p, locales.ClassWalkingBadge(), toneAccent)
-								}
-								if contLabel != "" {
-									badge(p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
-								}
+								ui.Text(strings.Join(subParts, " · ")).
+									Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 							})
-							subParts := []string{
-								fmt.Sprintf("%s %s", locales.ClassHeadTeacher(), dashOr(cls.HeadTeacher)),
-								fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(cls.Students)),
-							}
-							if cnt := classAssignedCount[cls.ID]; cnt > 0 {
-								subParts = append(subParts, fmt.Sprintf(locales.CohortClassAssignedCount(), formatInt(cnt)))
-							}
-							if bCls, ok := classBaselineByID[cls.ID]; ok {
-								if tot, hasTot := bCls.Metrics["total"]; hasTot && (tot.ValidCount > 0 || tot.IsOverridden) {
-									subParts = append(subParts, fmt.Sprintf(locales.CohortClassEntryTotalShort(), formatScore(tot.EffectiveAvg)))
-								}
-							}
-							ui.Text(strings.Join(subParts, " · ")).
-								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+							ui.Icon(iconArrowRight).Style(style.Width(15), style.Height(15), style.TextColor(p.muted), style.NoShrink(true))
 						})
-						ui.Icon(iconArrowRight).Style(style.Width(15), style.Height(15), style.TextColor(p.muted), style.NoShrink(true))
-					})
-					row.Key("cohort-cls-" + strconv.FormatInt(cls.ID, 10)).OnClick(func() {
-						a.openCohortClassDrawer(cls.ID)
-						a.bump()
-					})
-				}
+						row.Style(style.Radius(0), style.Padding(t.Space(3), t.Space(4)))
+						row.Key("cohort-cls-" + strconv.FormatInt(cls.ID, 10)).OnClick(func() {
+							a.openCohortClassDrawer(cls.ID)
+							a.bump()
+						})
+					}
+				})
 
 				// 仅当历史库中确实存在旧版走班教学班数据时按需展示，平时为 0 时彻底不露面。
 				if len(walkingGroups) > 0 {
@@ -764,34 +786,36 @@ func (a *app) cohortClassAssignmentMatrix(p uiPalette, classSubjectTeachers map[
 			Width: tableColWidth(t.Space(20), lbl, "欧阳老师", 0),
 		})
 	}
-	tbl := ui.Table(a.classes, func(cls store.SchoolClass) int64 { return cls.ID }, columns, func(cls store.SchoolClass, col int) {
-		switch col {
-		case 0:
-			ui.Text(cls.Name).Style(style.FontWeight(500), style.SingleLine(true))
-		case 1:
-			cellText(p, dashOr(cls.HeadTeacher))
-		default:
-			sKey := subjKeys[col-2]
-			rows := classSubjectTeachers[cls.ID][sKey]
-			if len(rows) == 0 {
-				ui.Text("-").Style(style.TextColor(p.muted))
-				return
+	tableSurface(p, func() {
+		tbl := ui.Table(a.classes, func(cls store.SchoolClass) int64 { return cls.ID }, columns, func(cls store.SchoolClass, col int) {
+			switch col {
+			case 0:
+				ui.Text(cls.Name).Style(style.FontWeight(500), style.SingleLine(true))
+			case 1:
+				cellText(p, dashOr(cls.HeadTeacher))
+			default:
+				sKey := subjKeys[col-2]
+				rows := classSubjectTeachers[cls.ID][sKey]
+				if len(rows) == 0 {
+					ui.Text("-").Style(style.TextColor(p.muted))
+					return
+				}
+				names := make([]string, 0, len(rows))
+				for _, r := range rows {
+					names = append(names, r.TeacherName)
+				}
+				cellText(p, strings.Join(names, locales.ListSeparator()))
 			}
-			names := make([]string, 0, len(rows))
-			for _, r := range rows {
-				names = append(names, r.TeacherName)
-			}
-			cellText(p, strings.Join(names, locales.ListSeparator()))
-		}
-	}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(cls store.SchoolClass) {
-		a.openCohortClassDrawer(cls.ID)
-		a.bump()
-	}).Label(locales.CohortClassViewMatrix()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
-	tbl.OnChange(func() {
-		if id := selSig.Peek(); id > 0 {
-			a.openCohortClassDrawer(id)
+		}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(cls store.SchoolClass) {
+			a.openCohortClassDrawer(cls.ID)
 			a.bump()
-		}
+		}).Label(locales.CohortClassViewMatrix()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+		tbl.OnChange(func() {
+			if id := selSig.Peek(); id > 0 {
+				a.openCohortClassDrawer(id)
+				a.bump()
+			}
+		})
 	})
 }
 
@@ -941,18 +965,19 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 								a.openTeacherProfileFromCohort(row.TeacherID, cohort.ID)
 								a.bump()
 							})
-							if editable {
-								rmBtn := textButton(locales.CohortUnassignBtn()).Key("drw-unassign-" + strconv.FormatInt(row.ID, 10))
-								rmBtn.OnClick(func() {
-									a.endCohortAssignment(row.ID)
-									a.notifyMain(fmt.Sprintf(locales.TeacherUnassignedToast(), row.TeacherName))
-									a.bump()
-								})
-							}
 						}
 					})
 				}
 				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+					if editable && len(rows) > 0 {
+						firstRow := rows[0]
+						rmBtn := textButton(locales.CohortUnassignBtn()).Key("drw-unassign-" + strconv.FormatInt(firstRow.ID, 10))
+						rmBtn.OnClick(func() {
+							a.endCohortAssignment(firstRow.ID)
+							a.notifyMain(fmt.Sprintf(locales.TeacherUnassignedToast(), firstRow.TeacherName))
+							a.bump()
+						})
+					}
 					if editable && showBaselineActions {
 						avg, ratio := 0.0, 1.0
 						if m != nil {
@@ -1199,7 +1224,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(32)))
+			}).Style(style.Width(t.Space(26)))
 			trackLabels := a.trackLabels()
 			chosenTrack := trackLabels[0]
 			for index, track := range a.tracks {
@@ -1221,7 +1246,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(28)))
+			}).Style(style.Width(t.Space(25)))
 			statusLabels := a.statusLabels()
 			statusCodes := []string{"", "active", "transferred", "suspended", "borrowed", "left_school"}
 			chosenStatus := statusLabels[0]
@@ -1243,12 +1268,8 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(32)))
+			}).Style(style.Width(t.Space(26)))
 			ui.Spacer()
-			ui.Text(func() string {
-				filterRev.Get()
-				return pluralCount(a.studentsTotal, locales.DataStudentCountOne(), locales.DataStudentCount())
-			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 			impBtn := plainButton(locales.ImportStudents())
 			impBtn.Disabled(a.dataBusy || !editable)
 			impBtn.OnClick(func() {
@@ -1332,58 +1353,62 @@ func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort, filt
 			}
 		}
 		selSig := ui.NewSignal(a.selectedStudentID)
-		table := ui.Table(a.students, func(student store.DataStudent) int64 { return student.ID }, cohortStudentColumns(t, hasStudentNo), func(student store.DataStudent, col int) {
-			logicalCol := col
-			if !hasStudentNo {
-				logicalCol = col + 1
-			}
-			switch logicalCol {
-			case 0:
-				cellText(p, student.StudentNo).Style(style.FontFeatures("tnum"))
-			case 1:
-				cellText(p, student.Name)
-			case 2:
-				cellText(p, student.ClassName)
-			case 3:
-				electiveText := strings.TrimSpace(student.Elective)
-				if electiveText == "" {
-					electiveText = a.trackName(student.Track, student.Track)
+		tableSurface(p, func() {
+			table := ui.Table(a.students, func(student store.DataStudent) int64 { return student.ID }, cohortStudentColumns(t, hasStudentNo), func(student store.DataStudent, col int) {
+				logicalCol := col
+				if !hasStudentNo {
+					logicalCol = col + 1
 				}
-				cellText(p, electiveText)
-			case 4:
-				lang := a.studentForeignLangName(student.ForeignLang)
-				stName := a.statusName(student.Status)
-				cellText(p, fmt.Sprintf(locales.LabelQualifier(), lang, stName))
-			case 5:
-				if student.TotalScore == nil {
-					ui.Text("-").Style(style.TextColor(p.muted))
-				} else {
-					ui.Text(formatScore(*student.TotalScore)).Style(style.FontFeatures("tnum"))
+				switch logicalCol {
+				case 0:
+					cellText(p, student.StudentNo).Style(style.FontFeatures("tnum"))
+				case 1:
+					cellText(p, student.Name)
+				case 2:
+					cellText(p, student.ClassName)
+				case 3:
+					electiveText := strings.TrimSpace(student.Elective)
+					if electiveText == "" {
+						electiveText = a.trackName(student.Track, student.Track)
+					}
+					cellText(p, electiveText)
+				case 4:
+					lang := a.studentForeignLangName(student.ForeignLang)
+					stName := a.statusName(student.Status)
+					cellText(p, fmt.Sprintf(locales.LabelQualifier(), lang, stName))
+				case 5:
+					if student.TotalScore == nil {
+						ui.Text("-").Style(style.TextColor(p.muted), style.Padding(0, t.Space(2), 0, 0))
+					} else {
+						ui.Text(formatScore(*student.TotalScore)).Style(style.FontFeatures("tnum"), style.Padding(0, t.Space(2), 0, 0))
+					}
+				case 6:
+					noEntry := student.TotalScore == nil && len(student.EntryScores) == 0
+					noteText := strings.TrimSpace(student.Note)
+					switch {
+					case noEntry && noteText != "":
+						ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5)), style.Padding(0, 0, 0, t.Space(2))).Children(func() {
+							badge(p, locales.StudentNoEntryScoreBadge(), toneWarning)
+							cellText(p, noteText)
+						})
+					case noEntry:
+						ui.Row().Style(style.Align(style.Center), style.Padding(0, 0, 0, t.Space(2))).Children(func() {
+							badge(p, locales.StudentNoEntryScoreBadge(), toneWarning)
+						})
+					default:
+						mutedCellText(p, noteText).Style(style.Padding(0, 0, 0, t.Space(2)))
+					}
 				}
-			case 6:
-				noEntry := student.TotalScore == nil && len(student.EntryScores) == 0
-				noteText := strings.TrimSpace(student.Note)
-				switch {
-				case noEntry && noteText != "":
-					ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
-						badge(p, locales.StudentNoEntryScoreBadge(), toneWarning)
-						cellText(p, noteText)
-					})
-				case noEntry:
-					badge(p, locales.StudentNoEntryScoreBadge(), toneWarning)
-				default:
-					mutedCellText(p, noteText)
-				}
-			}
-		}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(student store.DataStudent) {
-			a.openStudentProfile(student.ID)
-			a.bump()
-		}).Label(locales.NavStudents()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
-		table.OnChange(func() {
-			if id := selSig.Peek(); id > 0 {
-				a.openStudentProfile(id)
+			}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(student store.DataStudent) {
+				a.openStudentProfile(student.ID)
 				a.bump()
-			}
+			}).Label(locales.NavStudents()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+			table.OnChange(func() {
+				if id := selSig.Peek(); id > 0 {
+					a.openStudentProfile(id)
+					a.bump()
+				}
+			})
 		})
 		paginationBar(p, "cohort-students", &a.studentPage, &a.studentPageSize, a.studentsTotal, func() {
 			a.selectedStudentID = 0
@@ -1710,7 +1735,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 					walkCard.Children(func() {
 						ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 							ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
-								sectionHeading(p, locales.CohortBaselineWalkingPanelTitle(), len(sum.WalkingBuckets)+len(sum.ActiveMerges))
+								sectionHeading(p, locales.CohortBaselineWalkingPanelTitle(), len(matches)+len(sum.ActiveMerges))
 							})
 							if pendingSuggestions > 0 && editable {
 								plainButton(fmt.Sprintf(locales.CohortWalkingMatchAll(), formatInt(pendingSuggestions))).Key("walk-match-all").OnClick(func() {
@@ -1740,7 +1765,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 							ui.Dynamic(func() {
 								toggleLbl := locales.CohortBaselineMissingCollapse()
 								if !walkOpen.Get() {
-									toggleLbl = fmt.Sprintf(locales.CohortBaselineMissingExpand(), formatInt(len(sum.WalkingBuckets)+len(sum.ActiveMerges)))
+									toggleLbl = fmt.Sprintf(locales.CohortBaselineMissingExpand(), formatInt(len(matches)+len(sum.ActiveMerges)))
 								}
 								textButton(toggleLbl).Key("walk-toggle").OnClick(func() {
 									walkOpen.Set(!walkOpen.Peek())
@@ -1900,8 +1925,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 						querySig.Set(a.baselineQuery)
 					})
 				})
-				ui.Text(locales.CohortClassBaselineMatrixHint()).
-					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				ui.Spacer()
 				ui.Text(func() string {
 					return fmt.Sprintf(locales.DataRecordCount(), formatInt(len(filterBaselines(querySig.Get()))))
 				}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -1950,17 +1974,17 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 						extraSubjs = append(extraSubjs, k)
 					}
 				}
-				sort.Strings(extraSubjs)
+				sortSubjectCodes(extraSubjs)
 				subjCols = append(subjCols, extraSubjs...)
 
 				columns := []ui.TableColumn{
-					{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高三(12)班", t.Space(2)), Fixed: true},
-					{Title: locales.BaselineCount(), Width: tableColWidth(t.Space(14), locales.BaselineCount(), "100", t.Space(2)), Align: style.End},
+					{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(14), locales.ColumnClass(), "高三12班", t.Space(2)), Fixed: true},
+					{Title: locales.BaselineCount(), Width: tableColWidth(t.Space(12), locales.BaselineCount(), "100", t.Space(2)), Align: style.End},
 				}
 				if hasTotalCol {
 					columns = append(columns, ui.TableColumn{
 						Title: locales.CohortClassEntryTotalLabel(),
-						Width: tableColWidth(t.Space(28), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(4)),
+						Width: tableColWidth(t.Space(24), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(3)),
 						Align: style.End,
 					})
 				}
@@ -1968,7 +1992,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 					lbl := a.subjectName(sKey, sKey)
 					columns = append(columns, ui.TableColumn{
 						Title: lbl,
-						Width: tableColWidth(t.Space(26), lbl, "106.7 (1.18)", t.Space(4)),
+						Width: tableColWidth(t.Space(23), lbl, "106.7 (1.18)", t.Space(3)),
 						Align: style.End,
 					})
 				}
@@ -1984,83 +2008,85 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 					subjColStart = 3
 				}
 				statusColIdx := subjColStart + len(subjCols)
-				tbl := ui.Table(filteredClasses, func(bc store.BaselineClassSummary) int64 { return bc.ClassID }, columns, func(bc store.BaselineClassSummary, col int) {
-					switch {
-					case col == 0:
-						ui.Text(bc.ClassName).Style(style.FontWeight(500), style.SingleLine(true))
-					case col == 1:
-						cnt := bc.ValidTotalCount
-						if cnt == 0 {
-							cnt = bc.StudentCount
-						}
-						ui.Text(formatInt(cnt)).Style(style.FontFeatures("tnum"))
-					case hasTotalCol && col == 2:
-						if m, ok := bc.Metrics["total"]; ok && (m.ValidCount > 0 || m.IsOverridden) {
-							txt := fmt.Sprintf("%s (%.2f)", formatScore(m.EffectiveAvg), m.EffectiveRatio)
-							if m.IsOverridden {
-								ui.Text(txt).Style(style.FontFeatures("tnum"), style.FontWeight(500), style.SingleLine(true), style.TextColor(p.warning))
+				panel(p).Style(style.Width(style.Fill), style.Overflow(style.Clip)).Children(func() {
+					tbl := ui.Table(filteredClasses, func(bc store.BaselineClassSummary) int64 { return bc.ClassID }, columns, func(bc store.BaselineClassSummary, col int) {
+						switch {
+						case col == 0:
+							ui.Text(bc.ClassName).Style(style.FontWeight(500), style.SingleLine(true))
+						case col == 1:
+							cnt := bc.ValidTotalCount
+							if cnt == 0 {
+								cnt = bc.StudentCount
+							}
+							ui.Text(formatInt(cnt)).Style(style.FontFeatures("tnum"))
+						case hasTotalCol && col == 2:
+							if m, ok := bc.Metrics["total"]; ok && (m.ValidCount > 0 || m.IsOverridden) {
+								txt := fmt.Sprintf("%s (%.2f)", formatScore(m.EffectiveAvg), m.EffectiveRatio)
+								if m.IsOverridden {
+									ui.Text(txt).Style(style.FontFeatures("tnum"), style.FontWeight(500), style.SingleLine(true), style.TextColor(p.warning))
+								} else {
+									ui.Text(txt).Style(style.FontFeatures("tnum"), style.FontWeight(500), style.SingleLine(true))
+								}
 							} else {
-								ui.Text(txt).Style(style.FontFeatures("tnum"), style.FontWeight(500), style.SingleLine(true))
+								ui.Text("-").Style(style.TextColor(p.muted))
 							}
-						} else {
-							ui.Text("-").Style(style.TextColor(p.muted))
-						}
-					case col == statusColIdx:
-						hasOv := false
-						mergedSeen := map[string]bool{}
-						var mergedList []string
-						for subj, m := range bc.Metrics {
-							if subj == "total" {
-								continue
-							}
-							if m.IsOverridden {
-								hasOv = true
-							}
-							for _, mc := range m.MergedFromClasses {
-								if !mergedSeen[mc] {
-									mergedSeen[mc] = true
-									mergedList = append(mergedList, mc)
+						case col == statusColIdx:
+							hasOv := false
+							mergedSeen := map[string]bool{}
+							var mergedList []string
+							for subj, m := range bc.Metrics {
+								if subj == "total" {
+									continue
+								}
+								if m.IsOverridden {
+									hasOv = true
+								}
+								for _, mc := range m.MergedFromClasses {
+									if !mergedSeen[mc] {
+										mergedSeen[mc] = true
+										mergedList = append(mergedList, mc)
+									}
 								}
 							}
-						}
-						sort.Strings(mergedList)
-						ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
-							if hasOv {
-								badge(p, locales.BaselineStatusOverridden(), toneWarning)
-							}
-							if len(mergedList) > 0 {
-								badge(p, fmt.Sprintf(locales.BaselineStatusMergedFrom(), strings.Join(mergedList, locales.ListSeparator())), toneAccent)
-							}
-							if !hasOv && len(mergedList) == 0 {
-								badge(p, locales.BaselineStatusAuto(), toneSuccess)
-							}
-						})
-					default:
-						sKey := subjCols[col-subjColStart]
-						m, ok := bc.Metrics[sKey]
-						if !ok || (m.ValidCount == 0 && !m.IsOverridden) {
-							ui.Text("-").Style(style.TextColor(p.muted))
-							return
-						}
-						txt := fmt.Sprintf("%s (%.2f)", formatScore(m.EffectiveAvg), m.EffectiveRatio)
-						switch {
-						case m.IsOverridden:
-							ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true), style.TextColor(p.warning), style.FontWeight(500))
-						case len(m.MergedFromClasses) > 0:
-							ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true), style.TextColor(p.info), style.FontWeight(500))
+							sort.Strings(mergedList)
+							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+								if hasOv {
+									badge(p, locales.BaselineStatusOverridden(), toneWarning)
+								}
+								if len(mergedList) > 0 {
+									badge(p, fmt.Sprintf(locales.BaselineStatusMergedFrom(), strings.Join(mergedList, locales.ListSeparator())), toneAccent)
+								}
+								if !hasOv && len(mergedList) == 0 {
+									badge(p, locales.BaselineStatusAuto(), toneSuccess)
+								}
+							})
 						default:
-							ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true))
+							sKey := subjCols[col-subjColStart]
+							m, ok := bc.Metrics[sKey]
+							if !ok || (m.ValidCount == 0 && !m.IsOverridden) {
+								ui.Text("-").Style(style.TextColor(p.muted))
+								return
+							}
+							txt := fmt.Sprintf("%s (%.2f)", formatScore(m.EffectiveAvg), m.EffectiveRatio)
+							switch {
+							case m.IsOverridden:
+								ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true), style.TextColor(p.warning), style.FontWeight(500))
+							case len(m.MergedFromClasses) > 0:
+								ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true), style.TextColor(p.info), style.FontWeight(500))
+							default:
+								ui.Text(txt).Style(style.FontFeatures("tnum"), style.SingleLine(true))
+							}
 						}
-					}
-				}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(bc store.BaselineClassSummary) {
-					a.openCohortClassDrawer(bc.ClassID)
-					a.bump()
-				}).Label(locales.NavBaseline()).Style(style.Width(style.Fill), style.Height(tableH))
-				tbl.OnChange(func() {
-					if id := selSig.Peek(); id > 0 {
-						a.openCohortClassDrawer(id)
+					}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(bc store.BaselineClassSummary) {
+						a.openCohortClassDrawer(bc.ClassID)
 						a.bump()
-					}
+					}).Label(locales.NavBaseline()).Style(style.Width(style.Fill), style.Height(tableH))
+					tbl.OnChange(func() {
+						if id := selSig.Peek(); id > 0 {
+							a.openCohortClassDrawer(id)
+							a.bump()
+						}
+					})
 				})
 			})
 		})
@@ -2080,7 +2106,6 @@ func (a *app) cohortExamsTab(p uiPalette, cohort *store.Cohort) {
 			ui.Spacer()
 			if cohort.CurrentPhase != store.PhaseGraduated {
 				labelledButton(locales.ExamNew(), iconPlus, true).OnClick(func() {
-					a.navigateTo(pageExams)
 					a.openNewExam()
 					a.bump()
 				})
@@ -2091,49 +2116,54 @@ func (a *app) cohortExamsTab(p uiPalette, cohort *store.Cohort) {
 			return
 		}
 		ui.ScrollView().Key("cohort-tab-exams").Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
-				for _, exam := range a.cohortExams {
-					exam := exam
-					phaseAtExam := ""
-					rosterCount := 0
-					for _, ec := range exam.Cohorts {
-						if ec.CohortID == cohort.ID {
-							phaseAtExam = ec.GradeLevelAtExam
-							rosterCount = ec.RosterCount
-							break
+			ui.Column().Style(style.Width(style.Fill), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
+				listCard(p, func() {
+					for idx, exam := range a.cohortExams {
+						exam := exam
+						if idx > 0 {
+							rule()
 						}
-					}
-					ov, hasOv := assessByExam[exam.ID]
-					title := a.examBatchLabel(exam)
-					row := linkRow(p, title, func() {
-						ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
-							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-								ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true)).Tooltip(title)
-								if phaseAtExam != "" {
-									badge(p, a.stageName(phaseAtExam), toneAccent)
-								}
+						phaseAtExam := ""
+						scoreCount := 0
+						for _, ec := range exam.Cohorts {
+							if ec.CohortID == cohort.ID {
+								phaseAtExam = ec.GradeLevelAtExam
+								scoreCount = ec.ScoreCount
+								break
+							}
+						}
+						ov, hasOv := assessByExam[exam.ID]
+						title := a.examBatchLabel(exam)
+						row := linkRow(p, title, func() {
+							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+								ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+									ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true)).Tooltip(title)
+									if phaseAtExam != "" {
+										badge(p, a.stageName(phaseAtExam), toneAccent)
+									}
+								})
+								ui.Text(fmt.Sprintf(locales.AssessmentDetailMeta(),
+									a.academicYearLabel(exam.AcademicYearStart),
+									a.examTermName(exam.Term),
+									dashOr(exam.ExamDate))).
+									Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
 							})
-							ui.Text(strings.Join([]string{
-								a.academicYearLabel(exam.AcademicYearStart),
-								a.examTermName(exam.Term),
-								dashOr(exam.ExamDate),
-							}, locales.ListSeparator())).
-								Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
+							if scoreCount > 0 {
+								metricInline(p, uint64(scoreCount), locales.ExamTabScores())
+							}
+							if hasOv && ov.HasOfficial {
+								badge(p, locales.OverviewLatestOfficial(), toneSuccess)
+							} else {
+								statusBadge(p, exam.Status, a.examStatusName(exam.Status))
+							}
 						})
-						if rosterCount > 0 {
-							metricInline(p, uint64(rosterCount), locales.ExamRosterCountLabel())
-						}
-						if hasOv && ov.HasOfficial {
-							badge(p, locales.OverviewLatestOfficial(), toneSuccess)
-						} else {
-							statusBadge(p, exam.Status, a.examStatusName(exam.Status))
-						}
-					})
-					row.OnClick(func() {
-						a.openExamForCohort(exam.ID, cohort.ID)
-						a.bump()
-					})
-				}
+						row.Style(style.Radius(0), style.Padding(t.Space(3), t.Space(4)))
+						row.OnClick(func() {
+							a.openExamForCohort(exam.ID, cohort.ID)
+							a.bump()
+						})
+					}
+				})
 			})
 		})
 	})
@@ -2209,7 +2239,6 @@ func (a *app) promoteCohortModal(p uiPalette) {
 			return
 		}
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
-			ui.Text(locales.CohortPromoteSubtitle()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
 			a.detailRow(p, locales.CohortPromoteTargetPhase(), a.stageName(a.promoteToPhase))
 			a.dialogField("promote-year", locales.CohortPromoteTargetYear(),
 				a.academicYearLabel(int(a.promoteYear)), func() {
@@ -2235,15 +2264,12 @@ func (a *app) promoteCohortModal(p uiPalette) {
 				})
 			})
 			if a.promoteMode == store.PromoteReclassify {
-				notice(p, noticeWarning, locales.CohortPromoteModeReclassifyDesc())
 				inlineNotice(p, noticeWarning, fmt.Sprintf(
 					locales.CohortPromoteImpactSummary(),
 					formatInt(a.stageCounts.Classes),
 					formatInt(a.stageCounts.Students),
 					formatInt(a.stageCounts.Assignments),
 				))
-			} else {
-				notice(p, noticeInfo, locales.CohortPromoteModeDirectDesc())
 			}
 			if a.promoteError != "" {
 				notice(p, noticeDanger, a.promoteError)
@@ -2334,7 +2360,6 @@ func (a *app) graduateCohortModal(p uiPalette) {
 				Style(style.FontSize(bodySize(t)), style.FontWeight(600))
 			ui.Text(crossText).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.Pretty(true))
 
-			inlineNotice(p, noticeDanger, locales.CohortGraduateIrreversibleHint())
 			ui.Checkbox(ackSig, locales.CohortGraduateIrreversibleCheck()).Label(locales.CohortGraduateIrreversibleCheck())
 
 			if a.graduateError != "" {
@@ -3223,7 +3248,7 @@ func (a *app) newStudentModal(p uiPalette) {
 				a.dialogField("stu-entry", locales.StudentProfileEntryTotal(), "", func() {
 					textField(&st.newStudentEntryText, locales.StudentProfileEntryTotal(), "")
 				})
-				a.dialogField("stu-no", locales.StudentNoOptional(), locales.StudentNoOptionalDesc(), func() {
+				a.dialogField("stu-no", locales.StudentNoOptional(), "", func() {
 					textField(&a.newStudentNo, locales.StudentNoOptional(), "")
 				})
 			})
@@ -3619,7 +3644,7 @@ func (a *app) newTeacherModal(p uiPalette) {
 						}
 					})
 				})
-				a.dialogField("tc-no", locales.TeacherNoOptional(), locales.TeacherNoOptionalDesc(), func() {
+				a.dialogField("tc-no", locales.TeacherNoOptional(), "", func() {
 					textField(&a.newTeacherNo, locales.TeacherNoOptional(), "")
 				})
 			})
@@ -3818,37 +3843,39 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 				ui.TableColumn{Title: locales.TeachersOccupancyCol(), Width: tableColWidth(t.Space(34), locales.TeachersOccupancyCol(), occSample, t.Space(6))},
 				ui.TableColumn{Title: locales.TeachersAssignmentsCol(), Width: 0},
 			)
-			table := ui.Table(filtered, func(occ store.TeacherOccupancy) int64 { return occ.TeacherID }, columns, func(occ store.TeacherOccupancy, col int) {
-				subjLabel := ""
-				if occ.PrimarySubject != "" {
-					subjLabel = a.subjectName(occ.PrimarySubject, occ.PrimarySubject)
-				}
-				logicalCol := col
-				if !hasTeacherNo && col >= 1 {
-					logicalCol = col + 1
-				}
-				switch logicalCol {
-				case 0:
-					cellText(p, teacherDisplayName(occ.Name, subjLabel, dupNames))
-				case 1:
-					mutedCellText(p, dashOr(occ.TeacherNo)).Style(style.FontFeatures("tnum"))
-				case 2:
-					cellText(p, dashOr(subjLabel))
-				case 3:
-					lbl, tone := a.teacherOccupancyBadge(occ.Status)
-					badge(p, lbl, tone)
-				case 4:
-					mutedCellText(p, a.teacherDutiesSummary(occ))
-				}
-			}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(occ store.TeacherOccupancy) {
-				a.openTeacherProfile(occ.TeacherID)
-				a.bump()
-			}).Label(locales.TeachersDirectoryTitle()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
-			table.OnChange(func() {
-				if id := selSig.Peek(); id > 0 {
-					a.openTeacherProfile(id)
+			tableSurface(p, func() {
+				table := ui.Table(filtered, func(occ store.TeacherOccupancy) int64 { return occ.TeacherID }, columns, func(occ store.TeacherOccupancy, col int) {
+					subjLabel := ""
+					if occ.PrimarySubject != "" {
+						subjLabel = a.subjectName(occ.PrimarySubject, occ.PrimarySubject)
+					}
+					logicalCol := col
+					if !hasTeacherNo && col >= 1 {
+						logicalCol = col + 1
+					}
+					switch logicalCol {
+					case 0:
+						cellText(p, teacherDisplayName(occ.Name, subjLabel, dupNames))
+					case 1:
+						mutedCellText(p, dashOr(occ.TeacherNo)).Style(style.FontFeatures("tnum"))
+					case 2:
+						cellText(p, dashOr(subjLabel))
+					case 3:
+						lbl, tone := a.teacherOccupancyBadge(occ.Status)
+						badge(p, lbl, tone)
+					case 4:
+						mutedCellText(p, a.teacherDutiesSummary(occ))
+					}
+				}).RowHeight(tableRowHeight(t)).Select(selSig).OnActivate(func(occ store.TeacherOccupancy) {
+					a.openTeacherProfile(occ.TeacherID)
 					a.bump()
-				}
+				}).Label(locales.TeachersDirectoryTitle()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
+				table.OnChange(func() {
+					if id := selSig.Peek(); id > 0 {
+						a.openTeacherProfile(id)
+						a.bump()
+					}
+				})
 			})
 		})
 	})

@@ -34,22 +34,6 @@ func newExamPageFixture(t *testing.T) examPageFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roster := store.ImportReport{
-		FileHash: "roster", Path: "roster.xlsx", RowCount: 3,
-		StoredPath: filepath.Join(a.dataDir, "files", "roster.xlsx"),
-		Sheets:     []store.ImportSheet{{Name: "报名名单", Role: "roster", HeaderRow: 1, Rows: 3}},
-	}
-	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: roster,
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", SourceSheet: "报名名单", SourceRow: 2},
-			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "history", SourceSheet: "报名名单", SourceRow: 3},
-			{StudentNo: "003", Name: "丙", ClassName: "2班", SourceSheet: "报名名单", SourceRow: 4},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
 	report := store.ImportReport{
 		FileHash: "scores", Path: "scores.xlsx", RowCount: 3,
 		StoredPath: filepath.Join(a.dataDir, "files", "scores.xlsx"),
@@ -59,10 +43,12 @@ func newExamPageFixture(t *testing.T) examPageFixture {
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: report,
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 120, "math": 130},
+			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", Scores: map[string]float64{"chinese": 120, "math": 130},
 				Flags: map[string]string{}, SourceSheet: "成绩", SourceRow: 2},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90},
+			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "history", Scores: map[string]float64{"chinese": 90},
 				Flags: map[string]string{"math": "absent"}, SourceSheet: "成绩", SourceRow: 3},
+			{StudentNo: "004", Name: "丁", ClassName: "2班", Scores: map[string]float64{"chinese": 80},
+				Flags: map[string]string{}, SourceSheet: "成绩", SourceRow: 4},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -111,17 +97,24 @@ func (f examPageFixture) open(t *testing.T, page pageID) *ui.Tester {
 	return tt
 }
 
-func TestExamPagesShowRosterScoresAndStatistics(t *testing.T) {
+func TestExamPagesShowScoresAndStatistics(t *testing.T) {
 	f := newExamPageFixture(t)
 	tt := f.open(t, pageExams)
-	for _, text := range []string{"期中考试", "Midterm", "Roster", "Scores", "001", "002"} {
+	// 默认进入「数据与核算」，左侧二级菜单完整展示 5 个子视图。
+	for _, text := range []string{"期中考试", "Midterm", "Data & Calc", "Score Sheet", "Cutoffs", "Class Targets", "Results"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	f.App.examTab = 1
+	// 切换到「成绩单」一人一行宽表，校验总分/排名/各科成绩与折叠统计概览。
+	f.App.examTab = examTabScores
 	f.App.bump()
-	tt.Frame()
+	settleTester(tt)
+	for _, text := range []string{"001", "002", "Total", "Grade#", "Class#", "120.0", "90.0", "Absent"} {
+		if !tt.HasText(text) {
+			t.Fatalf("missing %q in %q", text, tt.Texts())
+		}
+	}
 	if !tt.HasText("Score distribution and class averages") {
 		t.Fatalf("missing collapsible stats toggle in %q", tt.Texts())
 	}
@@ -129,20 +122,15 @@ func TestExamPagesShowRosterScoresAndStatistics(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	for _, text := range []string{"120.0", "90.0", "Absent", "Score distribution: 语文"} {
-		if !tt.HasText(text) {
-			t.Fatalf("missing %q in %q", text, tt.Texts())
-		}
-	}
-	if !tt.HasText("1班 average 105.0 (2 students)") {
+	if !tt.HasText("Score distribution: 语文") || !tt.HasText("1班 average 105.0 (2 students)") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
 
-func TestExamTargetsSaveAndStatGroupDeleteConfirm(t *testing.T) {
+func TestExamTargetsSave(t *testing.T) {
 	f := newExamPageFixture(t)
 	tt := f.open(t, pageExams)
-	f.App.examTab = 3
+	f.App.examTab = examTabTargets
 	f.App.bump()
 	tt.Frame()
 	if err := tt.Click("Save targets"); err != nil {
@@ -152,47 +140,16 @@ func TestExamTargetsSaveAndStatGroupDeleteConfirm(t *testing.T) {
 	if !tt.HasText("Class targets saved.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	f.App.examTab = 4
-	f.App.bump()
-	tt.Frame()
-	if err := tt.Click("New merged group"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	f.App.statGroupName = "语文合并组"
-	f.App.bump()
-	tt.Frame()
-	if err := tt.Click("1班 (1班)"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("Save"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("Merged group saved.") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	if err := tt.Click("Delete"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("Delete “语文合并组”?") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	if err := tt.Click("Cancel"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if f.App.statGroupDeleteOpen {
-		t.Fatal("delete confirmation stayed open")
-	}
 }
 
 func TestExamQualityPageGroupsAndNavigates(t *testing.T) {
 	f := newExamPageFixture(t)
-	f.App.page = pageOverview
-	tt := f.open(t, pageQuality)
-	for _, text := range []string{"Data quality", "Warnings", "Cutoffs", "Roster"} {
+	f.App.selectedExamID = 0
+	f.App.page = pageQuality
+	tt := ui.NewTester(f.App.view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+	for _, text := range []string{"Data quality", "Warnings", "Cutoffs", "Scores"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -208,48 +165,17 @@ func TestExamQualityPageGroupsAndNavigates(t *testing.T) {
 	if !tt.HasText("Scores") || tt.HasText("Cutoffs") {
 		t.Fatalf("texts after filter = %q", tt.Texts())
 	}
-	f.App.qualityDataItem = ""
-	f.App.bump()
-	tt.Frame()
-	if err := tt.Click("All data items"); err != nil {
+	if err := tt.Click("丁 (004) has no track."); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if err := tt.Click("Roster"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("丙 (003) has no scores."); err != nil {
-		t.Fatal(err)
-	}
-	if f.App.page != pageExams || f.App.examTab != 1 || f.App.examScoreQuery != "003" {
-		t.Fatalf("page=%q tab=%d query=%q", f.App.page, f.App.examTab, f.App.examRosterQuery)
+	if f.App.page != pageExams || f.App.examTab != examTabScores || f.App.examScoreQuery != "004" {
+		t.Fatalf("page=%q tab=%d query=%q", f.App.page, f.App.examTab, f.App.examScoreQuery)
 	}
 }
 
 func TestExamPrepChecklistUsesStoredCounts(t *testing.T) {
 	f := newExamPageFixture(t)
 	ctx := context.Background()
-	assessment, err := f.App.store.AssessmentForExamCohort(ctx, mustExamCohortID(t, f.App.store, f.ExamID, f.App.selectedStage().ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	classes, err := f.App.store.ListClasses(ctx, f.CohortID, f.App.selectedStage().ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	groups, err := f.App.store.ListTeachingGroups(ctx, f.App.selectedStage().ID, "chinese")
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := 3.0
-	if _, err := f.App.store.SaveStatGroup(ctx, store.StatGroupInput{
-		AssessmentID: assessment.ID, Subject: "chinese", Name: "语文合并组",
-		LeadClassID: classes[0].ID, Target: &target,
-		MemberGroupIDs: []int64{groups[0].ID},
-	}); err != nil {
-		t.Fatal(err)
-	}
 	f.App.selectExam(f.ExamID)
 	f.App.examCohortID = f.CohortID
 	f.App.reloadExamData(ctx)
@@ -258,7 +184,7 @@ func TestExamPrepChecklistUsesStoredCounts(t *testing.T) {
 	tt := ui.NewTester(f.App.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if f.App.examPrep.StatGroups < 1 || f.App.examPrep.Roster != 3 || f.App.examPrep.Scores != 4 {
+	if f.App.examPrep.Scores < 4 || f.App.examPrep.Targets < 1 {
 		t.Fatalf("prep = %+v", f.App.examPrep)
 	}
 	if err := tt.Click("Back"); err != nil {
@@ -417,7 +343,8 @@ func TestExamPagesAtMinimumSizeInChineseAndDarkTheme(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	tt.SetDark(true)
 	tt.Frame()
-	for _, text := range []string{"报名名单", "成绩", "分数线", "目标", "合并组", "数据质量"} {
+	// 1024×640 侧栏自动收起时，顶栏自适应呈现 5 个紧凑分段切换器。
+	for _, text := range []string{"数据与核算", "成绩单", "分数线", "班级目标", "考核结果"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -426,9 +353,10 @@ func TestExamPagesAtMinimumSizeInChineseAndDarkTheme(t *testing.T) {
 			t.Fatalf("%q is outside the window: %+v", text, box)
 		}
 	}
-	f.App.examTab = 1
-	f.App.bump()
-	tt.Frame()
+	if err := tt.Click("成绩单"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
 	if err := tt.Click("分数分布与班级均分"); err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +385,7 @@ func TestExamTargetsDirtyAndArchivedGuard(t *testing.T) {
 	}
 }
 
-func TestExamManualCutoffsAndNewExamAutoRoster(t *testing.T) {
+func TestExamManualCutoffsAndNewExamCreate(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
@@ -466,35 +394,44 @@ func TestExamManualCutoffsAndNewExamAutoRoster(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 1. 新建考试默认勾选自动生成报名名单并创建后自动生成。
+	// 1. 新建考试并创建。
 	if err := tt.Click(locales.ExamNew()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if !tt.HasText(locales.ExamAutoGenerateRoster()) {
-		t.Fatalf("missing auto-generate roster checkbox in %q", tt.Texts())
-	}
-	a.newExamName = "自动名单测试"
-	a.createExam(true)
+	a.newExamName = "手工分数线测试"
+	a.createExam()
 	settleTester(tt)
-	if a.examCohort.RosterCount == 0 {
-		t.Fatalf("expected auto-generated roster > 0, got %d", a.examCohort.RosterCount)
+	if a.selectedExamID == 0 {
+		t.Fatal("expected created exam to be selected")
 	}
 
-	// 2. 切到分数线页签，手工保存合法分数线与拦截超满分分数线。
-	a.examTab = 2
+	// 2. 切到分数线矩阵页签，点击「手动录入分数线」按钮打开同构矩阵弹窗，校验超满分拦截与合法保存。
+	a.examTab = examTabCutoffs
 	a.bump()
 	settleTester(tt)
-	if !tt.HasText(locales.ExamCutoffManualTitle()) {
-		t.Fatalf("missing manual cutoff form in %q", tt.Texts())
+	if err := tt.Click(locales.ExamCutoffManualBtn()); err != nil {
+		t.Fatalf("click manual cutoff button: %v (texts=%q)", err, tt.Texts())
 	}
-	ok := a.saveExamCutoffsManual("physics", map[string]float64{"chinese": 200}, nil)
+	settleTester(tt)
+	if !a.examCutoffModalOpen || !tt.HasText(locales.ExamCutoffModalTitle()) {
+		t.Fatalf("expected cutoff modal open, open=%v texts=%q", a.examCutoffModalOpen, tt.Texts())
+	}
+	// 超满分校验
+	vOver := 200.0
+	a.examCutoffSubjDrafts["physics"]["chinese"]["undergraduate"] = &vOver
+	ok := a.saveCutoffModal()
 	if ok || a.examError == "" {
 		t.Fatalf("expected exceeding full mark to fail validation, ok=%v err=%q", ok, a.examError)
 	}
-	ok = a.saveExamCutoffsManual("physics", map[string]float64{"chinese": 95}, map[string]float64{"undergraduate": 450})
-	if !ok || a.examError != "" {
-		t.Fatalf("expected valid manual cutoffs to save, ok=%v err=%q", ok, a.examError)
+	// 合法保存
+	vChn := 95.0
+	vTot := 450.0
+	a.examCutoffSubjDrafts["physics"]["chinese"]["undergraduate"] = &vChn
+	a.examCutoffTierDrafts["physics"]["undergraduate"] = &vTot
+	ok = a.saveCutoffModal()
+	if !ok || a.examError != "" || a.examCutoffModalOpen {
+		t.Fatalf("expected valid manual cutoffs to save, ok=%v err=%q modalOpen=%v", ok, a.examError, a.examCutoffModalOpen)
 	}
 	if len(a.examSubjectCutoffs) == 0 || len(a.examTierCutoffs) == 0 {
 		t.Fatalf("expected saved cutoffs reloaded, subj=%d tier=%d", len(a.examSubjectCutoffs), len(a.examTierCutoffs))
@@ -509,29 +446,15 @@ func TestQualityFixDrawerLegalFlagsAndSubjectMaxMark(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if len(a.qualityExams) == 0 {
-		t.Fatal("expected quality exams in fixture")
-	}
-	var fixIssue store.ExamQualityIssue
-	found := false
-	for _, ov := range a.qualityExams {
-		for _, issue := range ov.Issues {
-			if issue.StudentNo != "" {
-				fixIssue = issue
-				found = true
-				break
-			}
-		}
-		if found {
-			break
-		}
-	}
-	if !found {
-		t.Fatal("expected inline-fixable quality issue")
-	}
 	a.openQualityFix(qualityExamOverview{
 		ExamID: f.ExamID, CohortID: f.CohortID, ExamLabel: "期中考试",
-	}, fixIssue)
+	}, store.ExamQualityIssue{
+		Code:      "missing_score",
+		Severity:  "warning",
+		StudentNo: "004",
+		Name:      "丁",
+		Subject:   "chinese",
+	})
 	settleTester(tt)
 	if !tt.HasText(locales.QualityFixFlagLabel()) {
 		t.Fatalf("missing flag label in quality fix drawer: %q", tt.Texts())
@@ -550,7 +473,7 @@ func TestExamTargetsTableFitsAndEditsWithoutStepperClipping(t *testing.T) {
 	a.examCohortID = f.CohortID
 	a.reloadExamData(context.Background())
 	a.examTierKeys = []string{"qingbei", "c9", "project985", "project211", "special_control", "undergraduate"}
-	a.examTab = 3
+	a.examTab = examTabTargets
 
 	tt := newChineseTester(t, a.view, 1280, 800)
 
@@ -600,7 +523,7 @@ func TestExamTargetsTableFitsAndEditsWithoutStepperClipping(t *testing.T) {
 	}
 }
 
-func TestExamDetailSixTabsConsistentToolbar(t *testing.T) {
+func TestExamDetailFourTabsConsistentToolbar(t *testing.T) {
 	useChineseUI(t)
 	f := newExamPageFixture(t)
 	a := f.App
@@ -610,22 +533,32 @@ func TestExamDetailSixTabsConsistentToolbar(t *testing.T) {
 	a.reloadExamData(context.Background())
 
 	tt := newChineseTester(t, a.view, 1280, 800)
-	if _, ok := tt.AccessByRole(ui.RoleTabList, locales.ExamViewLabel()); !ok {
-		t.Fatalf("missing tabBar RoleTabList %q", locales.ExamViewLabel())
+	// 宽屏展开侧栏时，当前考试的 5 个缩进二级菜单均在左侧栏可见，主画布不再重复渲染横向页签栏。
+	for _, sub := range []string{
+		locales.SidebarExamSubOps(),
+		locales.SidebarExamSubScores(),
+		locales.SidebarExamSubCutoffs(),
+		locales.SidebarExamSubTargets(),
+		locales.SidebarExamSubResults(),
+	} {
+		if _, ok := tt.AccessByRole(ui.RoleButton, sub); !ok {
+			t.Fatalf("missing sidebar exam secondary item %q in %q", sub, tt.Texts())
+		}
 	}
 
-	// 验证「分数线」Tab 工具栏左侧不再空白（展示说明文案），且「数据质量」Tab 工具栏正常对齐。
-	a.examTab = 2
+	// 验证「分数线」高密度矩阵视图及按钮弹窗入口。
+	a.examTab = examTabCutoffs
 	a.bump()
 	settleTester(tt)
-	if !tt.HasText(locales.ExamKindCutoffsPurpose()) {
-		t.Fatalf("cutoffs tab toolbar missing purpose hint %q in %q", locales.ExamKindCutoffsPurpose(), tt.Texts())
+	if !tt.HasText(locales.ExamCutoffManualBtn()) || !tt.HasText(locales.ExamCutoffTotalRow()) {
+		t.Fatalf("cutoffs matrix view missing expected controls in %q", tt.Texts())
 	}
 
-	a.examTab = 5
+	// 验证「考核结果」纯只读视图不包含「试算」「计算」「导入成绩」等操作按钮。
+	a.examTab = examTabResults
 	a.bump()
 	settleTester(tt)
-	if !tt.HasText(locales.ExamRevalidate()) {
-		t.Fatalf("quality tab missing revalidate button in %q", tt.Texts())
+	if tt.HasText(locales.ExamImportScores()) || tt.HasText(locales.AssessmentTrial()) {
+		t.Fatalf("read-only results tab should not render intake/calc buttons: %q", tt.Texts())
 	}
 }

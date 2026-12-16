@@ -363,7 +363,7 @@ func TestHelpPageGroupedCardsAndBottomVisible(t *testing.T) {
 		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 400)
 		tt.Frame()
 	}
-	lastBox, ok := tt.Find(locales.HelpTermMergedBody())
+	lastBox, ok := tt.Find(locales.HelpTermBaselineBody())
 	if !ok {
 		t.Fatalf("missing last help glossary item in %q", tt.Texts())
 	}

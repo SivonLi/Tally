@@ -13,16 +13,13 @@ import (
 )
 
 const (
-	ExamImportRoster  = "exam_roster"
 	ExamImportScores  = "exam_scores"
 	ExamImportCutoffs = "exam_cutoffs"
 	ExamImportTargets = "exam_targets"
 
-	ExamDataRoster  = "roster"
 	ExamDataScores  = "scores"
 	ExamDataCutoffs = "cutoffs"
 	ExamDataTargets = "targets"
-	ExamDataGroups  = "groups"
 )
 
 // ValidateExamImport 在写入前检查考试数据导入。
@@ -34,8 +31,6 @@ func (s *Store) ValidateExamImport(ctx context.Context, req ExamImportRequest) (
 	preview := ImportPreview{Kind: req.Kind}
 	preview.Issues = append(preview.Issues, req.Issues...)
 	switch req.Kind {
-	case ExamImportRoster:
-		err = s.validateExamRoster(ctx, ec, req, &preview)
 	case ExamImportScores:
 		err = s.validateExamScores(ctx, ec, req, &preview)
 	case ExamImportCutoffs:
@@ -108,20 +103,9 @@ func (s *Store) ApplyExamImport(ctx context.Context, req ExamImportRequest) (Imp
 		return ImportSummary{}, err
 	}
 
-	if req.Kind == ExamImportScores || req.Kind == ExamImportRoster {
+	if req.Kind == ExamImportScores {
 		if err := s.recomputeExamCohortRanks(ctx, ec.ID); err != nil {
 			return ImportSummary{}, err
-		}
-	}
-	if req.Kind == ExamImportRoster || req.Kind == ExamImportScores || req.Kind == ExamImportTargets {
-		aRows, qErr := s.db.Query(ctx, `SELECT id FROM assessments WHERE exam_cohort_id = ?`, ec.ID)
-		if qErr != nil {
-			return ImportSummary{}, qErr
-		}
-		for _, r := range aRows.Values {
-			if err := s.EnsureAssessmentStatGroups(ctx, intValue(r[0])); err != nil {
-				return ImportSummary{}, err
-			}
 		}
 	}
 	if err := s.markAssessmentStale(ctx, ec.ID); err != nil {
@@ -147,7 +131,7 @@ type inferredClassAlias struct {
 
 // inferExamImportClassAliases 按当前考试报名名单（及该阶段学生花名册）中的姓名重合度，
 // 将考务表中的数字班号（如 800/900）自动匹配到已有行政班名称（如 卓越/鹭宁）。
-func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, roster rosterIndex, incoming []incomingClassStudent) (map[string]string, []inferredClassAlias, error) {
+func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, participants participantIndex, incoming []incomingClassStudent) (map[string]string, []inferredClassAlias, error) {
 	phase := phaseForStage(ec.GradeLevelAtExam)
 	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
 	if err != nil {
@@ -159,7 +143,7 @@ func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, 
 			knownKeys[mk] = true
 		}
 	}
-	for mk := range roster.classNames {
+	for mk := range participants.classNames {
 		knownKeys[mk] = true
 	}
 	if len(knownKeys) == 0 {
@@ -167,7 +151,7 @@ func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, 
 	}
 
 	nameToClasses := map[string][]string{}
-	for name, clsList := range roster.byName {
+	for name, clsList := range participants.byName {
 		nameToClasses[name] = append([]string(nil), clsList...)
 	}
 	if len(nameToClasses) == 0 {
@@ -299,80 +283,9 @@ func resolveClassAliasName(className string, aliases map[string]string) string {
 	return className
 }
 
-func (s *Store) validateExamRoster(ctx context.Context, ec ExamCohort, req ExamImportRequest, preview *ImportPreview) error {
-	phase := phaseForStage(ec.GradeLevelAtExam)
-	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
-	if err != nil {
-		return err
-	}
-	existing, err := s.examRosterUserIndex(ctx, ec)
-	if err != nil {
-		return err
-	}
-	incoming := make([]incomingClassStudent, 0, len(req.Data.Roster))
-	for _, entry := range req.Data.Roster {
-		incoming = append(incoming, incomingClassStudent{Name: entry.Name, ClassName: entry.ClassName})
-	}
-	classAliases, resolvedAliases, err := s.inferExamImportClassAliases(ctx, ec, existing, incoming)
-	if err != nil {
-		return err
-	}
-	for _, al := range resolvedAliases {
-		preview.Issues = append(preview.Issues, ImportIssue{
-			Severity: "warning", Column: "class_name",
-			Code: "class_alias_inferred", Args: []string{al.From, al.To},
-		})
-	}
-	seen := map[string]bool{}
-	for _, entry := range req.Data.Roster {
-		entryClassName := resolveClassAliasName(entry.ClassName, classAliases)
-		sno := strings.TrimSpace(entry.StudentNo)
-		name := NormalizePersonName(entry.Name)
-		if sno == "" && strings.TrimSpace(entry.ExamNo) == "" && strings.TrimSpace(entry.CandidateNo) == "" && name == "" {
-			preview.Issues = append(preview.Issues, ImportIssue{
-				Severity: "blocking", Row: entry.SourceRow, Column: "student_no", Code: "missing_student_id",
-			})
-			continue
-		}
-		key := sno
-		if key == "" {
-			key = strings.TrimSpace(entry.CandidateNo) + "\x00" + name + "\x00" + normalizeClassName(entryClassName)
-		}
-		if seen[key] {
-			preview.Issues = append(preview.Issues, ImportIssue{
-				Severity: "warning", Row: entry.SourceRow, Column: "student_no",
-				Code: "duplicate_roster_student", Args: []string{sno},
-			})
-			preview.Skip++
-			continue
-		}
-		seen[key] = true
-		_ = classMap
-		track := normalizeTrackValue(entry.Track)
-		if track == "" {
-			track = trackFromElective(entry.Elective)
-		}
-		if _, found := existing.findMulti(sno, entry.CandidateNo, name, entryClassName); found {
-			preview.Update++
-		} else {
-			preview.New++
-		}
-		if track == "" {
-			idLabel := sno
-			if idLabel == "" {
-				idLabel = name
-			}
-			preview.Issues = append(preview.Issues, ImportIssue{
-				Severity: "warning", Row: entry.SourceRow, Column: "track",
-				Code: "missing_track", Args: []string{idLabel},
-			})
-		}
-	}
-	return nil
-}
-
 func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamImportRequest, preview *ImportPreview) error {
-	roster, err := s.examRosterUserIndex(ctx, ec)
+	phase := phaseForStage(ec.GradeLevelAtExam)
+	participants, err := s.examParticipantUserIndex(ctx, ec)
 	if err != nil {
 		return err
 	}
@@ -380,18 +293,28 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 	if err != nil {
 		return err
 	}
+	allSubs, err := s.ListSubjects(ctx)
+	if err != nil {
+		return err
+	}
+	hasExamMap := make(map[string]float64, len(allSubs))
+	for _, sub := range allSubs {
+		if sub.Enabled && sub.HasExam {
+			hasExamMap[sub.Key] = sub.FullMark
+		}
+	}
 	fullMarks := map[string]float64{}
 	for _, sub := range subs {
 		if sub.Enabled {
-			fullMarks[sub.Subject] = sub.FullMark
+			if _, ok := hasExamMap[sub.Subject]; ok || len(hasExamMap) == 0 {
+				fullMarks[sub.Subject] = sub.FullMark
+			}
 		}
 	}
-	if len(fullMarks) == 0 {
-		allSubs, _ := s.ListSubjects(ctx)
-		for _, sub := range allSubs {
-			if sub.Enabled && sub.Assessed {
-				fullMarks[sub.Key] = sub.FullMark
-			}
+	// 始终允许所有已启用且有考试的学科（如日语）导入成绩。
+	for k, fm := range hasExamMap {
+		if _, ok := fullMarks[k]; !ok {
+			fullMarks[k] = fm
 		}
 	}
 
@@ -404,7 +327,7 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 	for _, student := range req.Data.Students {
 		incoming = append(incoming, incomingClassStudent{Name: student.Name, ClassName: student.ClassName})
 	}
-	classAliases, resolvedAliases, err := s.inferExamImportClassAliases(ctx, ec, roster, incoming)
+	classAliases, resolvedAliases, err := s.inferExamImportClassAliases(ctx, ec, participants, incoming)
 	if err != nil {
 		return err
 	}
@@ -429,10 +352,13 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 			})
 			continue
 		}
-		entry, ok := roster.findMulti(sno, student.CandidateCode, name, studentClassName)
+		entry, ok := participants.findMulti(sno, student.CandidateCode, name, studentClassName)
 		if !ok {
-			if (sno != "" || strings.TrimSpace(student.CandidateCode) != "") && name != "" && normalizeClassName(studentClassName) != "" ||
-				(name != "" && normalizeClassName(studentClassName) != "") {
+			matchedCohortStudent := false
+			if _, _, mErr := s.MatchStudent(ctx, ec.CohortID, phase, sno, student.CandidateCode, name, studentClassName); mErr == nil {
+				matchedCohortStudent = true
+			}
+			if matchedCohortStudent || (name != "" && normalizeClassName(studentClassName) != "") {
 				dedupeKey := sno
 				if dedupeKey == "" {
 					dedupeKey = strings.TrimSpace(student.CandidateCode) + "\x00" + name + "\x00" + ClassNameMatchKey(studentClassName)
@@ -446,7 +372,7 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 					continue
 				}
 				seen[dedupeKey] = true
-				// 成绩表中包含足够建档信息，ApplyExamImport 会自动补建参考学生。
+				// 成绩表已匹配年级学生或包含足够建档信息，ApplyExamImport 会自动补建考试快照。
 				for subj := range student.Scores {
 					if maxScore, known := fullMarks[subj]; !known {
 						preview.Issues = append(preview.Issues, ImportIssue{
@@ -466,7 +392,7 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 			}
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Row: student.SourceRow, Column: "student_no",
-				Code: "student_not_in_roster", Args: []string{sno},
+				Code: "student_not_found", Args: []string{sno},
 			})
 			continue
 		}
@@ -555,6 +481,10 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 	seenTier := map[string]bool{}
 
 	for _, c := range req.Data.SubjectCutoffs {
+		tierKey := strings.TrimSpace(c.TierKey)
+		if tierKey == "" {
+			tierKey = "undergraduate"
+		}
 		maxMark, ok := subjects[c.Subject]
 		if !ok {
 			preview.Issues = append(preview.Issues, ImportIssue{
@@ -580,7 +510,7 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 			})
 			continue
 		}
-		key := "subject\x00" + c.Subject + "\x00" + c.Track
+		key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track
 		if seenSubj[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_subject", Code: "duplicate_cutoff", Args: []string{c.Subject, c.Track},
@@ -613,7 +543,7 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 			})
 			continue
 		}
-		key := "tier\x00" + c.TierKey + "\x00" + c.Track
+		key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track
 		if seenTier[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_tier", Code: "duplicate_cutoff", Args: []string{c.TierKey, c.Track},
@@ -740,191 +670,8 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 	now := s.now().Format(time.RFC3339Nano)
 
 	switch req.Kind {
-	case ExamImportRoster:
-		classes, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
-		if err != nil {
-			return summary, nil, nil, err
-		}
-		rosterIdx, err := s.examRosterUserIndex(ctx, ec)
-		if err != nil {
-			return summary, nil, nil, err
-		}
-		incomingRoster := make([]incomingClassStudent, 0, len(req.Data.Roster))
-		for _, entry := range req.Data.Roster {
-			incomingRoster = append(incomingRoster, incomingClassStudent{Name: entry.Name, ClassName: entry.ClassName})
-		}
-		rosterClassAliases, _, err := s.inferExamImportClassAliases(ctx, ec, rosterIdx, incomingRoster)
-		if err != nil {
-			return summary, nil, nil, err
-		}
-		existingRoster, err := s.existingExamParticipantsMap(ctx, ec.ID)
-		if err != nil {
-			return summary, nil, nil, err
-		}
-		pendingStudents := map[string]int64{}
-		for _, entry := range req.Data.Roster {
-			cname := normalizeClassName(resolveClassAliasName(entry.ClassName, rosterClassAliases))
-			classID := lookupClassID(classes, cname)
-			if classID == 0 && cname != "" {
-				var cErr error
-				classID, cErr = alloc.Next(ctx, "classes")
-				if cErr != nil {
-					return summary, nil, nil, cErr
-				}
-				classes[cname] = classID
-				if mk := ClassNameMatchKey(cname); mk != "" {
-					classes[mk] = classID
-				}
-				statements = append(statements, sqlite.Statement{
-					SQL: `INSERT INTO classes(
-						id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
-						VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-					Args: []any{classID, ec.CohortID, phase, cname, runID, entry.SourceSheet, entry.SourceRow, now},
-				})
-				changes = append(changes, importChange{
-					TableName: "classes",
-					RowID:     classID,
-					Action:    "insert",
-					Before:    map[string]any{"cohort_id": ec.CohortID, "phase": phase, "name": cname},
-				})
-			}
-			sno := strings.TrimSpace(entry.StudentNo)
-			cand := strings.TrimSpace(entry.CandidateNo)
-			name := NormalizePersonName(entry.Name)
-			examNo := strings.TrimSpace(entry.ExamNo)
-			if sno == "" && examNo != "" {
-				sno = examNo
-			}
-			studentKey := sno
-			if studentKey == "" {
-				studentKey = cand + "\x00" + name + "\x00" + cname
-			}
-			studentID := pendingStudents[studentKey]
-			var matchVia string
-			if studentID == 0 {
-				var matchErr error
-				studentID, matchVia, matchErr = s.MatchStudent(ctx, ec.CohortID, phase, sno, entry.CandidateNo, name, cname)
-				if matchErr != nil {
-					if !errors.Is(matchErr, ErrNotFound) {
-						continue
-					}
-					// 按需在学生表补建档案并纳入同一主事务。
-					var sErr error
-					studentID, sErr = alloc.Next(ctx, "students")
-					if sErr != nil {
-						return summary, nil, nil, sErr
-					}
-					pendingStudents[studentKey] = studentID
-					track := normalizeTrackValue(entry.Track)
-					if track == "" {
-						track = trackFromElective(entry.Elective)
-					}
-					status := normalizeStudentStatus(entry.Status)
-					statements = append(statements, sqlite.Statement{
-						SQL: `INSERT INTO students(
-							id, cohort_id, student_no, candidate_code, name, current_class_id, current_track,
-							elective_combo, foreign_lang, status, import_run_id, source_sheet, source_row, created_at, updated_at)
-							VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'english', ?, ?, ?, ?, ?, ?)`,
-						Args: []any{
-							studentID, ec.CohortID, strings.TrimSpace(entry.StudentNo), cand, name, nullableID(classID), track,
-							strings.TrimSpace(entry.Elective), status, runID, entry.SourceSheet, entry.SourceRow, now, now,
-						},
-					})
-					changes = append(changes, importChange{
-						TableName: "students",
-						RowID:     studentID,
-						Action:    "insert",
-						Before:    map[string]any{"student_no": strings.TrimSpace(entry.StudentNo), "name": name},
-					})
-				}
-			}
-			if examNo == "" && matchVia == "name_class" && sno != "" {
-				examNo = sno
-			}
-
-			track := normalizeTrackValue(entry.Track)
-			if track == "" {
-				track = trackFromElective(entry.Elective)
-			}
-			elective := strings.TrimSpace(entry.Elective)
-			status := normalizeStudentStatus(entry.Status)
-			candNo := strings.TrimSpace(entry.CandidateNo)
-			fl := "english"
-			// 报名表未提供班级、选科、组合、考生号或外语语种时，沿用学生档案中的已有字段。
-			stRows, _ := s.db.Query(ctx, `SELECT COALESCE(st.current_class_id, 0), COALESCE(c.name, ''), st.current_track, st.elective_combo, st.foreign_lang, st.status, st.candidate_code
-				FROM students st LEFT JOIN classes c ON c.id = st.current_class_id WHERE st.id = ?`, studentID)
-			if len(stRows.Values) > 0 {
-				if classID == 0 {
-					classID = intValue(stRows.Values[0][0])
-				}
-				if cname == "" {
-					cname = stringValue(stRows.Values[0][1])
-				}
-				if track == "" {
-					track = stringValue(stRows.Values[0][2])
-				}
-				if elective == "" {
-					elective = stringValue(stRows.Values[0][3])
-				}
-				if storedFL := stringValue(stRows.Values[0][4]); storedFL != "" {
-					fl = storedFL
-				}
-				if strings.TrimSpace(entry.Status) == "" && stringValue(stRows.Values[0][5]) != "" {
-					status = stringValue(stRows.Values[0][5])
-				}
-				if candNo == "" {
-					candNo = stringValue(stRows.Values[0][6])
-				}
-			}
-
-			if before, exists := existingRoster[studentID]; exists {
-				changes = append(changes, importChange{
-					TableName: "exam_participants",
-					RowID:     before.ID,
-					Action:    "update",
-					Before:    before.payload,
-				})
-			} else {
-				changes = append(changes, importChange{
-					TableName: "exam_participants",
-					RowID:     studentID,
-					Action:    "insert",
-					Before:    map[string]any{"exam_cohort_id": ec.ID, "student_id": studentID},
-				})
-			}
-
-			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO exam_participants(
-					exam_cohort_id, student_id, class_id, class_name_snapshot,
-					track_snapshot, elective_snapshot, foreign_lang_snapshot, status_snapshot,
-					exam_no, candidate_no, total_score, is_valid_for_calc, import_run_id, source_sheet, source_row)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-					ON CONFLICT(exam_cohort_id, student_id) DO UPDATE SET
-						class_id = excluded.class_id,
-						class_name_snapshot = excluded.class_name_snapshot,
-						track_snapshot = CASE WHEN excluded.track_snapshot <> '' THEN excluded.track_snapshot ELSE exam_participants.track_snapshot END,
-						elective_snapshot = CASE WHEN excluded.elective_snapshot <> '' THEN excluded.elective_snapshot ELSE exam_participants.elective_snapshot END,
-						foreign_lang_snapshot = excluded.foreign_lang_snapshot,
-						status_snapshot = excluded.status_snapshot,
-						exam_no = CASE WHEN excluded.exam_no <> '' THEN excluded.exam_no ELSE exam_participants.exam_no END,
-						candidate_no = CASE WHEN excluded.candidate_no <> '' THEN excluded.candidate_no ELSE exam_participants.candidate_no END,
-						total_score = COALESCE(excluded.total_score, exam_participants.total_score),
-						is_valid_for_calc = excluded.is_valid_for_calc,
-						import_run_id = excluded.import_run_id,
-						source_sheet = excluded.source_sheet,
-						source_row = excluded.source_row`,
-				Args: []any{ec.ID, studentID, nullableID(classID), cname, track,
-					elective, fl, status, examNo, candNo,
-					optionalFloat(entry.TotalScore), boolInt(isParticipantValidStatus(status)),
-					runID, entry.SourceSheet, entry.SourceRow},
-			})
-		}
-		summary.Inserted = preview.New
-		summary.Updated = preview.Update
-		summary.Students = preview.New + preview.Update
-
 	case ExamImportScores:
-		roster, err := s.examRosterUserIndex(ctx, ec)
+		participants, err := s.examParticipantUserIndex(ctx, ec)
 		if err != nil {
 			return summary, nil, nil, err
 		}
@@ -940,7 +687,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		for _, st := range req.Data.Students {
 			incomingScores = append(incomingScores, incomingClassStudent{Name: st.Name, ClassName: st.ClassName})
 		}
-		scoreClassAliases, _, err := s.inferExamImportClassAliases(ctx, ec, roster, incomingScores)
+		scoreClassAliases, _, err := s.inferExamImportClassAliases(ctx, ec, participants, incomingScores)
 		if err != nil {
 			return summary, nil, nil, err
 		}
@@ -954,16 +701,10 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 			}
 			name := NormalizePersonName(st.Name)
 			cname := normalizeClassName(st.ClassName)
-			entry, ok := roster.findMulti(sno, st.CandidateCode, name, cname)
+			entry, ok := participants.findMulti(sno, st.CandidateCode, name, cname)
 			if !ok {
-				if (sno == "" && strings.TrimSpace(st.CandidateCode) == "") && (name == "" || cname == "") {
-					continue
-				}
-				if name == "" || cname == "" {
-					continue
-				}
 				var ensErr error
-				entry, ensErr = s.appendMissingRosterStudentStatements(ctx, ec, phase, st, classes, &roster, alloc, runID, now, &statements, &changes)
+				entry, ensErr = s.appendMissingParticipantStatements(ctx, ec, phase, st, classes, &participants, alloc, runID, now, &statements, &changes)
 				if ensErr != nil {
 					return summary, nil, nil, ensErr
 				}
@@ -1037,49 +778,60 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		summary.Students = preview.New + preview.Update
 
 	case ExamImportCutoffs:
+		assessedSubjects, err := s.assessedSubjectFullMarksMap(ctx)
+		if err != nil {
+			return summary, nil, nil, err
+		}
 		existing, err := s.existingCutoffMap(ctx, ec.ID)
 		if err != nil {
 			return summary, nil, nil, err
 		}
 		for _, c := range req.Data.SubjectCutoffs {
-			key := "subject\x00" + c.Subject + "\x00" + c.Track
+			if _, ok := assessedSubjects[c.Subject]; !ok {
+				continue
+			}
+			tierKey := strings.TrimSpace(c.TierKey)
+			if tierKey == "" {
+				tierKey = "undergraduate"
+			}
+			key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track
 			if prev, ok := existing[key]; ok {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "update",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "track": c.Track, "cutoff": prev},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track, "cutoff": prev},
 				})
 			} else {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "insert",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "track": c.Track},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track},
 				})
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", track, cutoff)
-					VALUES (?, 'subject', ?, ?, ?)
-					ON CONFLICT(exam_cohort_id, kind, "key", track) DO UPDATE SET cutoff = excluded.cutoff`,
-				Args: []any{ec.ID, c.Subject, c.Track, c.Value},
+				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
+					VALUES (?, 'subject', ?, ?, ?, ?)
+					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+				Args: []any{ec.ID, c.Subject, tierKey, c.Track, c.Value},
 			})
 			summary.SubjectCutoffs++
 		}
 		for _, c := range req.Data.TierCutoffs {
-			key := "tier\x00" + c.TierKey + "\x00" + c.Track
+			key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track
 			if prev, ok := existing[key]; ok {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "update",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "tier", "key": c.TierKey, "track": c.Track, "cutoff": prev},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "tier", "key": c.TierKey, "tier_key": c.TierKey, "track": c.Track, "cutoff": prev},
 				})
 			} else {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "insert",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "tier", "key": c.TierKey, "track": c.Track},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "tier", "key": c.TierKey, "tier_key": c.TierKey, "track": c.Track},
 				})
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", track, cutoff)
-					VALUES (?, 'tier', ?, ?, ?)
-					ON CONFLICT(exam_cohort_id, kind, "key", track) DO UPDATE SET cutoff = excluded.cutoff`,
-				Args: []any{ec.ID, c.TierKey, c.Track, c.Value},
+				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
+					VALUES (?, 'tier', ?, ?, ?, ?)
+					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+				Args: []any{ec.ID, c.TierKey, c.TierKey, c.Track, c.Value},
 			})
 			summary.TierCutoffs++
 		}
@@ -1126,40 +878,6 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 	return summary, statements, changes, nil
 }
 
-type existingParticipantSnap struct {
-	ID      int64
-	payload map[string]any
-}
-
-func (s *Store) existingExamParticipantsMap(ctx context.Context, ecID int64) (map[int64]existingParticipantSnap, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, student_id, COALESCE(class_id, 0), class_name_snapshot,
-		track_snapshot, elective_snapshot, status_snapshot, exam_no, total_score
-		FROM exam_participants WHERE exam_cohort_id = ?`, ecID)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[int64]existingParticipantSnap, len(rows.Values))
-	for _, r := range rows.Values {
-		sid := intValue(r[1])
-		tot, _ := nullableFloat(r[8])
-		out[sid] = existingParticipantSnap{
-			ID: intValue(r[0]),
-			payload: map[string]any{
-				"exam_cohort_id": ecID,
-				"student_id":     sid,
-				"class_id":       intValue(r[2]),
-				"class_name":     stringValue(r[3]),
-				"track":          stringValue(r[4]),
-				"elective":       stringValue(r[5]),
-				"status":         stringValue(r[6]),
-				"exam_no":        stringValue(r[7]),
-				"total_score":    tot,
-			},
-		}
-	}
-	return out, nil
-}
-
 func (s *Store) existingExamScoreKeys(ctx context.Context, ecID int64) (map[string]bool, error) {
 	rows, err := s.db.Query(ctx, `SELECT es.exam_participant_id, es.subject FROM exam_scores es
 		JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ?`, ecID)
@@ -1174,13 +892,13 @@ func (s *Store) existingExamScoreKeys(ctx context.Context, ecID int64) (map[stri
 }
 
 func (s *Store) existingCutoffMap(ctx context.Context, ecID int64) (map[string]float64, error) {
-	rows, err := s.db.Query(ctx, `SELECT kind, "key", track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ?`, ecID)
+	rows, err := s.db.Query(ctx, `SELECT kind, "key", tier_key, track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ?`, ecID)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]float64, len(rows.Values))
 	for _, r := range rows.Values {
-		out[stringValue(r[0])+"\x00"+stringValue(r[1])+"\x00"+stringValue(r[2])] = floatValue(r[3])
+		out[stringValue(r[0])+"\x00"+stringValue(r[1])+"\x00"+stringValue(r[2])+"\x00"+stringValue(r[3])] = floatValue(r[4])
 	}
 	return out, nil
 }
@@ -1221,19 +939,19 @@ func (s *Store) trackKeySet(ctx context.Context) (map[string]bool, error) {
 	return out, nil
 }
 
-func (s *Store) appendMissingRosterStudentStatements(
+func (s *Store) appendMissingParticipantStatements(
 	ctx context.Context,
 	ec ExamCohort,
 	phase string,
 	entry ImportStudent,
 	classes map[string]int64,
-	roster *rosterIndex,
+	participants *participantIndex,
 	alloc *tableIDAllocator,
 	runID int64,
 	now string,
 	statements *[]sqlite.Statement,
 	changes *[]importChange,
-) (ExamRosterEntry, error) {
+) (examParticipantRef, error) {
 	studentNo := strings.TrimSpace(entry.StudentNo)
 	examNo := strings.TrimSpace(entry.ExamNo)
 	if studentNo == "" && examNo != "" {
@@ -1241,10 +959,7 @@ func (s *Store) appendMissingRosterStudentStatements(
 	}
 	name := NormalizePersonName(entry.Name)
 	className := normalizeClassName(entry.ClassName)
-	if name == "" || className == "" {
-		return ExamRosterEntry{}, nil
-	}
-	if existing, ok := roster.findMulti(studentNo, entry.CandidateCode, name, className); ok {
+	if existing, ok := participants.findMulti(studentNo, entry.CandidateCode, name, className); ok {
 		return existing, nil
 	}
 
@@ -1263,11 +978,14 @@ func (s *Store) appendMissingRosterStudentStatements(
 	cand := strings.TrimSpace(entry.CandidateCode)
 
 	if errors.Is(matchErr, ErrNotFound) {
+		if name == "" || className == "" {
+			return examParticipantRef{}, nil
+		}
 		if classID == 0 {
 			var err error
 			classID, err = alloc.Next(ctx, "classes")
 			if err != nil {
-				return ExamRosterEntry{}, err
+				return examParticipantRef{}, err
 			}
 			classes[className] = classID
 			if mk := ClassNameMatchKey(className); mk != "" {
@@ -1289,7 +1007,7 @@ func (s *Store) appendMissingRosterStudentStatements(
 		var err error
 		studentID, err = alloc.Next(ctx, "students")
 		if err != nil {
-			return ExamRosterEntry{}, err
+			return examParticipantRef{}, err
 		}
 		storedStudentNo := strings.TrimSpace(entry.StudentNo)
 		*statements = append(*statements, sqlite.Statement{
@@ -1309,39 +1027,46 @@ func (s *Store) appendMissingRosterStudentStatements(
 			Before:    map[string]any{"student_no": storedStudentNo, "name": name},
 		})
 	} else if matchErr != nil {
-		return ExamRosterEntry{}, nil
+		return examParticipantRef{}, nil
 	} else {
-		stuRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, foreign_lang, status, student_no FROM students WHERE id = ?`, studentID)
+		stuRows, err := s.db.Query(ctx, `SELECT COALESCE(st.current_class_id, 0), COALESCE(c.name, ''), st.current_track, st.elective_combo, st.foreign_lang, st.status, st.student_no, st.name
+			FROM students st LEFT JOIN classes c ON c.id = st.current_class_id WHERE st.id = ?`, studentID)
 		if err != nil {
-			return ExamRosterEntry{}, err
+			return examParticipantRef{}, err
 		}
 		if len(stuRows.Values) > 0 {
 			if classID == 0 {
 				classID = intValue(stuRows.Values[0][0])
 			}
+			if className == "" {
+				className = stringValue(stuRows.Values[0][1])
+			}
 			if track == "" {
-				track = stringValue(stuRows.Values[0][1])
+				track = stringValue(stuRows.Values[0][2])
 			}
 			if elective == "" {
-				elective = stringValue(stuRows.Values[0][2])
+				elective = stringValue(stuRows.Values[0][3])
 			}
-			if stringValue(stuRows.Values[0][3]) != "" {
-				fl = stringValue(stuRows.Values[0][3])
+			if stringValue(stuRows.Values[0][4]) != "" {
+				fl = stringValue(stuRows.Values[0][4])
 			}
 			if strings.TrimSpace(entry.Status) == "" {
-				status = stringValue(stuRows.Values[0][4])
+				status = stringValue(stuRows.Values[0][5])
 			}
-			existingStuNo := strings.TrimSpace(stringValue(stuRows.Values[0][5]))
+			existingStuNo := strings.TrimSpace(stringValue(stuRows.Values[0][6]))
 			if examNo == "" && (matchVia == "name_class" || existingStuNo == "") && studentNo != "" {
 				examNo = studentNo
 			}
 			studentNo = existingStuNo
+			if name == "" {
+				name = NormalizePersonName(stringValue(stuRows.Values[0][7]))
+			}
 		}
 	}
 
 	epID, err := alloc.Next(ctx, "exam_participants")
 	if err != nil {
-		return ExamRosterEntry{}, err
+		return examParticipantRef{}, err
 	}
 	*statements = append(*statements, sqlite.Statement{
 		SQL: `INSERT INTO exam_participants(
@@ -1363,7 +1088,7 @@ func (s *Store) appendMissingRosterStudentStatements(
 		Before:    map[string]any{"exam_cohort_id": ec.ID, "student_id": studentID},
 	})
 
-	created := ExamRosterEntry{
+	created := examParticipantRef{
 		ID:        epID,
 		StudentID: studentID,
 		StudentNo: studentNo,
@@ -1374,10 +1099,10 @@ func (s *Store) appendMissingRosterStudentStatements(
 		Track:     track,
 	}
 	if studentNo != "" {
-		roster.byStudentNo[studentNo] = created
+		participants.byStudentNo[studentNo] = created
 	}
 	if name != "" && className != "" {
-		roster.byNameClass[name+"\x00"+ClassNameMatchKey(className)] = created
+		participants.byNameClass[name+"\x00"+ClassNameMatchKey(className)] = created
 	}
 	return created, nil
 }

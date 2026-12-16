@@ -12,7 +12,6 @@ type Input struct {
 
 	Classes          []AdminClass
 	TeachingGroups   []TeachingGroup
-	StatGroups       []StatGroup
 	Students         []Student
 	ClassTargets     []ClassTarget
 	ActualTierCounts map[string]map[string]float64
@@ -27,24 +26,15 @@ type AdminClass struct {
 	Grade string
 }
 
-// TeachingGroup 是一个学科教学班。
+// TeachingGroup 是一个学科教学班，也是单科核算的基本单位。
 type TeachingGroup struct {
-	ID           string
-	Name         string
-	Subject      string
-	AdminClassID string
-}
-
-// StatGroup 是单科达线率的计算单位，可以包含一个或者多个教学班。
-type StatGroup struct {
-	ID                     string
-	Name                   string
-	Subject                string
-	LeadClassID            string
-	MemberTeachingGroupIDs []string
-	Target                 float64
-	BaselineAverage        float64
-	BaselineRatio          float64
+	ID              string
+	Name            string
+	Subject         string
+	AdminClassID    string
+	Target          float64
+	BaselineAverage float64
+	BaselineRatio   float64
 }
 
 // Student 是一名参加核算的学生。
@@ -53,14 +43,13 @@ type Student struct {
 	Name           string
 	AdminClassID   string
 	Track          string
-	Registered     bool
 	Status         string
 	Flags          []string
 	Scores         map[string]float64
 	TeachingGroups map[string]string
 }
 
-// Participant 是一名参与某统计组某学科计算的学生，随结果保存为快照。
+// Participant 是一名参与某教学班某学科计算的学生，随结果保存为快照。
 type Participant struct {
 	StudentNo string
 	Name      string
@@ -111,15 +100,15 @@ type EffectiveBoundary struct {
 	Reason     string
 }
 
-// Row 是一个统计组在某一学科下的计算结果。
+// Row 是一个教学班在某一学科下的计算结果。
 type Row struct {
-	StatGroupID   string
-	StatGroupName string
-	Subject       string
-	LeadClassID   string
-	LeadClassName string
-	TeacherIDs    []string
-	TeacherNames  []string
+	TeachingGroupID   string
+	TeachingGroupName string
+	Subject           string
+	ClassID           string
+	ClassName         string
+	TeacherIDs        []string
+	TeacherNames      []string
 
 	ClassAverage    float64
 	ClassCount      int
@@ -140,7 +129,6 @@ type Row struct {
 	CompletionScore         float64
 	CompletionParticipating bool
 
-	MemberCount     int
 	Total           float64
 	Rank            int
 	TierIndex       int
@@ -167,7 +155,7 @@ type Result struct {
 	Boundaries                []EffectiveBoundary
 }
 
-// BoundaryStaleIssue 描述一个已微调学科的参评统计组数变动或边界越界问题。
+// BoundaryStaleIssue 描述一个已微调学科的参评班级数变动或边界越界问题。
 type BoundaryStaleIssue struct {
 	Subject          string
 	SavedGroupCount  int
@@ -176,14 +164,14 @@ type BoundaryStaleIssue struct {
 	Second           int
 }
 
-// BoundaryStaleError 表示已微调的分档边界与当前参评统计组数不匹配，需要复核确认。
+// BoundaryStaleError 表示已微调的分档边界与当前参评班级数不匹配，需要复核确认。
 type BoundaryStaleError struct {
 	Issues []BoundaryStaleIssue
 }
 
 // Error 返回可直接显示的边界失效错误。
 func (e *BoundaryStaleError) Error() string {
-	return "部分学科的参评统计组数已发生变化，已微调的分档边界需要复核确认"
+	return "部分学科的参评班级数已发生变化，已微调的分档边界需要复核确认"
 }
 
 // ZeroTargetIssue 描述一个目标基础分为零或者目标缺失的班级。

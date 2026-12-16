@@ -267,7 +267,7 @@ func TestNavigationSwitchesPages(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click(locales.NavExamHub()); err != nil {
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != pageExams {

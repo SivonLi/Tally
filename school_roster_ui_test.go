@@ -310,8 +310,8 @@ func TestSettingsSubjectsNonAssessedBadgeAndSubjectLabels(t *testing.T) {
 	tt := ui.NewTester(a.settingsView, 900, 680)
 	setFixedLocale(t, tt, "zh-Hans")
 	settleTester(tt)
-	if !tt.HasText(locales.SubjectNonAssessedBadge()) {
-		t.Fatalf("expected non-assessed badge in zh-Hans settings subjects, got %q", tt.Texts())
+	if !tt.HasText(locales.SubjectScoreOnlyBadge()) || !tt.HasText(locales.SubjectNonExamBadge()) {
+		t.Fatalf("expected score-only & non-exam badges in zh-Hans settings subjects, got %q", tt.Texts())
 	}
 	for _, code := range []string{"music", "pe", "art", "it", "tech"} {
 		if label := subjectLabel(code); label == code || label == "" {
@@ -321,8 +321,8 @@ func TestSettingsSubjectsNonAssessedBadgeAndSubjectLabels(t *testing.T) {
 
 	setFixedLocale(t, tt, "en")
 	settleTester(tt)
-	if !tt.HasText(locales.SubjectNonAssessedBadge()) {
-		t.Fatalf("expected non-assessed badge in en settings subjects, got %q", tt.Texts())
+	if !tt.HasText(locales.SubjectScoreOnlyBadge()) || !tt.HasText(locales.SubjectNonExamBadge()) {
+		t.Fatalf("expected score-only & non-exam badges in en settings subjects, got %q", tt.Texts())
 	}
 	for _, code := range []string{"music", "pe", "art", "it", "tech"} {
 		if label := subjectLabel(code); label == code || label == "" {

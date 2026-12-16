@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	// maxNameRunes 是名称类字段（考试名、方案名、合并组名、视图名等）的最大字符数上限。
+	// maxNameRunes 是名称类字段（考试名、方案名、视图名等）的最大字符数上限。
 	maxNameRunes = 80
 	// maxDescRunes 是描述、原因类文本字段的最大字符数上限。
 	maxDescRunes = 500

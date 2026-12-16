@@ -30,8 +30,8 @@ func TestDefaultConfigSurvivesStrictJSONRoundTrip(t *testing.T) {
 	if got.Ranking.Boundary.Overrides[0].First != 6 {
 		t.Fatalf("override = %+v", got.Ranking.Boundary.Overrides[0])
 	}
-	if got.Indicators[1].Merge == nil || got.Indicators[1].Merge.Denominator != "group_target" {
-		t.Fatalf("pass merge = %+v", got.Indicators[1].Merge)
+	if got.Indicators[1].Formula != "class.passCount[subject] / class.target[subject]" {
+		t.Fatalf("pass formula = %q", got.Indicators[1].Formula)
 	}
 }
 
@@ -41,7 +41,7 @@ func TestDecodeRejectsUnknownField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data = []byte(strings.Replace(string(data), `"schemaVersion":1`, `"schemaVersion":1,"unknown":true`, 1))
+	data = []byte(strings.Replace(string(data), `"schemaVersion":2`, `"schemaVersion":2,"unknown":true`, 1))
 	if _, err := assessment.Decode(data); err == nil {
 		t.Fatal("unknown field was accepted")
 	}
@@ -74,12 +74,10 @@ func TestValidateRejectsInvalidBoundaryOverride(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsInvalidMergeDenominator(t *testing.T) {
-	cfg := assessment.DefaultConfig()
-	cfg.Indicators[1].Merge.Denominator = "member_sum"
-	err := cfg.Validate()
-	if err == nil || !strings.Contains(err.Error(), "denominator") {
-		t.Fatalf("err = %v", err)
+func TestDecodeRejectsLegacyValidStudentAndMerge(t *testing.T) {
+	raw := []byte(`{"schemaVersion":2,"name":"test","data":{"validStudent":"scored"}}`)
+	if _, err := assessment.Decode(raw); err == nil {
+		t.Fatal("legacy validStudent field should be rejected")
 	}
 }
 

@@ -11,21 +11,16 @@ import (
 type prepStep struct {
 	Kind  string
 	Title string
-	Body  string
 	Count int
 	Page  pageID
 }
 
 func (a *app) prepSteps() []prepStep {
 	return []prepStep{
-		{Kind: importer.KindClasses, Title: locales.PrepClasses(), Body: locales.PrepClassesBody(),
-			Count: a.stageCounts.Classes, Page: pageCohorts},
-		{Kind: importer.KindStudents, Title: locales.PrepStudents(), Body: locales.PrepStudentsBody(),
-			Count: a.stageCounts.Students, Page: pageStudents},
-		{Kind: importer.KindAssignments, Title: locales.PrepAssignments(), Body: locales.PrepAssignmentsBody(),
-			Count: a.stageCounts.Assignments, Page: pageFaculty},
-		{Kind: importer.KindBaselines, Title: locales.PrepBaselines(), Body: locales.PrepBaselinesBody(),
-			Count: a.stageCounts.Baselines, Page: pageBaseline},
+		{Kind: importer.KindClasses, Title: locales.PrepClasses(), Count: a.stageCounts.Classes, Page: pageCohorts},
+		{Kind: importer.KindStudents, Title: locales.PrepStudents(), Count: a.stageCounts.Students, Page: pageStudents},
+		{Kind: importer.KindAssignments, Title: locales.PrepAssignments(), Count: a.stageCounts.Assignments, Page: pageFaculty},
+		{Kind: importer.KindBaselines, Title: locales.PrepBaselines(), Count: a.stageCounts.Baselines, Page: pageBaseline},
 	}
 }
 
@@ -43,7 +38,7 @@ func (a *app) prepPage(p uiPalette) {
 	}
 	editable := a.stageEditable()
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(5))).Children(func() {
-		pageHeading(p, locales.PrepTitle(), locales.PrepSubtitle(), func() {
+		pageHeading(p, locales.PrepTitle(), "", func() {
 			ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
 				Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
 		})
@@ -55,7 +50,6 @@ func (a *app) prepPage(p uiPalette) {
 		if !editable {
 			notice(p, noticeInfo, locales.StageReadOnly())
 		}
-		notice(p, noticeInfo, locales.ImportCenterGuideTwoFileTip())
 		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				for index, step := range steps {
@@ -73,10 +67,7 @@ func (a *app) prepRow(p uiPalette, step prepStep, index, next int, editable bool
 	rule()
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), 0)).Children(func() {
 		ui.Textf("%d", index+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
-			ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600))
-			ui.Text(step.Body).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.Pretty(true))
-		})
+		ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.Grow(1), s.MinWidth(0))
 		switch {
 		case step.Count > 0:
 			ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))

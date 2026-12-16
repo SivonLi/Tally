@@ -172,7 +172,7 @@ func (a *app) qualityPage(p uiPalette) {
 		}
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
-		pageHeading(p, locales.NavQuality(), locales.QualityPageSubtitle(), func() {
+		pageHeading(p, locales.NavQuality(), "", func() {
 			plainButton(locales.ExamRevalidate()).OnClick(func() {
 				a.reloadQuality(context.Background())
 				if a.qualityError == "" {
@@ -262,7 +262,7 @@ func (a *app) qualityPage(p uiPalette) {
 
 func (a *app) qualityItemFilter(p uiPalette) {
 	t := p.theme
-	keys := []string{"", "roster", "scores", "cutoffs", "targets", "groups"}
+	keys := []string{"", "scores", "cutoffs", "targets"}
 	labels := make([]string, 0, len(keys))
 	for _, key := range keys {
 		if key == "" {
@@ -353,9 +353,8 @@ func (a *app) qualityIssueText(issue store.ExamQualityIssue) string {
 			return fmt.Sprintf(locales.ExamQualityStudentMissingScoresNoID(), who)
 		}
 		return locales.PlanIssueMissingScore()
-	case "no_roster", "missing_track", "missing_scores", "score_out_of_range",
-		"score_without_roster", "zero_class_target", "empty_stat_group",
-		"zero_stat_group_target", "missing_cutoff":
+	case "missing_track", "missing_scores", "score_out_of_range",
+		"zero_class_target", "missing_cutoff":
 		return a.examQualityText(issue)
 	default:
 		return locales.ExamIssueUnknown()
@@ -402,8 +401,7 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 		return
 	}
 	ctx := context.Background()
-	entries, _, err := a.store.ListExamRoster(ctx, store.ExamRosterFilter{
-		ExamID:   overview.ExamID,
+	entries, _, err := a.store.ListStudents(ctx, store.StudentFilter{
 		CohortID: overview.CohortID,
 		Query:    issue.StudentNo,
 		PageSize: 20,
@@ -413,7 +411,7 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 		a.bump()
 		return
 	}
-	var matched *store.ExamRosterEntry
+	var matched *store.DataStudent
 	for idx := range entries {
 		if entries[idx].StudentNo == issue.StudentNo {
 			matched = &entries[idx]
@@ -427,7 +425,7 @@ func (a *app) openQualityFix(overview qualityExamOverview, issue store.ExamQuali
 	a.qualityFixExamID = overview.ExamID
 	a.qualityFixCohortID = overview.CohortID
 	a.qualityFixExamName = overview.ExamLabel
-	a.qualityFixStudentID = matched.StudentID
+	a.qualityFixStudentID = matched.ID
 	a.qualityFixStudentNo = matched.StudentNo
 	a.qualityFixStudentName = matched.Name
 	a.qualityFixIssue = issue
@@ -592,7 +590,7 @@ func (a *app) saveQualityFix() {
 	ctx := context.Background()
 	var err error
 	if a.qualityFixIssue.Code == "missing_track" {
-		err = a.store.UpdateExamRosterTrack(ctx, a.qualityFixExamID, a.qualityFixCohortID,
+		err = a.store.UpdateExamParticipantTrack(ctx, a.qualityFixExamID, a.qualityFixCohortID,
 			a.qualityFixStudentID, a.qualityFixTrack)
 	} else {
 		var scorePtr *float64
@@ -654,7 +652,7 @@ func (a *app) qualityIssueMeta(issue store.ExamQualityIssue) string {
 }
 
 func qualityIssueGroups(issues []store.ExamQualityIssue) []qualityGroup {
-	order := []string{"roster", "scores", "cutoffs", "targets", "groups"}
+	order := []string{"scores", "cutoffs", "targets"}
 	grouped := map[string][]store.ExamQualityIssue{}
 	for _, issue := range issues {
 		key := qualityIssueKey(issue)
@@ -672,16 +670,12 @@ func qualityIssueGroups(issues []store.ExamQualityIssue) []qualityGroup {
 
 func qualityIssueKey(issue store.ExamQualityIssue) string {
 	switch issue.Code {
-	case "no_roster", "missing_track", "missing_scores":
-		return "roster"
-	case "missing_score", "score_out_of_range", "score_without_roster":
+	case "missing_track", "missing_scores", "missing_score", "score_out_of_range":
 		return "scores"
 	case "missing_cutoff":
 		return "cutoffs"
 	case "zero_class_target":
 		return "targets"
-	case "empty_stat_group", "zero_stat_group_target":
-		return "groups"
 	default:
 		return "scores"
 	}
@@ -689,16 +683,12 @@ func qualityIssueKey(issue store.ExamQualityIssue) string {
 
 func (a *app) qualityDataItemName(key string) string {
 	switch key {
-	case "roster":
-		return locales.ExamKindRoster()
 	case "scores":
 		return locales.ExamKindScores()
 	case "cutoffs":
 		return locales.ExamKindCutoffs()
 	case "targets":
 		return locales.ExamKindTargets()
-	case "groups":
-		return locales.ExamTabGroups()
 	default:
 		return key
 	}
@@ -709,7 +699,7 @@ func (a *app) openQualityExam(overview qualityExamOverview) {
 		return
 	}
 	a.setExamSelectionState(overview.ExamID, overview.CohortID)
-	a.examTab = 5
+	a.examTab = examTabOps
 	a.page = pageExams
 	a.lastPage = pageExams
 	a.reloadExamData(context.Background())
@@ -723,7 +713,6 @@ func (a *app) openQualityIssue(overview qualityExamOverview, issue store.ExamQua
 	a.setExamSelectionState(overview.ExamID, overview.CohortID)
 	a.examTab = qualityIssueTab(issue.Code)
 	if issue.StudentNo != "" {
-		a.examRosterQuery = issue.StudentNo
 		a.examScoreQuery = issue.StudentNo
 	}
 	a.page = pageExams
@@ -734,16 +723,14 @@ func (a *app) openQualityIssue(overview qualityExamOverview, issue store.ExamQua
 
 func qualityIssueTab(code string) int {
 	switch code {
-	case "missing_scores", "missing_score", "score_out_of_range", "score_without_roster":
-		return 1
+	case "missing_track", "missing_scores", "missing_score", "score_out_of_range":
+		return examTabScores
 	case "missing_cutoff":
-		return 2
+		return examTabCutoffs
 	case "zero_class_target":
-		return 3
-	case "empty_stat_group", "zero_stat_group_target":
-		return 4
+		return examTabTargets
 	default:
-		return 0
+		return examTabOps
 	}
 }
 

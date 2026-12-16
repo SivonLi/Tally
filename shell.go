@@ -153,6 +153,18 @@ type navHighlightKey struct {
 	cohortArchive      int
 	teacherProfileOpen bool
 	selectedExamID     int64
+	examCohortID       int64
+	examTab            int
+	examCount          int
+	examName           string
+	examCohortLabel    string
+	examArchived       bool
+	examScoreCount     int
+	examHasCutoffs     bool
+	examHasTargets     bool
+	examScored         bool
+	examStale          bool
+	examBlocking       int
 }
 
 type sidebarCohortSnap struct {
@@ -271,6 +283,13 @@ func (a *app) navigateTo(page pageID) {
 			a.importWizard = nil
 			a.importReturn = nil
 		}
+		a.studentProfileOpen = false
+		a.studentProfileStack = nil
+		a.selectedStudentID = 0
+		a.teacherProfileOpen = false
+		a.teacherProfileReturnCohort = 0
+		a.selectedTeacherID = 0
+		a.cohortDangerState().classDrawerOpen = false
 		a.page = page
 		a.lastPage = page
 		ctx := context.Background()
@@ -436,7 +455,13 @@ func (a *app) currentRouteKey() mainRouteKey {
 			key.teacherID = a.selectedTeacherID
 		}
 	case pageExams:
-		if a.examPrepOpen {
+		if a.studentProfileOpen && a.selectedStudentID > 0 {
+			key.studentOpen = true
+			key.studentID = a.selectedStudentID
+		} else if a.teacherProfileOpen && a.selectedTeacherID > 0 {
+			key.teacherOpen = true
+			key.teacherID = a.selectedTeacherID
+		} else if a.examPrepOpen {
 			key.examPrepOpen = true
 		} else if a.selectedExamID != 0 {
 			key.examID = a.selectedExamID
@@ -446,6 +471,15 @@ func (a *app) currentRouteKey() mainRouteKey {
 }
 
 func (a *app) currentNavHighlightKey() navHighlightKey {
+	blocking, _ := examIssueCounts(a.examQuality)
+	cohortLbl := ""
+	if a.examCohort.CohortID > 0 {
+		cohortLbl = a.examCohortPillLabel(a.examCohort)
+	}
+	scoreCnt := a.examScoreSheetTotal
+	if scoreCnt == 0 {
+		scoreCnt = a.examCohort.ScoreCount
+	}
 	return navHighlightKey{
 		page:               a.normalizedPage(),
 		importWizard:       a.importWizardActive(),
@@ -454,6 +488,18 @@ func (a *app) currentNavHighlightKey() navHighlightKey {
 		cohortArchive:      a.cohortArchiveFilter,
 		teacherProfileOpen: a.teacherProfileOpen,
 		selectedExamID:     a.selectedExamID,
+		examCohortID:       a.examCohortID,
+		examTab:            a.examTab,
+		examCount:          len(a.exams),
+		examName:           a.exam.Name,
+		examCohortLabel:    cohortLbl,
+		examArchived:       a.examAssessment.Archived,
+		examScoreCount:     scoreCnt,
+		examHasCutoffs:     len(a.examSubjectCutoffs)+len(a.examTierCutoffs) > 0,
+		examHasTargets:     a.examCohort.ClassTargetCount > 0 || len(a.examTargets) > 0,
+		examScored:         a.examAssessment.CurrentRunID != 0 || a.examAssessment.Archived,
+		examStale:          a.assessmentOfficialStale,
+		examBlocking:       blocking,
 	}
 }
 
@@ -617,6 +663,10 @@ func (a *app) view() {
 }
 
 func (a *app) mountMainModals() {
+	// 抽屉优先挂载于子弹窗之前，确保在抽屉内打开的模态框始终渲染在抽屉之上。
+	mountModalSlot(func() bool { return a.cohortClassDetailDrawerOpen() }, a.rev, a.cohortClassDetailDrawerModal)
+	mountModalSlot(func() bool { return a.importDetailDrawerOpen() }, a.rev, a.importDetailDrawerModal)
+	mountModalSlot(func() bool { return a.cohortDangerConfirmOpen() }, a.rev, a.cohortDangerConfirmModals)
 	mountModalSlot(func() bool { return a.newCohortOpen }, a.rev, a.newCohortModal)
 	mountModalSlot(func() bool { return a.stageReviewOpen }, a.rev, a.stageReviewModal)
 	mountModalSlot(func() bool { return a.promoteOpen }, a.rev, a.promoteCohortModal)
@@ -634,8 +684,7 @@ func (a *app) mountMainModals() {
 	mountModalSlot(func() bool { return a.walkingMergeOpen }, a.rev, a.walkingMergeModal)
 	mountModalSlot(func() bool { return a.newTeacherOpen }, a.rev, a.newTeacherModal)
 	mountModalSlot(func() bool { return a.newExamOpen }, a.rev, a.newExamModal)
-	mountModalSlot(func() bool { return a.statGroupOpen }, a.rev, a.statGroupModal)
-	mountModalSlot(func() bool { return a.statGroupDeleteOpen }, a.rev, a.statGroupDeleteDialog)
+	mountModalSlot(func() bool { return a.examCutoffModalOpen }, a.rev, a.examCutoffModal)
 	mountModalSlot(func() bool { return a.zeroOpen }, a.rev, a.zeroModal)
 	mountModalSlot(func() bool { return a.resultDetailOpen }, a.rev, a.resultDetailModal)
 	mountModalSlot(func() bool { return a.runCompareOpen }, a.rev, a.runCompareDrawer)
@@ -849,10 +898,16 @@ func (a *app) canNavigateBack() bool {
 		return a.prepOpen
 	case pageCohorts, pageBaseData:
 		return a.studentProfileOpen || a.cohortDetailOpen
+	case pageStudents:
+		return a.studentProfileOpen
 	case pageFaculty:
 		return a.teacherProfileOpen
+	case pageAssessments:
+		return a.studentProfileOpen || a.teacherProfileOpen
+	case pageQuality:
+		return true
 	case pageExams:
-		return a.examPrepOpen || a.selectedExamID != 0
+		return a.studentProfileOpen || a.teacherProfileOpen || a.examPrepOpen || a.selectedExamID != 0
 	default:
 		return false
 	}
@@ -888,13 +943,44 @@ func (a *app) navigateBack() {
 			a.bump()
 			return
 		}
+	case pageStudents:
+		if a.studentProfileOpen {
+			a.closeStudentProfile()
+			a.bump()
+			return
+		}
 	case pageFaculty:
 		if a.teacherProfileOpen {
 			a.closeTeacherProfile()
 			a.bump()
 			return
 		}
+	case pageAssessments:
+		if a.studentProfileOpen {
+			a.closeStudentProfile()
+			a.bump()
+			return
+		}
+		if a.teacherProfileOpen {
+			a.closeTeacherProfile()
+			a.bump()
+			return
+		}
+	case pageQuality:
+		a.selectedExamID = 0
+		a.navigateTo(pageExams)
+		return
 	case pageExams:
+		if a.studentProfileOpen {
+			a.closeStudentProfile()
+			a.bump()
+			return
+		}
+		if a.teacherProfileOpen {
+			a.closeTeacherProfile()
+			a.bump()
+			return
+		}
 		if a.examPrepOpen {
 			a.examPrepOpen = false
 			a.bump()
@@ -1019,19 +1105,85 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 		}
 		return []topBreadcrumbItem{{Label: locales.NavTeachers()}}
 	case pageExams:
+		if a.studentProfileOpen && a.studentProfile.Student.ID > 0 {
+			items := []topBreadcrumbItem{
+				{Label: locales.SidebarExamsAll(), Action: func() {
+					a.studentProfileStack = nil
+					a.closeStudentProfile()
+					a.selectedExamID = 0
+					a.bump()
+				}},
+			}
+			if a.exam.ID != 0 {
+				items = append(items, topBreadcrumbItem{
+					Label: a.exam.Name,
+					Action: func() {
+						a.studentProfileStack = nil
+						a.closeStudentProfile()
+						a.bump()
+					},
+				})
+			}
+			for idx, entry := range a.studentProfileStack {
+				target := idx
+				items = append(items, topBreadcrumbItem{
+					Label: entry.Name,
+					Action: func() {
+						a.popStudentProfileStack(target)
+						a.bump()
+					},
+				})
+			}
+			items = append(items, topBreadcrumbItem{Label: a.studentProfile.Student.Name})
+			return items
+		}
+		if a.teacherProfileOpen && a.teacherProfile.Teacher.ID > 0 {
+			items := []topBreadcrumbItem{
+				{Label: locales.SidebarExamsAll(), Action: func() {
+					a.closeTeacherProfile()
+					a.selectedExamID = 0
+					a.bump()
+				}},
+			}
+			if a.exam.ID != 0 {
+				items = append(items, topBreadcrumbItem{
+					Label: a.exam.Name,
+					Action: func() {
+						a.closeTeacherProfile()
+						a.bump()
+					},
+				})
+			}
+			items = append(items, topBreadcrumbItem{Label: a.teacherProfile.Teacher.Name})
+			return items
+		}
 		if a.examPrepOpen {
-			return []topBreadcrumbItem{
+			items := []topBreadcrumbItem{
 				{Label: locales.NavExamHub(), Action: func() {
 					a.examPrepOpen = false
 					a.selectedExamID = 0
 					a.bump()
 				}},
-				{Label: locales.ExamPrepTitle()},
 			}
+			if a.exam.ID != 0 && a.exam.Name != "" {
+				items = append(items, topBreadcrumbItem{
+					Label: a.exam.Name,
+					Action: func() {
+						a.examPrepOpen = false
+						a.bump()
+					},
+				})
+			}
+			items = append(items, topBreadcrumbItem{Label: locales.ExamPrepTitle()})
+			return items
 		}
 		if a.selectedExamID != 0 && a.exam.ID != 0 {
+			subLabel := a.examSubTabLabel(a.examTab)
+			if a.examAssessment.Archived {
+				subLabel = locales.SidebarExamSubResults()
+			}
 			return []topBreadcrumbItem{
-				{Label: locales.NavExamHub(), Action: func() {
+				{Label: locales.SidebarExamsAll(), Action: func() {
 					a.guardNavigation(func() {
 						a.selectedExamID = 0
 						a.exam = store.Exam{}
@@ -1040,23 +1192,64 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 						a.bump()
 					})
 				}},
-				{Label: a.exam.Name},
+				{Label: a.exam.Name, Action: func() {
+					if !a.examAssessment.Archived && a.examTab != examTabOps {
+						a.guardNavigation(func() {
+							a.examTab = examTabOps
+							a.bump()
+						})
+					}
+				}},
+				{Label: subLabel},
 			}
 		}
-		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
-			a.selectedExamID = 0
-			a.navigateTo(pageExams)
-		}}, {Label: locales.ExamHubTabExams()}}
+		return []topBreadcrumbItem{{Label: locales.NavExamHub()}, {Label: locales.SidebarExamsAll()}}
 	case pageAssessments:
-		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
-			a.selectedExamID = 0
-			a.navigateTo(pageExams)
-		}}, {Label: locales.ExamHubTabWorkbench()}}
+		items := []topBreadcrumbItem{
+			{Label: locales.NavExamHub(), Action: func() {
+				a.selectedExamID = 0
+				a.navigateTo(pageExams)
+			}},
+		}
+		if a.studentProfileOpen && a.studentProfile.Student.ID > 0 {
+			items = append(items, topBreadcrumbItem{
+				Label: locales.ExamHubTabWorkbench(),
+				Action: func() {
+					a.studentProfileStack = nil
+					a.closeStudentProfile()
+					a.bump()
+				},
+			})
+			for idx, entry := range a.studentProfileStack {
+				target := idx
+				items = append(items, topBreadcrumbItem{
+					Label: entry.Name,
+					Action: func() {
+						a.popStudentProfileStack(target)
+						a.bump()
+					},
+				})
+			}
+			items = append(items, topBreadcrumbItem{Label: a.studentProfile.Student.Name})
+			return items
+		}
+		if a.teacherProfileOpen && a.teacherProfile.Teacher.ID > 0 {
+			items = append(items,
+				topBreadcrumbItem{
+					Label: locales.ExamHubTabWorkbench(),
+					Action: func() {
+						a.closeTeacherProfile()
+						a.bump()
+					},
+				},
+				topBreadcrumbItem{Label: a.teacherProfile.Teacher.Name},
+			)
+			return items
+		}
+		items = append(items, topBreadcrumbItem{Label: locales.ExamHubTabWorkbench()})
+		return items
 	case pageAnalysis:
-		return []topBreadcrumbItem{{Label: locales.NavExamHub(), Action: func() {
-			a.selectedExamID = 0
-			a.navigateTo(pageExams)
-		}}, {Label: locales.ExamHubTabAnalysis()}}
+		return []topBreadcrumbItem{{Label: locales.NavExamHub()}, {Label: locales.ExamHubTabAnalysis()}}
 	case pagePlans:
 		return []topBreadcrumbItem{{Label: locales.NavPlans()}}
 	case pageHelp:
@@ -1165,7 +1358,7 @@ func (a *app) sidebarPersistent(
 		s.Background(p.panel),
 	)
 	side.Children(func() {
-		ui.ScrollView().Key("nav").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(0)).Children(func() {
+		ui.ScrollView().Key("nav").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1))).Children(func() {
 			// 顶部高频入口：工作台 + 数据导入
 			a.navItem(p, navStateSig, pageOverview, iconHome, locales.NavOverview(), nil)
 			a.navItem(p, navStateSig, pageImports, iconImports, locales.NavDataImport(), nil)
@@ -1209,15 +1402,39 @@ func (a *app) sidebarPersistent(
 				}
 			})
 
+			// 考试与考核分区（改法 A：稳定入口 + 仅展开当前打开考试的缩进二级菜单）
+			a.sidebarExamHubHeader(p)
+			ui.DynamicOn(navStateSig.Get, func(st navHighlightKey) {
+				countText := ""
+				if st.examCount > 0 {
+					countText = formatInt(st.examCount)
+				}
+				a.sidebarNavCustomRow(p, "sidebar-exams-all", iconBatches, locales.SidebarExamsAll(), countText, func() bool {
+					cur := navStateSig.Get()
+					return !cur.importWizard && cur.page == pageExams && cur.selectedExamID == 0
+				}, func() {
+					a.guardNavigation(func() {
+						a.selectedExamID = 0
+						a.exam = store.Exam{}
+						a.studentProfileOpen = false
+						a.teacherProfileOpen = false
+						a.navigateTo(pageExams)
+					})
+				})
+				if st.selectedExamID != 0 && st.examName != "" {
+					a.sidebarActiveExamSecondaryMenu(p, st)
+				}
+			})
+			a.navItem(p, navStateSig, pageAnalysis, iconAnalysis, locales.ExamHubTabAnalysis(), nil)
+			a.navItem(p, navStateSig, pagePlans, iconPlans, locales.NavPlans(), nil)
+
 			// 全校事务分区
 			a.navSection(p, locales.NavGroupSchool())
 			a.navItem(p, navStateSig, pageFaculty, iconFaculty, locales.NavTeachers(), nil)
-			a.navItem(p, navStateSig, pageExams, iconBatches, locales.NavExamHub(), alertCountSig)
-			a.navItem(p, navStateSig, pagePlans, iconPlans, locales.NavPlans(), nil)
 		})
 		rule()
-		ui.Column().Style(s.Gap(0), s.Padding(t.Space(0.5), 0, 0, 0)).Children(func() {
-			a.sidebarAction(p, "settings", iconSettings, locales.NavSettingsSync(), func() {
+		ui.Column().Style(s.Gap(t.Space(1)), s.Padding(t.Space(0.5), 0, 0, 0)).Children(func() {
+			a.sidebarAction(p, "settings", iconSettings, locales.NavSettings(), func() {
 				a.openSettings()
 			})
 			a.navItem(p, navStateSig, pageHelp, iconHelp, locales.NavHelp(), nil)
@@ -1260,6 +1477,192 @@ func (a *app) sidebarActiveGradesHeader(p uiPalette) {
 			a.bump()
 		}).Children(func() {
 			ui.Icon(iconPlus).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
+		})
+	})
+}
+
+func (a *app) sidebarExamHubHeader(p uiPalette) {
+	t := p.theme
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(t.Space(2.5), 4, 4, 10), s.Gap(t.Space(1))).Children(func() {
+		ui.Text(locales.NavExamHub()).Style(
+			s.FontSize(captionSize(t)),
+			s.FontWeight(s.Medium),
+			s.TextColor(p.muted),
+			s.LineHeight(1.4),
+			s.SingleLine(true),
+			s.Grow(1),
+			s.Shrink(1),
+			s.MinWidth(0),
+		)
+		ui.ButtonBase().Key("sidebar-new-exam").
+			Label(locales.ExamNew()).Tooltip(locales.ExamNew()).
+			Style(
+				s.Width(24), s.Height(24), s.Radius(uiRadiusSM),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
+				s.Background(s.Transparent),
+				s.Hover(s.Background(p.hover)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.96)),
+				ui.Animate(uiChromeButtonTransition),
+			).FocusRing(false).OnClick(func() {
+			a.openNewExam()
+			a.bump()
+		}).Children(func() {
+			ui.Icon(iconPlus).Style(s.Width(14), s.Height(14), s.TextColor(p.muted))
+		})
+	})
+}
+
+func (a *app) examSubTabLabel(tab int) string {
+	switch tab {
+	case examTabScores:
+		return locales.SidebarExamSubScores()
+	case examTabCutoffs:
+		return locales.SidebarExamSubCutoffs()
+	case examTabTargets:
+		return locales.SidebarExamSubTargets()
+	case examTabResults:
+		return locales.SidebarExamSubResults()
+	default:
+		return locales.SidebarExamSubOps()
+	}
+}
+
+// sidebarActiveExamSecondaryMenu 在左侧栏「全部考试」下方展开当前打开的这一场考试的缩进二级菜单，
+// 让操作中枢（数据与核算）与纯展示视图（成绩单/分数线/班级目标/考核结果）一目了然且附带实时完成状态。
+func (a *app) sidebarActiveExamSecondaryMenu(p uiPalette, st navHighlightKey) {
+	t := p.theme
+	title := st.examName
+	if st.examCohortLabel != "" {
+		title = st.examName + " · " + st.examCohortLabel
+	}
+	ui.Column().Key("sidebar-active-exam-group").Style(
+		s.Width(s.Fill), s.Padding(2, 0, 4, 14), s.Gap(2),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(2, 8, 2, 10), s.Gap(4)).Children(func() {
+			ui.Text(title).Style(
+				s.FontSize(captionSize(t)), s.FontWeight(s.Semibold),
+				s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+			).Tooltip(title)
+		})
+		type subItem struct {
+			tab       int
+			key       string
+			label     string
+			trailing  string
+			alertTone badgeTone
+		}
+		var items []subItem
+		if st.examArchived {
+			items = []subItem{
+				{tab: examTabResults, key: "sidebar-exam-sub-results", label: locales.SidebarExamSubResults(), trailing: locales.ExamStatusArchived(), alertTone: toneNeutral},
+			}
+		} else {
+			opsTrail, opsTone := "", toneNeutral
+			if st.examBlocking > 0 {
+				opsTrail = formatInt(st.examBlocking) + "!"
+				opsTone = toneDanger
+			} else if st.examStale {
+				opsTrail = locales.SidebarExamStatusStale()
+				opsTone = toneWarning
+			} else if !st.examScored && st.examScoreCount > 0 && st.examHasCutoffs && st.examHasTargets {
+				opsTrail = locales.SidebarExamStatusPending()
+				opsTone = toneAccent
+			}
+			scoreTrail, scoreTone := locales.SidebarExamStatusMissing(), toneWarning
+			if st.examScoreCount > 0 {
+				scoreTrail = formatInt(st.examScoreCount)
+				scoreTone = toneNeutral
+			}
+			cutTrail, cutTone := locales.SidebarExamStatusMissing(), toneWarning
+			if st.examHasCutoffs {
+				cutTrail = "✓"
+				cutTone = toneSuccess
+			}
+			tgtTrail, tgtTone := locales.SidebarExamStatusMissing(), toneWarning
+			if st.examHasTargets {
+				tgtTrail = "✓"
+				tgtTone = toneSuccess
+			}
+			resTrail, resTone := "—", toneNeutral
+			if st.examStale {
+				resTrail = locales.SidebarExamStatusStale()
+				resTone = toneWarning
+			} else if st.examScored {
+				resTrail = locales.SidebarExamStatusScored()
+				resTone = toneSuccess
+			}
+			items = []subItem{
+				{tab: examTabOps, key: "sidebar-exam-sub-ops", label: locales.SidebarExamSubOps(), trailing: opsTrail, alertTone: opsTone},
+				{tab: examTabScores, key: "sidebar-exam-sub-scores", label: locales.SidebarExamSubScores(), trailing: scoreTrail, alertTone: scoreTone},
+				{tab: examTabCutoffs, key: "sidebar-exam-sub-cutoffs", label: locales.SidebarExamSubCutoffs(), trailing: cutTrail, alertTone: cutTone},
+				{tab: examTabTargets, key: "sidebar-exam-sub-targets", label: locales.SidebarExamSubTargets(), trailing: tgtTrail, alertTone: tgtTone},
+				{tab: examTabResults, key: "sidebar-exam-sub-results", label: locales.SidebarExamSubResults(), trailing: resTrail, alertTone: resTone},
+			}
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Stretch), s.Gap(6)).Children(func() {
+			ui.Box().Style(s.Width(1), s.Background(p.border), s.Margin(4, 0, 4, 6), s.NoShrink(true))
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				for _, item := range items {
+					item := item
+					active := !st.importWizard && st.page == pageExams && st.examTab == item.tab
+					if st.examArchived && item.tab == examTabResults && !st.importWizard && st.page == pageExams {
+						active = true
+					}
+					bgColor := s.Transparent
+					hoverBg := p.hover
+					if active {
+						bgColor = p.accentSoft
+						hoverBg = p.accentSoft
+					}
+					btn := ui.ButtonBase().Key(item.key).Label(item.label).Style(
+						s.Height(30), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
+						s.Padding(0, 8), s.Gap(6), s.Justify(s.Start),
+						s.Background(bgColor),
+						s.Hover(s.Background(hoverBg)),
+					).FocusRing(false)
+					btn.Children(func() {
+						fw := s.Regular
+						tc := p.inkSecondary
+						if active {
+							fw = s.Medium
+							tc = p.accent
+						}
+						ui.Text(item.label).Style(
+							s.FontSize(captionSize(t)+1), s.FontWeight(fw), s.TextColor(tc),
+							s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+						)
+						if item.trailing != "" {
+							trailColor := p.muted
+							switch item.alertTone {
+							case toneDanger:
+								trailColor = p.danger
+							case toneWarning:
+								trailColor = p.warning
+							case toneSuccess:
+								trailColor = p.success
+							case toneAccent:
+								trailColor = p.accent
+							}
+							ui.Text(item.trailing).Style(
+								s.FontSize(captionSize(t)-1), s.FontWeight(s.Medium),
+								s.TextColor(trailColor), s.FontFeatures("tnum"), s.NoShrink(true),
+							)
+						}
+					})
+					btn.OnClick(func() {
+						target := item.tab
+						a.guardNavigation(func() {
+							a.studentProfileOpen = false
+							a.teacherProfileOpen = false
+							a.examPrepOpen = false
+							a.page = pageExams
+							a.lastPage = pageExams
+							a.examTab = target
+							a.bump()
+						})
+					})
+				}
+			})
 		})
 	})
 }
@@ -1426,12 +1829,12 @@ func navActiveForKey(st navHighlightKey, item pageID) bool {
 			return true
 		}
 		return false
-	case pageExams, pageAssessments:
-		switch current {
-		case pageExams, pageAssessments, pageResults, pageQuality, pageAnalysis:
-			return true
-		}
-		return false
+	case pageExams:
+		return current == pageExams
+	case pageAssessments:
+		return current == pageAssessments || current == pageResults
+	case pageAnalysis:
+		return current == pageAnalysis
 	default:
 		return current == item
 	}

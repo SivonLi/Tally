@@ -110,15 +110,15 @@ func newPopulatedTestApp(t *testing.T) *app {
 				PersonalScore: 89.8,
 				Rows: []store.TeacherTrendRow{
 					{
-						StatGroupName:    "高一(1)班语文",
-						Subject:          "chinese",
-						ClassAverage:     92.0,
-						GradeAverage:     88.0,
-						ImprovementScore: 104.5,
-						PassRateScore:    95.0,
-						CompletionScore:  90.0,
-						Total:            96.5,
-						Rank:             1,
+						TeachingGroupName: "高一(1)班语文",
+						Subject:           "chinese",
+						ClassAverage:      92.0,
+						GradeAverage:      88.0,
+						ImprovementScore:  104.5,
+						PassRateScore:     95.0,
+						CompletionScore:   90.0,
+						Total:             96.5,
+						Rank:              1,
 					},
 				},
 			},
@@ -546,30 +546,6 @@ func TestModalMatrix_NewExam(t *testing.T) {
 	captureDualSnapshot(t, tt, "modal_new_exam")
 }
 
-func TestModalMatrix_StatGroup(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageExams
-	a.selectedExamID = 1
-	a.exam = store.Exam{
-		ID:                1,
-		Name:              "2026 期中考试",
-		AcademicYearStart: 2026,
-		Term:              "first",
-		ExamType:          "midterm",
-	}
-	a.statGroupOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	if !tt.HasText(locales.ExamStatGroupTitle()) {
-		t.Errorf("missing stat group modal title: %q", tt.Texts())
-	}
-	captureDualSnapshot(t, tt, "modal_stat_group_empty")
-	captureDualSnapshot(t, tt, "modal_stat_group")
-}
-
 func TestModalMatrix_Zero(t *testing.T) {
 	a := newTestApp(t)
 	a.page = pageAssessments
@@ -600,12 +576,12 @@ func TestModalMatrix_ResultDetail(t *testing.T) {
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
-			Subject:       "语文",
-			StatGroupName: "高一(1)班",
-			LeadClassName: "高一(1)班",
-			TeacherNames:  "张老师",
-			Total:         92.5,
-			Rank:          1,
+			Subject:           "语文",
+			TeachingGroupName: "高一(1)班",
+			ClassName:         "高一(1)班",
+			TeacherNames:      "张老师",
+			Total:             92.5,
+			Rank:              1,
 		},
 		PlanLabel: "默认方案",
 	}
@@ -712,24 +688,6 @@ func TestModalMatrix_NewExam_WithData(t *testing.T) {
 	captureDualSnapshot(t, tt, "modal_new_exam_populated")
 }
 
-func TestModalMatrix_StatGroup_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageExams
-	if len(a.exams) > 0 {
-		a.selectedExamID = a.exams[0].ID
-		a.exam = a.exams[0]
-	}
-	a.statGroupOpen = true
-	a.statGroupName = "高一物理走班创新组"
-	a.statGroupTarget = 45
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "modal_stat_group_populated")
-}
-
 func TestModalMatrix_Zero_WithData(t *testing.T) {
 	a := newChinesePopulatedTestApp(t)
 	a.page = pageAssessments
@@ -763,23 +721,19 @@ func TestModalMatrix_ResultDetail_WithData(t *testing.T) {
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
-			Subject:          "语文",
-			StatGroupName:    "高一(1)班",
-			LeadClassName:    "高一(1)班",
-			TeacherNames:     "张老师",
-			ClassAverage:     92.5,
-			GradeAverage:     88.0,
-			ImprovementScore: 104.5,
-			PassScore:        95.0,
-			CompletionScore:  90.0,
-			Total:            96.5,
-			Rank:             1,
+			Subject:           "语文",
+			TeachingGroupName: "高一(1)班",
+			ClassName:         "高一(1)班",
+			TeacherNames:      "张老师",
+			ClassAverage:      92.5,
+			GradeAverage:      88.0,
+			ImprovementScore:  104.5,
+			PassScore:         95.0,
+			CompletionScore:   90.0,
+			Total:             96.5,
+			Rank:              1,
 		},
 		PlanLabel: "教学成绩量化考核方案",
-		Group: store.ExamStatGroup{
-			Name:          "高一(1)班",
-			LeadClassName: "1班",
-		},
 		Students: []store.ResultRowStudent{
 			{Position: 1, StudentNo: "001", Name: "甲"},
 			{Position: 2, StudentNo: "002", Name: "乙"},
@@ -879,17 +833,17 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 				a.resultDetailOpen = true
 				a.resultDetail = resultDetail{
 					Row: store.StoredResultRow{
-						Subject:          "语文",
-						StatGroupName:    "高一(1)班",
-						LeadClassName:    "高一(1)班",
-						TeacherNames:     "张老师",
-						ClassAverage:     92.5,
-						GradeAverage:     88.0,
-						ImprovementScore: 104.5,
-						PassScore:        95.0,
-						CompletionScore:  90.0,
-						Total:            96.5,
-						Rank:             1,
+						Subject:           "语文",
+						TeachingGroupName: "高一(1)班",
+						ClassName:         "高一(1)班",
+						TeacherNames:      "张老师",
+						ClassAverage:      92.5,
+						GradeAverage:      88.0,
+						ImprovementScore:  104.5,
+						PassScore:         95.0,
+						CompletionScore:   90.0,
+						Total:             96.5,
+						Rank:              1,
 					},
 					PlanLabel: "教学成绩量化考核方案",
 					Students: []store.ResultRowStudent{
@@ -913,19 +867,6 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 				a.openNewExam()
 				a.newExamName = "高一第一学期期中质量调研"
 				a.newExamDate = time.Date(2026, 11, 15, 0, 0, 0, 0, time.Local)
-			},
-		},
-		{
-			name: "modal_stat_group_1024",
-			setup: func(a *app) {
-				a.page = pageExams
-				if len(a.exams) > 0 {
-					a.selectedExamID = a.exams[0].ID
-					a.exam = a.exams[0]
-				}
-				a.statGroupOpen = true
-				a.statGroupName = "高一物理走班创新组"
-				a.statGroupTarget = 45
 			},
 		},
 	}

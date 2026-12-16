@@ -15,14 +15,14 @@ func TestSchemaV1IdempotentColumnMigrationAndNonAssessedSubjects(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "legacy_v1.db")
 
-	// Simulate an existing pre-extension Schema v1 database without new columns or the 5 non-assessed subjects.
+	// Simulate an existing pre-extension Schema v2 database without new columns or the 5 non-assessed subjects.
 	rawDB, err := sqlite.Open(ctx, dbPath, sqlite.OpenOptions{})
 	if err != nil {
 		t.Fatalf("sqlite.Open: %v", err)
 	}
 	_, err = rawDB.Transaction(ctx, []sqlite.Statement{
 		{SQL: `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`},
-		{SQL: `INSERT INTO schema_migrations(version, applied_at) VALUES (1, '2026-01-01T00:00:00Z')`},
+		{SQL: `INSERT INTO schema_migrations(version, applied_at) VALUES (2, '2026-01-01T00:00:00Z')`},
 		{SQL: `CREATE TABLE subjects ("key" TEXT PRIMARY KEY, name TEXT NOT NULL, full_mark REAL NOT NULL, sort_order INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1)`},
 		{SQL: `INSERT INTO subjects("key", name, full_mark, sort_order, enabled) VALUES ('chinese', '语文', 150, 1, 1)`},
 		{SQL: `CREATE TABLE teachers (id INTEGER PRIMARY KEY AUTOINCREMENT, teacher_no TEXT NOT NULL DEFAULT '', name TEXT NOT NULL, primary_subject TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', note TEXT NOT NULL DEFAULT '', import_run_id INTEGER, source_sheet TEXT NOT NULL DEFAULT '', source_row INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`},
@@ -54,14 +54,17 @@ func TestSchemaV1IdempotentColumnMigrationAndNonAssessedSubjects(t *testing.T) {
 	for _, sub := range subjects {
 		subMap[sub.Key] = sub
 	}
-	for _, key := range []string{"chinese", "math", "english", "japanese", "physics", "chemistry", "biology", "history", "politics", "geography"} {
-		if !subMap[key].Assessed || !subMap[key].Enabled {
-			t.Fatalf("subject %s should be enabled & assessed: %+v", key, subMap[key])
+	for _, key := range []string{"chinese", "math", "english", "physics", "chemistry", "biology", "history", "politics", "geography"} {
+		if !subMap[key].Assessed || !subMap[key].HasExam || !subMap[key].Enabled {
+			t.Fatalf("subject %s should be enabled, has_exam & assessed: %+v", key, subMap[key])
 		}
 	}
+	if !subMap["japanese"].HasExam || subMap["japanese"].Assessed || !subMap["japanese"].Enabled {
+		t.Fatalf("subject japanese should be enabled, has_exam=true, assessed=false: %+v", subMap["japanese"])
+	}
 	for _, key := range []string{"music", "pe", "art", "it", "tech"} {
-		if subMap[key].Assessed || !subMap[key].Enabled || subMap[key].FullMark != 100 {
-			t.Fatalf("subject %s should be enabled, full_mark=100, assessed=false: %+v", key, subMap[key])
+		if subMap[key].HasExam || subMap[key].Assessed || !subMap[key].Enabled || subMap[key].FullMark != 100 {
+			t.Fatalf("subject %s should be enabled, full_mark=100, has_exam=false, assessed=false: %+v", key, subMap[key])
 		}
 	}
 
@@ -489,7 +492,7 @@ func TestNonAssessedSubjectsPreservedInFacultyButExcludedFromExamsAndCalc(t *tes
 		}
 	}
 
-	// LoadAssessmentData & EnsureAssessmentStatGroups MUST exclude all non-assessed subjects.
+	// LoadAssessmentData MUST exclude all non-assessed subjects.
 	ec, err := s.GetExamCohort(ctx, exam.ID, g1.ID)
 	if err != nil {
 		t.Fatalf("GetExamCohort: %v", err)
@@ -506,13 +509,6 @@ func TestNonAssessedSubjectsPreservedInFacultyButExcludedFromExamsAndCalc(t *tes
 		for _, nonAssessed := range []string{"music", "pe", "art", "it", "tech"} {
 			if tg.Subject == nonAssessed {
 				t.Fatalf("LoadAssessmentData leaked non-assessed teaching_group: %+v", tg)
-			}
-		}
-	}
-	for _, sg := range batchData.StatGroups {
-		for _, nonAssessed := range []string{"music", "pe", "art", "it", "tech"} {
-			if sg.Subject == nonAssessed {
-				t.Fatalf("LoadAssessmentData leaked non-assessed stat_group: %+v", sg)
 			}
 		}
 	}

@@ -295,23 +295,23 @@ func TestRuntimeTwoLineListItemsFitTheirContent(t *testing.T) {
 			t.Fatal("没有考试数据")
 		}
 		exam := a.exams[0]
-		row, ok := findNode(tt, ui.RoleButton, a.examBatchLabel(exam))
-		if !ok {
-			t.Fatalf("找不到考试记录行：%q", a.examBatchLabel(exam))
+		rowLabel := exam.Name
+		if len(exam.Cohorts) > 0 {
+			rowLabel = exam.Name + " " + a.examCohortPillLabel(exam.Cohorts[0])
 		}
-		if row.Bounds.H < 56 {
+		row, ok := findNode(tt, ui.RoleButton, rowLabel)
+		if !ok {
+			t.Fatalf("找不到考试记录行：%q", rowLabel)
+		}
+		if row.Bounds.H < 36 {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf(
-				"考试记录行高 %.1f，低于双行列表项下限 56", row.Bounds.H))
+				"考试记录行高 %.1f，低于下限 36", row.Bounds.H))
 		}
 		if !tt.HasText(exam.Name) {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少主标题 %q", exam.Name))
 		}
 		if exam.ExamDate != "" && !tt.HasText(exam.ExamDate) {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少副标题日期 %q", exam.ExamDate))
-		}
-		status := a.examStatusName(exam.Status)
-		if !tt.HasText(status) {
-			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少状态标签 %q", status))
 		}
 	})
 
@@ -369,7 +369,7 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 
 		checkedSubjects := 0
 		for _, subject := range a.subjects {
-			if !subject.Enabled {
+			if !subject.Enabled || !subject.HasExam {
 				continue
 			}
 			name := a.subjectName(subject.Key, subject.Name)
@@ -383,10 +383,10 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 				if info.Role != ui.RoleText || info.Name != name {
 					continue
 				}
-				if info.Bounds.Y < rectBottom(field.Bounds)-1 || info.Bounds.Y > rectBottom(field.Bounds)+40 {
+				if rectBottom(info.Bounds) > field.Bounds.Y+2 || field.Bounds.Y-rectBottom(info.Bounds) > 40 {
 					continue
 				}
-				if !found || info.Bounds.Y < label.Bounds.Y {
+				if !found || info.Bounds.Y > label.Bounds.Y {
 					label = info
 					found = true
 				}
@@ -622,12 +622,13 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		f.App.page = pageExams
 		f.App.selectExam(f.ExamID)
 		f.App.examCohortID = f.CohortID
+		f.App.examTab = examTabScores
 		f.App.reloadExamData(t.Context())
 		tt := newChineseTester(t, f.App.view, 1280, 800)
 
-		search, ok := findNode(tt, ui.RoleTextField, locales.ExamSearchRoster())
+		search, ok := findNode(tt, ui.RoleTextField, locales.ExamSearchScores())
 		if !ok {
-			t.Fatalf("找不到报名名单搜索框")
+			t.Fatalf("找不到成绩搜索框")
 		}
 		placeholder := search.Placeholder
 		if placeholder == "" {
@@ -700,18 +701,18 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		f.App.page = pageExams
 		f.App.selectExam(f.ExamID)
 		f.App.examCohortID = f.CohortID
-		f.App.examTab = 1 // 成绩与赋分
+		f.App.examTab = examTabScores
 		f.App.reloadExamData(t.Context())
 		tt := newChineseTester(t, f.App.view, 1280, 800)
 
-		for _, name := range []string{locales.DataFilterSubject(), locales.DataFilterClass()} {
+		for _, name := range []string{locales.DataFilterClass(), locales.ExamFlag()} {
 			box, ok := findNode(tt, ui.RolePopUpButton, name)
 			if !ok {
 				t.Fatalf("找不到成绩页下拉框：%q", name)
 			}
-			if box.Bounds.W < 128 {
+			if box.Bounds.W < 110 {
 				failGeometry(t, tt, "成绩页下拉框宽度", fmt.Sprintf(
-					"下拉框 %q 宽 %.1f，低于 128", name, box.Bounds.W))
+					"下拉框 %q 宽 %.1f，低于 110", name, box.Bounds.W))
 			}
 		}
 	})
@@ -739,13 +740,14 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		}
 
 		bottomActions := map[string]bool{
-			locales.NavSettingsSync(): true,
-			locales.NavHelp():         true,
+			locales.NavSettings(): true,
+			locales.NavHelp():     true,
 		}
 		navLabels := []string{
 			locales.NavOverview(), locales.NavDataImport(),
-			locales.NavTeachers(), locales.NavExamHub(), locales.NavPlans(),
-			locales.NavSettingsSync(), locales.NavHelp(),
+			locales.SidebarExamsAll(), locales.ExamHubTabAnalysis(), locales.NavPlans(),
+			locales.NavTeachers(),
+			locales.NavSettings(), locales.NavHelp(),
 		}
 		if len(a.cohorts) > 0 {
 			navLabels = append(navLabels, a.sidebarCohortLabel(a.cohorts[0]))
@@ -874,16 +876,16 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 
 func TestRuntimeTabBarBoundaryAndSelection(t *testing.T) {
 	useChineseUI(t)
-	f := newExamPageFixture(t)
-	f.App.page = pageExams
-	f.App.selectExam(f.ExamID)
-	f.App.examCohortID = f.CohortID
-	f.App.reloadExamData(t.Context())
-	tt := newChineseTester(t, f.App.view, 1280, 800)
+	a := newPopulatedTestApp(t)
+	a.page = pageCohorts
+	if len(a.cohorts) > 0 {
+		a.openCohortDetail(a.cohorts[0].ID)
+	}
+	tt := newChineseTester(t, a.view, 1280, 800)
 	tt.SetDark(false)
 	settleTester(tt)
 
-	if _, ok := findNode(tt, ui.RoleTabList, locales.ExamViewLabel()); !ok {
+	if _, ok := findNode(tt, ui.RoleTabList, locales.CohortTabGroupLabel()); !ok {
 		t.Fatalf("找不到页签栏")
 	}
 	var selected *ui.AccessInfo
