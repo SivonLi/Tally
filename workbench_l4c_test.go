@@ -64,7 +64,8 @@ func TestL4CRunCompareAndDrilldownDrawer(t *testing.T) {
 	if len(a.assessmentRuns) < 2 {
 		t.Fatalf("expected >=2 runs after trial, got %d", len(a.assessmentRuns))
 	}
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
@@ -112,18 +113,15 @@ func TestL4CRunCompareAndDrilldownDrawer(t *testing.T) {
 
 func TestL4CQualityInlineFixDrawer(t *testing.T) {
 	f := newExamPageFixture(t)
-	ctx := context.Background()
-	f.App.page = pageQuality
-	f.App.qualityLoaded = false
-	f.App.reloadQuality(ctx)
+	f.App.openExamForCohort(f.ExamID, f.CohortID)
+	f.App.examTab = examTabOps
 
 	tt := ui.NewTester(f.App.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
 
 	// 丁 (004) 有一条 missing_track 阻断项，原地修正抽屉可为其补录选科并自动复检。
-	fixLabel := locales.QualityFixInline() + " 004"
-	if err := tt.Click(fixLabel); err != nil {
+	if err := tt.Click(locales.ExamListActionFix()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -139,12 +137,9 @@ func TestL4CQualityInlineFixDrawer(t *testing.T) {
 	if f.App.qualityFixOpen || f.App.qualityFixError != "" {
 		t.Fatalf("saveQualityFix failed: open=%v err=%q", f.App.qualityFixOpen, f.App.qualityFixError)
 	}
-	// 验证 004 的 missing_track 阻断项已消除
-	for _, ov := range f.App.qualityExams {
-		for _, iss := range ov.Issues {
-			if iss.StudentNo == "004" && iss.Code == "missing_track" {
-				t.Fatalf("expected 004 missing_track resolved after inline track fix, still found: %+v", iss)
-			}
+	for _, iss := range f.App.examQuality {
+		if iss.StudentNo == "004" && iss.Code == "missing_track" {
+			t.Fatalf("expected 004 missing_track resolved after inline track fix, still found: %+v", iss)
 		}
 	}
 }

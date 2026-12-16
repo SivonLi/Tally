@@ -151,21 +151,18 @@ func clickWorkbenchButton(t *testing.T, tt *ui.Tester, label string) {
 
 func openBoundaryFromMenu(t *testing.T, a *app, tt *ui.Tester) {
 	t.Helper()
-	menuLabel := locales.AssessmentStepPrepare()
-	if count := a.boundaryState().overrideCount; count > 0 {
-		menuLabel = fmt.Sprintf(locales.LabelQualifier(), menuLabel, formatInt(count))
+	boundLabel := locales.BoundaryAdjustButton()
+	if cnt := a.boundaryState().overrideCount; cnt > 0 {
+		boundLabel = fmt.Sprintf("%s (%s)", boundLabel, fmt.Sprintf(locales.ExamOpsBoundarySummary(), formatInt(cnt)))
 	}
-	clickWorkbenchButton(t, tt, menuLabel)
-	if err := tt.Click(locales.BoundaryAdjustButton()); err != nil {
-		t.Fatalf("click adjust boundaries: %v", err)
-	}
-	settleTester(tt)
+	clickWorkbenchButton(t, tt, boundLabel)
 }
 
 func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 	a := newMultiGroupAssessmentFixture(t)
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabOps
 
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.SetLocale("zh-Hans")
@@ -341,7 +338,8 @@ func TestWorkbenchBoundaryArchivedHidesEntry(t *testing.T) {
 		t.Fatalf("ApplyArchivedResultImport: %v", err)
 	}
 	a.reloadAssessments(ctx)
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabOps
 
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.SetLocale("zh-Hans")
@@ -356,7 +354,8 @@ func TestWorkbenchBoundaryStaleInterception(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	a.page = pageAssessments
+	a.openExamForCohort(fixture.ExamID, fixture.CohortID)
+	a.examTab = examTabOps
 	ctx := context.Background()
 
 	if err := a.store.SaveAssessmentBoundaryOverrides(ctx, a.selectedAssessmentID, []store.AssessmentBoundaryOverride{
@@ -406,14 +405,15 @@ func TestWorkbenchBoundaryModalSnapshots(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 
 	aEmpty := newTestApp(t)
-	aEmpty.page = pageAssessments
+	aEmpty.page = pageExams
 	aEmpty.boundaryState().open = true
 	ttEmpty := ui.NewTester(aEmpty.view, 1280, 820)
 	ttEmpty.SetLocale("zh-Hans")
 	captureDualSnapshot(t, ttEmpty, "modal_boundary_overrides_empty")
 
 	aPop := newPopulatedTestApp(t)
-	aPop.page = pageAssessments
+	aPop.openExamForCohort(aPop.exams[0].ID, 0)
+	aPop.examTab = examTabOps
 	ctx := context.Background()
 	if err := aPop.store.SaveAssessmentBoundaryOverrides(ctx, aPop.selectedAssessmentID, []store.AssessmentBoundaryOverride{
 		{Subject: "chinese", GroupCount: 1, FirstRank: 1, SecondRank: 1, Reason: "前两名分差接近"},

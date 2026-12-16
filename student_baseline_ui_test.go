@@ -343,8 +343,7 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	if err := tt.Click(locales.Back()); err != nil {
 		t.Fatal(err)
 	}
-	a.cohortDetailTab = 1
-	a.cohortDangerState().classView = 2
+	a.cohortDetailTab = 3
 	a.bump()
 	settleTester(tt)
 

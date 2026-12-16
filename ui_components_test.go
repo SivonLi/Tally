@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"image/color"
 	"math"
@@ -47,9 +46,9 @@ func TestDesignTokens(t *testing.T) {
 	}
 
 	base := ui.Theme{FontSize: baseBodySize}
-	if controlHeight(base) != 36 || controlHeightLG(base) != 36 || tableRowHeight(base) != 40 {
-		t.Errorf("heights = %v/%v/%v, want 36/36/40",
-			controlHeight(base), controlHeightLG(base), tableRowHeight(base))
+	if controlHeight(base) != 36 || tableRowHeight(base) != 40 {
+		t.Errorf("heights = %v/%v, want 36/40",
+			controlHeight(base), tableRowHeight(base))
 	}
 	if bodySize(base) != 14 || captionSize(base) != 13 || sectionSize(base) != 18 || titleSize(base) != 24 {
 		t.Errorf("font scale = %v/%v/%v/%v, want 14/13/18/24",
@@ -308,27 +307,6 @@ func TestDelayedBusySuppressesFastFlash(t *testing.T) {
 	}
 }
 
-func TestProgressBarRendersStaticallyWithoutMountAnimation(t *testing.T) {
-	view := func() {
-		applyNativeTheme()
-		p := uiPaletteFor()
-		progressBar(p, 75, "Readiness")
-	}
-	tt := ui.NewTester(view, 400, 120)
-	tt.SetLocale("en")
-	tt.Frame()
-	if testerPending(tt) {
-		t.Fatal("static progressBar requested animation frames on mount")
-	}
-	info, ok := tt.AccessByRole(ui.RoleProgress, "Readiness")
-	if !ok {
-		t.Fatal("missing accessible progress bar")
-	}
-	if info.Value != "75" && !tt.HasText("Readiness") {
-		t.Fatalf("unexpected progress bar info: %+v", info)
-	}
-}
-
 func TestActionToastsOnSettingsAndMainActions(t *testing.T) {
 	a := newTestApp(t)
 	a.settingsPageID = "subjects"
@@ -354,17 +332,10 @@ func TestActionToastsOnSettingsAndMainActions(t *testing.T) {
 		t.Fatalf("missing academic year toast: %q", st.Texts())
 	}
 
-	a.page = pageQuality
+	a.page = pageOverview
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
-	if err := tt.Click(locales.ExamRevalidate()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText(locales.QualityRevalidatedToast()) {
-		t.Fatalf("missing revalidate toast: %q", tt.Texts())
-	}
 
 	a.newCohortYear = float64(a.academicYearStart)
 	a.createCohort()
@@ -373,54 +344,12 @@ func TestActionToastsOnSettingsAndMainActions(t *testing.T) {
 	if !tt.HasText(wantCohort) {
 		t.Fatalf("missing cohort created toast %q in %q", wantCohort, tt.Texts())
 	}
-
-	a.page = pageAnalysis
-	a.bump()
-	a.saveCurrentView(context.Background(), "Test View")
-	tt.Frame()
-	a.deleteSavedView(context.Background(), a.analysisSelectedViewID)
-	tt.Frame()
-	if !tt.HasText(locales.ViewDeletedToast()) {
-		t.Fatalf("missing delete view toast: %q", tt.Texts())
-	}
-}
-
-func TestStudentDetailPanelSlideTransitionSettles(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	a.page = pageStudents
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	settleTester(tt)
-
-	a.selectStudent(a.students[0].ID)
-	a.bump()
-	tt.Frame()
-	settleTester(tt)
-	if testerPending(tt) {
-		t.Fatal("student detail panel enter did not settle")
-	}
-	if !tt.HasText(locales.StudentDetailTitle()) {
-		t.Fatalf("missing student detail title: %q", tt.Texts())
-	}
-
-	if err := tt.Click(locales.StudentCloseDetail()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.studentDetailOpen || testerPending(tt) {
-		t.Fatalf("student detail panel did not close/settle: open=%v pending=%v", a.studentDetailOpen, testerPending(tt))
-	}
 }
 
 func TestL2SharedComponentsInteractions(t *testing.T) {
 	var (
-		kpiClicks    int
 		returnClicks int
 		dropClicks   int
-		activeFilter = "all"
-		filterEvents int
 		drawerOpen   = false
 		drawerSaved  = false
 		guardOpen    = false
@@ -436,35 +365,6 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(p.theme.Space(5)), style.Gap(p.theme.Space(3))).Children(func() {
 				returnContextBanner(p, "Target: 2026 Cohort Students", "Back to Overview", func() {
 					returnClicks++
-					bump()
-				})
-				ui.Row().Style(style.Width(style.Fill), style.Gap(p.theme.Space(3))).Children(func() {
-					kpiCard(p, kpiCardProps{
-						Key:       "students",
-						Title:     "Students",
-						Value:     "642",
-						Subtitle:  "Active 638 · Physics 410",
-						BadgeText: "Ready",
-						BadgeTone: toneSuccess,
-						Clickable: true,
-						OnClick: func() {
-							kpiClicks++
-							bump()
-						},
-					})
-					kpiCard(p, kpiCardProps{
-						Key:      "classes",
-						Title:    "Classes",
-						Value:    "12",
-						Subtitle: "All covered",
-					})
-				})
-				filterPillBar(p, &activeFilter, []filterPillOption{
-					{Key: "all", Label: "All", Count: 12, HasCount: true},
-					{Key: "blocking", Label: "Blocking", Count: 3, HasCount: true},
-					{Key: "warning", Label: "Warnings", Count: 9, HasCount: true},
-				}, "Issue filter", func() {
-					filterEvents++
 					bump()
 				})
 				fileDropZone(p, fileDropZoneProps{
@@ -531,19 +431,12 @@ func TestL2SharedComponentsInteractions(t *testing.T) {
 	if err := tt.Click("Back to Overview"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("Students"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("Blocking (3)"); err != nil {
-		t.Fatal(err)
-	}
 	if err := tt.Click("Choose file"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if returnClicks != 1 || kpiClicks != 1 || activeFilter != "blocking" || filterEvents != 1 || dropClicks != 1 {
-		t.Fatalf("unexpected interaction counts: return=%d kpi=%d filter=%q(%d) drop=%d",
-			returnClicks, kpiClicks, activeFilter, filterEvents, dropClicks)
+	if returnClicks != 1 || dropClicks != 1 {
+		t.Fatalf("unexpected interaction counts: return=%d drop=%d", returnClicks, dropClicks)
 	}
 
 	if err := tt.Click("Open drawer"); err != nil {
@@ -687,7 +580,6 @@ func TestNativeComponentsAndDisabledButtons(t *testing.T) {
 		applyNativeTheme()
 		p := uiPaletteFor()
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(p.theme.Space(5)), style.Gap(p.theme.Space(3))).Children(func() {
-			avatarBadge(p, "AB", 32)
 			scaledCheckbox(p, &checked, "Enable feature")
 			scaledRadioGroup(p, &radioChoice, []string{"Alpha", "Beta"}, "Mode")
 			tabBar(p, "test-tabs", &tabIndex, []string{"Overview", "Classes", "Students"}, "Sections")
@@ -714,7 +606,7 @@ func TestNativeComponentsAndDisabledButtons(t *testing.T) {
 	if colWidth < 80 {
 		t.Fatalf("tableColWidth = %v, want >= 80", colWidth)
 	}
-	if !tt.HasText("AB") || !tt.HasText("Enable feature") || !tt.HasText("Inline message") || !tt.HasText("100") {
+	if !tt.HasText("Enable feature") || !tt.HasText("Inline message") || !tt.HasText("100") {
 		t.Fatalf("missing rendered content: %q", tt.Texts())
 	}
 	if err := tt.Click("Classes"); err != nil {

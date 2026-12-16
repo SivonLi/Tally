@@ -136,7 +136,6 @@ func (a *app) reloadExamData(ctx context.Context) {
 	if a.store == nil || a.selectedExamID == 0 {
 		return
 	}
-	a.qualityLoaded = false
 	exam, err := a.store.GetExam(ctx, a.selectedExamID)
 	if err != nil {
 		a.clearExamLoadedData()

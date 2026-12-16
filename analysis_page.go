@@ -23,28 +23,8 @@ func (a *app) analysisPage(p uiPalette) {
 		var actions func()
 		if cohort != nil {
 			actions = func() {
-				ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-					a.analysisSavedViewsSelector(p)
-
-					labelledButton(locales.AnalysisSaveCurrentView(), iconCopy, false).OnClick(func() {
-						a.analysisSaveViewName = ""
-						a.analysisSaveViewError = ""
-						a.analysisSaveViewOpen = true
-						a.bump()
-					})
-
-					if a.analysisSelectedViewID > 0 {
-						plainButton(locales.AnalysisDeleteView()).OnClick(func() {
-							a.deleteSavedView(ctx, a.analysisSelectedViewID)
-							a.analysisSelectedViewID = 0
-							a.bump()
-						})
-					}
-
-					exportBtn := labelledButton(locales.AnalysisExport(), iconExport, false)
-					exportBtn.OnClick(func() {
-						a.chooseAnalysisExport()
-					})
+				labelledButton(locales.AnalysisExport(), iconExport, false).OnClick(func() {
+					a.chooseAnalysisExport()
 				})
 			}
 		}
@@ -106,98 +86,6 @@ func (a *app) analysisPage(p uiPalette) {
 					a.analysisAssessmentComparisonTab(p)
 				}
 			})
-		})
-	})
-}
-
-func (a *app) analysisSavedViewName(id int64) string {
-	for _, view := range a.analysisSavedViews {
-		if view.ID == id {
-			return view.Name
-		}
-	}
-	return ""
-}
-
-func (a *app) analysisDeleteViewDialog(p uiPalette) {
-}
-
-func (a *app) analysisSavedViewsSelector(p uiPalette) {
-	t := p.theme
-	ctx := context.Background()
-
-	options := []string{locales.AnalysisDefaultView()}
-	for _, v := range a.analysisSavedViews {
-		options = append(options, v.Name)
-	}
-
-	selectedName := locales.AnalysisDefaultView()
-	for _, v := range a.analysisSavedViews {
-		if v.ID == a.analysisSelectedViewID {
-			selectedName = v.Name
-			break
-		}
-	}
-
-	next := selectedName
-	selectField("analysis-views", &next, options, locales.AnalysisSavedViews(), func() {
-		if next != selectedName {
-			if next == locales.AnalysisDefaultView() {
-				a.analysisSelectedViewID = 0
-				a.reloadAnalysis(ctx)
-				a.bump()
-			} else {
-				for _, v := range a.analysisSavedViews {
-					if v.Name == next {
-						a.analysisSelectedViewID = v.ID
-						a.applySavedView(ctx, v)
-						a.bump()
-						break
-					}
-				}
-			}
-		}
-	}).Style(style.Width(t.Space(40)))
-}
-
-func (a *app) analysisSaveViewModal(p uiPalette) {
-	t := p.theme
-	ctx := context.Background()
-
-	modal(&a.analysisSaveViewOpen, modalProps{
-		Key:        "analysis-save-view",
-		Title:      locales.AnalysisSaveCurrentView(),
-		OkText:     locales.AnalysisSaveViewBtn(),
-		CancelText: locales.AnalysisCancelBtn(),
-		OnOk: func() {
-			name := strings.TrimSpace(a.analysisSaveViewName)
-			if name == "" {
-				a.analysisSaveViewError = locales.AnalysisViewNameRequired()
-				a.bump()
-				return
-			}
-			if msg := validateRuneLength(name, locales.AnalysisSavedViews(), maxNameRunes); msg != "" {
-				a.analysisSaveViewError = msg
-				a.bump()
-				return
-			}
-			a.analysisSaveViewError = ""
-			a.saveCurrentView(ctx, name)
-			a.analysisSaveViewOpen = false
-			a.bump()
-		},
-		OnClose: func() {
-			a.analysisSaveViewError = ""
-			a.bump()
-		},
-	}, func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-			a.dialogField("analysis-save-view-name", locales.AnalysisViewName(), "", func() {
-				textField(&a.analysisSaveViewName, locales.AnalysisViewName(), "")
-			})
-			if a.analysisSaveViewError != "" {
-				notice(p, noticeDanger, a.analysisSaveViewError)
-			}
 		})
 	})
 }

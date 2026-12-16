@@ -142,59 +142,6 @@ func TestExamTargetsSave(t *testing.T) {
 	}
 }
 
-func TestExamQualityPageGroupsAndNavigates(t *testing.T) {
-	f := newExamPageFixture(t)
-	f.App.selectedExamID = 0
-	f.App.page = pageQuality
-	tt := ui.NewTester(f.App.view, 1280, 800)
-	tt.SetLocale("en")
-	settleTester(tt)
-	for _, text := range []string{"Data quality", "Warnings", "Cutoffs", "Scores"} {
-		if !tt.HasText(text) {
-			t.Fatalf("missing %q in %q", text, tt.Texts())
-		}
-	}
-	if err := tt.Click("All data items"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Scores"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("Scores") || tt.HasText("Cutoffs") {
-		t.Fatalf("texts after filter = %q", tt.Texts())
-	}
-	if err := tt.Click("丁 (004) has no track."); err != nil {
-		t.Fatal(err)
-	}
-	if f.App.page != pageExams || f.App.examTab != examTabScores || f.App.examScoreQuery != "004" {
-		t.Fatalf("page=%q tab=%d query=%q", f.App.page, f.App.examTab, f.App.examScoreQuery)
-	}
-}
-
-func TestExamPrepChecklistUsesStoredCounts(t *testing.T) {
-	f := newExamPageFixture(t)
-	ctx := context.Background()
-	f.App.selectExam(f.ExamID)
-	f.App.examCohortID = f.CohortID
-	f.App.reloadExamData(ctx)
-	f.App.examPrepOpen = true
-	f.App.page = pageExams
-	tt := ui.NewTester(f.App.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if f.App.examPrep.Scores < 4 || f.App.examPrep.Targets < 1 {
-		t.Fatalf("prep = %+v", f.App.examPrep)
-	}
-	if err := tt.Click("Back"); err != nil {
-		t.Fatal(err)
-	}
-	if f.App.examPrepOpen {
-		t.Fatal("preparation page stayed open")
-	}
-}
-
 func TestNewExamDateInputAndMarks(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
@@ -272,62 +219,6 @@ func TestExamCohortSwitchAndQualityImportFilter(t *testing.T) {
 	tt.Frame()
 	if f.App.examCohort.CohortID != exam.Cohorts[1].CohortID {
 		t.Fatalf("cohort = %+v", f.App.examCohort)
-	}
-	f.App.navigateTo(pageQuality)
-	f.App.qualityImportRun = 0
-	tt.Frame()
-	if len(f.App.qualityImportOptions) == 0 {
-		t.Fatalf("import options = %+v", f.App.qualityImportOptions)
-	}
-	if err := tt.Click("All import records"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	firstLabel := ""
-	for _, label := range f.App.qualityImportOptions {
-		firstLabel = label
-		break
-	}
-	if err := tt.Click(firstLabel); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if f.App.qualityImportRun == 0 {
-		t.Fatal("import filter did not change")
-	}
-	for _, overview := range f.App.visibleQuality() {
-		for _, issue := range overview.Issues {
-			if issue.ImportRunID != f.App.qualityImportRun {
-				t.Fatalf("issue from another import: %+v", issue)
-			}
-		}
-	}
-}
-
-// 考试数据没有导入记录引用时，数据质量页不显示导入记录筛选。
-func TestQualityImportFilterHiddenWithoutReferencedRuns(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	ctx := context.Background()
-	cohort := a.selectedCohort()
-	_, err := a.store.CreateExam(ctx, store.CreateExamInput{
-		AcademicYearStart: 2026, Term: store.ExamTermFirst, ExamType: store.ExamMidterm,
-		Name: "期中考试", ExamDate: "2026-11-10", CohortIDs: []int64{cohort.ID},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.reloadExams(ctx)
-	a.page = pageQuality
-	tt := ui.NewTester(a.view, 1280, 900)
-	tt.SetLocale("en")
-	tt.Frame()
-	if a.qualityImportOptions != nil {
-		t.Fatalf("import options = %+v", a.qualityImportOptions)
-	}
-	if tt.HasText("All import records") {
-		t.Fatalf("import filter shown: %q", tt.Texts())
 	}
 }
 
@@ -441,7 +332,8 @@ func TestExamManualCutoffsAndNewExamCreate(t *testing.T) {
 func TestQualityFixDrawerLegalFlagsAndSubjectMaxMark(t *testing.T) {
 	f := newExamPageFixture(t)
 	a := f.App
-	a.page = pageQuality
+	a.openExamForCohort(f.ExamID, f.CohortID)
+	a.examTab = examTabOps
 	tt := ui.NewTester(a.view, 1280, 900)
 	tt.SetLocale("en")
 	settleTester(tt)
@@ -533,7 +425,7 @@ func TestExamDetailFourTabsConsistentToolbar(t *testing.T) {
 	a.reloadExamData(context.Background())
 
 	tt := newChineseTester(t, a.view, 1280, 800)
-	// 宽屏展开侧栏时，当前考试的 5 个缩进二级菜单均在左侧栏可见，主画布不再重复渲染横向页签栏。
+	// 考试详情内通过横向页签栏直接切换 5 个子视图，不再污染左侧栏主导航。
 	for _, sub := range []string{
 		locales.SidebarExamSubOps(),
 		locales.SidebarExamSubScores(),
@@ -541,8 +433,8 @@ func TestExamDetailFourTabsConsistentToolbar(t *testing.T) {
 		locales.SidebarExamSubTargets(),
 		locales.SidebarExamSubResults(),
 	} {
-		if _, ok := tt.AccessByRole(ui.RoleButton, sub); !ok {
-			t.Fatalf("missing sidebar exam secondary item %q in %q", sub, tt.Texts())
+		if _, ok := tt.AccessByRole(ui.RoleTab, sub); !ok {
+			t.Fatalf("missing exam detail tab %q in %q", sub, tt.Texts())
 		}
 	}
 

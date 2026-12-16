@@ -51,11 +51,12 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	a.openCohortDetail(cohortID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 验证年级详情 4 个页签（合并班级管理后）与快照。
+	// 验证年级详情 5 个直达数据页签（移除无用概览与周期页签后）与快照。
 	for _, tab := range []string{
-		locales.CohortTabOverview(),
-		locales.CohortTabClasses(),
+		locales.CohortClassViewList(),
+		locales.CohortClassViewMatrix(),
 		locales.CohortTabStudents(),
+		locales.CohortClassViewBaselines(),
 		locales.CohortTabExams(),
 	} {
 		if !tt.HasText(tab) {
@@ -82,11 +83,7 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 		t.Fatalf("promote failed: open=%v cohort=%+v err=%q", a.promoteOpen, a.selectedCohort(), a.promoteError)
 	}
 
-	// 切换到「班级管理」页签，点击班级行打开右侧详情抽屉并核验班级继承链历史走势。
-	if err := tt.Click(locales.CohortTabClasses()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	// 默认就在「班级列表」页签，点击班级行打开右侧详情抽屉并核验班级继承链历史走势。
 	clickedClass := false
 	for _, info := range tt.AccessAll() {
 		if info.Role == ui.RoleButton && info.Name == a.classes[0].Name && info.Bounds.X > sidebarWidth {
@@ -107,11 +104,7 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	}
 	settleTester(tt)
 
-	// 回到「概览与周期」继续升级到高三，再执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
-	if err := tt.Click(locales.CohortTabOverview()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	// 顶栏直接升级到高三，再执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
 	if err := tt.Click(locales.CohortPromoteAction()); err != nil {
 		t.Fatal(err)
 	}
@@ -202,9 +195,12 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatalf("created teacher missing: open=%v err=%q texts=%q", a.newTeacherOpen, a.newTeacherError, tt.Texts())
 	}
 
-	// 点击「空闲」筛选胶囊仅展示王老师。
-	idlePill := fmt.Sprintf(locales.LabelQualifier(), locales.TeachersFilterIdle(), formatInt(1))
-	if err := tt.Click(idlePill); err != nil {
+	// 通过占用状态下拉框筛选「空闲」仅展示王老师。
+	if err := tt.Click(locales.TeachersOccupancyCol()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.TeachersFilterIdle()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -337,11 +333,7 @@ func TestCohortGraduateAckGuardAndNewClassAssignable(t *testing.T) {
 	a.openCohortDetail(cohortID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 在班级页签新建班级，验证自动生成常规教学班且立即可用于任课分配。
-	if err := tt.Click(locales.CohortTabClasses()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	// 默认就在班级列表页签，新建班级并验证自动生成常规教学班且立即可用于任课分配。
 	if err := tt.Click(locales.CohortNewClass()); err != nil {
 		t.Fatal(err)
 	}
@@ -363,11 +355,7 @@ func TestCohortGraduateAckGuardAndNewClassAssignable(t *testing.T) {
 		t.Fatalf("expected auto-created admin teaching group for 高三(99)班, got %+v", a.teachingGroups)
 	}
 
-	// 回到概览页签打开毕业封存弹窗：未勾选确认不可提交，勾选后可提交。
-	if err := tt.Click(locales.CohortTabOverview()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	// 顶栏直接打开毕业封存弹窗：未勾选确认不可提交，勾选后可提交。
 	if err := tt.Click(locales.CohortGraduateAction()); err != nil {
 		t.Fatal(err)
 	}
@@ -439,16 +427,16 @@ func TestCohortDetailPhaseSwitcherLimitKPIsAndFourTabs(t *testing.T) {
 		t.Fatalf("cohort phase switcher too wide: %.1f > 260", phaseSel.Bounds.W)
 	}
 
-	// 2. 5 张 KPI 卡片标题完整显示不截断（第 4 张使用简洁的「入口成绩」）。
+	// 2. 5 个直达数据页签全部完整展示，不再渲染「概览与周期」KPI 卡片。
 	for _, want := range []string{
-		locales.ReadinessClasses(),
-		locales.ReadinessStudents(),
-		locales.ReadinessTeachers(),
-		locales.AssessmentItemBaseline(),
+		locales.CohortClassViewList(),
+		locales.CohortClassViewMatrix(),
+		locales.CohortTabStudents(),
+		locales.CohortClassViewBaselines(),
 		locales.CohortTabExams(),
 	} {
 		if !tt.HasText(want) {
-			t.Fatalf("missing full KPI title %q in %q", want, tt.Texts())
+			t.Fatalf("missing cohort tab %q in %q", want, tt.Texts())
 		}
 	}
 

@@ -455,7 +455,6 @@ func (a *app) undoSelectedImport() {
 	a.reloadDataPages(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.qualityLoaded = false
 	a.reloadWorkspaceSummary(ctx)
 	a.bump()
 }

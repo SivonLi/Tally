@@ -28,7 +28,7 @@ func TestImportCenterMultiSheetDetectAndChecklist(t *testing.T) {
 	if len(a.importCenterSheets) < 2 {
 		t.Fatalf("expected multi-sheet classifications, got %+v", a.importCenterSheets)
 	}
-	if !tt.HasText("学生名单") || !tt.HasText(locales.ImportCenterSheetRecommended()) {
+	if !tt.HasText("学生名单") || !tt.HasText("任课关系") || !tt.HasText("2 rows") {
 		t.Fatalf("missing detected sheet info in %q", tt.Texts())
 	}
 	if err := tt.Click(locales.ImportCenterGoImport() + " 学生名单"); err != nil {
@@ -42,20 +42,13 @@ func TestImportCenterMultiSheetDetectAndChecklist(t *testing.T) {
 	a.closeImportWizard()
 	settleTester(tt)
 
-	// 2. 切换到「准备清单」页签，展示工作区准备清单并支持点击去导入。
-	if err := tt.Click(locales.ImportCenterTabGuide()); err != nil {
+	// 2. 切换到「导入记录」页签（tab 1），展示历史导入列表。
+	if err := tt.Click(locales.ImportCenterTabHistory()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.importCenterTab != 1 || !tt.HasText(locales.ImportCenterChecklistTitle()) {
-		t.Fatalf("guide tab not rendered: tab=%d texts=%q", a.importCenterTab, tt.Texts())
-	}
-	if err := tt.Click(locales.ImportCenterGoImport() + " " + locales.PrepStudents()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.importWizard == nil || a.importWizard.Kind != importer.KindStudents {
-		t.Fatalf("guide tab go-import wizard = %+v", a.importWizard)
+	if a.importCenterTab != 1 {
+		t.Fatalf("history tab not active: tab=%d texts=%q", a.importCenterTab, tt.Texts())
 	}
 }
 
@@ -66,8 +59,10 @@ func TestImportCenterExamImportUndoAndReturnToOrigin(t *testing.T) {
 	ctx := context.Background()
 	cohort := a.selectedCohort()
 
-	// 1. 从「学生」页点击导入按钮 -> 跳转到独立「数据导入」页并携带返回上下文 -> 导入完成后点击「完成并返回」回到学生页。
-	a.page = pageStudents
+	// 1. 从「年级档案 -> 学生名册」点击导入按钮 -> 跳转到独立「数据导入」页并携带返回上下文 -> 导入完成后点击「完成并返回」回到年级档案。
+	a.openCohortDetail(cohort.ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
@@ -76,7 +71,7 @@ func TestImportCenterExamImportUndoAndReturnToOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageImports || !a.importWizardActive() || a.importReturn == nil || a.importReturn.Page != pageStudents {
+	if a.page != pageImports || !a.importWizardActive() || a.importReturn == nil || a.importReturn.Page != pageCohorts {
 		t.Fatalf("Import students did not jump with return context: page=%q ret=%+v", a.page, a.importReturn)
 	}
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
@@ -86,13 +81,13 @@ func TestImportCenterExamImportUndoAndReturnToOrigin(t *testing.T) {
 	if a.importWizard == nil || a.importWizard.Step != wizardStepResult {
 		t.Fatalf("wizard did not complete: %+v", a.importWizard)
 	}
-	doneRet := fmt.Sprintf(locales.ImportCenterDoneReturn(), locales.NavStudents())
+	doneRet := fmt.Sprintf(locales.ImportCenterDoneReturn(), locales.NavCohorts())
 	if err := tt.Click(doneRet); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageStudents || a.importWizardActive() || a.importReturn != nil {
-		t.Fatalf("Done & return did not restore students page: page=%q active=%v ret=%+v",
+	if a.page != pageCohorts || a.importWizardActive() || a.importReturn != nil {
+		t.Fatalf("Done & return did not restore cohorts page: page=%q active=%v ret=%+v",
 			a.page, a.importWizardActive(), a.importReturn)
 	}
 
@@ -118,7 +113,7 @@ func TestImportCenterExamImportUndoAndReturnToOrigin(t *testing.T) {
 	}
 	a.reloadSelectedCohort(ctx)
 	a.page = pageImports
-	a.importCenterTab = 2
+	a.importCenterTab = 1
 	a.bump()
 	settleTester(tt)
 
@@ -224,10 +219,9 @@ func TestImportCenterTabBarAndZeroScopeJump(t *testing.T) {
 
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 一级 3 标签应为 RoleTab（tabBar），而非分段控制器。
+	// 一级 2 标签应为 RoleTab（tabBar），而非分段控制器。
 	for _, lbl := range []string{
 		locales.ImportCenterTabNew(),
-		locales.ImportCenterTabGuide(),
 		locales.ImportCenterTabHistory(),
 	} {
 		if _, ok := tt.AccessByRole(ui.RoleTab, lbl); !ok {

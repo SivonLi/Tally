@@ -164,6 +164,14 @@ func (a *app) examOpsTab(p uiPalette) {
 
 					if a.assessmentError != "" {
 						notice(p, noticeDanger, a.assessmentError)
+						if st := a.boundaryState(); len(st.staleIssues) > 0 && !a.examAssessment.Archived {
+							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+								labelledButton(locales.BoundaryReviewButton(), iconSliders, false).OnClick(func() {
+									a.openBoundaryModal()
+									a.bump()
+								})
+							})
+						}
 					}
 					if a.assessmentMessage != "" {
 						notice(p, noticeSuccess, a.assessmentMessage)
@@ -224,11 +232,6 @@ func (a *app) examOpsTab(p uiPalette) {
 							for _, run := range a.assessmentRuns {
 								run := run
 								ui.Row().Key("ops-run-"+strconv.FormatInt(run.ID, 10)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2)), s.Padding(t.Space(2), 0)).Children(func() {
-									if run.IsOfficial {
-										badge(p, locales.AssessmentOfficialResults(), toneAccent)
-									} else {
-										badge(p, locales.AssessmentTrialResults(), toneNeutral)
-									}
 									ui.Text(a.runOptionLabel(run)).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.FontFeatures("tnum"), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
 									plainButton(locales.ExamOpsViewResults()).Key("ops-view-run-" + strconv.FormatInt(run.ID, 10)).OnClick(func() {
 										a.selectAssessmentRun(run.ID)

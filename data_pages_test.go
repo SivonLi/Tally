@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -86,7 +85,9 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -160,29 +161,18 @@ func TestStageDataPagesShowSources(t *testing.T) {
 	a.teacherProfileOpen = false
 	a.bump()
 	tt.Frame()
-	a.page = pageGroups
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 3
+	a.page = pageCohorts
 	a.bump()
 	tt.Frame()
-	if !tt.HasText("数学") || !tt.HasText("李老师") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	a.groupQuery = "语文"
-	a.reloadDataPages(context.Background())
-	a.bump()
-	tt.Frame()
-	if !tt.HasText("张老师") || tt.HasText("李老师") {
-		t.Fatalf("texts after group search = %q", tt.Texts())
-	}
-	a.page = pageBaseline
-	a.bump()
-	tt.Frame()
-	for _, text := range []string{"82.5", "90.0", "基数"} {
+	for _, text := range []string{"82.5", "90.0"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
 	a.page = pageImports
-	a.importCenterTab = 2
+	a.importCenterTab = 1
 	a.bump()
 	tt.Frame()
 	for _, text := range []string{"roster.xlsx", "assignments.xlsx", "baseline.xlsx"} {
@@ -202,14 +192,16 @@ func TestDataPagesAtMinimumSizeAndChinese(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	a.language = "zh-Hans"
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
-	for _, text := range []string{"学生", "姓名", "001"} {
+	for _, text := range []string{"姓名", "001"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -224,12 +216,14 @@ func TestStudentPageInDarkTheme(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.SetDark(true)
 	tt.Frame()
-	for _, text := range []string{"Students", "001", "002", "003"} {
+	for _, text := range []string{"001", "002", "003"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -272,7 +266,9 @@ func TestStudentFilterSelectHasAccessibleLabel(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	locale := "en"
 	i18n.SetLocaleFunc(func() string { return locale })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
@@ -295,79 +291,5 @@ func TestStudentFilterSelectHasAccessibleLabel(t *testing.T) {
 	}
 	if info.Value != locales.In("zh-Hans").DataAllClasses() {
 		t.Fatalf("select value = %q", info.Value)
-	}
-}
-
-func TestQualityPageLocalizesCodesAndAlignsToolbar(t *testing.T) {
-	useChineseUI(t)
-	a := newTestApp(t)
-	a.qualityLoaded = true
-	a.qualityExams = []qualityExamOverview{
-		{
-			ExamID:     1,
-			ExamLabel:  "高一期中考试",
-			CohortID:   1,
-			CohortName: "2026 届",
-			GradeLevel: "g1",
-			Issues: []store.ExamQualityIssue{
-				{Severity: "warning", Code: "missing_score", ClassName: "2班", Subject: "math"},
-				{Severity: "warning", Code: "unknown_internal_code"},
-			},
-		},
-	}
-	a.page = pageQuality
-
-	tt := newChineseTester(t, a.view, 1280, 800)
-
-	if tt.HasText("missing_score") || tt.HasText("unknown_internal_code") {
-		t.Fatalf("raw internal issue codes leaked into quality page: %q", tt.Texts())
-	}
-	if !tt.HasText("2班缺少数学成绩。") {
-		t.Fatalf("expected localized missing_score text in %q", tt.Texts())
-	}
-	if !tt.HasText(locales.ExamIssueUnknown()) {
-		t.Fatalf("expected localized unknown issue fallback in %q", tt.Texts())
-	}
-
-	// 工具栏中下拉选择框与右侧提醒计数徽章垂直居中对齐。
-	itemSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.ExamQualityDataItem())
-	if !ok {
-		t.Fatalf("missing quality data item selector")
-	}
-	warnText := fmt.Sprintf(locales.ExamQualityWarningCount(), 2)
-	warnBox, ok := tt.Find(warnText)
-	if !ok {
-		t.Fatalf("missing warning badge %q in %q", warnText, tt.Texts())
-	}
-	selMid := itemSel.Bounds.Y + itemSel.Bounds.H/2
-	warnMid := warnBox.Y + warnBox.H/2
-	diff := selMid - warnMid
-	if diff < 0 {
-		diff = -diff
-	}
-	if diff > 2.5 {
-		t.Fatalf("quality toolbar misaligned: select mid=%.1f badge mid=%.1f", selMid, warnMid)
-	}
-}
-
-func TestHelpPageGroupedCardsAndBottomVisible(t *testing.T) {
-	useChineseUI(t)
-	a := newTestApp(t)
-	a.page = pageHelp
-
-	tt := newChineseTester(t, a.view, 1280, 800)
-	if !tt.HasText(locales.HelpImportGuide()) || !tt.HasText(locales.HelpGlossary()) {
-		t.Fatalf("missing help sections in %q", tt.Texts())
-	}
-	for range 12 {
-		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 400)
-		tt.Frame()
-	}
-	lastBox, ok := tt.Find(locales.HelpTermBaselineBody())
-	if !ok {
-		t.Fatalf("missing last help glossary item in %q", tt.Texts())
-	}
-	if lastBox.Y+lastBox.H > 800 {
-		t.Fatalf("help page last item clipped at bottom: %+v", lastBox)
 	}
 }

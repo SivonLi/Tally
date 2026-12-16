@@ -286,7 +286,7 @@ func TestNavigationSwitchesPages(t *testing.T) {
 
 func TestAssessmentEmptyStateAtMinimumSize(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("en")
 	tt.Frame()

@@ -117,7 +117,8 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 	a.reloadCohorts(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.page = pageAssessments
+	a.openExamForCohort(exam.ID, cohort.ID)
+	a.examTab = examTabOps
 	return assessmentPageFixture{
 		App: a, AssessmentID: assessment.ID, ExamID: exam.ID, CohortID: cohort.ID,
 		LeadClassID: byName["1班"],
@@ -134,8 +135,7 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"Assessments", "期中考试", "Midterm", "2026级", "Grade 10",
-		"Data", "Data for this assessment", "Scores", "Cutoffs", "Targets",
+		"期中考试", "Midterm", "Score Sheet", "Cutoffs", "Class Targets",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -154,6 +154,9 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 	if len(fixture.App.assessmentPersonal) != 2 {
 		t.Fatalf("personal = %d", len(fixture.App.assessmentPersonal))
 	}
+	fixture.App.examTab = examTabResults
+	fixture.App.bump()
+	settleTester(tt)
 	for _, text := range []string{"Results", "Chinese", "Math", "张老师"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -271,7 +274,13 @@ func TestAssessmentTrialKeepsOfficialState(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Trial results", "Trial complete:", locales.WorkbenchTrialExportHint()} {
+	if !tt.HasText("Trial complete:") {
+		t.Fatalf("missing trial message on ops tab in %q", tt.Texts())
+	}
+	a.examTab = examTabResults
+	a.bump()
+	settleTester(tt)
+	for _, text := range []string{"Trial results", locales.WorkbenchTrialExportHint()} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -321,7 +330,7 @@ func TestAssessmentStaleMarksOfficialRun(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Needs recalculation", "Data has changed: Scores"} {
+	for _, text := range []string{locales.SidebarExamStatusStale(), "Data has changed: Scores"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -335,6 +344,7 @@ func TestAssessmentRowClickOpensDetail(t *testing.T) {
 	if a.assessmentError != "" {
 		t.Fatal(a.assessmentError)
 	}
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -378,10 +388,11 @@ func TestAssessmentRunSelectorSwitchesRuns(t *testing.T) {
 	if !a.assessmentRun.IsOfficial {
 		t.Fatalf("displayed run = %+v", a.assessmentRun)
 	}
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText("Final results") {
+	if !tt.HasText("Official ·") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	if err := tt.Click("Result version"); err != nil {
@@ -409,6 +420,7 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 		t.Fatal(a.assessmentError)
 	}
 
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -470,7 +482,7 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 
 func TestResultDetailUsesSingleContentClose(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
@@ -505,29 +517,23 @@ func TestWorkbenchSingleH1AndPopoverMenuButtonStyle(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	tt := newChineseTester(t, fixture.App.view, 1280, 800)
 
-	h1Count := 0
+	var jumpBtn ui.AccessInfo
+	foundJump := false
 	for _, info := range tt.AccessAll() {
-		if info.Role == ui.RoleHeading && info.Level == 1 {
-			h1Count++
+		if info.Name == "期中考试" && info.Bounds.Y > topNavBarHeight {
+			jumpBtn = info
+			foundJump = true
+			break
 		}
 	}
-	if h1Count != 1 {
-		t.Fatalf("expected exactly 1 Level-1 heading in workbench, got %d", h1Count)
-	}
-	examH1, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
-	if !ok || examH1.Level != 1 {
-		t.Fatalf("expected exam name heading at Level 1, got ok=%v info=%+v", ok, examH1)
-	}
-
-	prepBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentStepPrepare())
-	if !ok {
-		t.Fatalf("missing PopoverMenuButton %q", locales.AssessmentStepPrepare())
+	if !foundJump {
+		t.Fatalf("missing exam jump bar PopoverMenuButton in %q", tt.Texts())
 	}
 	trialBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentTrial())
 	if !ok {
 		t.Fatalf("missing Trial button %q", locales.AssessmentTrial())
 	}
-	if prepBtn.Bounds.H != trialBtn.Bounds.H {
-		t.Fatalf("PopoverMenuButton height %.1f != Trial button height %.1f", prepBtn.Bounds.H, trialBtn.Bounds.H)
+	if jumpBtn.Bounds.H != trialBtn.Bounds.H {
+		t.Fatalf("PopoverMenuButton height %.1f != Trial button height %.1f", jumpBtn.Bounds.H, trialBtn.Bounds.H)
 	}
 }

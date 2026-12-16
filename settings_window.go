@@ -326,8 +326,6 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 			ui.DynamicOn(activeID.Get, func(pageID string) {
 				ui.Box().Style(
 					s.Width(s.Fill), s.Height(s.Fill),
-					s.Enter(s.Opacity(0), s.Y(6)),
-					ui.Animate(uiPageEnterTransition),
 				).Children(func() {
 					ui.ScrollView().Key("settings-scroll-"+pageID).KeepScrollbars(true).TrackScroll(a.scrollState("settings-"+pageID)).Style(
 						s.Width(s.Fill), s.Height(s.Fill), pad,
@@ -457,7 +455,6 @@ func (a *app) settingsNavItem(p uiPalette, item settingsPage, activeID *ui.Memo[
 				}
 				return p.muted
 			}),
-			ui.Animate(uiChromeColorTransition),
 		)
 		ui.Text(item.navTitle).Style(
 			s.FontSize(bodySize(t)),
@@ -474,7 +471,6 @@ func (a *app) settingsNavItem(p uiPalette, item settingsPage, activeID *ui.Memo[
 				return p.inkSecondary
 			}),
 			s.SingleLine(true), s.MinWidth(0), s.Shrink(1),
-			ui.Animate(uiChromeColorTransition),
 		).Tooltip(item.navTitle)
 	})
 }

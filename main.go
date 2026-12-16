@@ -109,14 +109,6 @@ type app struct {
 	analysisSubjectResult           store.SubjectComparisonResult
 	analysisStudentResult           store.StudentTrackResult
 	analysisComparisonResult        store.AssessmentComparisonResult
-	analysisSavedViews              []store.SavedView
-	analysisSelectedViewID          int64
-	analysisSaveViewOpen            bool
-	analysisSaveViewName            string
-	analysisSaveViewError           string
-	analysisDeleteViewOpen          bool
-	analysisDeleteViewID            int64
-	analysisDeleteViewName          string
 	analysisMessage                 string
 	analysisError                   string
 
@@ -195,9 +187,6 @@ type app struct {
 	importWizard             *importWizardState
 	importRunID              int64
 	importDetail             *store.ImportRunDetail
-	prepOpen                 bool
-	stageReviewOpen          bool
-	stageNoticeDismissed     map[int64]bool
 
 	exams                   []store.Exam
 	selectedExamID          int64
@@ -263,15 +252,6 @@ type app struct {
 	newExamMarks            map[int64]map[string]float64
 	examDefaultTrack        string
 	examTargetDrafts        map[string]*float64
-	examPrepOpen            bool
-	qualityExams            []qualityExamOverview
-	qualityError            string
-	qualitySeverity         int
-	qualityImports          map[int64]string
-	qualityImportOptions    map[int64]string
-	qualityDataItem         string
-	qualityImportRun        int64
-	qualityLoaded           bool
 	lastPage                pageID
 
 	settingsWin            *mygo.Window
@@ -576,7 +556,6 @@ func (a *app) load() {
 	a.reloadCohorts(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.reloadQuality(ctx)
 	a.reloadSchoolSettings(ctx)
 	if syncSet, err := opened.GetSyncSettings(ctx); err == nil {
 		a.syncSettings = syncSet

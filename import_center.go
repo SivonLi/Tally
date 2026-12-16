@@ -83,7 +83,6 @@ func (a *app) importsPage(p uiPalette) {
 		}
 		tabs := []string{
 			locales.ImportCenterTabNew(),
-			locales.ImportCenterTabGuide(),
 			locales.ImportCenterTabHistory(),
 		}
 		if a.importCenterTab < 0 || a.importCenterTab >= len(tabs) {
@@ -91,12 +90,9 @@ func (a *app) importsPage(p uiPalette) {
 		}
 		tabBar(p, "import-center-tabs", &a.importCenterTab, tabs, locales.ImportCenterTitle(), a.bump)
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-			switch a.importCenterTab {
-			case 1:
-				a.importCenterGuideTab(p)
-			case 2:
+			if a.importCenterTab == 1 {
 				a.importCenterHistoryTab(p)
-			default:
+			} else {
 				a.importCenterNewTab(p)
 			}
 		})
@@ -458,14 +454,11 @@ func (a *app) importCenterDetectedSheets(p uiPalette, targetExamCohortID int64) 
 					ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 						ui.Text(sheet.Sheet).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true))
 						if sheet.Kind != "" {
-							badge(p, importKindName(sheet.Kind), toneAccent)
+							ui.Text(importKindName(sheet.Kind)).Style(s.FontSize(captionSize(t)), s.TextColor(p.accent), s.FontWeight(500))
 						} else if sheet.SuggestedScope == "exam" && sheet.SuggestedKind != "" {
-							badge(p, fmt.Sprintf(locales.ImportCenterSheetExamScope(), importKindName(sheet.SuggestedKind)), toneNeutral)
+							ui.Textf(locales.ImportCenterSheetExamScope(), importKindName(sheet.SuggestedKind)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 						} else {
-							badge(p, locales.ImportCenterSheetUnrecognized(), toneNeutral)
-						}
-						if sheet.Recommended {
-							badge(p, locales.ImportCenterSheetRecommended(), toneSuccess)
+							ui.Text(locales.ImportCenterSheetUnrecognized()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 						}
 						ui.Textf(locales.ImportCenterSheetRows(), formatInt(sheet.RowCount)).
 							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
@@ -611,14 +604,10 @@ func (a *app) importCenterKindGrid(p uiPalette, scope string, targetExamCohortID
 			}
 			count := a.importKindCount(kind)
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(1.5), 0)).Children(func() {
-				ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-					ui.Text(importKindName(kind)).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-					if count > 0 {
-						badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
-					} else {
-						badge(p, locales.ImportCenterChecklistMissing(), toneNeutral)
-					}
-				})
+				ui.Text(importKindName(kind)).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(40)))
+				if count > 0 {
+					ui.Text(formatInt(count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+				}
 				btn := labelledButton(locales.ImportCenterGoImport(), iconArrowRight, false)
 				btn.Label(locales.ImportCenterGoImport() + " " + importKindName(kind))
 				btn.Disabled(!editable)
@@ -634,100 +623,6 @@ func (a *app) importCenterKindGrid(p uiPalette, scope string, targetExamCohortID
 	})
 }
 
-func (a *app) importCenterGuideTab(p uiPalette) {
-	t := p.theme
-	if !a.dataStageReady() {
-		panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5))).Children(func() {
-			emptyState(p, iconImports, locales.ImportCenterGuideEmptyTitle(), locales.ImportCenterGuideEmptyHint(), func() {
-				ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(2))).Children(func() {
-					labelledButton(locales.ImportKindSchoolRoster(), iconImport, true).OnClick(func() {
-						a.importCenterTab = 0
-						a.importCenterScope = importScopeSchool
-						a.openImportWizard(importer.KindSchoolRoster)
-						a.bump()
-					})
-					labelledButton(locales.NewCohort(), iconPlus, false).OnClick(func() {
-						a.openNewCohort()
-						a.bump()
-					})
-				})
-			})
-		})
-		return
-	}
-	steps := a.prepSteps()
-	done := 0
-	next := -1
-	for idx, step := range steps {
-		if step.Count > 0 {
-			done++
-		} else if next < 0 {
-			next = idx
-		}
-	}
-	editable := a.stageEditable()
-
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
-		if len(a.cohorts) > 0 {
-			ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(t.Space(2))).Children(func() {
-				a.importCenterCohortStagePickers(p)
-			})
-		}
-		pageScroll(p, "import-center-guide", a.scrollState("import-center-guide"), func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
-				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-						sectionHeading(p, locales.ImportCenterChecklistTitle(), -1)
-						ui.Spacer()
-						ui.Textf(locales.ReadinessProgress(), formatInt(done), formatInt(len(steps))).
-							Style(s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
-					})
-					percent := float32(0)
-					if len(steps) > 0 {
-						percent = float32(done) / float32(len(steps)) * 100
-					}
-					progressBar(p, percent, locales.ReadinessTitle()).Style(s.Width(s.Fill))
-					if !editable {
-						inlineNotice(p, noticeInfo, locales.StageReadOnly())
-					}
-					for idx, step := range steps {
-						idx := idx
-						step := step
-						rule()
-						ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
-							ui.Textf("%d", idx+1).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Width(t.Space(4)))
-							ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(48)), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-								ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-								if step.Count > 0 {
-									badge(p, locales.ImportCenterChecklistReady(), toneSuccess)
-								} else {
-									badge(p, locales.ImportCenterChecklistMissing(), toneWarning)
-								}
-							})
-							if step.Count > 0 {
-								ui.Text(formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
-								viewBtn := plainButton(locales.PrepView())
-								viewBtn.Label(locales.PrepView() + " " + step.Title)
-								viewBtn.OnClick(func() {
-									a.openBaseDataTabForKind(step.Kind)
-								})
-							}
-							if editable {
-								primary := step.Count == 0 && idx == next
-								impBtn := labelledButton(locales.ImportCenterGoImport(), iconImport, primary)
-								impBtn.Label(locales.ImportCenterGoImport() + " " + step.Title)
-								impBtn.OnClick(func() {
-									a.openImportWizard(step.Kind)
-								})
-							}
-						})
-					}
-				})
-			})
-		})
-	})
-}
-
 func (a *app) openBaseDataTabForKind(kind string) {
 	switch kind {
 	case importer.KindTeachers, importer.KindSchoolRoster:
@@ -735,39 +630,16 @@ func (a *app) openBaseDataTabForKind(kind string) {
 		a.teacherProfileReturnCohort = 0
 		a.navigateTo(pageFaculty)
 		return
+	case importer.KindClasses:
+		a.cohortDetailTab = 0
 	case importer.KindAssignments:
 		a.cohortDetailTab = 1
-		a.cohortDangerState().classView = 1
-		if a.selectedCohort() != nil {
-			a.cohortDetailOpen = true
-		}
-		a.navigateTo(pageCohorts)
-		return
-	default:
-		a.openBaseDataTabForPage(importKindPage(kind))
-	}
-}
-
-func (a *app) openBaseDataTabForPage(page pageID) {
-	switch page {
-	case pageCohorts:
-		a.cohortDetailTab = 1
-		a.cohortDangerState().classView = 0
-	case pageStudents:
+	case importer.KindStudents:
 		a.cohortDetailTab = 2
-	case pageFaculty:
-		a.teacherProfileOpen = false
-		a.teacherProfileReturnCohort = 0
-		a.navigateTo(pageFaculty)
-		return
-	case pageGroups:
-		a.cohortDetailTab = 1
-		a.cohortDangerState().classView = 1
-	case pageBaseline:
-		a.cohortDetailTab = 1
-		a.cohortDangerState().classView = 2
+	case importer.KindBaselines:
+		a.cohortDetailTab = 3
 	default:
-		a.navigateTo(page)
+		a.navigateTo(importKindPage(kind))
 		return
 	}
 	if a.selectedCohort() != nil {
@@ -782,7 +654,7 @@ func (a *app) importDetailUsesDrawer(t ui.Theme) bool {
 }
 
 func (a *app) importDetailDrawerOpen() bool {
-	if a.normalizedPage() != pageImports || a.importCenterTab != 2 || a.importWizardActive() || a.importDetail == nil {
+	if a.normalizedPage() != pageImports || a.importCenterTab != 1 || a.importWizardActive() || a.importDetail == nil {
 		return false
 	}
 	return a.importDetailUsesDrawer(uiPaletteFor().theme)

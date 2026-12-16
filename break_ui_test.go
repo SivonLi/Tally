@@ -39,7 +39,9 @@ func TestBreakUI_ExamScoresDoesNotPanicAfterStudentTableKey(t *testing.T) {
 	useChineseUI(t)
 	f := newExamPageFixture(t)
 	a := f.App
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	a.students = a.students[:1]
 	a.studentsTotal = 1
 
@@ -114,7 +116,9 @@ func TestBreakUI_PaginationSwitchPageAndPageSize(t *testing.T) {
 		t.Fatalf("page 0: total=%d len=%d", a.studentsTotal, len(a.students))
 	}
 
-	a.page = pageStudents
+	a.openCohortDetail(cohort.ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
@@ -180,8 +184,6 @@ func TestBreakUI_WorstCaseLongTextAndNarrowLayouts(t *testing.T) {
 
 			a := newPopulatedTestApp(t)
 			a.page = pageAnalysis
-			a.analysisSavedViews = []store.SavedView{{ID: 1, Name: "Q3 Board Deck — FINAL (revised) v12"}}
-			a.analysisSelectedViewID = 1
 			a.analysisTeacherResult = store.TeacherTrendResult{
 				TeacherName:          longName,
 				Subject:              "chinese",
@@ -283,7 +285,9 @@ func TestBreakUI_EmptyErrorAndSingleCountStates(t *testing.T) {
 
 	t.Run("筛选无结果与无数据区分并提供清空筛选", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
-		a.page = pageStudents
+		a.openCohortDetail(a.cohorts[0].ID)
+		a.cohortDetailTab = 2
+		a.page = pageCohorts
 		a.dataQuery = "不存在的极端查询词"
 		a.reloadStudents(context.Background())
 
@@ -366,6 +370,8 @@ func TestBreakUI_NameAndDescLengthValidationAndFilenameSanitization(t *testing.T
 func TestBreakUI_HugeVirtualListPerformance(t *testing.T) {
 	useChineseUI(t)
 	a := newPopulatedTestApp(t)
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabOps
 	issues := make([]store.ExamQualityIssue, 0, 1200)
 	for i := 0; i < 1200; i++ {
 		issues = append(issues, store.ExamQualityIssue{
@@ -376,16 +382,7 @@ func TestBreakUI_HugeVirtualListPerformance(t *testing.T) {
 			Row:       i + 2,
 		})
 	}
-	a.qualityExams = []qualityExamOverview{{
-		ExamID:     1,
-		ExamLabel:  "2026春季高一全科综合测评",
-		CohortID:   1,
-		CohortName: "2026级",
-		GradeLevel: "g1",
-		Issues:     issues,
-	}}
-	a.qualityLoaded = true
-	a.page = pageQuality
+	a.examQuality = issues
 
 	start := time.Now()
 	tt := newChineseTester(t, a.view, 1024, 640)

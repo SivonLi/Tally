@@ -1164,26 +1164,34 @@ func (a *app) importWizardPage(p uiPalette) {
 }
 
 func (a *app) wizardSteps(p uiPalette, step int) {
+	t := p.theme
+	var labels []string
+	idx := step
 	if a.importWizard != nil && a.importWizard.Kind == importer.KindArchivedResults {
-		labels := []string{
+		labels = []string{
 			locales.ImportStepItem(), locales.ImportStepFile(),
 			locales.ImportStepValidate(), locales.ImportStepResult(),
 		}
-		mapped := step
 		switch step {
 		case wizardStepValidate:
-			mapped = 2
+			idx = 2
 		case wizardStepResult:
-			mapped = 3
+			idx = 3
 		}
-		stepsBar(p, labels, mapped)
-		return
+	} else {
+		labels = []string{
+			locales.ImportStepItem(), locales.ImportStepFile(), locales.ImportStepSheet(),
+			locales.ImportStepMapping(), locales.ImportStepValidate(), locales.ImportStepResult(),
+		}
 	}
-	labels := []string{
-		locales.ImportStepItem(), locales.ImportStepFile(), locales.ImportStepSheet(),
-		locales.ImportStepMapping(), locales.ImportStepValidate(), locales.ImportStepResult(),
+	if idx < 0 {
+		idx = 0
 	}
-	stepsBar(p, labels, step)
+	if idx >= len(labels) {
+		idx = len(labels) - 1
+	}
+	ui.Textf("%d / %d · %s", idx+1, len(labels), labels[idx]).
+		Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 }
 
 func (a *app) wizardItemStep(p uiPalette) {
@@ -2115,20 +2123,12 @@ func (a *app) importKindCount(kind string) int {
 
 func importKindPage(kind string) pageID {
 	switch kind {
-	case importer.KindSchoolRoster:
+	case importer.KindSchoolRoster, importer.KindTeachers:
 		return pageFaculty
-	case importer.KindClasses:
+	case importer.KindClasses, importer.KindStudents, importer.KindAssignments, importer.KindBaselines:
 		return pageCohorts
-	case importer.KindStudents:
-		return pageStudents
-	case importer.KindTeachers, importer.KindAssignments:
-		return pageFaculty
-	case importer.KindBaselines:
-		return pageBaseline
-	case importer.KindScores, importer.KindCutoffs, importer.KindTargets:
+	case importer.KindScores, importer.KindCutoffs, importer.KindTargets, importer.KindArchivedResults:
 		return pageExams
-	case importer.KindArchivedResults:
-		return pageAssessments
 	default:
 		return pageImports
 	}

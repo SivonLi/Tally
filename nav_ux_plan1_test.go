@@ -133,7 +133,7 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 
 	// 6. 验证存在待核算考试且已打开考试详情时，点击侧栏「全部考试」确定性回到考试列表（selectedExamID == 0）。
 	a.selectExam(pendingExam.ID)
-	a.page = pageAssessments
+	a.page = pageExams
 	settleTester(tt)
 	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
 		t.Fatal(err)
@@ -192,26 +192,24 @@ func TestOverviewQuickInitThreeGradesAndNextStepBanner(t *testing.T) {
 
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 1. 验证 4 步引导与默认勾选的 3 个标准在读年级。
+	// 1. 验证空总览直接展示默认勾选的 3 个标准在读年级与初始化/导入入口。
 	y := a.academicYearStart
 	g1Opt := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG1), a.cohortName(y))
 	g2Opt := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG2), a.cohortName(y-1))
 	g3Opt := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG3), a.cohortName(y-2))
 	for _, want := range []string{
 		locales.OverviewFirstGuideStep1(),
-		locales.OverviewFirstGuideStep2(),
-		locales.OverviewFirstGuideStep3(),
-		locales.OverviewFirstGuideStep4(),
 		g1Opt, g2Opt, g3Opt,
 		locales.OverviewQuickInitBtn(),
-		locales.OverviewCustomCohortBtn(),
+		locales.OverviewGoImportBtn(),
+		locales.NewCohort(),
 	} {
 		if !tt.HasText(want) {
 			t.Fatalf("empty overview onboarding missing %q in %q", want, tt.Texts())
 		}
 	}
 
-	// 2. 点击「一键初始化在读年级」一次性创建 3 个在读年级并展示「下一步」导入横幅。
+	// 2. 点击「一键初始化在读年级」一次性创建 3 个在读年级并在总览中列出。
 	if err := tt.Click(locales.OverviewQuickInitBtn()); err != nil {
 		t.Fatal(err)
 	}
@@ -219,12 +217,12 @@ func TestOverviewQuickInitThreeGradesAndNextStepBanner(t *testing.T) {
 	if len(a.schoolOverview.ActiveCohorts) != 3 {
 		t.Fatalf("active cohorts after quick init = %d, want 3", len(a.schoolOverview.ActiveCohorts))
 	}
-	if !tt.HasText(locales.ImportKindSchoolRoster()) || !tt.HasText(locales.OverviewGoImportBtn()) {
-		t.Fatalf("missing incomplete setup next-step banner in %q", tt.Texts())
+	if !tt.HasText(locales.OverviewActiveCohortsTitle()) {
+		t.Fatalf("missing active cohorts section in %q", tt.Texts())
 	}
 
-	// 3. 点击下一步横幅的「前往数据导入」直达数据导入页。
-	if err := tt.Click(locales.OverviewGoImportBtn()); err != nil {
+	// 3. 点击侧栏「数据导入」直达数据导入页。
+	if err := tt.Click(locales.NavDataImport()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)

@@ -12,7 +12,8 @@ import (
 
 func TestAuditP0_WorkbenchProfileBackAndNoDeadlock(t *testing.T) {
 	a := newPopulatedTestApp(t)
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabResults
 	a.assessmentResultTab = 0
 	tt := ui.NewTester(a.view, 1141, 825)
 	tt.SetLocale("zh-Hans")
@@ -22,17 +23,17 @@ func TestAuditP0_WorkbenchProfileBackAndNoDeadlock(t *testing.T) {
 		t.Fatal("populated test app missing students or teachers")
 	}
 
-	// 1. 从量化工作台打开学生档案：必须有返回按钮、面包屑包含学生名，点返回可回到工作台。
+	// 1. 从考试结果打开学生档案：必须有返回按钮、面包屑包含学生名，点返回可回到考试详情。
 	stu := a.students[0]
 	a.openStudentProfile(stu.ID)
 	settleTester(tt)
 
 	if !a.canNavigateBack() {
-		t.Fatal("从量化工作台进入学生档案后 canNavigateBack() = false，期望 true")
+		t.Fatal("从考试详情进入学生档案后 canNavigateBack() = false，期望 true")
 	}
 	backBtn, ok := tt.AccessByRole(ui.RoleButton, locales.Back())
 	if !ok || backBtn.Bounds.W <= 0 {
-		t.Fatal("从量化工作台进入学生档案后找不到顶栏返回按钮")
+		t.Fatal("从考试详情进入学生档案后找不到顶栏返回按钮")
 	}
 	crumbs := a.topNavBreadcrumbs()
 	if len(crumbs) < 3 || crumbs[len(crumbs)-1].Label != stu.Name {
@@ -46,22 +47,23 @@ func TestAuditP0_WorkbenchProfileBackAndNoDeadlock(t *testing.T) {
 		t.Fatal("点击顶栏返回后 studentProfileOpen 仍为 true")
 	}
 
-	// 2. 从量化工作台打开学生档案后直接切换侧栏到考试列表再切回量化工作台，不得锁死在学生档案上。
+	// 2. 打开学生档案后切换侧栏再切回考试，不得锁死在学生档案上。
 	a.openStudentProfile(stu.ID)
 	settleTester(tt)
+	a.navigateTo(pageOverview)
 	a.navigateTo(pageExams)
-	a.navigateTo(pageAssessments)
 	settleTester(tt)
 	if a.studentProfileOpen {
-		t.Fatal("切换导航后再回到量化工作台，studentProfileOpen 仍未重置（工作台被锁死）")
+		t.Fatal("切换导航后再回到考试，studentProfileOpen 仍未重置")
 	}
 
-	// 3. 从量化工作台打开教师档案：必须有返回按钮且可回到工作台。
+	// 3. 打开教师档案：必须有返回按钮且可回到考试。
+	a.openExamForCohort(a.exams[0].ID, 0)
 	tc := a.teachers[0]
 	a.openTeacherProfile(tc.ID)
 	settleTester(tt)
 	if !a.canNavigateBack() {
-		t.Fatal("从量化工作台进入教师档案后 canNavigateBack() = false，期望 true")
+		t.Fatal("进入教师档案后 canNavigateBack() = false，期望 true")
 	}
 	crumbs = a.topNavBreadcrumbs()
 	if len(crumbs) < 3 || crumbs[len(crumbs)-1].Label != tc.Name {
@@ -79,8 +81,7 @@ func TestAuditP0_WorkbenchProfileBackAndNoDeadlock(t *testing.T) {
 func TestAuditP0_ClassDrawerChildModalRendersOnTop(t *testing.T) {
 	a := newPopulatedTestApp(t)
 	a.openCohortDetail(a.cohorts[0].ID)
-	a.cohortDetailTab = 1
-	a.cohortDangerState().classView = 0
+	a.cohortDetailTab = 0
 	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1141, 825)
 	tt.SetLocale("zh-Hans")
@@ -191,16 +192,15 @@ func TestAuditP2_AnalysisSubjectComparisonIncludesSubject(t *testing.T) {
 	}
 }
 
-func TestAuditP3_ExamPrepBreadcrumbIncludesExamName(t *testing.T) {
+func TestAuditP3_ExamDetailBreadcrumbIncludesExamName(t *testing.T) {
 	a := newPopulatedTestApp(t)
 	if len(a.exams) == 0 {
 		t.Fatal("populated test app missing exams")
 	}
 	a.openExamForCohort(a.exams[0].ID, 0)
-	a.examPrepOpen = true
 	crumbs := a.topNavBreadcrumbs()
-	if len(crumbs) != 3 {
-		t.Fatalf("考试准备面包屑长度 = %d (%+v)，期望 3（考试与成绩 > 考试名 > 考试准备）", len(crumbs), crumbs)
+	if len(crumbs) != 2 {
+		t.Fatalf("考试详情面包屑长度 = %d (%+v)，期望 2（全部考试 > 考试名）", len(crumbs), crumbs)
 	}
 	if crumbs[1].Label != a.exam.Name {
 		t.Fatalf("面包屑第二项 = %q，期望考试名 %q", crumbs[1].Label, a.exam.Name)

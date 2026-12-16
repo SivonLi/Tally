@@ -53,17 +53,11 @@ func TestMotionSidebarCollapseAndExpand(t *testing.T) {
 		t.Fatal("initial settled view should not be animating")
 	}
 
-	// 收起侧栏：应立即触发平滑折叠动画并收敛至隐藏状态（不占宽度、不阻塞主区）。
+	// 收起侧栏：立即收敛至隐藏状态（不占宽度、不阻塞主区，无多余帧请求）。
 	if err := tt.Click(locales.SidebarToggle()); err != nil {
 		t.Fatalf("click sidebar toggle to collapse: %v", err)
 	}
-	if !tt.Animating() {
-		t.Fatal("expected sidebar collapse to trigger animation (tt.Animating() == true)")
-	}
-	collapseFrames := drainAnimationFrames(t, tt, 120)
-	if collapseFrames < 2 {
-		t.Fatalf("expected multi-frame sidebar collapse animation, got %d frames", collapseFrames)
-	}
+	drainAnimationFrames(t, tt, 120)
 	if tt.HasText(locales.NavDataImport()) {
 		t.Fatalf("collapsed sidebar should hide %q, texts=%q", locales.NavDataImport(), tt.Texts())
 	}
@@ -75,17 +69,11 @@ func TestMotionSidebarCollapseAndExpand(t *testing.T) {
 		t.Fatal("settled collapsed shell should not request extra frames")
 	}
 
-	// 展开侧栏：应再次触发平滑展开动画并收敛至完整宽度。
+	// 展开侧栏：立即收敛至完整宽度。
 	if err := tt.Click(locales.SidebarToggle()); err != nil {
 		t.Fatalf("click sidebar toggle to expand: %v", err)
 	}
-	if !tt.Animating() {
-		t.Fatal("expected sidebar expand to trigger animation (tt.Animating() == true)")
-	}
-	expandFrames := drainAnimationFrames(t, tt, 120)
-	if expandFrames < 2 {
-		t.Fatalf("expected multi-frame sidebar expand animation, got %d frames", expandFrames)
-	}
+	drainAnimationFrames(t, tt, 120)
 	navBox, ok := tt.Find(locales.NavDataImport())
 	if !ok || navBox.W <= 64 {
 		t.Fatalf("expanded sidebar nav item missing or collapsed: ok=%v box=%+v", ok, navBox)
@@ -94,7 +82,6 @@ func TestMotionSidebarCollapseAndExpand(t *testing.T) {
 	if !ok || mainExpanded.Bounds.X < sidebarWidth {
 		t.Fatalf("main area should shift right of expanded sidebar: ok=%v bounds=%+v", ok, mainExpanded.Bounds)
 	}
-	t.Logf("sidebar motion frames: collapse=%d expand=%d", collapseFrames, expandFrames)
 	assertNoShellDiagnostics(t, tt, "sidebar")
 }
 
@@ -107,17 +94,11 @@ func TestMotionPrimaryPageTransitionAndNoInPageReplay(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
-	// 一级页面切换（总览 → 全部考试）：触发页面入场过渡动画并正常收敛。
+	// 一级页面切换（总览 → 全部考试）：直接切换且无多余帧请求。
 	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
 		t.Fatalf("click all exams nav: %v", err)
 	}
-	if !tt.Animating() {
-		t.Fatal("expected primary page switch to trigger entrance animation (tt.Animating() == true)")
-	}
-	navFrames := drainAnimationFrames(t, tt, 60)
-	if navFrames < 2 {
-		t.Fatalf("expected multi-frame page entrance transition, got %d frames", navFrames)
-	}
+	drainAnimationFrames(t, tt, 60)
 	if a.page != pageExams {
 		t.Fatalf("page = %q, want %q", a.page, pageExams)
 	}
@@ -125,14 +106,13 @@ func TestMotionPrimaryPageTransitionAndNoInPageReplay(t *testing.T) {
 		t.Fatal("settled exams page should not request extra frames")
 	}
 
-	// 同路由页内状态刷新不应重播整页入场动画。
+	// 同路由页内状态刷新不应触发整页入场动画。
 	a.examListTypeFilter = 1
 	a.bump()
 	tt.Frame()
 	if tt.Animating() {
 		t.Fatal("same-route state bump should not replay page entrance animation")
 	}
-	t.Logf("page switch motion frames: overview->exams=%d", navFrames)
 	assertNoShellDiagnostics(t, tt, "page-switch")
 }
 
@@ -148,24 +128,17 @@ func TestMotionSettingsCategoryTransition(t *testing.T) {
 		t.Fatal("initial settled settings window should not be animating")
 	}
 
-	// 设置窗口切换分类：触发右侧内容过渡动画及侧栏高亮颜色过渡并正常收敛。
+	// 设置窗口切换分类：直接切换且无多余帧请求。
 	if err := tt.Click(locales.SettingsNavAppearanceShort()); err != nil {
 		t.Fatalf("click appearance category: %v", err)
 	}
-	if !tt.Animating() {
-		t.Fatal("expected settings category switch to trigger transition (tt.Animating() == true)")
-	}
-	frames := drainAnimationFrames(t, tt, 60)
-	if frames < 2 {
-		t.Fatalf("expected multi-frame settings category transition, got %d frames", frames)
-	}
+	drainAnimationFrames(t, tt, 60)
 	if a.settingsPageID != "appearance" || !tt.HasText(locales.AppearanceTitle()) {
 		t.Fatalf("settingsPageID=%q texts=%q", a.settingsPageID, tt.Texts())
 	}
 	if tt.FrameRequested() {
 		t.Fatal("settled settings window should not request extra frames")
 	}
-	t.Logf("settings category switch frames: %d", frames)
 	assertNoShellDiagnostics(t, tt, "settings")
 }
 
@@ -212,7 +185,8 @@ func TestMotionModalAndDrawerOpenClose(t *testing.T) {
 	}
 
 	// 2. 右侧滑出抽屉打开与关闭动画（核算结果详情）。
-	a.navigateTo(pageAssessments)
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabResults
 	tt.Frame()
 	drainAnimationFrames(t, tt, 60)
 	if len(a.assessmentRows) == 0 {
@@ -251,48 +225,32 @@ func TestMotionModalAndDrawerOpenClose(t *testing.T) {
 	assertNoShellDiagnostics(t, tt, "modal-drawer")
 }
 
-func TestMotionShellQualityBreadcrumbsAndBackRoutes(t *testing.T) {
+func TestMotionShellBreadcrumbsAndBackRoutes(t *testing.T) {
 	useChineseUI(t)
 	a := newChinesePopulatedTestApp(t)
-	a.page = pageQuality
+	a.openExamForCohort(a.exams[0].ID, 0)
 
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
-	// 1. 数据质量页顶栏两级面包屑：「考试与考核 > 数据质量」，点击「考试与考核」回到考试列表。
+	// 1. 考试详情顶栏两级面包屑：「全部考试 > 期中考试」，点击「全部考试」回到考试列表。
 	nav, ok := tt.AccessByRole(ui.RoleNavigation, locales.AppTitle())
 	if !ok {
 		t.Fatalf("missing topnav-breadcrumbs navigation landmark")
 	}
 	_ = nav
-	link, ok := tt.AccessByRole(ui.RoleLink, locales.NavExamHub())
+	link, ok := tt.AccessByRole(ui.RoleLink, locales.SidebarExamsAll())
 	if !ok {
-		t.Fatalf("missing breadcrumb link %q on pageQuality, texts=%q", locales.NavExamHub(), tt.Texts())
+		t.Fatalf("missing breadcrumb link %q on exam detail, texts=%q", locales.SidebarExamsAll(), tt.Texts())
 	}
 	tt.ClickAt(ui.Point{X: link.Bounds.X + link.Bounds.W/2, Y: link.Bounds.Y + link.Bounds.H/2})
 	settleTester(tt)
 	if a.page != pageExams || a.selectedExamID != 0 {
-		t.Fatalf("clicking quality breadcrumb -> page=%q examID=%d, want pageExams/0", a.page, a.selectedExamID)
+		t.Fatalf("clicking exam breadcrumb -> page=%q examID=%d, want pageExams/0", a.page, a.selectedExamID)
 	}
 
-	// 2. 总览 -> 准备年级资料页：顶栏展示面包屑与返回钮，点击返回回到总览。
-	a.navigateTo(pageOverview)
-	a.prepOpen = true
-	a.bump()
-	settleTester(tt)
-	if _, ok := tt.AccessByRole(ui.RoleLink, locales.NavOverview()); !ok {
-		t.Fatalf("missing overview breadcrumb link while prepOpen=true")
-	}
-	if err := tt.Click(locales.Back()); err != nil {
-		t.Fatalf("click topnav back from prep wizard: %v", err)
-	}
-	settleTester(tt)
-	if a.prepOpen || a.page != pageOverview {
-		t.Fatalf("back from prep wizard failed: prepOpen=%v page=%q", a.prepOpen, a.page)
-	}
-
-	// 3. 无 importReturn 的独立导入向导页：顶栏返回钮应可用并关闭向导。
+	// 2. 无 importReturn 的独立导入向导页：顶栏返回钮应可用并关闭向导。
 	a.navigateTo(pageImports)
 	a.openImportWizard(importer.KindScores)
 	a.importReturn = nil

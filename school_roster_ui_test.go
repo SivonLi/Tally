@@ -197,7 +197,7 @@ func TestSchoolRosterImportCenterZeroCohortsFullFlow(t *testing.T) {
 	if g1CohortID == 0 {
 		t.Fatal("missing G1 cohort after school roster import")
 	}
-	a.cohortDetailTab = 1
+	a.cohortDetailTab = 0
 	a.openSidebarCohort(g1CohortID)
 	settleTester(tt)
 	if !tt.HasText("实验班") || !tt.HasText("物化地走班") || !tt.HasText(locales.ClassWalkingBadge()) {
@@ -206,7 +206,7 @@ func TestSchoolRosterImportCenterZeroCohortsFullFlow(t *testing.T) {
 
 	// 9. 前往导入记录页签查看 school_roster 记录并执行原子撤销。
 	a.navigateTo(pageImports)
-	a.importCenterTab = 2
+	a.importCenterTab = 1
 	a.bump()
 	settleTester(tt)
 	if !tt.HasText("school_roster_demo.csv") {
@@ -249,15 +249,7 @@ func TestOpenBaseDataTabForKindTeachersVsAssignmentsAndDirectoryEntry(t *testing
 		t.Fatalf("KindTeachers should jump to pageFaculty, got %q", a.page)
 	}
 
-	// openBaseDataTabForPage(pageFaculty) 同样进入教师档案目录页
-	a.page = pageImports
-	a.openBaseDataTabForPage(pageFaculty)
-	settleTester(tt)
-	if a.page != pageFaculty {
-		t.Fatalf("openBaseDataTabForPage(pageFaculty) should jump to pageFaculty, got %q", a.page)
-	}
-
-	// KindAssignments -> 年级详情 Tab 3（任课安排）
+	// KindAssignments -> 年级详情 Tab 1（任课总览）
 	a.openBaseDataTabForKind(importer.KindAssignments)
 	settleTester(tt)
 	if a.page != pageCohorts || !a.cohortDetailOpen || a.cohortDetailTab != 1 {

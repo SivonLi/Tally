@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -170,11 +169,6 @@ func controlHeight(t ui.Theme) float32 {
 	return max(36, bodySize(t)*2.55)
 }
 
-// controlHeightLG 返回页面级主操作按钮高度。
-func controlHeightLG(t ui.Theme) float32 {
-	return controlHeight(t)
-}
-
 // tableRowHeight 返回随系统文字缩放自适应的表格行高（默认 40 DIP）。
 func tableRowHeight(t ui.Theme) float32 {
 	return max(40, bodySize(t)*2.75)
@@ -300,14 +294,6 @@ func kindBadge(p uiPalette, kind string, label string) {
 		return
 	}
 	badge(p, label, toneNeutral)
-}
-
-func metric(p uiPalette, value, label string) {
-	t := p.theme
-	ui.Column().Style(s.Gap(t.Space(1))).Children(func() {
-		ui.Text(value).Style(s.FontSize(titleSize(t)), s.FontWeight(s.Medium), s.FontFeatures("tnum"))
-		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
-	})
 }
 
 // metricInline 把一组数量排成一行，数值跟随正文字号，标签使用次要文字颜色。
@@ -570,11 +556,6 @@ func dangerIconButton(icon *ui.SVG, label string) ui.Element {
 	})
 }
 
-// pageActionButton 是页面级主动作按钮。
-func pageActionButton(label string) ui.Element {
-	return labelledButton(label, nil, true)
-}
-
 func linkRow(p uiPalette, label string, body func()) ui.Element {
 	t := p.theme
 	return ui.ButtonBase().Label(label).Style(
@@ -589,21 +570,6 @@ func linkRow(p uiPalette, label string, body func()) ui.Element {
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(body)
 	})
-}
-
-// listRowButton 是用于列表项的透明背景行按钮，只设置无障碍名称，不插入重复视觉文本。
-func listRowButton(label string) ui.Element {
-	p := uiPaletteFor()
-	t := p.theme
-	return ui.ButtonBase().Label(label).Style(
-		s.Width(s.Fill),
-		s.FontSize(bodySize(t)),
-		s.Cursor(s.CursorPointer),
-		s.Radius(uiRadiusLG),
-		s.TextColor(p.ink),
-		s.Hover(s.Background(p.hover)),
-		s.Pressed(s.Background(p.pressed)),
-	)
 }
 
 // backButton 是统一带左箭头图标的实底返回按钮。
@@ -631,17 +597,6 @@ func backButton(p uiPalette) ui.Element {
 			ui.Text(locales.Back()).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 		})
 	})
-}
-
-// progressBar 使用 MyGo 原生 ui.ProgressBar 展示进度（percent 为 0..100）。
-func progressBar(p uiPalette, percent float32, label string) ui.Element {
-	pct := min(max(percent, 0), 100)
-	frac := float64(pct) / 100.0
-	bar := ui.ProgressBar(frac).Style(s.Width(s.Fill))
-	if label != "" {
-		bar.Label(label)
-	}
-	return bar
 }
 
 // delayedBusy 在异步任务超过 250ms 后才显示加载指示器，避免短暂本地计算闪现。
@@ -1137,50 +1092,6 @@ func (a *app) dialogField(_ string, label, desc string, control func()) {
 	formFieldItem(p, label, desc, false, control)
 }
 
-// stepsBar 是步骤条组件。
-// 已核对 MyGo 1.0 官方组件清单，尚无内置步骤条控件，在此作为项目唯一薄封装实现。
-func stepsBar(p uiPalette, labels []string, current int) {
-	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-		for index, title := range labels {
-			done := index < current
-			active := index == current
-			ui.Row().Style(s.Align(s.Center), s.Gap(8), s.NoShrink(true)).Children(func() {
-				var dotStyle s.Attr
-				switch {
-				case done, active:
-					dotStyle = s.Of(s.Background(p.accent), s.TextColor(p.accentText))
-				default:
-					dotStyle = s.Of(s.Background(p.fill), s.BorderWidth(1), s.BorderColor(p.border), s.TextColor(p.muted))
-				}
-				ui.Box().Style(
-					s.Width(24), s.Height(24), s.Radius(12),
-					s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-					dotStyle,
-				).Children(func() {
-					if done {
-						ui.Icon(iconCheck).Style(s.Width(iconSizeXS), s.Height(iconSizeXS))
-					} else {
-						ui.Text(strconv.Itoa(index+1)).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Semibold), s.FontFeatures("tnum"))
-					}
-				})
-				textColor := p.muted
-				weight := s.Regular
-				if active || done {
-					textColor = p.ink
-				}
-				if active {
-					weight = s.Semibold
-				}
-				ui.Text(title).Style(s.FontSize(captionSize(t)), s.FontWeight(weight), s.TextColor(textColor), s.SingleLine(true))
-			})
-			if index < len(labels)-1 {
-				ui.Box().Style(s.Grow(1), s.MinWidth(16), s.Height(1), s.Background(p.border))
-			}
-		}
-	})
-}
-
 type actionListItem struct {
 	Key         string
 	Label       string
@@ -1582,84 +1493,6 @@ func textOr(value, fallback string) string {
 	return value
 }
 
-// kpiCardProps 描述桌面端总览与模块页 KPI 指标卡的展示参数。
-type kpiCardProps struct {
-	Key       string
-	Title     string
-	Value     string
-	Subtitle  string
-	BadgeText string
-	BadgeTone badgeTone
-	Clickable bool
-	OnClick   func()
-}
-
-// kpiCard 渲染数据台账指标卡。
-// 已核对 MyGo 1.0 官方组件清单，无内置 KPI 复合卡片，在此统一封装数值等宽（tnum）、可选状态徽标与整卡点击。
-func kpiCard(p uiPalette, props kpiCardProps) {
-	t := p.theme
-	renderBody := func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-				ui.Text(props.Title).Style(
-					s.FontSize(captionSize(t)),
-					s.FontWeight(s.Medium),
-					s.TextColor(p.muted),
-					s.Grow(1),
-					s.Shrink(1),
-					s.MinWidth(0),
-					s.SingleLine(true),
-				).Tooltip(props.Title)
-				if props.BadgeText != "" {
-					badge(p, props.BadgeText, props.BadgeTone)
-				} else if props.Clickable || props.OnClick != nil {
-					ui.Icon(iconArrowRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted.Alpha(0.75)), s.NoShrink(true))
-				}
-			})
-			ui.Text(props.Value).Style(
-				s.FontSize(titleSize(t)),
-				s.FontWeight(s.Semibold),
-				s.FontFeatures("tnum"),
-				s.TextColor(p.ink),
-				s.SingleLine(true),
-			).Tooltip(props.Value)
-			if props.Subtitle != "" {
-				ui.Text(props.Subtitle).Style(
-					s.FontSize(captionSize(t)),
-					s.TextColor(p.muted),
-					s.SingleLine(true),
-				).Tooltip(props.Subtitle)
-			}
-		})
-	}
-	key := props.Key
-	if key == "" {
-		key = "kpi-" + props.Title
-	}
-	if !props.Clickable && props.OnClick == nil {
-		panel(p).Key(key).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Padding(t.Space(4)), s.Radius(uiRadiusXL)).Children(renderBody)
-		return
-	}
-	btn := ui.ButtonBase().Key(key).Label(props.Title).Style(
-		s.Grow(1),
-		s.Shrink(1),
-		s.MinWidth(0),
-		s.Padding(t.Space(4)),
-		s.Radius(uiRadiusXL),
-		s.Cursor(s.CursorPointer),
-		s.Background(p.panel),
-		s.BorderWidth(1),
-		s.BorderColor(p.border),
-		s.TextColor(p.ink),
-		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong), s.Y(-1)),
-		s.Pressed(s.Background(p.pressed), s.Scale(0.99)),
-		buttonMotion(),
-	).Children(renderBody)
-	if props.OnClick != nil {
-		btn.OnClick(props.OnClick)
-	}
-}
-
 // returnContextBanner 渲染进入独立「数据导入」页后的一键返回上下文提示条。
 func returnContextBanner(p uiPalette, contextText, returnLabel string, onReturn func()) {
 	t := p.theme
@@ -1683,81 +1516,6 @@ func returnContextBanner(p uiPalette, contextText, returnLabel string, onReturn 
 		).Tooltip(contextText)
 		if onReturn != nil {
 			plainButton(returnLabel).OnClick(onReturn)
-		}
-	})
-}
-
-// filterPillOption 描述轻量筛选胶囊条的一个可选项。
-type filterPillOption struct {
-	Key      string
-	Label    string
-	Count    int
-	HasCount bool
-}
-
-// filterPillBar 渲染带可选计数的实底单选筛选胶囊条。
-func filterPillBar(p uiPalette, active *string, options []filterPillOption, label string, onChange ...func()) {
-	t := p.theme
-	ui.Row().Style(s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(1.5))).
-		Role(ui.RoleGroup).Label(label).Children(func() {
-		for _, opt := range options {
-			opt := opt
-			selected := *active == opt.Key
-			sig := ui.NewSignal(selected)
-			accessName := opt.Label
-			if opt.HasCount {
-				accessName = fmt.Sprintf(locales.LabelQualifier(), opt.Label, formatInt(opt.Count))
-			}
-			look := s.Of(
-				s.Background(p.panel),
-				s.BorderWidth(1),
-				s.BorderColor(p.border),
-				s.TextColor(p.ink),
-				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
-				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
-			)
-			if selected {
-				look = s.Of(
-					s.Background(p.accent),
-					s.BorderWidth(1),
-					s.BorderColor(p.accent),
-					s.TextColor(p.accentText),
-					s.Hover(s.Background(s.Palette.AccentHover), s.BorderColor(s.Palette.AccentHover)),
-					s.Pressed(s.Background(s.Palette.AccentPressed), s.Scale(0.98)),
-				)
-			}
-			pill := ui.ToggleBase(sig).Key("fpill-"+opt.Key).Label(accessName).Style(
-				s.Height(t.Space(8)),
-				s.Padding(0, t.Space(3.5)),
-				s.Radius(uiRadiusFull),
-				s.Gap(t.Space(2)),
-				s.Align(s.Center),
-				s.Justify(s.Center),
-				s.Cursor(s.CursorPointer),
-				look,
-				buttonMotion(),
-			).Children(func() {
-				ui.Text(opt.Label).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
-				if opt.HasCount {
-					countColor := p.muted
-					if selected {
-						countColor = p.accentText.Alpha(0.85)
-					}
-					ui.Text(formatInt(opt.Count)).Style(s.FontSize(captionSize(t)), s.FontFeatures("tnum"), s.TextColor(countColor), s.SingleLine(true))
-				}
-			})
-			pill.OnChange(func() {
-				if *active != opt.Key {
-					*active = opt.Key
-					for _, fn := range onChange {
-						if fn != nil {
-							fn()
-						}
-					}
-				} else if !sig.Peek() {
-					sig.Set(true)
-				}
-			})
 		}
 	})
 }
@@ -2056,22 +1814,6 @@ func unsavedGuardModal(p uiPalette, key string, open *bool, title, body string, 
 				})
 			})
 		})
-	})
-}
-
-// avatarBadge 渲染遵循 captionSize(t) 缩放的圆形头像徽章。
-func avatarBadge(p uiPalette, text string, size float32) ui.Element {
-	t := p.theme
-	if size <= 0 {
-		size = t.Space(8)
-	}
-	return ui.Box().Style(
-		s.Width(size), s.Height(size), s.Radius(size/2),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Background(p.fill), s.BorderWidth(1), s.BorderColor(p.border),
-		s.TextColor(p.muted),
-	).Role(ui.RoleImage).Label(text).Children(func() {
-		ui.Text(text).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true)).AccessHidden(true)
 	})
 }
 

@@ -82,16 +82,6 @@ func (a *app) studentProfilePage(p uiPalette) {
 		})
 	}
 
-	kpiCols := 4
-	if c != nil {
-		w := c.Size().Peek().Width
-		if !a.isSidebarCompact() {
-			w -= sidebarWidth
-		}
-		if w > 0 && w < 840 {
-			kpiCols = 2
-		}
-	}
 	pageScroll(p, "student-profile-page", a.scrollState("student-profile"), func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			// 顶部名片与主操作栏（返回与面包屑已上移至统一顶栏，取消头像保持绝对水平对齐）
@@ -170,81 +160,38 @@ func (a *app) studentProfilePage(p uiPalette) {
 				})
 			}
 
-			// 4. 档案摘要 KPI 与入学基数成绩
-			ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(kpiCols, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
-				entryText := "-"
-				if prof.Student.TotalScore != nil {
-					entryText = formatScore(*prof.Student.TotalScore)
-				}
-				kpiCard(p, kpiCardProps{
-					Key:   "sp-entry",
-					Title: locales.StudentProfileEntryTotal(),
-					Value: entryText,
+			// 4. 档案摘要（紧凑单行指标，替代 4 张 KPI 卡片）
+			entryText := "-"
+			if prof.Student.TotalScore != nil {
+				entryText = formatScore(*prof.Student.TotalScore)
+			}
+			panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(3))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(5))).Children(func() {
+					profileInlineMetric(p, locales.StudentProfileEntryTotal(), entryText, "")
+					profileInlineMetric(p, locales.StudentProfileExamCount(), formatInt(len(prof.Exams)), "")
+					profileInlineMetric(p, locales.StudentTeachingGroups(), formatInt(len(prof.Student.TeachingGroups)), "")
 				})
-				kpiCard(p, kpiCardProps{
-					Key:   "sp-exams",
-					Title: locales.StudentProfileExamCount(),
-					Value: formatInt(len(prof.Exams)),
-				})
-				groupSub := ""
-				if len(prof.Student.TeachingGroups) > 0 {
-					sortedRawGroups := append([]string(nil), prof.Student.TeachingGroups...)
-					sort.SliceStable(sortedRawGroups, func(i, j int) bool {
-						ki := strings.TrimSpace(strings.SplitN(sortedRawGroups[i], ":", 2)[0])
-						kj := strings.TrimSpace(strings.SplitN(sortedRawGroups[j], ":", 2)[0])
-						ri, rj := subjectSortRank(ki), subjectSortRank(kj)
+				if len(prof.EntryScores) > 0 {
+					sortedEntry := append([]store.StudentEntryScore(nil), prof.EntryScores...)
+					sort.SliceStable(sortedEntry, func(i, j int) bool {
+						ri, rj := subjectSortRank(sortedEntry[i].Subject), subjectSortRank(sortedEntry[j].Subject)
 						if ri != rj {
 							return ri < rj
 						}
-						return sortedRawGroups[i] < sortedRawGroups[j]
+						return sortedEntry[i].Subject < sortedEntry[j].Subject
 					})
-					localizedGroups := make([]string, 0, len(sortedRawGroups))
-					for _, raw := range sortedRawGroups {
-						if parts := strings.SplitN(raw, ":", 2); len(parts) == 2 {
-							subjKey := strings.TrimSpace(parts[0])
-							grpName := strings.TrimSpace(parts[1])
-							localizedGroups = append(localizedGroups, a.subjectName(subjKey, subjKey)+" "+grpName)
-						} else {
-							localizedGroups = append(localizedGroups, raw)
-						}
-					}
-					groupSub = strings.Join(localizedGroups, locales.ListSeparator())
-				}
-				kpiCard(p, kpiCardProps{
-					Key:      "sp-groups",
-					Title:    locales.StudentTeachingGroups(),
-					Value:    formatInt(len(prof.Student.TeachingGroups)),
-					Subtitle: groupSub,
-				})
-				kpiCard(p, kpiCardProps{
-					Key:      "sp-lang",
-					Title:    locales.StudentProfileForeignLang(),
-					Value:    a.studentForeignLangName(prof.Student.ForeignLang),
-					Subtitle: strings.TrimSpace(prof.Student.Elective),
-				})
-			})
-
-			if len(prof.EntryScores) > 0 {
-				sortedEntry := append([]store.StudentEntryScore(nil), prof.EntryScores...)
-				sort.SliceStable(sortedEntry, func(i, j int) bool {
-					ri, rj := subjectSortRank(sortedEntry[i].Subject), subjectSortRank(sortedEntry[j].Subject)
-					if ri != rj {
-						return ri < rj
-					}
-					return sortedEntry[i].Subject < sortedEntry[j].Subject
-				})
-				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
-					sectionHeading(p, locales.StudentProfileEntrySummaryTitle(), len(sortedEntry))
-					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
+					rule()
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(4))).Children(func() {
+						ui.Text(locales.StudentProfileEntrySummaryTitle()).Style(style.FontSize(captionSize(t)), style.FontWeight(500), style.TextColor(p.muted))
 						for _, es := range sortedEntry {
-							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
 								ui.Text(a.subjectName(es.Subject, es.Subject)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
-								ui.Text(formatScore(es.Score)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.FontFeatures("tnum"))
+								ui.Text(formatScore(es.Score)).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.ink), style.FontFeatures("tnum"))
 							})
 						}
 					})
-				})
-			}
+				}
+			})
 
 			// 5. 三年成绩与排名走势图（ui/chart）
 			a.studentProfileChartSection(p, prof)
@@ -1223,16 +1170,6 @@ func (a *app) teacherProfilePage(p uiPalette) {
 		})
 	}
 
-	kpiCols := 4
-	if c != nil {
-		w := c.Size().Peek().Width
-		if !a.isSidebarCompact() {
-			w -= sidebarWidth
-		}
-		if w > 0 && w < 840 {
-			kpiCols = 2
-		}
-	}
 	pageScroll(p, "teacher-profile-page", a.scrollState("teacher-profile"), func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			confirmOpen := ui.NewSignal(false)
@@ -1356,7 +1293,6 @@ func (a *app) teacherProfilePage(p uiPalette) {
 
 			showsAssessment := a.teacherShowsAssessment(prof)
 			if showsAssessment {
-				// 3. 累计执教届数 / 考核次数 / 最高分 / 最近分 指标卡
 				bestScore := "-"
 				latestScore := "-"
 				if len(prof.CrossCohortScores) > 0 {
@@ -1369,40 +1305,20 @@ func (a *app) teacherProfilePage(p uiPalette) {
 					bestScore = formatScore(hi)
 					latestScore = formatScore(prof.CrossCohortScores[len(prof.CrossCohortScores)-1].PersonalScore)
 				}
-				ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(kpiCols, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-cohorts",
-						Title: locales.TeacherProfileMetricCohorts(),
-						Value: formatInt(len(prof.CohortHistories)),
-					})
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-assessments",
-						Title: locales.TeacherProfileMetricAssessments(),
-						Value: formatInt(len(prof.CrossCohortScores)),
-					})
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-best",
-						Title: locales.TeacherProfileMetricBestScore(),
-						Value: bestScore,
-					})
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-latest",
-						Title: locales.TeacherProfileMetricLatestScore(),
-						Value: latestScore,
+				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(5))).Children(func() {
+						profileInlineMetric(p, locales.TeacherProfileMetricCohorts(), formatInt(len(prof.CohortHistories)), "")
+						profileInlineMetric(p, locales.TeacherProfileMetricAssessments(), formatInt(len(prof.CrossCohortScores)), "")
+						profileInlineMetric(p, locales.TeacherProfileMetricBestScore(), bestScore, "")
+						profileInlineMetric(p, locales.TeacherProfileMetricLatestScore(), latestScore, "")
 					})
 				})
 			} else {
 				notice(p, noticeInfo, locales.TeacherProfileNonAssessedHint())
-				ui.Box().Style(style.Width(style.Fill), style.Columns(style.Repeat(2, style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-cohorts",
-						Title: locales.TeacherProfileMetricCohorts(),
-						Value: formatInt(len(prof.CohortHistories)),
-					})
-					kpiCard(p, kpiCardProps{
-						Key:   "tp-active-classes",
-						Title: locales.TeacherProfileMetricActiveClasses(),
-						Value: formatInt(len(prof.Occupancy.ActiveAssignments)),
+				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(5))).Children(func() {
+						profileInlineMetric(p, locales.TeacherProfileMetricCohorts(), formatInt(len(prof.CohortHistories)), "")
+						profileInlineMetric(p, locales.TeacherProfileMetricActiveClasses(), formatInt(len(prof.Occupancy.ActiveAssignments)), "")
 					})
 				})
 			}

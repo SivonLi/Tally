@@ -43,13 +43,13 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"Assessments", "Data", "Calculate", "Export", "Data for this assessment", "Export results",
+		"期中考试", "Data & Calc", "Score Sheet", "Cutoffs", "Class Targets", "Results", "Calculate",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	for _, text := range []string{"Calculate", "Export results"} {
+	for _, text := range []string{"Calculate", "Results"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing box for %q", text)
@@ -66,6 +66,12 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 	}
 	if len(a.assessmentRows) != 2 {
 		t.Fatalf("result rows = %d", len(a.assessmentRows))
+	}
+	a.examTab = examTabResults
+	a.bump()
+	settleTester(tt)
+	if !tt.HasText("Export results") {
+		t.Fatalf("missing Export results on results tab: %q", tt.Texts())
 	}
 }
 
@@ -104,17 +110,14 @@ func TestAssessmentOpenExamData(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	info, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentStepPrepare())
+	info, ok := tt.AccessByRole(ui.RoleTab, locales.SidebarExamSubScores())
 	if !ok {
-		t.Fatalf("missing secondary menu button %q", locales.AssessmentStepPrepare())
+		t.Fatalf("missing exam scores tab %q in %q", locales.SidebarExamSubScores(), tt.Texts())
 	}
 	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
-	if err := tt.Click(locales.AssessmentFixExamShort()); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageExams || a.selectedExamID != fixture.ExamID {
-		t.Fatalf("page = %q exam = %d", a.page, a.selectedExamID)
+	if a.page != pageExams || a.selectedExamID != fixture.ExamID || a.examTab != examTabScores {
+		t.Fatalf("page = %q exam = %d tab = %d", a.page, a.selectedExamID, a.examTab)
 	}
 	if a.examCohortID != fixture.CohortID {
 		t.Fatalf("cohort = %d", a.examCohortID)
@@ -123,7 +126,7 @@ func TestAssessmentOpenExamData(t *testing.T) {
 
 func TestAssessmentNewExamFromEmptyState(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -304,18 +307,11 @@ func TestAssessmentSelectionAndOverview(t *testing.T) {
 
 func TestAssessmentDetailWithoutSelection(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
 	if !tt.HasText("No exams yet") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	a.assessments = []store.AssessmentOverview{{AssessmentID: 1}}
-	a.selectedAssessmentID = 0
-	a.bump()
-	tt.Frame()
-	if !tt.HasText(locales.AssessmentSelectHint()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -362,7 +358,7 @@ func TestAssessmentStaleReqIDIgnoredAndDrawerSettles(t *testing.T) {
 	}
 
 	// 对比抽屉打开后关闭应完整播放退出动画并收敛
-	a.page = pageAssessments
+	a.page = pageExams
 	a.runCompareOpen = true
 	tt := ui.NewTester(a.view, 1280, 800)
 	settleTester(tt)

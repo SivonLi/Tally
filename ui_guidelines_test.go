@@ -82,28 +82,19 @@ func TestThirdBatchTableRowHeights(t *testing.T) {
 
 	a.openCohortDetail(a.cohorts[0].ID)
 	a.cohortDetailTab = 2
-	a.cohortStudentsSubTab = 0
 	if tt := render(pageCohorts); len(tt.AccessAll()) == 0 {
 		t.Fatal("年级学生表未渲染")
 	}
 
-	a.cohortDetailTab = 1
-	a.cohortDangerState().classView = 2
+	a.cohortDetailTab = 3
 	if tt := render(pageCohorts); len(tt.AccessAll()) == 0 {
 		t.Fatal("年级基线表未渲染")
 	}
 
-	render(pageStudents)
 	render(pageFaculty)
-	render(pageBaseline)
-
-	for tab := range 3 {
-		a.assessmentResultTab = tab
-		render(pageAssessments)
-	}
 
 	a.selectExam(a.exams[0].ID)
-	for _, tab := range []int{0, 1, 3} {
+	for _, tab := range []int{0, 1, 3, 4} {
 		a.examTab = tab
 		render(pageExams)
 	}

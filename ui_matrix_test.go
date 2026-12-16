@@ -153,21 +153,6 @@ func newPopulatedTestApp(t *testing.T) *app {
 		},
 	}
 
-	// 注入教学质量监测数据
-	a.qualityExams = []qualityExamOverview{
-		{
-			ExamID:     fixture.ExamID,
-			ExamLabel:  "高一期中考试",
-			CohortID:   fixture.CohortID,
-			CohortName: "2026 届",
-			GradeLevel: "g1",
-			Issues: []store.ExamQualityIssue{
-				{Severity: "warning", Code: "missing_score", ClassName: "2班", Subject: "math"},
-			},
-		},
-	}
-	a.qualityLoaded = true
-
 	// 注入 WebDAV 云同步就绪状态
 	a.syncSettings.WebDAVURL = "https://dav.example.com/dav/"
 	a.syncSettings.Username = "teacher_admin"
@@ -219,18 +204,6 @@ func TestViewMatrix_Overview_Empty(t *testing.T) {
 	captureDualSnapshot(t, tt, "view_overview")
 }
 
-func TestViewMatrix_Workbench_Empty(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageAssessments
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_workbench_empty")
-	captureDualSnapshot(t, tt, "view_workbench")
-}
-
 func TestViewMatrix_Analysis_Empty(t *testing.T) {
 	a := newTestApp(t)
 	a.page = pageAnalysis
@@ -241,30 +214,6 @@ func TestViewMatrix_Analysis_Empty(t *testing.T) {
 
 	captureDualSnapshot(t, tt, "view_analysis_empty")
 	captureDualSnapshot(t, tt, "view_analysis")
-}
-
-func TestViewMatrix_Quality_Empty(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageQuality
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_quality_empty")
-	captureDualSnapshot(t, tt, "view_quality")
-}
-
-func TestViewMatrix_DataPages_Empty(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageStudents
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_datapages_empty")
-	captureDualSnapshot(t, tt, "view_datapages")
 }
 
 func TestViewMatrix_ExamPages_Empty(t *testing.T) {
@@ -289,19 +238,6 @@ func TestViewMatrix_PlanPage_Empty(t *testing.T) {
 
 	captureDualSnapshot(t, tt, "view_planpage_empty")
 	captureDualSnapshot(t, tt, "view_planpage")
-}
-
-func TestViewMatrix_PrepWizard_Empty(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageOverview
-	a.prepOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_prepwizard_empty")
-	captureDualSnapshot(t, tt, "view_prepwizard")
 }
 
 func TestViewMatrix_ImportWizard_Empty(t *testing.T) {
@@ -369,17 +305,6 @@ func TestViewMatrix_Overview_WithData(t *testing.T) {
 	captureDualSnapshot(t, tt, "view_overview_populated")
 }
 
-func TestViewMatrix_Workbench_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageAssessments
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_workbench_populated")
-}
-
 func TestViewMatrix_Analysis_WithData(t *testing.T) {
 	a := newChinesePopulatedTestApp(t)
 	a.page = pageAnalysis
@@ -389,28 +314,6 @@ func TestViewMatrix_Analysis_WithData(t *testing.T) {
 	settleTester(tt)
 
 	captureDualSnapshot(t, tt, "view_analysis_populated")
-}
-
-func TestViewMatrix_Quality_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageQuality
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_quality_populated")
-}
-
-func TestViewMatrix_DataPages_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageStudents
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_datapages_populated")
 }
 
 func TestViewMatrix_ExamPages_WithData(t *testing.T) {
@@ -436,18 +339,6 @@ func TestViewMatrix_PlanPage_WithData(t *testing.T) {
 	settleTester(tt)
 
 	captureDualSnapshot(t, tt, "view_planpage_populated")
-}
-
-func TestViewMatrix_PrepWizard_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageOverview
-	a.prepOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "view_prepwizard_populated")
 }
 
 func TestViewMatrix_ImportWizard_WithData(t *testing.T) {
@@ -506,30 +397,6 @@ func TestModalMatrix_NewCohort(t *testing.T) {
 	captureDualSnapshot(t, tt, "modal_new_cohort")
 }
 
-func TestModalMatrix_StageReview(t *testing.T) {
-	a := newTestApp(t)
-	ctx := context.Background()
-	cohort, err := a.store.CreateCohort(ctx, 2026, 2026)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.reloadCohorts(ctx)
-	a.openCohortDetail(cohort.ID)
-
-	a.page = pageCohorts
-	a.stageReviewOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	if !tt.HasText(locales.StageReviewOpenPrep()) {
-		t.Errorf("missing stage review modal text: %q", tt.Texts())
-	}
-	captureDualSnapshot(t, tt, "modal_stage_review_empty")
-	captureDualSnapshot(t, tt, "modal_stage_review")
-}
-
 func TestModalMatrix_NewExam(t *testing.T) {
 	useChineseUI(t)
 	a := newTestApp(t)
@@ -548,7 +415,7 @@ func TestModalMatrix_NewExam(t *testing.T) {
 
 func TestModalMatrix_Zero(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.zeroOpen = true
 	a.zeroIssues = []calc.ZeroTargetIssue{
 		{
@@ -572,7 +439,7 @@ func TestModalMatrix_Zero(t *testing.T) {
 
 func TestModalMatrix_ResultDetail(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
@@ -595,22 +462,6 @@ func TestModalMatrix_ResultDetail(t *testing.T) {
 	}
 	captureDualSnapshot(t, tt, "modal_result_detail_empty")
 	captureDualSnapshot(t, tt, "modal_result_detail")
-}
-
-func TestModalMatrix_AnalysisSaveView(t *testing.T) {
-	a := newTestApp(t)
-	a.page = pageAnalysis
-	a.analysisSaveViewOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	if !tt.HasText(locales.AnalysisSaveCurrentView()) {
-		t.Errorf("missing analysis save view modal title: %q", tt.Texts())
-	}
-	captureDualSnapshot(t, tt, "modal_analysis_save_view_empty")
-	captureDualSnapshot(t, tt, "modal_analysis_save_view")
 }
 
 func TestModalMatrix_PlanSave(t *testing.T) {
@@ -662,18 +513,6 @@ func TestModalMatrix_NewCohort_WithData(t *testing.T) {
 	captureDualSnapshot(t, tt, "modal_new_cohort_populated")
 }
 
-func TestModalMatrix_StageReview_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageOverview
-	a.stageReviewOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "modal_stage_review_populated")
-}
-
 func TestModalMatrix_NewExam_WithData(t *testing.T) {
 	a := newChinesePopulatedTestApp(t)
 	a.page = pageExams
@@ -690,7 +529,7 @@ func TestModalMatrix_NewExam_WithData(t *testing.T) {
 
 func TestModalMatrix_Zero_WithData(t *testing.T) {
 	a := newChinesePopulatedTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.zeroOpen = true
 	a.zeroIssues = []calc.ZeroTargetIssue{
 		{
@@ -717,7 +556,7 @@ func TestModalMatrix_Zero_WithData(t *testing.T) {
 
 func TestModalMatrix_ResultDetail_WithData(t *testing.T) {
 	a := newChinesePopulatedTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
@@ -745,19 +584,6 @@ func TestModalMatrix_ResultDetail_WithData(t *testing.T) {
 	settleTester(tt)
 
 	captureDualSnapshot(t, tt, "modal_result_detail_populated")
-}
-
-func TestModalMatrix_AnalysisSaveView_WithData(t *testing.T) {
-	a := newChinesePopulatedTestApp(t)
-	a.page = pageAnalysis
-	a.analysisSaveViewOpen = true
-	a.analysisSaveViewName = "语文教学质量跟踪与趋势对比"
-	tt := ui.NewTester(a.view, 1280, 800)
-	useChineseUI(t)
-	tt.SetLocale("zh-Hans")
-	settleTester(tt)
-
-	captureDualSnapshot(t, tt, "modal_analysis_save_view_populated")
 }
 
 func TestModalMatrix_PlanSave_WithData(t *testing.T) {
@@ -818,7 +644,7 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 		{
 			name: "modal_zero_1024",
 			setup: func(a *app) {
-				a.page = pageAssessments
+				a.page = pageExams
 				a.zeroOpen = true
 				a.zeroIssues = []calc.ZeroTargetIssue{
 					{ClassID: "1", ClassName: "高一(1)班", MissingTiers: []string{"特控", "本科"}},
@@ -829,7 +655,7 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 		{
 			name: "modal_result_detail_1024",
 			setup: func(a *app) {
-				a.page = pageAssessments
+				a.page = pageExams
 				a.resultDetailOpen = true
 				a.resultDetail = resultDetail{
 					Row: store.StoredResultRow{
@@ -850,14 +676,6 @@ func TestSecondBatchMinimumSizeModals(t *testing.T) {
 						{Position: 1, StudentNo: "001", Name: "甲"},
 					},
 				}
-			},
-		},
-		{
-			name: "modal_analysis_save_view_1024",
-			setup: func(a *app) {
-				a.page = pageAnalysis
-				a.analysisSaveViewOpen = true
-				a.analysisSaveViewName = "语文教学质量跟踪与趋势对比"
 			},
 		},
 		{
@@ -896,10 +714,7 @@ func TestThirdBatchMinimumSizeViews(t *testing.T) {
 	}{
 		{name: "view_overview_1024", setup: func(a *app) { a.page = pageOverview }},
 		{name: "view_cohorts_1024", setup: func(a *app) { a.page = pageCohorts }},
-		{name: "view_workbench_1024", setup: func(a *app) { a.page = pageAssessments }},
-		{name: "view_datapages_1024", setup: func(a *app) { a.page = pageStudents }},
 		{name: "view_faculty_1024", setup: func(a *app) { a.page = pageFaculty }},
-		{name: "view_baseline_1024", setup: func(a *app) { a.page = pageBaseline }},
 		{
 			name: "view_exampages_1024",
 			setup: func(a *app) {
@@ -907,18 +722,10 @@ func TestThirdBatchMinimumSizeViews(t *testing.T) {
 				a.selectedExamID = a.exams[0].ID
 			},
 		},
-		{name: "view_quality_1024", setup: func(a *app) { a.page = pageQuality }},
 		{
 			name: "view_importwizard_1024",
 			setup: func(a *app) {
 				a.openImportWizard(importer.KindStudents)
-			},
-		},
-		{
-			name: "view_prepwizard_1024",
-			setup: func(a *app) {
-				a.page = pageOverview
-				a.prepOpen = true
 			},
 		},
 		{
@@ -958,13 +765,6 @@ func TestThirdBatchMinimumSizeModals(t *testing.T) {
 		name  string
 		setup func(*app)
 	}{
-		{
-			name: "modal_stage_review_1024",
-			setup: func(a *app) {
-				a.page = pageOverview
-				a.stageReviewOpen = true
-			},
-		},
 		{
 			name: "modal_new_cohort_1024",
 			setup: func(a *app) {

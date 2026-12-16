@@ -110,8 +110,6 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	a.workspaceSummaryLoaded = false
 	cohort := a.selectedCohort()
 	if cohort == nil || a.store == nil {
-		a.qualityExams = nil
-		a.qualityLoaded = false
 		a.reloadDataPages(ctx)
 		return
 	}
@@ -141,7 +139,6 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	if stage == nil {
 		a.reloadExams(ctx)
 		a.reloadAssessments(ctx)
-		a.qualityLoaded = false
 		return
 	}
 	counts, err := a.store.StageCounts(ctx, cohort.ID, stage.AcademicYearStart, stage.GradeLevel)
@@ -184,10 +181,6 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	}
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.qualityLoaded = false
-	if a.normalizedPage() == pageQuality {
-		a.reloadQuality(ctx)
-	}
 	a.reloadWorkspaceSummary(ctx)
 }
 
@@ -421,19 +414,4 @@ func (a *app) readiness() (ready, total int) {
 		}
 	}
 	return ready, len(items)
-}
-
-func (a *app) nextSetupPage() pageID {
-	switch {
-	case a.stageCounts.Classes == 0:
-		return pageCohorts
-	case a.stageCounts.Students == 0:
-		return pageStudents
-	case a.stageCounts.Assignments == 0:
-		return pageFaculty
-	case a.stageCounts.Baselines == 0:
-		return pageBaseline
-	default:
-		return pageAssessments
-	}
 }

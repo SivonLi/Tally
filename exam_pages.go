@@ -58,10 +58,6 @@ func (a *app) examsPage(p uiPalette) {
 		a.teacherProfilePage(p)
 		return
 	}
-	if a.examPrepOpen {
-		a.examPrepPage(p)
-		return
-	}
 	if a.store == nil {
 		errorState(p, locales.StoreUnavailable(), locales.StoreUnavailableHint(), func() {
 			a.loadError = ""
@@ -140,21 +136,25 @@ func (a *app) examsPage(p uiPalette) {
 			return
 		}
 
-		// 第一行：置顶年级胶囊筛选
-		if len(gradeLabels) > 1 {
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-				nextGrade := chosenGradeIdx
-				segmentedField(&nextGrade, gradeLabels, locales.NavCohorts(), func() {
-					if nextGrade >= 0 && nextGrade < len(gradeCodes) && gradeCodes[nextGrade] != a.examListGradeFilter {
-						a.examListGradeFilter = gradeCodes[nextGrade]
-						a.bump()
-					}
-				}).Key("exams-grade-filter")
-			})
-		}
-
-		// 第二行：状态筛选 + 搜索框
+		// 单行筛选栏：搜索 + 年级 + 状态
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			ui.Column().Style(s.MinWidth(200), s.MaxWidth(300), s.Grow(1)).Children(func() {
+				searchField(&a.examListQuery, locales.ExamListSearchPlaceholder(), locales.ExamListSearchPlaceholder(), func() {
+					queryRev.Update(func(n uint64) uint64 { return n + 1 })
+				})
+			})
+			if len(gradeLabels) > 1 {
+				nextGradeLbl := gradeLabels[chosenGradeIdx]
+				selectField("exams-grade-filter", &nextGradeLbl, gradeLabels, locales.NavCohorts(), func() {
+					for idx, lbl := range gradeLabels {
+						if lbl == nextGradeLbl && gradeCodes[idx] != a.examListGradeFilter {
+							a.examListGradeFilter = gradeCodes[idx]
+							a.bump()
+							break
+						}
+					}
+				}).Style(s.Width(t.Space(40)))
+			}
 			statusLabels := []string{
 				locales.ExamListStatusAll(),
 				locales.ExamListStatusPreparing(),
@@ -162,22 +162,20 @@ func (a *app) examsPage(p uiPalette) {
 				locales.ExamListStatusScored(),
 				locales.ExamListStatusBlocked(),
 			}
-			nextStatus := a.examListStatusFilter
-			if nextStatus < 0 || nextStatus >= len(statusLabels) {
-				nextStatus = 0
+			nextStatusIdx := a.examListStatusFilter
+			if nextStatusIdx < 0 || nextStatusIdx >= len(statusLabels) {
+				nextStatusIdx = 0
 			}
-			segmentedField(&nextStatus, statusLabels, locales.ColumnStatus(), func() {
-				if nextStatus != a.examListStatusFilter {
-					a.examListStatusFilter = nextStatus
-					a.bump()
+			nextStatusLbl := statusLabels[nextStatusIdx]
+			selectField("exams-status-filter", &nextStatusLbl, statusLabels, locales.ColumnStatus(), func() {
+				for idx, lbl := range statusLabels {
+					if lbl == nextStatusLbl && idx != a.examListStatusFilter {
+						a.examListStatusFilter = idx
+						a.bump()
+						break
+					}
 				}
-			}).Key("exams-status-filter")
-			ui.Spacer()
-			ui.Column().Style(s.MinWidth(200), s.MaxWidth(300), s.Grow(1)).Children(func() {
-				searchField(&a.examListQuery, locales.ExamListSearchPlaceholder(), locales.ExamListSearchPlaceholder(), func() {
-					queryRev.Update(func(n uint64) uint64 { return n + 1 })
-				})
-			})
+			}).Style(s.Width(t.Space(34)))
 		})
 
 		ui.Dynamic(func() {
@@ -303,10 +301,11 @@ func (a *app) examsPage(p uiPalette) {
 										// 考试标题行
 										ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2)), s.Padding(t.Space(2.5), t.Space(4), t.Space(1.5), t.Space(4))).Children(func() {
 											ui.Text(displayTitle).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.MinWidth(0), s.Shrink(1)).Tooltip(displayTitle)
-											badge(p, a.examTypeName(exam.ExamType), toneAccent)
+											metaParts := []string{a.examTypeName(exam.ExamType)}
 											if exam.ExamDate != "" {
-												ui.Text(exam.ExamDate).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
+												metaParts = append(metaParts, exam.ExamDate)
 											}
+											ui.Text(strings.Join(metaParts, " · ")).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
 										})
 										// 每个参试年级行
 										for _, ec := range fe.cohorts {
@@ -319,40 +318,36 @@ func (a *app) examsPage(p uiPalette) {
 											hasCutoffs := hasOv && (ov.SubjectCutoffCnt+ov.TierCutoffCnt) > 0
 											row := linkRow(p, displayTitle+" "+cohortLbl, func() {
 												ui.Text(cohortLbl).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Width(136), s.NoShrink(true), s.SingleLine(true))
-												ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-													if archived {
-														badge(p, locales.ExamArchivedBadge(), toneWarning)
-													} else {
-														scoreTone := toneNeutral
-														if ec.ScoreCount > 0 {
-															scoreTone = toneSuccess
-														}
-														badge(p, fmt.Sprintf("%s %s", locales.SidebarExamSubScores(), formatInt(ec.ScoreCount)), scoreTone)
-														if hasCutoffs {
-															badge(p, locales.SidebarExamSubCutoffs()+" ✓", toneSuccess)
-														} else {
-															badge(p, locales.SidebarExamSubCutoffs()+" "+locales.SidebarExamStatusMissing(), toneWarning)
-														}
-														if ec.ClassTargetCount > 0 {
-															badge(p, locales.SidebarExamSubTargets()+" ✓", toneSuccess)
-														} else {
-															badge(p, locales.SidebarExamSubTargets()+" "+locales.SidebarExamStatusMissing(), toneWarning)
-														}
+												var summaryText string
+												if archived {
+													summaryText = locales.ExamArchivedBadge()
+												} else {
+													cutMark := locales.SidebarExamStatusMissing()
+													if hasCutoffs {
+														cutMark = "✓"
 													}
-												})
-												ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-													if archived {
-														badge(p, locales.ExamStatusArchived(), toneNeutral)
-													} else if stale {
-														badge(p, locales.SidebarExamStatusStale(), toneWarning)
-													} else if scored {
-														badge(p, locales.SidebarExamStatusScored(), toneSuccess)
-													} else if ec.ScoreCount > 0 && hasCutoffs && ec.ClassTargetCount > 0 {
-														badge(p, locales.SidebarExamStatusPending(), toneAccent)
-													} else {
-														badge(p, locales.ExamListStatusPreparing(), toneNeutral)
+													tgtMark := locales.SidebarExamStatusMissing()
+													if ec.ClassTargetCount > 0 {
+														tgtMark = "✓"
 													}
-												})
+													summaryText = fmt.Sprintf("%s %s · %s %s · %s %s",
+														locales.SidebarExamSubScores(), formatInt(ec.ScoreCount),
+														locales.SidebarExamSubCutoffs(), cutMark,
+														locales.SidebarExamSubTargets(), tgtMark,
+													)
+												}
+												ui.Text(summaryText).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+												if archived {
+													badge(p, locales.ExamStatusArchived(), toneNeutral)
+												} else if stale {
+													badge(p, locales.SidebarExamStatusStale(), toneWarning)
+												} else if scored {
+													ui.Text(locales.SidebarExamStatusScored()).Style(s.FontSize(captionSize(t)), s.FontWeight(500), s.TextColor(p.success), s.NoShrink(true))
+												} else if ec.ScoreCount > 0 && hasCutoffs && ec.ClassTargetCount > 0 {
+													ui.Text(locales.SidebarExamStatusPending()).Style(s.FontSize(captionSize(t)), s.FontWeight(500), s.TextColor(p.accent), s.NoShrink(true))
+												} else {
+													ui.Text(locales.ExamListStatusPreparing()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.NoShrink(true))
+												}
 											}).Key(fmt.Sprintf("exam-%d-cohort-%d", exam.ID, ec.CohortID))
 											row.Style(s.Radius(0), s.Padding(t.Space(2), t.Space(4), t.Space(2), t.Space(6)))
 											row.OnClick(func() {
@@ -455,11 +450,10 @@ func (a *app) examDetailPage(p uiPalette) {
 				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
 			).Label(a.exam.Name).Tooltip(locales.ExamJumpBarTooltip())
 
-			badge(p, a.examTypeName(a.exam.ExamType), toneAccent)
 			if a.examAssessment.Archived {
 				badge(p, locales.ExamArchivedBadge(), toneWarning)
 			}
-			ui.Textf(locales.ExamDetailMeta(), a.examAcademicYearLabel(),
+			ui.Textf("%s · "+locales.ExamDetailMeta(), a.examTypeName(a.exam.ExamType), a.examAcademicYearLabel(),
 				a.examTermName(a.exam.Term), a.exam.ExamDate).
 				Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			if len(a.exam.Cohorts) > 1 {
@@ -485,14 +479,11 @@ func (a *app) examDetailPage(p uiPalette) {
 					})
 				} else if a.assessmentOfficialStale {
 					badge(p, locales.SidebarExamStatusStale(), toneWarning)
-				} else if a.examAssessment.CurrentRunID != 0 {
-					badge(p, locales.SidebarExamStatusScored(), toneSuccess)
 				}
 			}
 		})
 
-		// 仅在左侧栏收起（窄屏 <1040px 或手动隐藏侧栏）时，顶栏下方自动浮现紧凑分段切换器，防止迷路。
-		if a.isSidebarCompact() && !a.examAssessment.Archived {
+		if !a.examAssessment.Archived {
 			subLabels := []string{
 				locales.SidebarExamSubOps(),
 				locales.SidebarExamSubScores(),
@@ -504,7 +495,7 @@ func (a *app) examDetailPage(p uiPalette) {
 			if nextTab < 0 || nextTab >= len(subLabels) {
 				nextTab = examTabOps
 			}
-			segmentedField(&nextTab, subLabels, locales.ExamViewLabel(), func() {
+			tabBar(p, "exam-detail-tabs", &nextTab, subLabels, locales.ExamViewLabel(), func() {
 				if nextTab != a.examTab {
 					targetTab := nextTab
 					guardExamNav(func() {
@@ -512,7 +503,7 @@ func (a *app) examDetailPage(p uiPalette) {
 						a.bump()
 					})
 				}
-			}).Key("exam-compact-subnav")
+			})
 		}
 
 		if a.examAssessment.Archived {
@@ -1242,7 +1233,7 @@ func (a *app) examTargetsTab(p uiPalette) {
 			emptyState(p, iconBaseline, locales.ExamTargetsEmpty(), locales.ExamTargetsEmptyHint(), func() {
 				if len(a.examClasses) == 0 {
 					labelledButton(locales.NavCohorts(), iconCohort, true).OnClick(func() {
-						a.openBaseDataTabForPage(pageCohorts)
+						a.openBaseDataTabForKind(importer.KindClasses)
 						a.bump()
 					})
 				} else if !a.examAssessment.Archived {
@@ -1456,66 +1447,6 @@ func (a *app) examQualityText(issue store.ExamQualityIssue) string {
 	default:
 		return issue.Code
 	}
-}
-
-func (a *app) examPrepPage(p uiPalette) {
-	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(s.Align(s.End), s.Gap(t.Space(3))).Children(func() {
-			ui.Text(locales.ExamPrepTitle()).Style(s.FontSize(titleSize(t)), s.FontWeight(500), s.Grow(1)).
-				Role(ui.RoleHeading).Level(1)
-			if a.examAssessment.ID != 0 {
-				labelledButton(locales.ExamEnterAssessmentBtn(), iconCalculate, true).OnClick(func() {
-					a.examPrepOpen = false
-					a.selectAssessment(a.examAssessment.ID)
-					a.navigateTo(pageAssessments)
-					a.bump()
-				})
-			}
-		})
-		if a.selectedExamID == 0 {
-			emptyState(p, iconExams, locales.ExamPrepNoExam(), locales.ExamPrepNoExamHint(), func() {
-				labelledButton(locales.ExamNew(), iconPlus, len(a.exams) == 0).OnClick(func() {
-					a.openNewExam()
-					a.bump()
-				})
-			})
-			return
-		}
-		pageScroll(p, "exam-prep-scroll", a.scrollState("exam-prep"), func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-				steps := []struct {
-					Kind  string
-					Title string
-					Count int
-				}{
-					{importer.KindScores, locales.ExamTabScores(), a.examPrep.Scores},
-					{importer.KindCutoffs, locales.ExamTabCutoffs(), a.examPrep.Cutoffs},
-					{importer.KindTargets, locales.ExamTabTargets(), a.examPrep.Targets},
-				}
-				for _, step := range steps {
-					step := step
-					rule()
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), 0)).Children(func() {
-						ui.Text(step.Title).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.Grow(1), s.MinWidth(0))
-						if step.Count > 0 {
-							ui.Textf(locales.DataRecordCount(), formatInt(step.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
-							plainButton(locales.View()).OnClick(func() {
-								a.examTab = examKindTab(step.Kind)
-								a.examPrepOpen = false
-								a.bump()
-							})
-							return
-						}
-						labelledButton(locales.PrepImport(), iconImports, false).OnClick(func() {
-							a.openDataImport(step.Kind, a.exam.ID, a.examCohort.CohortID)
-							a.bump()
-						})
-					})
-				}
-			})
-		})
-	})
 }
 
 func examKindTab(kind string) int {

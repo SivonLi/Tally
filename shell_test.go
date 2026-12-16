@@ -36,10 +36,10 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText(locales.OverviewFirstGuideTitle()) || !tt.HasText(locales.OverviewQuickInitBtn()) {
+	if !tt.HasText(locales.OverviewFirstGuideStep1()) || !tt.HasText(locales.OverviewQuickInitBtn()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if err := tt.Click(locales.OverviewCustomCohortBtn()); err != nil {
+	if err := tt.Click(locales.NewCohort()); err != nil {
 		t.Fatal(err)
 	}
 	if !a.newCohortOpen {
@@ -60,10 +60,9 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	}
 	tt.Frame()
 	for _, text := range []string{
-		"2026 cohort",
-		"Class of 2029 · 2026-2027 academic year",
-		"Grade 10",
-		fmt.Sprintf(locales.OverviewReminderCohortSetup(), a.cohortName(2026), locales.CohortTabStudents()),
+		"Grade 10 · 2026",
+		locales.OverviewActiveCohortsTitle(),
+		locales.OverviewRecentExamsTitle(),
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
@@ -94,9 +93,8 @@ func TestStageAdvancesWithAcademicYear(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"2026 cohort",
-		"Class of 2029 · 2027-2028 academic year",
-		"Grade 11",
+		"2027-2028 academic year",
+		"Grade 11 · 2026",
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
@@ -147,7 +145,7 @@ func TestCohortSwitcherHiddenWithoutCohorts(t *testing.T) {
 	if _, ok := tt.Find("Current cohort"); ok {
 		t.Error("the cohort switcher shows without a cohort")
 	}
-	if !tt.HasText(locales.OverviewFirstGuideTitle()) {
+	if !tt.HasText(locales.OverviewFirstGuideStep1()) {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -377,15 +375,6 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	if !settings.HasText(a.dataDir) {
 		t.Errorf("texts = %q", settings.Texts())
 	}
-	if err := tt.Click("Help"); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageHelp {
-		t.Fatalf("page = %q", a.page)
-	}
-	if !tt.HasText("Import guide") || !tt.HasText("Entry scores (baseline)") {
-		t.Errorf("texts = %q", tt.Texts())
-	}
 }
 
 func TestSettingsChangesAcademicYear(t *testing.T) {
@@ -417,10 +406,9 @@ func TestShellAtMinimumSize(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Overview",
-		"2026 cohort",
-		"Class of 2029 · 2026-2027 academic year",
+		"Grade 10 · 2026",
 		locales.OverviewActiveCohortsTitle(),
-		locales.OverviewOccupancyTitle(),
+		locales.OverviewRecentExamsTitle(),
 	} {
 		box, ok := tt.Find(text)
 		if !ok {
@@ -445,8 +433,8 @@ func TestDarkThemeShell(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Overview",
-		"2026 cohort",
-		locales.OverviewOccupancyTitle(),
+		"Grade 10 · 2026",
+		locales.OverviewActiveCohortsTitle(),
 		locales.OverviewRecentExamsTitle(),
 	} {
 		if !tt.HasText(text) {
@@ -571,7 +559,7 @@ func TestSidebarItemsHaveVerticalSpacing(t *testing.T) {
 	assertGap(tt, locales.NavOverview(), locales.NavDataImport())
 	assertGap(tt, locales.SidebarExamsAll(), locales.ExamHubTabAnalysis())
 	assertGap(tt, locales.ExamHubTabAnalysis(), locales.NavPlans())
-	assertGap(tt, locales.NavSettings(), locales.NavHelp())
+	assertGap(tt, locales.NavTeachers(), locales.NavSettings())
 
 	stt := ui.NewTester(a.settingsView, 800, 620)
 	stt.SetLocale("zh-Hans")

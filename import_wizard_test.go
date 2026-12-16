@@ -262,124 +262,6 @@ func TestGuidedImportMappingShowsSubjectNames(t *testing.T) {
 	}
 }
 
-func TestStageReviewBannerShowsChanges(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !tt.HasText("Entered 2027-2028 academic year") || !tt.HasText("View changes") {
-		t.Fatalf("banner texts = %q", tt.Texts())
-	}
-	if err := tt.Click("View changes"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	for _, text := range []string{"Copied from Grade 10 (2026-2027 academic year)", "Open preparation list"} {
-		if !tt.HasText(text) {
-			t.Fatalf("missing %q in %q", text, tt.Texts())
-		}
-	}
-	if err := tt.Click("Open preparation list"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !a.prepOpen || a.stageReviewOpen {
-		t.Fatalf("prepOpen = %v, stageReviewOpen = %v", a.prepOpen, a.stageReviewOpen)
-	}
-	a.page = pageOverview
-	a.bump()
-	tt.Frame()
-	if !tt.HasText("Prepare cohort data") {
-		t.Fatalf("prep texts = %q", tt.Texts())
-	}
-}
-
-func TestStageReviewBannerConfirmsStage(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if err := tt.Click("Confirm review"); err != nil {
-		t.Fatal(err)
-	}
-	stage := a.selectedStage()
-	if stage == nil || stage.ReviewStatus != "confirmed" || stage.ConfirmedAt == nil {
-		t.Fatalf("stage = %+v", stage)
-	}
-	tt.Frame()
-	if tt.HasText("View changes") {
-		t.Fatalf("banner still visible: %q", tt.Texts())
-	}
-}
-
-func TestStageReviewLaterDismissesBanner(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if err := tt.Click("Review later"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if tt.HasText("View changes") {
-		t.Fatalf("banner still visible: %q", tt.Texts())
-	}
-	stage := a.selectedStage()
-	if stage == nil || stage.ReviewStatus != "pending" {
-		t.Fatalf("stage = %+v", stage)
-	}
-}
-
-func TestOverviewContinueOpensPreparation(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	a.page = pageOverview
-	a.prepOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !a.prepOpen || !tt.HasText("Prepare cohort data") {
-		t.Fatalf("prepOpen = %v, texts = %q", a.prepOpen, tt.Texts())
-	}
-	if err := tt.Click("Import Class structure"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.importWizard == nil || a.importWizard.Kind != importer.KindClasses {
-		t.Fatalf("wizard = %+v", a.importWizard)
-	}
-}
-
 func TestGuidedImportSheetCanBeChanged(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
@@ -410,7 +292,7 @@ func TestImportRecordDetailAndUndo(t *testing.T) {
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
 	a.page = pageImports
-	a.importCenterTab = 2
+	a.importCenterTab = 1
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -462,7 +344,9 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 		}
 	}
 	a.reloadSelectedCohort(context.Background())
-	a.page = pageStudents
+	a.openCohortDetail(a.selectedCohort().ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -489,25 +373,6 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 	}
 	if a.importWizard == nil || a.importWizard.Kind != importer.KindStudents {
 		t.Fatalf("wizard = %+v", a.importWizard)
-	}
-}
-
-func TestCohortStageHistoryShowsReviewState(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !tt.HasText("Grade 11 (2027-2028)") || !tt.HasText("Confirm review") {
-		t.Fatalf("stage badges = %q", tt.Texts())
 	}
 }
 
@@ -631,18 +496,6 @@ func TestWizardAndPrepHeadingsAlignWithOverviewBaseline(t *testing.T) {
 		t.Fatalf("missing overview heading")
 	}
 
-	a.prepOpen = true
-	a.bump()
-	settleTester(tt)
-	prepHead, ok := tt.AccessByRole(ui.RoleHeading, locales.PrepTitle())
-	if !ok {
-		t.Fatalf("missing prep heading")
-	}
-	if prepHead.Bounds.X != ovHead.Bounds.X {
-		t.Fatalf("prep heading X=%v != overview heading X=%v", prepHead.Bounds.X, ovHead.Bounds.X)
-	}
-
-	a.prepOpen = false
 	a.openImportWizard(importer.KindStudents)
 	settleTester(tt)
 	wizHead, ok := tt.AccessByRole(ui.RoleHeading, locales.ImportKindStudents())
