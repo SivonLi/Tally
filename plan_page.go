@@ -198,8 +198,7 @@ func (a *app) planPage(p uiPalette) {
 			if a.planError != "" {
 				notice(p, noticeWarning, a.planError)
 			}
-			// 负边距抵消滚动条占位，右侧多留 4px 防止窄屏时卡片贴近滚动条。
-			ui.ScrollView().Key("plan-config").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Margin(0, -t.Space(2)), s.Padding(0, t.Space(3), 0, t.Space(2))).Children(func() {
+			pageScroll(p, "plan-config", a.scrollState("plan-config"), func() {
 				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 					a.planFieldSeq = 0
 					a.planBasicsSection(p)

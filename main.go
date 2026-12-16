@@ -242,6 +242,7 @@ type app struct {
 	examCutoffTierDrafts    map[string]map[string]*float64
 	examCutoffSubjDrafts    map[string]map[string]map[string]*float64
 	examTargets             []store.AssessmentClassTarget
+	examTargetsScope        int
 	examWalkingTargets      []store.AssessmentWalkingTarget
 	examWalkingTargetDrafts map[int64]*float64
 	examQuality             []store.ExamQualityIssue
@@ -335,6 +336,7 @@ type app struct {
 	newTeacherSubject              string
 	newTeacherError                string
 	cohortArchiveFilter            int
+	scrollStates                   map[string]*ui.ScrollState
 	cohortDetailOpen               bool
 	cohortDetailTab                int
 	cohortStudentsSubTab           int

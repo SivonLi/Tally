@@ -274,7 +274,7 @@ func (a *app) importCenterNewTab(p uiPalette) {
 			}
 		})
 
-		ui.ScrollView().Key("import-center-new").Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+		pageScroll(p, "import-center-new", a.scrollState("import-center-new"), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				if a.importCenterScope == importScopeStage {
 					if !a.dataStageReady() {
@@ -673,7 +673,7 @@ func (a *app) importCenterGuideTab(p uiPalette) {
 				a.importCenterCohortStagePickers(p)
 			})
 		}
-		ui.ScrollView().Key("import-center-guide").Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+		pageScroll(p, "import-center-guide", a.scrollState("import-center-guide"), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(3))).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
@@ -796,10 +796,11 @@ func (a *app) importDetailDrawerModal(p uiPalette) {
 	drawerOpen := true
 	canUndo := a.importCanUndo[detail.Run.ID]
 	sideDrawer(&drawerOpen, sideDrawerProps{
-		Key:      "import-detail-drawer",
-		Title:    locales.ImportDetailTitle(),
-		Subtitle: importFileLabel(detail.Run),
-		Width:    440,
+		Key:         "import-detail-drawer",
+		Title:       locales.ImportDetailTitle(),
+		Subtitle:    importFileLabel(detail.Run),
+		Width:       440,
+		ScrollState: a.scrollState("drawer-import-detail"),
 	}, func() {
 		a.importDetailBody(p)
 	}, func() {
@@ -853,7 +854,13 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 				return
 			}
 			ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Align(s.Stretch), s.Gap(t.Space(3))).Children(func() {
-				ui.ScrollView().Key("import-history-scroll").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
+				historyStyle := []s.Attr{s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill)}
+				if a.importDetail != nil && !useDrawer {
+					historyStyle = append(historyStyle, s.Padding(0, t.Space(3.5), 0, 0))
+				} else {
+					historyStyle = append(historyStyle, s.Margin(0, -t.Space(4)), s.Padding(0, t.Space(4)))
+				}
+				ui.ScrollView().Key("import-history-scroll").TrackScroll(a.scrollState("import-history")).Style(historyStyle...).Children(func() {
 					listCard(p, func() {
 						for _, run := range runs {
 							run := run
@@ -910,7 +917,7 @@ func (a *app) importDetailPanel(p uiPalette) {
 		return
 	}
 	listPanel(p, locales.ImportDetailTitle(), len(detail.Issues), func() {
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		panelScroll(p, "import-detail-scroll", a.scrollState("import-detail"), func() {
 			a.importDetailContent(p)
 		})
 	})

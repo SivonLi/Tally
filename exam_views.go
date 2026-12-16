@@ -25,7 +25,7 @@ func (a *app) examOpsTab(p uiPalette) {
 	hasTargets := a.examCohort.ClassTargetCount > 0 || len(a.examTargets) > 0
 
 	overview := a.currentExamAssessmentOverview()
-	ui.ScrollView().Key("exam-ops-scroll").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+	pageScroll(p, "exam-ops-scroll", a.scrollState("exam-ops"), func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			// 区块 1：数据准备与导入
 			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4)), s.Gap(t.Space(3))).Children(func() {
@@ -558,10 +558,10 @@ func (a *app) examScoresWideTab(p uiPalette) {
 			columns := make([]ui.TableColumn, 0, 8+len(subjects))
 			if hasStudentNo {
 				colDefs = append(colDefs, sheetColKind{kind: "student_no"})
-				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(18), locales.ColumnStudentNo(), "20260001", 0), Fixed: true})
+				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(18), locales.ColumnStudentNo(), "20260001", 0), Fixed: true, Frozen: true})
 			}
 			colDefs = append(colDefs, sheetColKind{kind: "name"})
-			columns = append(columns, ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(18), locales.ColumnName(), "欧阳长风", 0), Fixed: true})
+			columns = append(columns, ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(18), locales.ColumnName(), "欧阳长风", 0), Fixed: true, Frozen: true})
 			colDefs = append(colDefs, sheetColKind{kind: "class"})
 			columns = append(columns, ui.TableColumn{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(18), locales.ColumnClass(), "高一10班", 0)})
 			if showTrackCols {
@@ -651,7 +651,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 							ui.Text("—").Style(s.TextColor(p.muted), s.Padding(0, t.Space(1), 0, 0))
 						}
 					}
-				}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.SidebarExamSubScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
 			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoreSheetTotal, func() {
 				a.reloadExamData(context.Background())
@@ -751,9 +751,10 @@ func (a *app) examCutoffsMatrixTab(p uiPalette) {
 
 		columns := make([]ui.TableColumn, 0, 1+len(tiers))
 		columns = append(columns, ui.TableColumn{
-			Title: locales.ExamCutoffItemCol(),
-			Width: 96,
-			Fixed: true,
+			Title:  locales.ExamCutoffItemCol(),
+			Width:  96,
+			Fixed:  true,
+			Frozen: true,
 		})
 		for _, tier := range tiers {
 			title := a.tierName(tier)
@@ -805,7 +806,7 @@ func (a *app) examCutoffsMatrixTab(p uiPalette) {
 							Style(s.FontSize(captionSize(t)-1), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					}
 				})
-			}).RowHeight(rowH).Label(locales.SidebarExamSubCutoffs()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+			}).RowHeight(rowH).KeepScrollbars(true).Label(locales.SidebarExamSubCutoffs()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
 }
@@ -834,6 +835,7 @@ func (a *app) examCutoffModal(p uiPalette) {
 		Key:        "exam-cutoff-modal",
 		Title:      locales.ExamCutoffModalTitle(),
 		Width:      780,
+		FixedBody:  true,
 		OkText:     locales.ExamCutoffSaveBtn(),
 		CancelText: locales.PlanCancel(),
 		OnOk: func() {
@@ -845,7 +847,7 @@ func (a *app) examCutoffModal(p uiPalette) {
 			a.bump()
 		},
 	}, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(3))).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(3))).Children(func() {
 				nextIdx := chosenIdx
 				segmentedField(&nextIdx, trackLabels, locales.ColumnTrack(), func() {
@@ -885,7 +887,7 @@ func (a *app) examCutoffModal(p uiPalette) {
 			}
 
 			columns := make([]ui.TableColumn, 0, 1+len(tiers))
-			columns = append(columns, ui.TableColumn{Title: locales.ExamCutoffItemCol(), Width: 86, Fixed: true})
+			columns = append(columns, ui.TableColumn{Title: locales.ExamCutoffItemCol(), Width: 86, Fixed: true, Frozen: true})
 			for _, tier := range tiers {
 				columns = append(columns, ui.TableColumn{
 					Title:    a.tierName(tier),
@@ -929,7 +931,7 @@ func (a *app) examCutoffModal(p uiPalette) {
 						}
 					}
 					compactTargetNumberInput(p, ptr, 0, r.maxMark, r.label+" "+a.tierName(tier), false, nil)
-				}).RowHeight(tableRowHeight(t)).Label(locales.ExamCutoffModalTitle()).Style(s.Width(s.Fill), s.Height(tableH))
+				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.ExamCutoffModalTitle()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.MaxHeight(tableH))
 			})
 		})
 	})

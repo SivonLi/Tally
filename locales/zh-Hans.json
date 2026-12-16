@@ -1558,6 +1558,8 @@
   "examCutoffTotalRow": "总分",
   "examCutoffCellReach": "%s人 %s",
   "examWalkingTargetsTitle": "走班单科达线目标",
+  "examTargetsAdminScope": "行政班目标",
+  "examTargetsWalkingScope": "走班目标 (%s)",
   "examWalkingTargetsHint": "默认采用分班时该科目走班在册总人数（非当次实考人数），支持按需手动微调覆盖。",
   "examWalkingTargetRoster": "分班在册 %s 人",
   "examWalkingTargetReset": "恢复默认",

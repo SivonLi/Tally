@@ -82,7 +82,6 @@ func (a *app) studentProfilePage(p uiPalette) {
 		})
 	}
 
-	scroll := ui.ScrollView().Key("student-profile-page").Style(style.Width(style.Fill), style.Height(style.Fill))
 	kpiCols := 4
 	if c != nil {
 		w := c.Size().Peek().Width
@@ -93,8 +92,8 @@ func (a *app) studentProfilePage(p uiPalette) {
 			kpiCols = 2
 		}
 	}
-	scroll.Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, t.Space(3.5), t.Space(4), 0)).Children(func() {
+	pageScroll(p, "student-profile-page", a.scrollState("student-profile"), func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			// 顶部名片与主操作栏（返回与面包屑已上移至统一顶栏，取消头像保持绝对水平对齐）
 			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(48)), style.Gap(t.Space(1))).Children(func() {
@@ -796,68 +795,79 @@ func (a *app) studentProfileExamTableSection(p uiPalette, prof store.StudentProf
 			return
 		}
 
-		selectedExamID := int64(0)
-		if a.studentSelectedExamIdx >= 0 && a.studentSelectedExamIdx < len(prof.Exams) {
-			selectedExamID = prof.Exams[a.studentSelectedExamIdx].ExamID
+		selectedIdx := a.studentSelectedExamIdx
+		if selectedIdx < 0 || selectedIdx >= len(prof.Exams) {
+			selectedIdx = len(prof.Exams) - 1
 		}
-		selSig := ui.NewSignal(selectedExamID)
+		// 整页由 student-profile-page 统一纵向滚动；此处按实际场次完整展开可点击列表，避免嵌套 ui.Table 双滚动条冲突。
+		ui.Column().Style(style.Width(style.Fill), style.Radius(uiRadiusXL), style.BorderWidth(1), style.BorderColor(p.border), style.Overflow(style.Clip), style.Gap(0)).Children(func() {
+			colPhaseW := tableColWidth(t.Space(14), locales.StudentProfileColPhase(), locales.StageG1(), 0)
+			colClassW := tableColWidth(t.Space(16), locales.StudentProfileColClassSnapshot(), "高三12班", 0)
+			colTotalW := tableColWidth(t.Space(16), locales.ColumnStudentTotal(), "750.0", 0)
+			colGradeW := tableColWidth(t.Space(20), locales.StudentProfileColGradeRank(), formatRankOf(128, 650), 0)
+			colTrackW := tableColWidth(t.Space(20), locales.StudentProfileColTrackRank(), formatRankOf(128, 650), 0)
+			colClsRkW := tableColWidth(t.Space(16), locales.StudentProfileColClassRank(), formatRank(99), 0)
 
-		rankSample := formatRankOf(128, 650)
-		columns := []ui.TableColumn{
-			{Title: locales.StudentProfileColPhase(), Width: tableColWidth(t.Space(14), locales.StudentProfileColPhase(), locales.StageG1(), 0)},
-			{Title: locales.StudentProfileColExam(), Width: 0, MinWidth: tableColWidth(t.Space(48), locales.StudentProfileColExam(), "2026年高一期中考试 (2026-04-21)", 0)},
-			{Title: locales.StudentProfileColClassSnapshot(), Width: tableColWidth(t.Space(18), locales.StudentProfileColClassSnapshot(), "高三12班", 0)},
-			{Title: locales.ColumnStudentTotal(), Width: tableColWidth(t.Space(18), locales.ColumnStudentTotal(), "750.0", 0), Align: style.End},
-			{Title: locales.StudentProfileColGradeRank(), Width: tableColWidth(t.Space(22), locales.StudentProfileColGradeRank(), rankSample, 0), Align: style.End},
-			{Title: locales.StudentProfileColTrackRank(), Width: tableColWidth(t.Space(22), locales.StudentProfileColTrackRank(), rankSample, 0), Align: style.End},
-			{Title: locales.StudentProfileColClassRank(), Width: tableColWidth(t.Space(18), locales.StudentProfileColClassRank(), formatRank(99), 0), Align: style.End},
-		}
-		tableHeight := min(float32(len(prof.Exams)+1)*tableRowHeight(t)+t.Space(2), t.Space(72))
-		tbl := ui.Table(prof.Exams, func(ex store.StudentTrackPoint) int64 { return ex.ExamID }, columns, func(ex store.StudentTrackPoint, col int) {
-			switch col {
-			case 0:
-				cellText(p, a.stageName(ex.PhaseAtExam))
-			case 1:
+			ui.Row().Style(style.Width(style.Fill), style.Height(t.Space(8)), style.Padding(0, t.Space(3)), style.Gap(t.Space(2)), style.Align(style.Center), style.Background(p.panelMuted)).Children(func() {
+				ui.Text(locales.StudentProfileColPhase()).Style(style.Width(colPhaseW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.SingleLine(true))
+				ui.Text(locales.StudentProfileColExam()).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.SingleLine(true))
+				ui.Text(locales.StudentProfileColClassSnapshot()).Style(style.Width(colClassW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.SingleLine(true))
+				ui.Text(locales.ColumnStudentTotal()).Style(style.Width(colTotalW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.TextAlign(style.End), style.SingleLine(true))
+				ui.Text(locales.StudentProfileColGradeRank()).Style(style.Width(colGradeW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.TextAlign(style.End), style.SingleLine(true))
+				ui.Text(locales.StudentProfileColTrackRank()).Style(style.Width(colTrackW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.TextAlign(style.End), style.SingleLine(true))
+				ui.Text(locales.StudentProfileColClassRank()).Style(style.Width(colClsRkW), style.NoShrink(true), style.FontSize(captionSize(t)), style.FontWeight(style.Medium), style.TextColor(p.muted), style.TextAlign(style.End), style.SingleLine(true))
+			})
+			for idx, ex := range prof.Exams {
+				idx := idx
+				ex := ex
+				rule()
 				label := ex.ExamName
 				if ex.ExamDate != "" {
 					label = fmt.Sprintf(locales.LabelQualifier(), ex.ExamName, ex.ExamDate)
 				}
-				cellText(p, label)
-			case 2:
-				cellText(p, dashOr(ex.ClassName))
-			case 3:
-				ui.Text(formatScore(ex.TotalScore)).Style(style.FontFeatures("tnum"))
-			case 4:
-				gradeRankText := formatRankOf(ex.GradeRank, ex.TotalStudents)
-				if ex.GradeRank > 0 {
-					ui.Text(gradeRankText).Style(style.FontFeatures("tnum"))
-				} else {
-					ui.Text(gradeRankText).Style(style.TextColor(p.muted))
+				bg := style.Transparent
+				if idx == selectedIdx {
+					bg = p.accentSoft
 				}
-			case 5:
-				trackRankText := formatRankOf(ex.TrackRank, ex.TrackTotalCount)
-				if ex.TrackRank > 0 {
-					ui.Text(trackRankText).Style(style.FontFeatures("tnum"))
-				} else {
-					ui.Text(trackRankText).Style(style.TextColor(p.muted))
-				}
-			case 6:
-				classRankText := formatRank(ex.ClassRank)
-				if ex.ClassRank > 0 {
-					ui.Text(classRankText).Style(style.FontFeatures("tnum"))
-				} else {
-					ui.Text(classRankText).Style(style.TextColor(p.muted))
-				}
-			}
-		}).RowHeight(tableRowHeight(t)).Select(selSig).Label(locales.StudentProfileExamTableTitle()).Style(style.Width(style.Fill), style.Height(tableHeight))
-		tbl.OnChange(func() {
-			chosenID := selSig.Peek()
-			for idx, ex := range prof.Exams {
-				if ex.ExamID == chosenID {
+				row := ui.ButtonBase().Key("sp-exam-row-"+strconv.FormatInt(ex.ExamID, 10)).Label(label).Style(
+					style.Width(style.Fill),
+					style.Height(tableRowHeight(t)),
+					style.Padding(0, t.Space(3)),
+					style.Gap(t.Space(2)),
+					style.Align(style.Center),
+					style.Cursor(style.CursorPointer),
+					style.Background(bg),
+					style.Hover(style.Background(p.hover)),
+					style.Pressed(style.Background(p.pressed)),
+					buttonMotion(),
+				).Children(func() {
+					ui.Text(a.stageName(ex.PhaseAtExam)).Style(style.Width(colPhaseW), style.NoShrink(true), style.FontSize(bodySize(t)), style.TextColor(p.ink), style.SingleLine(true))
+					ui.Text(label).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.FontSize(bodySize(t)), style.TextColor(p.ink), style.SingleLine(true)).Tooltip(label)
+					ui.Text(dashOr(ex.ClassName)).Style(style.Width(colClassW), style.NoShrink(true), style.FontSize(bodySize(t)), style.TextColor(p.ink), style.SingleLine(true))
+					ui.Text(formatScore(ex.TotalScore)).Style(style.Width(colTotalW), style.NoShrink(true), style.FontSize(bodySize(t)), style.FontFeatures("tnum"), style.TextAlign(style.End), style.SingleLine(true))
+
+					gradeColor := p.ink
+					if ex.GradeRank <= 0 {
+						gradeColor = p.muted
+					}
+					ui.Text(formatRankOf(ex.GradeRank, ex.TotalStudents)).Style(style.Width(colGradeW), style.NoShrink(true), style.FontSize(bodySize(t)), style.TextColor(gradeColor), style.FontFeatures("tnum"), style.TextAlign(style.End), style.SingleLine(true))
+
+					trackColor := p.ink
+					if ex.TrackRank <= 0 {
+						trackColor = p.muted
+					}
+					ui.Text(formatRankOf(ex.TrackRank, ex.TrackTotalCount)).Style(style.Width(colTrackW), style.NoShrink(true), style.FontSize(bodySize(t)), style.TextColor(trackColor), style.FontFeatures("tnum"), style.TextAlign(style.End), style.SingleLine(true))
+
+					clsColor := p.ink
+					if ex.ClassRank <= 0 {
+						clsColor = p.muted
+					}
+					ui.Text(formatRank(ex.ClassRank)).Style(style.Width(colClsRkW), style.NoShrink(true), style.FontSize(bodySize(t)), style.TextColor(clsColor), style.FontFeatures("tnum"), style.TextAlign(style.End), style.SingleLine(true))
+				})
+				row.OnClick(func() {
 					a.studentSelectedExamIdx = idx
 					a.bump()
-					break
-				}
+				})
 			}
 		})
 
@@ -1213,7 +1223,6 @@ func (a *app) teacherProfilePage(p uiPalette) {
 		})
 	}
 
-	scroll := ui.ScrollView().Key("teacher-profile-page").Style(style.Width(style.Fill), style.Height(style.Fill))
 	kpiCols := 4
 	if c != nil {
 		w := c.Size().Peek().Width
@@ -1224,8 +1233,8 @@ func (a *app) teacherProfilePage(p uiPalette) {
 			kpiCols = 2
 		}
 	}
-	scroll.Children(func() {
-		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, t.Space(3.5), t.Space(4), 0)).Children(func() {
+	pageScroll(p, "teacher-profile-page", a.scrollState("teacher-profile"), func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			confirmOpen := ui.NewSignal(false)
 			toggleLbl := locales.TeachersToggleInactive()
 			if prof.Teacher.Status == store.TeacherStatusInactive {

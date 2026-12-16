@@ -58,6 +58,10 @@ const (
 )
 
 func (a *app) setExamSelectionState(id, cohortID int64) {
+	if a.selectedExamID != id || a.examCohortID != cohortID {
+		a.examTargetsScope = 0
+		a.resetScrollState("exam-ops", "exam-cutoffs", "exam-targets-walking", "exam-prep")
+	}
 	a.selectedExamID = id
 	a.examCohortID = cohortID
 	a.examMessage = ""

@@ -130,6 +130,9 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	if !keepStack {
 		a.studentProfileStack = nil
 	}
+	if a.selectedStudentID != studentID {
+		a.resetScrollState("student-profile")
+	}
 	a.selectedStudentID = studentID
 	a.studentSelectedExamIdx = -1
 	a.studentChartHover = -1
@@ -496,6 +499,9 @@ func (a *app) openTeacherProfileFromCohort(teacherID, cohortID int64) {
 func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	if a.store == nil || teacherID <= 0 {
 		return
+	}
+	if a.selectedTeacherID != teacherID {
+		a.resetScrollState("teacher-profile")
 	}
 	a.selectedTeacherID = teacherID
 	a.teacherProfileReturnCohort = returnCohortID

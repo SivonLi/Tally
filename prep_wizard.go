@@ -50,7 +50,7 @@ func (a *app) prepPage(p uiPalette) {
 		if !editable {
 			notice(p, noticeInfo, locales.StageReadOnly())
 		}
-		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+		pageScroll(p, "prep-wizard-scroll", a.scrollState("prep-wizard"), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				for index, step := range steps {
 					index := index

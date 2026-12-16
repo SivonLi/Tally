@@ -413,7 +413,7 @@ func (a *app) assessmentList(p uiPalette) {
 		a.batchSidebarWidth = t.Space(64)
 	}
 	listPanel(p, locales.AssessmentListTitle(), len(a.assessments), func() {
-		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.ScrollView().Key("assessment-list-scroll").TrackScroll(a.scrollState("assessment-list")).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Padding(0, t.Space(3), 0, 0)).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1))).Children(func() {
 				for _, item := range a.assessments {
 					item := item
@@ -519,7 +519,7 @@ func (a *app) assessmentDetail(p uiPalette) {
 		}
 		a.assessmentActions(p, *overview)
 		if len(a.assessmentRows) == 0 {
-			ui.ScrollView().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+			pageScroll(p, "assessment-checklist-scroll", a.scrollState("assessment-checklist"), func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4))).Children(func() {
 					a.assessmentChecklist(p, *overview)
 				})
@@ -873,8 +873,8 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 		return fmt.Sprintf("%d:%d:%s:%s:%s", r.ID, r.TeachingGroupID, r.Subject, r.ClassName, r.TeachingGroupName)
 	}
 	columns := []ui.TableColumn{
-		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 0)},
-		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(18), locales.ColumnSubject(), "思想政治", 0)},
+		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 0), Frozen: true},
+		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(18), locales.ColumnSubject(), "思想政治", 0), Frozen: true},
 		{ID: "teachers", Title: locales.ColumnTeachers(), Width: 0, MinWidth: tableColWidth(t.Space(20), locales.ColumnTeachers(), "张老师", 0)},
 		{ID: "total", Title: locales.ColumnTotal(), Width: tableColWidth(t.Space(22), locales.ColumnTotal(), "100.0", 12), Align: style.End, Sortable: true},
 		{ID: "rank", Title: locales.ColumnRank(), Width: tableColWidth(t.Space(16), locales.ColumnRank(), "999", 12), Align: style.End, Sortable: true},
@@ -907,6 +907,7 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"))
 			}
 		}).RowHeight(tableRowHeight(t)).
+			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.resultSelection).
 			OnActivate(func(item store.StoredResultRow) {
@@ -1026,8 +1027,8 @@ func (a *app) assessmentClassResults(p uiPalette) {
 		return item.ClassName
 	}
 	columns := []ui.TableColumn{
-		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 12), Fixed: true, Sortable: true},
-		{ID: "total", Title: locales.ColumnClassTotal(), Width: tableColWidth(t.Space(20), locales.ColumnClassTotal(), "1000.0", 12), Fixed: true, Align: style.End, Sortable: true},
+		{ID: "class", Title: locales.ColumnClass(), Width: tableColWidth(t.Space(16), locales.ColumnClass(), "高一10班", 12), Fixed: true, Frozen: true, Sortable: true},
+		{ID: "total", Title: locales.ColumnClassTotal(), Width: tableColWidth(t.Space(20), locales.ColumnClassTotal(), "1000.0", 12), Fixed: true, Frozen: true, Align: style.End, Sortable: true},
 		{ID: "completion", Title: locales.ColumnClassCompletionScore(), Width: tableColWidth(t.Space(22), locales.ColumnClassCompletionScore(), "100.0", 12), Align: style.End, Sortable: true},
 	}
 	for _, s := range subjects {
@@ -1069,6 +1070,7 @@ func (a *app) assessmentClassResults(p uiPalette) {
 				})
 			}
 		}).RowHeight(tableRowHeight(t)).
+			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.classSelection).
 			OnActivate(func(item classSummaryItem) {
@@ -1162,7 +1164,7 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 		return fmt.Sprintf("%s:%s", item.TeacherName, item.Subject)
 	}
 	columns := []ui.TableColumn{
-		{ID: "teacher", Title: locales.ColumnTeacherName(), Width: tableColWidth(t.Space(28), locales.ColumnTeacherName(), "张老师", 16), Sortable: true},
+		{ID: "teacher", Title: locales.ColumnTeacherName(), Width: tableColWidth(t.Space(28), locales.ColumnTeacherName(), "张老师", 16), Frozen: true, Sortable: true},
 		{ID: "grade", Title: locales.ColumnGrade(), Width: tableColWidth(t.Space(18), locales.ColumnGrade(), locales.GradeG1(), 0)},
 		{ID: "subject", Title: locales.ColumnSubject(), Width: tableColWidth(t.Space(20), locales.ColumnSubject(), "思想政治", 16), Sortable: true},
 		{ID: "points", Title: locales.ColumnGroupPoints(), Width: 0},
@@ -1187,6 +1189,7 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"))
 			}
 		}).RowHeight(tableRowHeight(t)).
+			KeepScrollbars(true).
 			Sort(sortSig).
 			SelectMany(a.teacherSelection).
 			OnActivate(func(item store.StoredPersonalScore) {
@@ -1711,11 +1714,12 @@ func (a *app) initZeroValues() {
 func (a *app) zeroModal(p uiPalette) {
 	t := p.theme
 	modal(&a.zeroOpen, modalProps{
-		Key:        "zero-target",
-		Title:      locales.ZeroTitle(),
-		OkText:     locales.ZeroFill(),
-		CancelText: locales.ZeroClose(),
-		Width:      modalWidthWide,
+		Key:         "zero-target",
+		Title:       locales.ZeroTitle(),
+		OkText:      locales.ZeroFill(),
+		CancelText:  locales.ZeroClose(),
+		Width:       modalWidthWide,
+		ScrollState: a.scrollState("modal-zero-target"),
 		OnOk: func() {
 			a.startFillZero()
 			a.bump()
@@ -1800,10 +1804,11 @@ func (a *app) resultDetailModal(p uiPalette) {
 		subtitle = row.ClassName + " · " + subjectLabel(row.Subject)
 	}
 	sideDrawer(&a.resultDetailOpen, sideDrawerProps{
-		Key:      "result-detail",
-		Title:    locales.AssessmentDetailTitle(),
-		Subtitle: subtitle,
-		Width:    560,
+		Key:         "result-detail",
+		Title:       locales.AssessmentDetailTitle(),
+		Subtitle:    subtitle,
+		Width:       560,
+		ScrollState: a.scrollState("drawer-result-detail"),
 	}, func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
 			if row.TeachingGroupName != "" && row.TeachingGroupName != row.ClassName {
@@ -2415,11 +2420,12 @@ func (a *app) boundaryModal(p uiPalette) {
 	st := a.boundaryState()
 
 	modal(&st.open, modalProps{
-		Key:        "boundary-overrides",
-		Title:      locales.BoundaryModalTitle(),
-		OkText:     locales.BoundarySave(),
-		CancelText: locales.BoundaryCancel(),
-		Width:      modalWidthWide,
+		Key:         "boundary-overrides",
+		Title:       locales.BoundaryModalTitle(),
+		OkText:      locales.BoundarySave(),
+		CancelText:  locales.BoundaryCancel(),
+		Width:       modalWidthWide,
+		ScrollState: a.scrollState("modal-boundary-overrides"),
 		OnOk: func() {
 			a.saveBoundaryOverrides()
 			a.bump()

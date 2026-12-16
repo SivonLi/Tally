@@ -458,10 +458,11 @@ func (a *app) qualityFixDrawer(p uiPalette) {
 	subtitle := fmt.Sprintf("%s · %s", a.qualityFixExamName,
 		fmt.Sprintf(locales.LabelQualifier(), a.qualityFixStudentName, a.qualityFixStudentNo))
 	sideDrawer(&a.qualityFixOpen, sideDrawerProps{
-		Key:      "quality-fix",
-		Title:    locales.QualityFixInline(),
-		Subtitle: subtitle,
-		Width:    460,
+		Key:         "quality-fix",
+		Title:       locales.QualityFixInline(),
+		Subtitle:    subtitle,
+		Width:       460,
+		ScrollState: a.scrollState("drawer-quality-fix"),
 	}, func() {
 		notice(p, noticeWarning, a.qualityIssueText(a.qualityFixIssue))
 		if a.qualityFixError != "" {

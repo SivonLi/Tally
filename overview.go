@@ -50,7 +50,7 @@ func (a *app) overviewPage(p uiPalette) {
 		return
 	}
 	mainW := a.mainContentWidth(t)
-	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	pageScroll(p, "overview-scroll", a.scrollState("overview"), func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 			hasActive := len(a.schoolOverview.ActiveCohorts) > 0
 			prepCohortID, prepTab, prepSubTab, needsPrep := a.firstIncompleteCohortPrep()
@@ -823,7 +823,7 @@ func (a *app) helpPage(p uiPalette) {
 		{locales.HelpTermYear(), locales.HelpTermYearBody()},
 		{locales.HelpTermBaseline(), locales.HelpTermBaselineBody()},
 	}
-	ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+	pageScroll(p, "help-scroll", a.scrollState("help"), func() {
 		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(8), 0)).Children(func() {
 				pageHeading(p, locales.NavHelp(), "", nil)

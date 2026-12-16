@@ -1558,6 +1558,8 @@
   "examCutoffTotalRow": "Total score",
   "examCutoffCellReach": "%s · %s",
   "examWalkingTargetsTitle": "Walking-class single-subject targets",
+  "examTargetsAdminScope": "Admin classes",
+  "examTargetsWalkingScope": "Walking groups (%s)",
   "examWalkingTargetsHint": "Defaults to placement walking headcount (not exam-sitting count). You may override any group below.",
   "examWalkingTargetRoster": "Roster: %s",
   "examWalkingTargetReset": "Reset default",

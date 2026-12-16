@@ -59,6 +59,71 @@ func tableSurface(p uiPalette, body func()) ui.Element {
 	).Children(body)
 }
 
+// scrollState 返回按容器标识缓存的持久化滚动状态，避免 ui.Dynamic 重建页面时滚动条弹回顶部。
+func (a *app) scrollState(key string) *ui.ScrollState {
+	if a.scrollStates == nil {
+		a.scrollStates = map[string]*ui.ScrollState{}
+	}
+	st := a.scrollStates[key]
+	if st == nil {
+		st = ui.NewScrollState()
+		a.scrollStates[key] = st
+	}
+	return st
+}
+
+// resetScrollState 重置指定滚动容器的保存位置（如切换到不同学生、教师或考试实体时）。
+func (a *app) resetScrollState(keys ...string) {
+	if a.scrollStates == nil {
+		return
+	}
+	for _, key := range keys {
+		delete(a.scrollStates, key)
+	}
+}
+
+// pageScroll 渲染页面级纵向滚动容器：
+// 通过负水平外边距将 12px 滚动条外推至页面留白槽，避免压盖卡片右边线与右对齐操作按钮，
+// 并绑定持久化 ScrollState 防止状态刷新（a.bump）时跳回顶部。
+func pageScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
+	t := p.theme
+	sv := ui.ScrollView().Style(
+		s.Width(s.Fill),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.Margin(0, -t.Space(4)),
+		s.Padding(0, t.Space(4)),
+	)
+	if key != "" {
+		sv.Key(key)
+	}
+	if state != nil {
+		sv.TrackScroll(state)
+	}
+	return sv.Children(body)
+}
+
+// panelScroll 渲染卡片/面板内部的纵向滚动容器，将滚动条留在卡片内边距槽中而不越出圆角边界。
+func panelScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
+	t := p.theme
+	sv := ui.ScrollView().Style(
+		s.Width(s.Fill),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.Margin(0, -t.Space(3)),
+		s.Padding(0, t.Space(3)),
+	)
+	if key != "" {
+		sv.Key(key)
+	}
+	if state != nil {
+		sv.TrackScroll(state)
+	}
+	return sv.Children(body)
+}
+
 // listCard 为内容自适应高度的列表提供实底圆角卡片容器，不在列表下方拉出多余空白。
 func listCard(p uiPalette, body func()) ui.Element {
 	return panel(p).Style(
@@ -1198,14 +1263,16 @@ const (
 )
 
 type modalProps struct {
-	Key        string
-	Title      string
-	Width      float32
-	OkText     string
-	CancelText string
-	NoFooter   bool
-	OnOk       func()
-	OnClose    func()
+	Key         string
+	Title       string
+	Width       float32
+	OkText      string
+	CancelText  string
+	NoFooter    bool
+	FixedBody   bool
+	ScrollState *ui.ScrollState
+	OnOk        func()
+	OnClose     func()
 }
 
 var modalSpring = ui.Animation{Spring: ui.SpringOptions{Duration: uiDurationDialog, Bounce: 0.12}}
@@ -1290,13 +1357,21 @@ func modal(open *bool, props modalProps, content func()) {
 				modalCloseButton().OnClick(dismiss)
 			})
 		}
-		ui.ScrollView().Style(s.Shrink(1), s.Width(s.Fill)).Children(func() {
-			pad := s.Padding(0, t.Space(6), t.Space(5), t.Space(6))
-			if props.Title == "" {
-				pad = s.Padding(t.Space(6))
+		pad := s.Padding(0, t.Space(6), t.Space(5), t.Space(6))
+		if props.Title == "" {
+			pad = s.Padding(t.Space(6))
+		}
+		if props.FixedBody {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), pad).Children(content)
+		} else {
+			sv := ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill))
+			if props.ScrollState != nil {
+				sv.TrackScroll(props.ScrollState)
 			}
-			ui.Column().Style(s.Width(s.Fill), pad).Children(content)
-		})
+			sv.Children(func() {
+				ui.Column().Style(s.Width(s.Fill), pad).Children(content)
+			})
+		}
 		if !props.NoFooter {
 			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
 			ui.Row().Style(
@@ -1814,10 +1889,11 @@ const sideDrawerDefaultWidth float32 = 520
 
 // sideDrawerProps 描述右侧滑出详情抽屉的属性。
 type sideDrawerProps struct {
-	Key      string
-	Title    string
-	Subtitle string
-	Width    float32
+	Key         string
+	Title       string
+	Subtitle    string
+	Width       float32
+	ScrollState *ui.ScrollState
 }
 
 // sideDrawer 使用 MyGo 原生 ui.DialogBase 渲染右侧滑出浮层抽屉，保持主表上下文可见。
@@ -1886,7 +1962,11 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 				detailInspectorHeader(p, props.Title, props.Subtitle, dismiss)
 			})
 			rule()
-			ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+			sv := ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill))
+			if props.ScrollState != nil {
+				sv.TrackScroll(props.ScrollState)
+			}
+			sv.Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5)), s.Gap(t.Space(3))).Children(body)
 			})
 			if footer != nil {
@@ -2035,7 +2115,7 @@ func tabBar(p uiPalette, key string, selected *int, labels []string, label strin
 			painter.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.border, 0)
 		}).
 		Children(func() {
-			ui.ScrollView().Key(key+"-scroll").Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill)).Children(func() {
+			ui.ScrollView().Key(key+"-scroll").Scrollbars(false).Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill)).Children(func() {
 				tabs := ui.Tabs(sig, labels...)
 				tabs.Key(key).Label(label)
 				for i := range labels {

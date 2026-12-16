@@ -269,7 +269,7 @@ func (a *app) examsPage(p uiPalette) {
 				groups[gi].entries = append(groups[gi].entries, fe)
 			}
 
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			pageScroll(p, "exam-list-scroll", a.scrollState("exam-list"), func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(3), 0)).Children(func() {
 					for _, grp := range groups {
 						ui.Column().Key("exam-grp-"+grp.key).Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
@@ -794,10 +794,10 @@ func (a *app) examScoresTab(p uiPalette) {
 			}
 			columns := make([]ui.TableColumn, 0, 6)
 			if hasScoreStudentNo {
-				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(18), locales.ColumnStudentNo(), "20260001", 0)})
+				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(18), locales.ColumnStudentNo(), "20260001", 0), Frozen: true})
 			}
 			columns = append(columns,
-				ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(28), locales.ColumnName(), "欧阳长风", 0)},
+				ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(28), locales.ColumnName(), "欧阳长风", 0), Frozen: true},
 				ui.TableColumn{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(24), locales.ColumnClass(), "高一10班", 0)},
 				ui.TableColumn{Title: locales.BaselineSubject(), Width: tableColWidth(t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
 				ui.TableColumn{Title: locales.ExamScore(), Width: tableColWidth(t.Space(18), locales.ExamScore(), "100.0", 0), Align: s.End},
@@ -847,7 +847,7 @@ func (a *app) examScoresTab(p uiPalette) {
 							})
 						}
 					}
-				}).RowHeight(tableRowHeight(t)).Label(locales.ExamTabScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
+				}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.ExamTabScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
 			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoresTotal, func() {
 				a.reloadExamData(context.Background())
@@ -999,7 +999,7 @@ func (a *app) examCutoffsTab(p uiPalette) {
 				a.bump()
 			})
 		})
-		ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+		pageScroll(p, "exam-cutoffs-scroll", a.scrollState("exam-cutoffs"), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(func() {
 				if len(trackKeys) > 0 && !a.examAssessment.Archived {
 					collapsibleSection(p, "exam-cutoff-manual-section", &form.Open, locales.ExamCutoffManualTitle(), func() {
@@ -1165,8 +1165,20 @@ func (a *app) examCutoffsTab(p uiPalette) {
 func (a *app) examTargetsTab(p uiPalette) {
 	a.ensureSignals()
 	t := p.theme
+	hasWalking := len(a.examWalkingTargets) > 0
+	if !hasWalking {
+		a.examTargetsScope = 0
+	} else if a.examTargetsScope < 0 || a.examTargetsScope > 1 {
+		a.examTargetsScope = 0
+	}
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			if hasWalking {
+				segmentedField(&a.examTargetsScope, []string{
+					locales.ExamTargetsAdminScope(),
+					fmt.Sprintf(locales.ExamTargetsWalkingScope(), formatInt(len(a.examWalkingTargets))),
+				}, locales.SidebarExamSubTargets(), a.bump).Key("exam-targets-scope")
+			}
 			ui.Spacer()
 			ui.Show(func() bool {
 				a.dirtyRev.Get()
@@ -1190,6 +1202,42 @@ func (a *app) examTargetsTab(p uiPalette) {
 				})
 			})
 		})
+		if hasWalking && a.examTargetsScope == 1 {
+			pageScroll(p, "exam-targets-walking-scroll", a.scrollState("exam-targets-walking"), func() {
+				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(2))).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
+						for _, wt := range a.examWalkingTargets {
+							wt := wt
+							ptr := a.examWalkingTargetDrafts[wt.TeachingGroupID]
+							if ptr == nil {
+								v := wt.EffectiveTarget
+								ptr = &v
+								a.examWalkingTargetDrafts[wt.TeachingGroupID] = ptr
+							}
+							ui.Row().Key("walk-target-"+strconv.FormatInt(wt.TeachingGroupID, 10)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2)), s.Padding(t.Space(1.5), 0)).Children(func() {
+								ui.Text(wt.TeachingGroupName).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Width(140))
+								badge(p, a.subjectName(wt.Subject, wt.Subject), toneAccent)
+								if wt.Teachers != "" {
+									ui.Text(wt.Teachers).Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary))
+								}
+								badge(p, fmt.Sprintf(locales.ExamWalkingTargetRoster(), formatInt(wt.RosterCount)), toneNeutral)
+								ui.Spacer()
+								ui.Box().Style(s.Width(84)).Children(func() {
+									compactTargetNumberInput(p, ptr, 0, 1000, wt.TeachingGroupName, a.examAssessment.Archived, a.bumpDirty)
+								})
+								if wt.OverrideTarget != nil && !a.examAssessment.Archived {
+									plainButton(locales.ExamWalkingTargetReset()).OnClick(func() {
+										a.resetExamWalkingTarget(wt.TeachingGroupID)
+										a.bump()
+									})
+								}
+							})
+						}
+					})
+				})
+			})
+			return
+		}
 		if len(a.examClasses) == 0 || len(a.examTierKeys) == 0 {
 			emptyState(p, iconBaseline, locales.ExamTargetsEmpty(), locales.ExamTargetsEmptyHint(), func() {
 				if len(a.examClasses) == 0 {
@@ -1207,9 +1255,10 @@ func (a *app) examTargetsTab(p uiPalette) {
 			return
 		}
 		columns := []ui.TableColumn{{
-			Title: locales.ColumnClass(),
-			Width: tableColWidth(t.Space(22), locales.ColumnClass(), "高三(12)班", 0),
-			Fixed: true,
+			Title:  locales.ColumnClass(),
+			Width:  tableColWidth(t.Space(22), locales.ColumnClass(), "高三(12)班", 0),
+			Fixed:  true,
+			Frozen: true,
 		}}
 		for _, tier := range a.examTierKeys {
 			title := a.tierName(tier)
@@ -1234,42 +1283,8 @@ func (a *app) examTargetsTab(p uiPalette) {
 					value = &empty
 				}
 				compactTargetNumberInput(p, value, 0, 10000, class.Name+" "+a.tierName(tier), a.examAssessment.Archived, a.bumpDirty)
-			}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
+			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
-		if len(a.examWalkingTargets) > 0 {
-			panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(2))).Children(func() {
-				ui.Text(locales.ExamWalkingTargetsTitle()).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink))
-				ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
-					for _, wt := range a.examWalkingTargets {
-						wt := wt
-						ptr := a.examWalkingTargetDrafts[wt.TeachingGroupID]
-						if ptr == nil {
-							v := wt.EffectiveTarget
-							ptr = &v
-							a.examWalkingTargetDrafts[wt.TeachingGroupID] = ptr
-						}
-						ui.Row().Key("walk-target-"+strconv.FormatInt(wt.TeachingGroupID, 10)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2)), s.Padding(t.Space(1.5), 0)).Children(func() {
-							ui.Text(wt.TeachingGroupName).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Width(140))
-							badge(p, a.subjectName(wt.Subject, wt.Subject), toneAccent)
-							if wt.Teachers != "" {
-								ui.Text(wt.Teachers).Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary))
-							}
-							badge(p, fmt.Sprintf(locales.ExamWalkingTargetRoster(), formatInt(wt.RosterCount)), toneNeutral)
-							ui.Spacer()
-							ui.Box().Style(s.Width(84)).Children(func() {
-								compactTargetNumberInput(p, ptr, 0, 1000, wt.TeachingGroupName, a.examAssessment.Archived, a.bumpDirty)
-							})
-							if wt.OverrideTarget != nil && !a.examAssessment.Archived {
-								plainButton(locales.ExamWalkingTargetReset()).OnClick(func() {
-									a.resetExamWalkingTarget(wt.TeachingGroupID)
-									a.bump()
-								})
-							}
-						})
-					}
-				})
-			})
-		}
 	})
 }
 
@@ -1467,7 +1482,7 @@ func (a *app) examPrepPage(p uiPalette) {
 			})
 			return
 		}
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		pageScroll(p, "exam-prep-scroll", a.scrollState("exam-prep"), func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 				steps := []struct {
 					Kind  string
@@ -1519,11 +1534,12 @@ func examKindTab(kind string) int {
 func (a *app) newExamModal(p uiPalette) {
 	t := p.theme
 	modal(&a.newExamOpen, modalProps{
-		Key:        "new-exam",
-		Title:      locales.ExamNewTitle(),
-		Width:      680,
-		OkText:     locales.ExamCreate(),
-		CancelText: locales.PlanCancel(),
+		Key:         "new-exam",
+		Title:       locales.ExamNewTitle(),
+		Width:       680,
+		OkText:      locales.ExamCreate(),
+		CancelText:  locales.PlanCancel(),
+		ScrollState: a.scrollState("modal-new-exam"),
 		OnOk: func() {
 			a.createExam()
 			a.bump()

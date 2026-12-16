@@ -62,10 +62,11 @@ func (a *app) runCompareDrawer(p uiPalette) {
 		subtitle = ov.ExamName
 	}
 	sideDrawer(&a.runCompareOpen, sideDrawerProps{
-		Key:      "run-compare",
-		Title:    locales.WorkbenchCompareTitle(),
-		Subtitle: subtitle,
-		Width:    680,
+		Key:         "run-compare",
+		Title:       locales.WorkbenchCompareTitle(),
+		Subtitle:    subtitle,
+		Width:       680,
+		ScrollState: a.scrollState("drawer-run-compare"),
 	}, func() {
 		options := a.runOptions()
 		baseLabel := a.runOptionLabelForID(a.runCompareBaseID)

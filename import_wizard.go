@@ -1196,7 +1196,7 @@ func (a *app) wizardItemStep(p uiPalette) {
 		kinds = []string{importer.KindScores,
 			importer.KindCutoffs, importer.KindTargets, importer.KindArchivedResults}
 	}
-	ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+	pageScroll(p, "wizard-item-scroll", a.scrollState("wizard-item"), func() {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 			if a.wizardExam() {
 				if exam := a.selectedExam(); exam != nil {
@@ -1231,37 +1231,39 @@ func (a *app) wizardItemStep(p uiPalette) {
 
 func (a *app) wizardFileStep(p uiPalette, wizard *importWizardState) {
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
-		if cols := a.importKindColumns(wizard.Kind); cols != "" {
-			ui.Text(cols).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Pretty(true))
-		}
-		fileDropZone(p, fileDropZoneProps{
-			Key:         "wizard-file-drop",
-			Title:       locales.ImportCenterDropTitle(),
-			ActiveTitle: locales.ImportCenterDropActive(),
-			ButtonLabel: locales.ImportWizardChooseFile(),
-			OnClick: func() {
-				if !wizard.Reading {
-					a.wizardChooseFile()
-				}
-			},
-			OnDrop: func(files []string) {
-				if len(files) > 0 && !wizard.Reading {
-					a.loadWizardFile(wizard, files[0])
-				}
-			},
-		})
-		if wizard.Kind != importer.KindArchivedResults && wizard.Kind != importer.KindSchoolRoster {
-			ui.Row().Style(style.Gap(t.Space(2))).Children(func() {
-				plainButton(locales.ImportWizardDownloadTemplate()).OnClick(func() {
-					a.wizardDownloadTemplate()
-				})
+	pageScroll(p, "wizard-file-scroll", a.scrollState("wizard-file"), func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
+			if cols := a.importKindColumns(wizard.Kind); cols != "" {
+				ui.Text(cols).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Pretty(true))
+			}
+			fileDropZone(p, fileDropZoneProps{
+				Key:         "wizard-file-drop",
+				Title:       locales.ImportCenterDropTitle(),
+				ActiveTitle: locales.ImportCenterDropActive(),
+				ButtonLabel: locales.ImportWizardChooseFile(),
+				OnClick: func() {
+					if !wizard.Reading {
+						a.wizardChooseFile()
+					}
+				},
+				OnDrop: func(files []string) {
+					if len(files) > 0 && !wizard.Reading {
+						a.loadWizardFile(wizard, files[0])
+					}
+				},
 			})
-		}
-		if wizard.FileName != "" {
-			shown := fmt.Sprintf(locales.ImportWizardSelectedFile(), wizard.FileName)
-			ui.Text(shown).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0)).TruncateMiddle().Tooltip(wizard.FilePath)
-		}
+			if wizard.Kind != importer.KindArchivedResults && wizard.Kind != importer.KindSchoolRoster {
+				ui.Row().Style(style.Gap(t.Space(2))).Children(func() {
+					plainButton(locales.ImportWizardDownloadTemplate()).OnClick(func() {
+						a.wizardDownloadTemplate()
+					})
+				})
+			}
+			if wizard.FileName != "" {
+				shown := fmt.Sprintf(locales.ImportWizardSelectedFile(), wizard.FileName)
+				ui.Text(shown).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0)).TruncateMiddle().Tooltip(wizard.FilePath)
+			}
+		})
 	})
 }
 
@@ -1273,36 +1275,38 @@ func (a *app) wizardSheetStep(p uiPalette, wizard *importWizardState) {
 	}
 	names := wizard.Workbook.SheetNames()
 	chosen := wizard.Sheet
-	panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
-		next := chosen
-		selectField("wizard-sheet", &next, names, locales.ImportWizardSheetLabel(), func() {
-			if next != chosen {
-				a.wizardChooseSheet(next)
+	pageScroll(p, "wizard-sheet-scroll", a.scrollState("wizard-sheet"), func() {
+		panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
+			next := chosen
+			selectField("wizard-sheet", &next, names, locales.ImportWizardSheetLabel(), func() {
+				if next != chosen {
+					a.wizardChooseSheet(next)
+				}
+			}).Style(style.Width(t.Space(72)))
+			if table, ok := wizard.Workbook.Sheet(wizard.Sheet); ok {
+				ui.Textf(locales.ImportWizardSheetRows(), formatInt(len(table.Rows)), formatInt(len(table.Headers))).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+				headers := table.Headers
+				if len(headers) > 12 {
+					headers = headers[:12]
+				}
+				ui.Text(strings.Join(headers, locales.ListSeparator())).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary))
 			}
-		}).Style(style.Width(t.Space(72)))
-		if table, ok := wizard.Workbook.Sheet(wizard.Sheet); ok {
-			ui.Textf(locales.ImportWizardSheetRows(), formatInt(len(table.Rows)), formatInt(len(table.Headers))).
-				Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
-			headers := table.Headers
-			if len(headers) > 12 {
-				headers = headers[:12]
-			}
-			ui.Text(strings.Join(headers, locales.ListSeparator())).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary))
-		}
-		ui.Row().Style(style.Gap(t.Space(2))).Children(func() {
-			plainButton(locales.ImportWizardReselectFile()).OnClick(func() {
-				wizard.Workbook = nil
-				wizard.Sheet = ""
-				wizard.Mapping = nil
-				wizard.Error = ""
-				wizard.Step = wizardStepFile
-				a.bump()
-			})
-			button := labelledButton(locales.Next(), iconArrowRight, true)
-			button.Disabled(wizard.Sheet == "")
-			button.OnClick(func() {
-				wizard.Step = wizardStepMapping
-				a.bump()
+			ui.Row().Style(style.Gap(t.Space(2))).Children(func() {
+				plainButton(locales.ImportWizardReselectFile()).OnClick(func() {
+					wizard.Workbook = nil
+					wizard.Sheet = ""
+					wizard.Mapping = nil
+					wizard.Error = ""
+					wizard.Step = wizardStepFile
+					a.bump()
+				})
+				button := labelledButton(locales.Next(), iconArrowRight, true)
+				button.Disabled(wizard.Sheet == "")
+				button.OnClick(func() {
+					wizard.Step = wizardStepMapping
+					a.bump()
+				})
 			})
 		})
 	})
@@ -1330,7 +1334,7 @@ func (a *app) wizardMappingStep(p uiPalette, wizard *importWizardState) {
 		}
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
-		ui.ScrollView().Key("wizard-mapping-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+		pageScroll(p, "wizard-mapping-scroll", a.scrollState("wizard-mapping"), func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 				if len(fields) == 0 {
 					ui.Text(locales.ImportWizardAutoColumns()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted), style.Pretty(true))
@@ -1411,7 +1415,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	panel(p).Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
 		if wizard.Kind == importer.KindSchoolRoster && wizard.SchoolRosterPreview != nil {
-			ui.ScrollView().Key("school-roster-validate-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+			panelScroll(p, "school-roster-validate-scroll", a.scrollState("school-roster-validate"), func() {
 				ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 					a.schoolRosterPreviewPanel(p, wizard, wizard.SchoolRosterPreview)
 					rule()
@@ -1454,6 +1458,28 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 				}
 				if len(wizard.Issues) == 0 {
 					a.wizardNoIssuesPreview(p, wizard)
+				} else if !listGrow {
+					// 位于外层 ScrollView 内时直接顺序渲染问题项，避免嵌套 ui.List 形成双滚动条。
+					limit := min(len(wizard.Issues), 50)
+					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+						for i := 0; i < limit; i++ {
+							issue := wizard.Issues[i]
+							tone := p.warning
+							if issue.Severity == "blocking" {
+								tone = p.danger
+							}
+							ui.Row().Style(style.Width(style.Fill), style.Align(style.Start), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0)).Children(func() {
+								ui.Box().Style(style.Width(t.Space(1)), style.Height(t.Space(4)), style.Radius(t.Space(1)), style.NoShrink(true), style.Background(tone))
+								ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(0)).Children(func() {
+									ui.Text(a.importIssueText(issue)).Style(style.FontSize(bodySize(t)), style.Pretty(true))
+									if issue.Row > 0 {
+										ui.Textf(locales.ImportIssueLocation(), issue.Row,
+											a.importColumnName(issue.Column)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+									}
+								})
+							})
+						}
+					})
 				} else {
 					type indexedImportIssue struct {
 						index int
@@ -1482,19 +1508,16 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 							})
 						})
 					}).Label(locales.ImportStepValidate())
-					if listGrow {
-						issuesList.Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
-					} else {
-						issuesList.Style(style.Width(style.Fill), style.Height(min(float32(len(wizard.Issues))*52+t.Space(2), t.Space(56))))
-					}
+					issuesList.Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Height(style.Fill))
 				}
 			}
-			hasRemarks := wizard.Kind == importer.KindStudents &&
+			needsOuterScroll := (wizard.Kind == importer.KindStudents &&
 				(len(wizard.WorkbookRemarks.MergeSuggestions) > 0 ||
 					len(wizard.WorkbookRemarks.WalkingNotes) > 0 ||
-					len(wizard.WorkbookRemarks.BaselineNotes) > 0)
-			if hasRemarks {
-				ui.ScrollView().Key("student-validate-scroll").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0)).Children(func() {
+					len(wizard.WorkbookRemarks.BaselineNotes) > 0)) ||
+				len(wizard.Issues) == 0
+			if needsOuterScroll {
+				panelScroll(p, "student-validate-scroll", a.scrollState("wizard-validate"), func() {
 					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 						renderBody(false)
 					})
@@ -1930,90 +1953,92 @@ func (a *app) archivePreviewPanel(p uiPalette, inspect *importer.ArchiveInspectR
 func (a *app) wizardResultStep(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	summary := wizard.Summary
-	panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(5)), style.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			ui.Box().Key("wizard-result-icon").Style(
-				style.Enter(style.Scale(0.9), style.Opacity(0)),
-				ui.Animate(&ui.Transition{
-					Pose:      true,
-					Opacity:   true,
-					Animation: ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
-				}),
-			).Children(func() {
-				ui.Icon(iconCheck).Style(style.Width(iconSizeLG), style.Height(iconSizeLG), style.TextColor(p.success))
+	pageScroll(p, "wizard-result-scroll", a.scrollState("wizard-result"), func() {
+		panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(5)), style.Gap(t.Space(3))).Children(func() {
+			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+				ui.Box().Key("wizard-result-icon").Style(
+					style.Enter(style.Scale(0.9), style.Opacity(0)),
+					ui.Animate(&ui.Transition{
+						Pose:      true,
+						Opacity:   true,
+						Animation: ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+					}),
+				).Children(func() {
+					ui.Icon(iconCheck).Style(style.Width(iconSizeLG), style.Height(iconSizeLG), style.TextColor(p.success))
+				})
+				ui.Text(locales.ImportWizardFinished()).Style(style.FontSize(sectionSize(t)), style.FontWeight(500))
 			})
-			ui.Text(locales.ImportWizardFinished()).Style(style.FontSize(sectionSize(t)), style.FontWeight(500))
-		})
-		if wizard.SchoolRosterSummary != nil {
-			s := wizard.SchoolRosterSummary
-			ui.Textf(locales.ImportResultSchoolRoster(),
-				formatInt(s.CohortsCreated),
-				formatInt(s.ClassesCreated), formatInt(s.ClassesUpdated),
-				formatInt(s.HeadTeachersSet),
-				formatInt(s.TeachersCreated), formatInt(s.TeachersUpdated),
-				formatInt(s.AssignmentsAdded)).
-				Style(style.FontSize(bodySize(t)), style.Pretty(true))
-		} else if wizard.ArchiveSummary != nil {
-			ui.Textf(locales.ImportResultArchived(),
-				formatInt(wizard.ArchiveSummary.ResultRows),
-				formatInt(wizard.ArchiveSummary.PersonalScores)).
-				Style(style.FontSize(bodySize(t)), style.Pretty(true))
-		} else if summary != nil {
-			ui.Text(importResultText(wizard.Kind, summary)).Style(style.FontSize(bodySize(t)), style.Pretty(true))
-			if wizard.Kind == importer.KindStudents {
-				_, missingCnt, _ := wizardStudentCounts(wizard.Data.Students)
-				ui.Textf(locales.ImportWizardStudentResultExtra(),
-					formatInt(missingCnt), formatInt(len(a.baselines)), formatInt(wizard.AppliedMergesCount)).
-					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.Pretty(true))
-			}
-		}
-		ui.Row().Style(style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
-			if a.importReturn != nil {
-				retText := fmt.Sprintf(locales.ImportCenterDoneReturn(), a.importReturn.Label)
-				labelledButton(retText, iconArrowLeft, true).OnClick(func() {
-					a.returnFromImport()
-				})
-			}
-			if wizard.Kind == importer.KindSchoolRoster {
-				labelledButton(locales.SchoolRosterViewTeachers(), iconFaculty, a.importReturn == nil).OnClick(func() {
-					a.importReturn = nil
-					a.teacherProfileOpen = false
-					a.teacherProfileReturnCohort = 0
-					a.closeImportWizard()
-					a.navigateTo(pageFaculty)
-				})
-				plainButton(locales.SchoolRosterViewCohorts()).OnClick(func() {
-					a.importReturn = nil
-					a.cohortDetailOpen = false
-					a.closeImportWizard()
-					a.navigateTo(pageCohorts)
-				})
-			} else {
-				viewLbl := locales.ImportWizardViewData()
+			if wizard.SchoolRosterSummary != nil {
+				s := wizard.SchoolRosterSummary
+				ui.Textf(locales.ImportResultSchoolRoster(),
+					formatInt(s.CohortsCreated),
+					formatInt(s.ClassesCreated), formatInt(s.ClassesUpdated),
+					formatInt(s.HeadTeachersSet),
+					formatInt(s.TeachersCreated), formatInt(s.TeachersUpdated),
+					formatInt(s.AssignmentsAdded)).
+					Style(style.FontSize(bodySize(t)), style.Pretty(true))
+			} else if wizard.ArchiveSummary != nil {
+				ui.Textf(locales.ImportResultArchived(),
+					formatInt(wizard.ArchiveSummary.ResultRows),
+					formatInt(wizard.ArchiveSummary.PersonalScores)).
+					Style(style.FontSize(bodySize(t)), style.Pretty(true))
+			} else if summary != nil {
+				ui.Text(importResultText(wizard.Kind, summary)).Style(style.FontSize(bodySize(t)), style.Pretty(true))
 				if wizard.Kind == importer.KindStudents {
-					viewLbl = locales.ImportWizardViewStudentsAndBaselines()
+					_, missingCnt, _ := wizardStudentCounts(wizard.Data.Students)
+					ui.Textf(locales.ImportWizardStudentResultExtra(),
+						formatInt(missingCnt), formatInt(len(a.baselines)), formatInt(wizard.AppliedMergesCount)).
+						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.Pretty(true))
 				}
-				plainButton(viewLbl).OnClick(func() {
-					a.importReturn = nil
-					if wizard.Kind == importer.KindArchivedResults && a.examAssessment.ID != 0 {
-						a.selectAssessment(a.examAssessment.ID)
+			}
+			ui.Row().Style(style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
+				if a.importReturn != nil {
+					retText := fmt.Sprintf(locales.ImportCenterDoneReturn(), a.importReturn.Label)
+					labelledButton(retText, iconArrowLeft, true).OnClick(func() {
+						a.returnFromImport()
+					})
+				}
+				if wizard.Kind == importer.KindSchoolRoster {
+					labelledButton(locales.SchoolRosterViewTeachers(), iconFaculty, a.importReturn == nil).OnClick(func() {
+						a.importReturn = nil
+						a.teacherProfileOpen = false
+						a.teacherProfileReturnCohort = 0
+						a.closeImportWizard()
+						a.navigateTo(pageFaculty)
+					})
+					plainButton(locales.SchoolRosterViewCohorts()).OnClick(func() {
+						a.importReturn = nil
+						a.cohortDetailOpen = false
+						a.closeImportWizard()
+						a.navigateTo(pageCohorts)
+					})
+				} else {
+					viewLbl := locales.ImportWizardViewData()
+					if wizard.Kind == importer.KindStudents {
+						viewLbl = locales.ImportWizardViewStudentsAndBaselines()
 					}
-					a.openBaseDataTabForKind(wizard.Kind)
+					plainButton(viewLbl).OnClick(func() {
+						a.importReturn = nil
+						if wizard.Kind == importer.KindArchivedResults && a.examAssessment.ID != 0 {
+							a.selectAssessment(a.examAssessment.ID)
+						}
+						a.openBaseDataTabForKind(wizard.Kind)
+						a.closeImportWizard()
+					})
+				}
+				if next := nextImportKind(wizard.Kind); next != "" {
+					labelledButton(fmt.Sprintf(locales.ImportWizardNextKind(), importKindName(next)),
+						iconArrowRight, a.importReturn == nil).OnClick(func() {
+						a.wizardContinueKind(next)
+					})
+				}
+				plainButton(locales.ImportWizardDone()).OnClick(func() {
+					if a.importReturn != nil {
+						a.returnFromImport()
+						return
+					}
 					a.closeImportWizard()
 				})
-			}
-			if next := nextImportKind(wizard.Kind); next != "" {
-				labelledButton(fmt.Sprintf(locales.ImportWizardNextKind(), importKindName(next)),
-					iconArrowRight, a.importReturn == nil).OnClick(func() {
-					a.wizardContinueKind(next)
-				})
-			}
-			plainButton(locales.ImportWizardDone()).OnClick(func() {
-				if a.importReturn != nil {
-					a.returnFromImport()
-					return
-				}
-				a.closeImportWizard()
 			})
 		})
 	})

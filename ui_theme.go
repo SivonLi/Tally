@@ -71,6 +71,14 @@ func tallyLightTheme() *ui.Theme {
 	t.BorderStrong = s.Hex("#CBD2DC")
 	t.Radius = uiRadiusLG
 	t.Font = fonts.UIFontFamily
+	t.ScrollbarStyle = ui.ScrollbarStyle{
+		ThumbWidth: 6,
+		TrackWidth: 12,
+		MinLength:  32,
+		Thumb:      s.RGBA(15, 23, 42, 0.22),
+		Hover:      s.RGBA(15, 23, 42, 0.42),
+		Active:     s.RGBA(15, 23, 42, 0.58),
+	}
 	return t
 }
 
@@ -80,6 +88,14 @@ func tallyDarkTheme() *ui.Theme {
 	t.BorderStrong = s.Hex("#52525B")
 	t.Radius = uiRadiusLG
 	t.Font = fonts.UIFontFamily
+	t.ScrollbarStyle = ui.ScrollbarStyle{
+		ThumbWidth: 6,
+		TrackWidth: 12,
+		MinLength:  32,
+		Thumb:      s.RGBA(255, 255, 255, 0.22),
+		Hover:      s.RGBA(255, 255, 255, 0.40),
+		Active:     s.RGBA(255, 255, 255, 0.56),
+	}
 	return t
 }
 

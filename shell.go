@@ -1358,7 +1358,7 @@ func (a *app) sidebarPersistent(
 		s.Background(p.panel),
 	)
 	side.Children(func() {
-		ui.ScrollView().Key("nav").Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1))).Children(func() {
+		ui.ScrollView().Key("nav").TrackScroll(a.scrollState("sidebar-nav")).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1))).Children(func() {
 			// 顶部高频入口：工作台 + 数据导入
 			a.navItem(p, navStateSig, pageOverview, iconHome, locales.NavOverview(), nil)
 			a.navItem(p, navStateSig, pageImports, iconImports, locales.NavDataImport(), nil)

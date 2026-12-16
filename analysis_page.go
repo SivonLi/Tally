@@ -91,7 +91,7 @@ func (a *app) analysisPage(p uiPalette) {
 		a.analysisFilterBar(p)
 
 		// 主内容区（带滚动）
-		ui.ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		pageScroll(p, "analysis-scroll", a.scrollState("analysis"), func() {
 			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(6))).Children(func() {
 				switch a.analysisTabIndex {
 				case 0:

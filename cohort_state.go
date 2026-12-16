@@ -88,6 +88,7 @@ func (a *app) openCohortDetail(cohortID int64) {
 		a.studentProfileStack = nil
 		a.studentPage = 0
 		a.cohortBaselineMissingExpanded = false
+		a.resetScrollState("cohort-tab-overview", "cohort-tab-classes", "cohort-tab-assignments", "cohort-tab-exams", "drawer-cohort-class-detail")
 	}
 	a.cohortDetailOpen = true
 	ctx := context.Background()

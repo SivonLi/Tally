@@ -329,8 +329,8 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 					s.Enter(s.Opacity(0), s.Y(6)),
 					ui.Animate(uiPageEnterTransition),
 				).Children(func() {
-					ui.ScrollView().Style(
-						s.Overflow(s.Clip), s.Width(s.Fill), s.Height(s.Fill), pad,
+					ui.ScrollView().Key("settings-scroll-"+pageID).TrackScroll(a.scrollState("settings-"+pageID)).Style(
+						s.Width(s.Fill), s.Height(s.Fill), pad,
 					).Children(func() {
 						ui.Dynamic(func() {
 							a.settingsRev.Get()

@@ -117,7 +117,7 @@ func (a *app) studentsPage(p uiPalette) {
 								ui.Text(formatScore(*student.TotalScore)).Style(s.FontFeatures("tnum"))
 							}
 						}
-					}).RowHeight(tableRowHeight(t)).Select(selSig).Label(locales.NavStudents()).
+					}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Select(selSig).Label(locales.NavStudents()).
 						Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 					table.OnChange(func() {
 						if id := selSig.Peek(); id != 0 {
@@ -151,9 +151,10 @@ func (a *app) studentsPage(p uiPalette) {
 			})
 			if narrowDrawer {
 				sideDrawer(&a.studentDetailOpen, sideDrawerProps{
-					Key:      "student-detail-drawer",
-					Title:    locales.StudentDetailTitle(),
-					Subtitle: a.studentDetail.StudentNo,
+					Key:         "student-detail-drawer",
+					Title:       locales.StudentDetailTitle(),
+					Subtitle:    a.studentDetail.StudentNo,
+					ScrollState: a.scrollState("drawer-student-detail"),
 				}, func() {
 					a.studentDetailBody(p)
 				}, func() {
@@ -175,8 +176,8 @@ func (a *app) studentsPage(p uiPalette) {
 
 func studentColumns(t ui.Theme) []ui.TableColumn {
 	return []ui.TableColumn{
-		{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(24), locales.ColumnStudentNo(), "20260001", 0)},
-		{Title: locales.ColumnName(), Width: tableColWidth(t.Space(28), locales.ColumnName(), "欧阳同学", 0)},
+		{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(24), locales.ColumnStudentNo(), "20260001", 0), Frozen: true},
+		{Title: locales.ColumnName(), Width: tableColWidth(t.Space(28), locales.ColumnName(), "欧阳同学", 0), Frozen: true},
 		{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(24), locales.ColumnClass(), "高三(12)班", 0)},
 		{Title: locales.ColumnTrack(), Width: tableColWidth(t.Space(24), locales.ColumnTrack(), locales.TrackPhysics(), 0)},
 		{Title: locales.ColumnStatus(), Width: tableColWidth(t.Space(28), locales.ColumnStatus(), locales.StudentStatusTransferred(), 0)},
@@ -296,7 +297,7 @@ func (a *app) studentPanel(p uiPalette) {
 				a.bump()
 			})
 			rule()
-			ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			panelScroll(p, "student-detail-scroll", a.scrollState("student-detail"), func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
 					a.studentDetailBody(p)
 				})
@@ -463,7 +464,7 @@ func (a *app) facultyPage(p uiPalette) {
 				return
 			}
 			columns := []ui.TableColumn{
-				{Title: locales.ColumnName(), Width: tableColWidth(t.Space(24), locales.ColumnName(), "欧阳老师", 0)},
+				{Title: locales.ColumnName(), Width: tableColWidth(t.Space(24), locales.ColumnName(), "欧阳老师", 0), Frozen: true},
 				{Title: locales.TeacherNo(), Width: tableColWidth(t.Space(18), locales.TeacherNo(), "T2026001", 0)},
 				{Title: locales.TeacherSubject(), Width: tableColWidth(t.Space(18), locales.TeacherSubject(), "思想政治", 0)},
 				{Title: locales.TeacherGroups(), Width: 0, Align: s.End},
@@ -485,7 +486,7 @@ func (a *app) facultyPage(p uiPalette) {
 				case 5:
 					mutedCellText(p, dataSourceLabel(teacher.ImportRunID, teacher.SourceSheet, teacher.SourceRow))
 				}
-			}).RowHeight(tableRowHeight(t)).Label(locales.NavFaculty()).
+			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.NavFaculty()).
 				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
@@ -645,8 +646,8 @@ func (a *app) visibleTeachingGroups() []store.DataTeachingGroup {
 func (a *app) groupTableWith(p uiPalette, label string, groups []store.DataTeachingGroup) {
 	t := p.theme
 	columns := []ui.TableColumn{
-		{Title: locales.GroupSubject(), Width: tableColWidth(t.Space(18), locales.GroupSubject(), "思想政治", 0)},
-		{Title: locales.GroupName(), Width: tableColWidth(t.Space(20), locales.GroupName(), "高三(12)班", 0)},
+		{Title: locales.GroupSubject(), Width: tableColWidth(t.Space(18), locales.GroupSubject(), "思想政治", 0), Frozen: true},
+		{Title: locales.GroupName(), Width: tableColWidth(t.Space(20), locales.GroupName(), "高三(12)班", 0), Frozen: true},
 		{Title: locales.GroupClasses(), Width: 0},
 		{Title: locales.GroupTeachers(), Width: 0},
 		{Title: locales.GroupStudents(), Width: tableColWidth(t.Space(18), locales.GroupStudents(), "1,000", 0), Align: s.End},
@@ -667,7 +668,7 @@ func (a *app) groupTableWith(p uiPalette, label string, groups []store.DataTeach
 		case 5:
 			mutedCellText(p, dataSourceLabel(group.ImportRunID, group.SourceSheet, group.SourceRow))
 		}
-	}).RowHeight(tableRowHeight(t)).Label(label).
+	}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(label).
 		Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 }
 
@@ -726,8 +727,8 @@ func (a *app) baselinePage(p uiPalette) {
 				return
 			}
 			columns := []ui.TableColumn{
-				{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(18), locales.ColumnClass(), "高三(12)班", 0)},
-				{Title: locales.BaselineSubject(), Width: tableColWidth(t.Space(20), locales.BaselineSubject(), "思想政治", 0)},
+				{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(18), locales.ColumnClass(), "高三(12)班", 0), Frozen: true},
+				{Title: locales.BaselineSubject(), Width: tableColWidth(t.Space(20), locales.BaselineSubject(), "思想政治", 0), Frozen: true},
 				{Title: locales.BaselineAverage(), Width: 0, Align: s.End},
 				{Title: locales.BaselineCount(), Width: tableColWidth(t.Space(18), locales.BaselineCount(), "1,000", 0), Align: s.End},
 				{Title: locales.BaselineRatio(), Width: tableColWidth(t.Space(18), locales.BaselineRatio(), "1.0000", 0), Align: s.End},
@@ -753,7 +754,7 @@ func (a *app) baselinePage(p uiPalette) {
 				case 6:
 					mutedCellText(p, dataSourceLabel(item.ImportRunID, item.SourceSheet, item.SourceRow))
 				}
-			}).RowHeight(tableRowHeight(t)).Label(locales.NavBaseline()).
+			}).RowHeight(tableRowHeight(t)).KeepScrollbars(true).Label(locales.NavBaseline()).
 				Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})

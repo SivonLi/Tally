@@ -18730,6 +18730,30 @@ func (msgs Messages) ExamWalkingTargetsTitle() string {
 	return Catalog.Format(msgs.locale, "examWalkingTargetsTitle", nil)
 }
 
+// ExamTargetsAdminScope says "Admin classes"
+// in the language the app shows.
+func ExamTargetsAdminScope() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsAdminScope() })
+}
+
+// ExamTargetsAdminScope says "Admin classes"
+// in the language of msgs.
+func (msgs Messages) ExamTargetsAdminScope() string {
+	return Catalog.Format(msgs.locale, "examTargetsAdminScope", nil)
+}
+
+// ExamTargetsWalkingScope says "Walking groups (%s)"
+// in the language the app shows.
+func ExamTargetsWalkingScope() string {
+	return i18n.Say(func(l string) string { return In(l).ExamTargetsWalkingScope() })
+}
+
+// ExamTargetsWalkingScope says "Walking groups (%s)"
+// in the language of msgs.
+func (msgs Messages) ExamTargetsWalkingScope() string {
+	return Catalog.Format(msgs.locale, "examTargetsWalkingScope", nil)
+}
+
 // ExamWalkingTargetsHint says "Defaults to placement walking headcount (not exam-sitting count). You may override any group below."
 // in the language the app shows.
 func ExamWalkingTargetsHint() string {
