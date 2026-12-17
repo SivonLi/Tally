@@ -13,10 +13,10 @@ func scrollPlanTo(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	for range 20 {
 		if box, ok := tt.Find(label); ok &&
-			box.X > 0 && box.Y > 0 && box.X < 1280 && box.Y < 800 && box.W > 0 && box.H > 0 {
+			box.X > 0 && box.Y >= 170 && box.X < 1280 && box.Y+box.H <= 720 && box.W > 0 && box.H > 0 {
 			return
 		}
-		tt.Scroll(640, 400, 0, 500)
+		tt.Scroll(ui.Point{X: 640, Y: 400}, 0, 320)
 		tt.Frame()
 	}
 	t.Fatalf("%q is not visible in the plan page", label)
@@ -29,7 +29,7 @@ func TestPlanFormulaShapeSelector(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Class average ÷ grade average ÷ baseline ratio",
-		"Students at or above the cutoff ÷ target",
+		"Class pass count ÷ class target",
 		"Weighted actual ÷ weighted target base",
 	} {
 		if !tt.HasText(text) {
@@ -67,6 +67,7 @@ func TestPlanBoundaryPartsField(t *testing.T) {
 		t.Fatalf("custom echo shown for the default boundary: %q", tt.Texts())
 	}
 	boundary.First = "ceil(n / 3)"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("The boundary expressions are custom") {
 		t.Fatalf("missing custom echo: %q", tt.Texts())
@@ -126,24 +127,93 @@ func TestPlanInlineRowsUseStandardControlHeight(t *testing.T) {
 		locales.PlanOverrideSecond():  1,
 	}
 	seen := map[string]int{}
-	for _, info := range tt.AccessAll() {
-		switch info.Role {
-		case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton:
-		default:
-			continue
+	wantH := controlHeight(ui.Theme{FontSize: baseBodySize})
+	inspectVisible := func() {
+		nodes := tt.AccessAll()
+		var scrollRect ui.Rect
+		var hasScroll bool
+		for _, info := range nodes {
+			if info.Role == ui.RoleScroll && info.Bounds.W > scrollRect.W {
+				scrollRect = info.Bounds
+				hasScroll = true
+			}
 		}
-		_, ok := want[info.Name]
-		if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
-			continue
-		}
-		seen[info.Name]++
-		if info.Bounds.H != 40 {
-			t.Errorf("%s height = %v, want 40", info.Name, info.Bounds.H)
+		for _, info := range nodes {
+			switch info.Role {
+			case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RolePopUpButton:
+			default:
+				continue
+			}
+			_, ok := want[info.Name]
+			if !ok || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+				continue
+			}
+			// 滚动视口边缘被裁剪的控件高度会小于真实高度，仅统计并校验完整落入视口内的控件。
+			if hasScroll && (info.Bounds.Y <= scrollRect.Y+1 || info.Bounds.Y+info.Bounds.H >= scrollRect.Y+scrollRect.H-1) {
+				continue
+			}
+			seen[info.Name]++
+			if info.Bounds.H != wantH {
+				t.Errorf("%s height = %v, want %v", info.Name, info.Bounds.H, wantH)
+			}
 		}
 	}
+	inspectVisible()
+	scrollPlanTo(t, tt, locales.PlanOverrideSubject())
+	inspectVisible()
 	for name, count := range want {
 		if seen[name] < count {
 			t.Errorf("%s controls = %d, want at least %d", name, seen[name], count)
 		}
+	}
+}
+
+func TestPlanProgramOverridePreservesSpacesUntilSave(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pagePlans
+	a.loadPlanConfig()
+	if len(a.planConfig.Programs) == 0 {
+		t.Fatal("expected default programs")
+	}
+	a.setProgramOverride(&a.planConfig.Programs[0], "improvement", "10 + 5 ")
+	if got := a.planConfig.Programs[0].IndicatorOverrides["improvement"].Formula; got != "10 + 5 " {
+		t.Fatalf("formula trailing space was trimmed during input: %q", got)
+	}
+	if !a.planConfigDirty() {
+		t.Fatal("expected planConfigDirty() == true after modifying program override")
+	}
+	a.planConfig.Name = "新方案测试"
+	a.savePlan(false)
+	if a.planError != "" {
+		t.Fatalf("unexpected planError: %s", a.planError)
+	}
+	if got := a.planConfig.Programs[0].IndicatorOverrides["improvement"].Formula; got != "10 + 5" {
+		t.Fatalf("expected trimmed formula after save, got %q", got)
+	}
+	if a.planConfigDirty() {
+		t.Fatal("expected planConfigDirty() == false right after save")
+	}
+}
+
+func TestPlanPageMaxWidthAndSaveBarVisible(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pagePlans
+	tt := ui.NewTester(a.view, 1440, 900)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	nameField, ok := tt.AccessByRole(ui.RoleTextField, locales.PlanNameLabel())
+	if !ok {
+		t.Fatalf("missing plan name field in %q", tt.Texts())
+	}
+	if nameField.Bounds.W > 820 {
+		t.Fatalf("plan name field too wide on 1440px window: width=%v, want <= 820", nameField.Bounds.W)
+	}
+	saveBtn, ok := tt.AccessByRole(ui.RoleButton, locales.PlanSaveUpdateBtn())
+	if !ok {
+		t.Fatalf("missing save button in %q", tt.Texts())
+	}
+	if saveBtn.Bounds.Y+saveBtn.Bounds.H > 900 {
+		t.Fatalf("save button clipped outside 900px viewport: %+v", saveBtn.Bounds)
 	}
 }

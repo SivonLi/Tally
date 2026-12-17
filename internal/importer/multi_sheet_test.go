@@ -67,4 +67,19 @@ func TestClassifyWorkbookSheets(t *testing.T) {
 	if classified[3].Kind != "" || classified[3].Recommended {
 		t.Fatalf("expected unknown sheet unclassified, got %+v", classified[3])
 	}
+
+	// 在 stage（全校/单年级基础数据）范围下，不应把考试成绩/分数线/目标任务误推荐为基础表，而应提示切换到考试导入。
+	stageClassified := ClassifyWorkbookSheets(wb, "stage", subjects, tiers, 5)
+	if stageClassified[0].Kind != "" || stageClassified[0].Recommended ||
+		stageClassified[0].SuggestedScope != "exam" || stageClassified[0].SuggestedKind != KindScores {
+		t.Fatalf("expected exam scores sheet to suggest exam scope, got %+v", stageClassified[0])
+	}
+	if stageClassified[1].Kind != "" || stageClassified[1].Recommended ||
+		stageClassified[1].SuggestedScope != "exam" || stageClassified[1].SuggestedKind != KindCutoffs {
+		t.Fatalf("expected exam cutoffs sheet to suggest exam scope, got %+v", stageClassified[1])
+	}
+	if stageClassified[2].Kind != "" || stageClassified[2].Recommended ||
+		stageClassified[2].SuggestedScope != "exam" || stageClassified[2].SuggestedKind != KindTargets {
+		t.Fatalf("expected exam targets sheet to suggest exam scope, got %+v", stageClassified[2])
+	}
 }

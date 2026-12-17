@@ -15,9 +15,9 @@ func (s *Store) ListTeachersWithOccupancy(ctx context.Context, query, statusFilt
 	var where []string
 	var args []any
 	if text := strings.TrimSpace(query); text != "" {
-		where = append(where, "(t.name LIKE ? OR t.teacher_no LIKE ? OR t.primary_subject LIKE ?)")
+		where = append(where, "(t.name LIKE ? OR t.teacher_no LIKE ? OR t.primary_subject LIKE ? OR t.aliases_json LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like)
+		args = append(args, like, like, like, like)
 	}
 	if strings.TrimSpace(subjectFilter) != "" {
 		where = append(where, "t.primary_subject = ?")
@@ -94,7 +94,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 		args[i] = id
 	}
 
-	tRows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status
+	tRows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status, aliases_json
 		FROM teachers WHERE id IN (`+inClause+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -113,6 +113,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 			TeacherNo:      stringValue(row[1]),
 			Name:           stringValue(row[2]),
 			PrimarySubject: stringValue(row[3]),
+			Aliases:        parseAliasesJSON(stringValue(row[5])),
 			Status:         occStatus,
 		}
 	}
@@ -257,24 +258,29 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 
 // CreateTeacher 在全校师资库中新建一名教师。
 func (s *Store) CreateTeacher(ctx context.Context, input ImportTeacher) (DataTeacher, error) {
-	name := strings.TrimSpace(input.Name)
+	name := NormalizeTeacherName(input.Name)
 	if name == "" {
 		return DataTeacher{}, fmt.Errorf("教师姓名不能为空")
 	}
+	teacherNo := strings.TrimSpace(input.TeacherNo)
+	subject := strings.TrimSpace(input.Subject)
+	aliases := cleanAliases(input.Aliases)
+	aliasesJSON := encodeAliasesJSON(aliases)
 	now := s.now().Format(time.RFC3339Nano)
 	res, err := s.db.Execute(ctx, `INSERT INTO teachers(
-		teacher_no, name, primary_subject, status, note, source_sheet, source_row, created_at, updated_at)
-		VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(input.TeacherNo), name, strings.TrimSpace(input.Subject),
+		teacher_no, name, primary_subject, aliases_json, status, note, source_sheet, source_row, created_at, updated_at)
+		VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+		teacherNo, name, subject, aliasesJSON,
 		strings.TrimSpace(input.Note), input.SourceSheet, input.SourceRow, now, now)
 	if err != nil {
 		return DataTeacher{}, err
 	}
 	return DataTeacher{
 		ID:        res.LastInsertID,
-		TeacherNo: strings.TrimSpace(input.TeacherNo),
+		TeacherNo: teacherNo,
 		Name:      name,
-		Subject:   strings.TrimSpace(input.Subject),
+		Subject:   subject,
+		Aliases:   aliases,
 		Status:    "active",
 		Occupancy: TeacherStatusIdle,
 	}, nil
@@ -292,7 +298,7 @@ func (s *Store) SetTeacherStatus(ctx context.Context, teacherID int64, status st
 
 // UpdateTeacher 更新教师工号、姓名、主教学科与备注等基本信息。
 func (s *Store) UpdateTeacher(ctx context.Context, teacherID int64, input ImportTeacher) (DataTeacher, error) {
-	name := strings.TrimSpace(input.Name)
+	name := NormalizeTeacherName(input.Name)
 	if name == "" {
 		return DataTeacher{}, fmt.Errorf("教师姓名不能为空")
 	}
@@ -300,12 +306,23 @@ func (s *Store) UpdateTeacher(ctx context.Context, teacherID int64, input Import
 	subject := strings.TrimSpace(input.Subject)
 	note := strings.TrimSpace(input.Note)
 	now := s.now().Format(time.RFC3339Nano)
-	res, err := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, note = ?, updated_at = ?
-		WHERE id = ?`, teacherNo, name, subject, note, now, teacherID)
+	var (
+		changes int64
+		err     error
+	)
+	if input.Aliases != nil {
+		res, execErr := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, aliases_json = ?, note = ?, updated_at = ?
+			WHERE id = ?`, teacherNo, name, subject, encodeAliasesJSON(input.Aliases), note, now, teacherID)
+		changes, err = res.Changes, execErr
+	} else {
+		res, execErr := s.db.Execute(ctx, `UPDATE teachers SET teacher_no = ?, name = ?, primary_subject = ?, note = ?, updated_at = ?
+			WHERE id = ?`, teacherNo, name, subject, note, now, teacherID)
+		changes, err = res.Changes, execErr
+	}
 	if err != nil {
 		return DataTeacher{}, err
 	}
-	if res.Changes == 0 {
+	if changes == 0 {
 		return DataTeacher{}, ErrNotFound
 	}
 	prof, err := s.GetTeacherProfile(ctx, teacherID)
@@ -399,7 +416,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 	}
 	yearStart := cohort.EnrollmentYear + PhaseIndex(phase) - 1
 	rows, err := s.db.Query(ctx, `SELECT c.id, c.cohort_id, c.name, c.continued_from_class_id,
-		c.track_hint, c.room, c.status,
+		c.track_hint, c.class_type, c.elective_hint, c.walking_hint, c.room, c.status,
 		(SELECT COUNT(*) FROM students st WHERE st.current_class_id = c.id),
 		COALESCE((SELECT t.name FROM class_head_teachers ht
 			JOIN teachers t ON t.id = ht.teacher_id
@@ -419,7 +436,7 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 		if cid, ok := nullableInt64(row[3]); ok {
 			continuedFrom = &cid
 		}
-		studentCount := int(intValue(row[7]))
+		studentCount := int(intValue(row[10]))
 		if studentCount == 0 {
 			// 历史阶段班级归档后 students.current_class_id 已升至新阶段，按考试快照补充人数展示。
 			if snapCnt, qErr := s.countQuery(ctx, `SELECT COUNT(DISTINCT ep.student_id)
@@ -435,18 +452,22 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 			Stage:                phase,
 			ContinuedFromClassID: continuedFrom,
 			TrackHint:            stringValue(row[4]),
-			Room:                 stringValue(row[5]),
-			Status:               stringValue(row[6]),
+			ClassType:            stringValue(row[5]),
+			ElectiveHint:         stringValue(row[6]),
+			WalkingHint:          intValue(row[7]) != 0,
+			Room:                 stringValue(row[8]),
+			Status:               stringValue(row[9]),
 			AcademicYear:         yearStart,
 			Students:             studentCount,
-			HeadTeacher:          stringValue(row[8]),
-			HeadTeacherID:        intValue(row[9]),
+			HeadTeacher:          stringValue(row[11]),
+			HeadTeacherID:        intValue(row[12]),
 		})
 	}
+	SortSchoolClasses(classes)
 	return classes, nil
 }
 
-// CreateClass 在指定级和阶段下手动新建行政班，并可选建立默认常规教学班。
+// CreateClass 在指定级和阶段下手动新建行政班，并在事务内为已启用学科自动生成常规教学班。
 func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, trackHint, room string, continuedFromClassID *int64) (SchoolClass, error) {
 	cohort, err := s.GetCohort(ctx, cohortID)
 	if err != nil {
@@ -462,20 +483,46 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	if !ValidSchoolPhase(phase) {
 		return SchoolClass{}, fmt.Errorf("无效阶段 %q", phase)
 	}
+	subjects, err := s.ListSubjects(ctx)
+	if err != nil {
+		return SchoolClass{}, err
+	}
+	alloc := newTableIDAllocator(s)
+	classID, err := alloc.Next(ctx, "classes")
+	if err != nil {
+		return SchoolClass{}, err
+	}
 	now := s.now().Format(time.RFC3339Nano)
 	var contArg any
 	if continuedFromClassID != nil && *continuedFromClassID > 0 {
 		contArg = *continuedFromClassID
 	}
-	res, err := s.db.Execute(ctx, `INSERT INTO classes(
-		cohort_id, phase, name, continued_from_class_id, track_hint, room, status, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
-		cohortID, phase, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now)
-	if err != nil {
+	statements := []sqlite.Statement{
+		{
+			SQL: `INSERT INTO classes(
+				id, cohort_id, phase, name, continued_from_class_id, track_hint, room, status, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+			Args: []any{classID, cohortID, phase, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now},
+		},
+	}
+	for _, subj := range subjects {
+		if !subj.Enabled {
+			continue
+		}
+		statements = append(statements, sqlite.Statement{
+			SQL: `INSERT INTO teaching_groups(
+				cohort_id, phase, subject, name, kind, admin_class_id, status, created_at)
+				VALUES (?, ?, ?, ?, 'admin', ?, 'active', ?)
+				ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+					admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
+			Args: []any{cohortID, phase, subj.Key, name, classID, now},
+		})
+	}
+	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return SchoolClass{}, err
 	}
 	return SchoolClass{
-		ID:                   res.LastInsertID,
+		ID:                   classID,
 		CohortID:             cohortID,
 		Name:                 name,
 		StageID:              EncodeStageID(cohortID, phase),
@@ -488,7 +535,7 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	}, nil
 }
 
-// DeleteClass 删除尚未关联任何学生、考试快照或衍生外键引用的空班级。
+// DeleteClass 删除尚未关联任何学生、考试快照或衍生外键引用的空班级（同时清理未被引用的常规教学班）。
 func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 	for _, check := range []struct {
 		query string
@@ -497,8 +544,12 @@ func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 		{`SELECT COUNT(*) FROM students WHERE current_class_id = ?`, "学生"},
 		{`SELECT COUNT(*) FROM exam_participants WHERE class_id = ?`, "考试快照"},
 		{`SELECT COUNT(*) FROM classes WHERE continued_from_class_id = ?`, "后续阶段延续班级"},
-		{`SELECT COUNT(*) FROM teaching_groups WHERE admin_class_id = ?`, "常规教学班"},
-		{`SELECT COUNT(*) FROM assessment_stat_groups WHERE lead_class_id = ?`, "考核统计组"},
+		{`SELECT COUNT(*) FROM teaching_groups g WHERE g.admin_class_id = ? AND (
+			EXISTS (SELECT 1 FROM teaching_assignments ta WHERE ta.teaching_group_id = g.id)
+			OR EXISTS (SELECT 1 FROM teaching_group_students tgs WHERE tgs.teaching_group_id = g.id)
+			OR EXISTS (SELECT 1 FROM exam_scores es WHERE es.teaching_group_id_snapshot = g.id)
+		)`, "已使用的常规教学班"},
+		{`SELECT COUNT(*) FROM assessment_class_targets WHERE class_id = ?`, "考核目标"},
 	} {
 		cnt, err := s.countQuery(ctx, check.query, classID)
 		if err != nil {
@@ -508,7 +559,10 @@ func (s *Store) DeleteClass(ctx context.Context, classID int64) error {
 			return fmt.Errorf("%w: 仍存在关联的%s", ErrClassNotEmpty, check.label)
 		}
 	}
-	_, err := s.db.Execute(ctx, `DELETE FROM classes WHERE id = ?`, classID)
+	_, err := s.db.Transaction(ctx, []sqlite.Statement{
+		{SQL: `DELETE FROM teaching_groups WHERE admin_class_id = ?`, Args: []any{classID}},
+		{SQL: `DELETE FROM classes WHERE id = ?`, Args: []any{classID}},
+	})
 	return err
 }
 
@@ -523,9 +577,9 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 		args = append(args, cohortID, phase)
 	}
 	if text := strings.TrimSpace(query); text != "" {
-		where = append(where, "(t.teacher_no LIKE ? OR t.name LIKE ? OR t.primary_subject LIKE ?)")
+		where = append(where, "(t.teacher_no LIKE ? OR t.name LIKE ? OR t.primary_subject LIKE ? OR t.aliases_json LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like)
+		args = append(args, like, like, like, like)
 	}
 	whereSQL := strings.Join(where, " AND ")
 
@@ -545,7 +599,7 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 	}
 	allArgs := append(subArgs, args...)
 	rows, err := s.db.Query(ctx, `SELECT t.id, t.teacher_no, t.name, t.primary_subject, t.status, `+
-		groupSubquery+`, `+assignSubquery+`, COALESCE(t.import_run_id, 0), t.source_sheet, t.source_row
+		groupSubquery+`, `+assignSubquery+`, COALESCE(t.import_run_id, 0), t.source_sheet, t.source_row, t.aliases_json
 		FROM teachers t WHERE `+whereSQL+` ORDER BY t.name, t.teacher_no`, allArgs...)
 	if err != nil {
 		return nil, err
@@ -560,6 +614,7 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 			TeacherNo:   stringValue(row[1]),
 			Name:        stringValue(row[2]),
 			Subject:     stringValue(row[3]),
+			Aliases:     parseAliasesJSON(stringValue(row[10])),
 			Status:      stringValue(row[4]),
 			Groups:      int(intValue(row[5])),
 			Assignments: int(intValue(row[6])),
@@ -577,6 +632,8 @@ func (s *Store) ListTeachers(ctx context.Context, stageID int64, query string) (
 			if occ, ok := occMap[teachers[i].ID]; ok {
 				teachers[i].Occupancy = occ.Status
 				teachers[i].ActiveSummary = formatOccupancySummary(occ)
+				teachers[i].ActiveAssignments = occ.ActiveAssignments
+				teachers[i].LastRelease = occ.LastRelease
 			}
 		}
 	}
@@ -786,7 +843,7 @@ func (s *Store) ListTeachingGroupStudents(ctx context.Context, teachingGroupID i
 		st.cohort_id, COALESCE(st.current_class_id, 0), COALESCE(c.name, ''),
 		st.current_track, st.elective_combo, st.foreign_lang, st.status,
 		st.entry_total_score, st.previous_student_id,
-		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row
+		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row, st.note
 		FROM teaching_group_students tgs
 		JOIN students st ON st.id = tgs.student_id
 		LEFT JOIN classes c ON c.id = st.current_class_id
@@ -798,6 +855,9 @@ func (s *Store) ListTeachingGroupStudents(ctx context.Context, teachingGroupID i
 	out := make([]DataStudent, 0, len(rows.Values))
 	for _, r := range rows.Values {
 		out = append(out, dataStudentFromRow(r, 0))
+	}
+	if err := s.attachStudentEntryScores(ctx, out); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

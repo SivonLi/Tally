@@ -23,6 +23,11 @@ import (
 
 type app struct {
 	win                 *mygo.Window
+	mainCtx             *ui.Context
+	settingsCtx         *ui.Context
+	rev                 *ui.Signal[uint64]
+	dirtyRev            *ui.Signal[uint64]
+	settingsRev         *ui.Signal[uint64]
 	dataDir             string
 	language            string
 	store               *store.Store
@@ -53,17 +58,14 @@ type app struct {
 	batchSidebarWidth            float32
 	assessmentResultTab          int
 	assessmentSubjectFilter      string
-	resultTable                  ui.ListState
-	classResultTable             ui.ListState
-	teacherResultTable           ui.ListState
 	assessmentRuns               []store.AssessmentRunSummary
 	assessmentRunID              int64
 	assessmentRunChosen          bool
 	assessmentOfficialStale      bool
 	assessmentOfficialStaleItems []string
-	resultSelection              ui.Selection[string]
-	classSelection               ui.Selection[string]
-	teacherSelection             ui.Selection[string]
+	resultSelection              *ui.Set[string]
+	classSelection               *ui.Set[string]
+	teacherSelection             *ui.Set[string]
 	resultDetailOpen             bool
 	resultDetail                 resultDetail
 	calculateVersion             string
@@ -107,173 +109,160 @@ type app struct {
 	analysisSubjectResult           store.SubjectComparisonResult
 	analysisStudentResult           store.StudentTrackResult
 	analysisComparisonResult        store.AssessmentComparisonResult
-	analysisSavedViews              []store.SavedView
-	analysisSelectedViewID          int64
-	analysisSaveViewOpen            bool
-	analysisSaveViewName            string
-	analysisSaveViewError           string
-	analysisDeleteViewOpen          bool
-	analysisDeleteViewID            int64
-	analysisDeleteViewName          string
 	analysisMessage                 string
 	analysisError                   string
 
-	now                  func() time.Time
-	page                 pageID
-	systemAcademicYear   int
-	academicYearStart    int
-	cohorts              []store.Cohort
-	cohortStages         []store.CohortStage
-	selectedCohortID     string
-	selectedStageID      int64
-	cohortsCollapsed     bool
-	stageCounts          store.StageCounts
-	stageClasses         []string
-	cohortSidebarWidth   float32
-	prevPhaseClasses     map[int64]string
-	newCohortOpen        bool
-	newCohortYear        float64
-	newCohortError       string
-	settingsError        string
-	dataQuery            string
-	dataClassFilter      int64
-	dataTrackFilter      string
-	dataStatusFilter     string
-	teacherQuery         string
-	groupQuery           string
-	groupSubjectFilter   string
-	baselineQuery        string
-	baselineClassFilter  int64
-	importQuery          string
-	dataBusy             bool
-	dataError            string
-	dataMessage          string
-	classes              []store.SchoolClass
-	students             []store.DataStudent
-	studentsTotal        int
-	studentPage          int
-	studentPageSize      int
-	studentTable         ui.ListState
-	classTable           ui.ListState
-	teacherTable         ui.ListState
-	groupTable           ui.ListState
-	baselineTable        ui.ListState
-	examRosterTable      ui.ListState
-	examScoresTable      ui.ListState
-	examTargetsTable     ui.ListState
-	importsListState     ui.ListState
-	qualityListState     ui.ListState
-	examQualityListState ui.ListState
-	wizardIssuesList     ui.ListState
-	selectedStudentID    int64
-	studentDetail        store.DataStudent
-	studentDetailOpen    bool
-	teachers             []store.DataTeacher
-	teachingGroups       []store.DataTeachingGroup
-	baselines            []store.BaselineRow
-	importRuns           []store.ImportRun
-	subjects             []store.Subject
-	tracks               []store.Track
-	subjectDrafts        []store.Subject
-	trackDrafts          []store.Track
-	facultyTab           int
-	backups              []store.BackupInfo
-	restoreBackupName    string
-	restoreOpen          bool
-	secrets              secretStore
-	syncSettings         store.SyncSettings
-	syncWebDAVPassword   string
-	syncPackagePassword  string
-	syncLoaded           bool
-	syncBusy             bool
-	syncMessage          string
-	syncError            string
-	syncRemoteStatus     *sync.RemoteStatus
-	syncConflictOpen     bool
-	importWizard         *importWizardState
-	importRunID          int64
-	importDetail         *store.ImportRunDetail
-	prepOpen             bool
-	stageReviewOpen      bool
-	stageNoticeDismissed map[int64]bool
+	now                      func() time.Time
+	page                     pageID
+	systemAcademicYear       int
+	academicYearStart        int
+	cohorts                  []store.Cohort
+	cohortStages             []store.CohortStage
+	selectedCohortID         string
+	selectedStageID          int64
+	cohortsCollapsed         bool
+	stageCounts              store.StageCounts
+	stageClasses             []string
+	cohortSidebarWidth       float32
+	prevPhaseClasses         map[int64]string
+	newCohortOpen            bool
+	newCohortYear            float64
+	newCohortKeepG3          bool
+	newCohortError           string
+	settingsError            string
+	dataQuery                string
+	dataClassFilter          int64
+	dataTrackFilter          string
+	dataStatusFilter         string
+	teacherQuery             string
+	groupQuery               string
+	groupSubjectFilter       string
+	baselineQuery            string
+	baselineClassFilter      int64
+	importQuery              string
+	dataBusy                 bool
+	dataError                string
+	dataMessage              string
+	classes                  []store.SchoolClass
+	students                 []store.DataStudent
+	studentsTotal            int
+	studentPage              int
+	studentPageSize          int
+	selectedStudentID        int64
+	studentDetail            store.DataStudent
+	studentDetailOpen        bool
+	teachers                 []store.DataTeacher
+	teachingGroups           []store.DataTeachingGroup
+	baselines                []store.BaselineRow
+	importRuns               []store.ImportRun
+	subjects                 []store.Subject
+	tracks                   []store.Track
+	subjectDrafts            []store.Subject
+	trackDrafts              []store.Track
+	facultyTab               int
+	backups                  []store.BackupInfo
+	restoreBackupName        string
+	restoreOpen              bool
+	importDBOpen             bool
+	importDBPath             string
+	resetDBOpen              bool
+	secrets                  secretStore
+	syncSettings             store.SyncSettings
+	syncBaseline             store.SyncSettings
+	syncBaselineSet          bool
+	syncWebDAVPassword       string
+	syncWebDAVPassBase       string
+	syncPackagePassword      string
+	syncPkgPassBase          string
+	syncLoaded               bool
+	syncBusy                 bool
+	syncMessage              string
+	syncError                string
+	syncRemoteStatus         *sync.RemoteStatus
+	syncConflictOpen         bool
+	syncUploadConflictOpen   bool
+	syncUploadConflictDevice string
+	syncUploadConflictTime   string
+	syncUploadForceOverwrite bool
+	importWizard             *importWizardState
+	importRunID              int64
+	importDetail             *store.ImportRunDetail
 
-	exams                []store.Exam
-	selectedExamID       int64
-	examCohortID         int64
-	exam                 store.Exam
-	examCohort           store.ExamCohort
-	examAssessment       store.Assessment
-	examAssessmentFound  bool
-	examTierKeys         []string
-	examClasses          []store.SchoolClass
-	examTeachingGroups   []store.DataTeachingGroup
-	examTab              int
-	examAssessSubTab     int
-	examCompareMode      int
-	examListTypeFilter   int
-	examRoster           []store.ExamRosterEntry
-	examRosterTotal      int
-	examRosterPage       int
-	examRosterPageSize   int
-	examRosterDrift      []store.ExamRosterDriftItem
-	examScores           []store.ExamScoreRow
-	examScoresTotal      int
-	examScorePage        int
-	examScorePageSize    int
-	examScoresStatsOpen  bool
-	examScoreSummaries   []store.ExamScoreSummary
-	examScoreBands       []store.ExamScoreBand
-	examClassAverages    []store.ExamClassAverage
-	examCutoffImpacts    []store.ExamCutoffImpact
-	examSubjectCutoffs   []store.ExamSubjectCutoff
-	examTierCutoffs      []store.ExamTierCutoff
-	examTargets          []store.AssessmentClassTarget
-	examStatGroups       []store.ExamStatGroup
-	examQuality          []store.ExamQualityIssue
-	examPrep             store.ExamPrepStatus
-	examRosterQuery      string
-	examScoreQuery       string
-	examScoreSubject     string
-	examScoreClass       int64
-	examBusy             bool
-	examError            string
-	examMessage          string
-	newExamOpen          bool
-	newExamYear          float64
-	newExamTerm          int
-	newExamType          int
-	newExamName          string
-	newExamDate          time.Time
-	newExamCohorts       map[int64]bool
-	newExamMarks         map[int64]map[string]float64
-	examDefaultTrack     string
-	examTargetDrafts     map[string]*float64
-	examPrepOpen         bool
-	qualityExams         []qualityExamOverview
-	qualityError         string
-	qualitySeverity      int
-	qualityImports       map[int64]string
-	qualityImportOptions map[int64]string
-	qualityDataItem      string
-	qualityImportRun     int64
-	qualityLoaded        bool
-	lastPage             pageID
-	statGroupOpen        bool
-	statGroupID          int64
-	statGroupSubject     string
-	statGroupName        string
-	statGroupLeadClass   int64
-	statGroupTarget      float64
-	statGroupMembers     map[int64]bool
-	statGroupError       string
-	statGroupDeleteOpen  bool
-	statGroupDeleteID    int64
-	statGroupDeleteName  string
+	exams                   []store.Exam
+	selectedExamID          int64
+	examCohortID            int64
+	exam                    store.Exam
+	examCohort              store.ExamCohort
+	examAssessment          store.Assessment
+	examAssessmentFound     bool
+	examTierKeys            []string
+	examClasses             []store.SchoolClass
+	examTeachingGroups      []store.DataTeachingGroup
+	examTab                 int
+	examAssessSubTab        int
+	examCompareMode         int
+	examListTypeFilter      int
+	examListGradeFilter     string
+	examListStatusFilter    int
+	examListQuery           string
+	examListYearFilter      int
+	examScores              []store.ExamScoreRow
+	examScoresTotal         int
+	examScoreSheet          []store.ExamScoreSheetRow
+	examScoreSheetTotal     int
+	examScoreTrack          string
+	examScoreStatus         string
+	examScoreSortBy         string
+	examScoreSortAsc        bool
+	examScorePage           int
+	examScorePageSize       int
+	examScoresStatsOpen     bool
+	examScoreSummaries      []store.ExamScoreSummary
+	examScoreBands          []store.ExamScoreBand
+	examClassAverages       []store.ExamClassAverage
+	examCutoffImpacts       []store.ExamCutoffImpact
+	examSubjectCutoffs      []store.ExamSubjectCutoff
+	examTierCutoffs         []store.ExamTierCutoff
+	examCutoffTrack         string
+	examCutoffShowPass      bool
+	examCutoffShowPassInit  bool
+	examCutoffModalOpen     bool
+	examCutoffModalTrack    string
+	examCutoffTierDrafts    map[string]map[string]*float64
+	examCutoffSubjDrafts    map[string]map[string]map[string]*float64
+	examTargets             []store.AssessmentClassTarget
+	examTargetsScope        int
+	examWalkingTargets      []store.AssessmentWalkingTarget
+	examWalkingTargetDrafts map[int64]*float64
+	examQuality             []store.ExamQualityIssue
+	examPrep                store.ExamPrepStatus
+	examScoreQuery          string
+	examScoreSubject        string
+	examScoreClass          int64
+	examBusy                bool
+	examError               string
+	examMessage             string
+	newExamOpen             bool
+	newExamYear             float64
+	newExamTerm             int
+	newExamType             int
+	newExamName             string
+	newExamDate             time.Time
+	newExamCohorts          map[int64]bool
+	newExamMarks            map[int64]map[string]float64
+	examDefaultTrack        string
+	examTargetDrafts        map[string]*float64
+	lastPage                pageID
 
 	settingsWin            *mygo.Window
 	settingsOpen           bool
 	appearance             string
 	settingsPageID         string
+	settingsGuardOpen      bool
+	settingsPendingTab     string
+	settingsPendingClose   bool
+	sidebarManualCompact   *bool
+	sidebarAutoCompact     bool
 	mainToast              string
 	settingsToast          string
 	workspaceSummary       store.WorkspaceSummary
@@ -300,120 +289,194 @@ type app struct {
 	sofficeChecked         bool
 
 	// Wave A: 全校统一导航、总览驾驶舱与年级档案生命周期状态
-	schoolOverview             store.SchoolOverview
-	schoolOverviewLoaded       bool
-	teacherOccupancy           []store.TeacherOccupancy
-	teacherOccupancyFilter     string
-	teacherSubjectFilter       string
-	teacherDirectoryTable      ui.ListState
-	selectedTeacherID          int64
-	teacherProfile             store.TeacherProfile
-	teacherProfileOpen         bool
-	teacherProfileLoading      bool
-	teacherProfileReqID        int64
-	teacherProfileError        string
-	teacherProfileReturnCohort int64
-	teacherProfileCache        map[int64]store.TeacherProfile
-	teacherChartHover          int
-	teacherCohortExpanded      map[int64]bool
-	editTeacherOpen            bool
-	editTeacherNo              string
-	editTeacherName            string
-	editTeacherSubject         string
-	editTeacherNote            string
-	editTeacherError           string
-	newTeacherOpen             bool
-	newTeacherNo               string
-	newTeacherName             string
-	newTeacherSubject          string
-	newTeacherError            string
-	cohortArchiveFilter        int
-	cohortDetailOpen           bool
-	cohortDetailTab            int
-	cohortAssignments          []store.TeachingAssignmentRow
-	cohortExams                []store.Exam
-	cohortAssessments          []store.AssessmentOverview
-	cohortAssignmentTable      ui.ListState
-	cohortWalkingGroupTable    ui.ListState
-	cohortExamTable            ui.ListState
-	promoteOpen                bool
-	promoteToPhase             string
-	promoteYear                float64
-	promoteMode                string
-	promoteError               string
-	graduateOpen               bool
-	graduatePreview            store.GraduatePreview
-	graduateError              string
-	newClassOpen               bool
-	newClassName               string
-	newClassTrack              string
-	newClassRoom               string
-	newClassError              string
-	headTeacherOpen            bool
-	headTeacherClassID         int64
-	headTeacherClassName       string
-	headTeacherID              int64
-	headTeacherChoice          string
-	headTeacherWarning         *store.CrossGradeWarning
-	headTeacherError           string
-	classTrendOpen             bool
-	classTrendNodes            []store.ClassChainNode
-	classTrendResult           store.ClassTrendResult
-	classTrendError            string
-	classTrendTable            ui.ListState
-	newWalkingGroupOpen        bool
-	newWalkingSubject          string
-	newWalkingName             string
-	newWalkingError            string
-	walkingStudentsOpen        bool
-	walkingGroupID             int64
-	walkingGroupName           string
-	walkingStudents            []store.DataStudent
-	walkingCandidateStudents   []store.DataStudent
-	walkingAddStudentChoice    string
-	walkingStudentsError       string
-	assignTeacherOpen          bool
-	assignGroupID              int64
-	assignGroupChoice          string
-	assignTeacherChoice        string
-	assignWarning              *store.CrossGradeWarning
-	assignError                string
-	newStudentOpen             bool
-	newStudentNo               string
-	newStudentName             string
-	newStudentClassChoice      string
-	newStudentTrackChoice      string
-	newStudentEntryTotal       float64
-	newStudentError            string
-	studentProfile             store.StudentProfile
-	studentProfileOpen         bool
-	studentProfileLoading      bool
-	studentProfileReqID        int64
-	studentProfileError        string
-	studentProfileCache        map[int64]store.StudentProfile
-	studentProfileStack        []studentProfileNavEntry
-	studentSelectedExamIdx     int
-	studentChartMetric         int
-	studentChartSubjects       []string
-	studentChartHover          int
-	studentProfileExamTable    ui.ListState
-	studentEventModalOpen      bool
-	studentEventClasses        []store.SchoolClass
-	studentEventType           string
-	studentEventClassChoice    string
-	studentEventTrackChoice    string
-	studentEventElective       string
-	studentEventForeignLang    string
-	studentEventStatusChoice   string
-	studentEventNote           string
-	studentEventError          string
-	baselineEditOpen           bool
-	baselineEditScope          string
-	baselineEditClassChoice    string
-	baselineEditSubjectChoice  string
-	baselineEditAverage        float64
-	baselineEditRatio          float64
-	baselineEditError          string
+	schoolOverview                 store.SchoolOverview
+	schoolOverviewLoaded           bool
+	teacherOccupancy               []store.TeacherOccupancy
+	teacherOccupancyFilter         string
+	teacherSubjectFilter           string
+	selectedTeacherID              int64
+	teacherProfile                 store.TeacherProfile
+	teacherProfileOpen             bool
+	teacherProfileLoading          bool
+	teacherProfileReqID            int64
+	teacherProfileError            string
+	teacherProfileReturnCohort     int64
+	teacherProfileCache            map[int64]store.TeacherProfile
+	teacherChartHover              int
+	teacherCohortExpanded          map[int64]bool
+	editTeacherOpen                bool
+	editTeacherNo                  string
+	editTeacherName                string
+	editTeacherSubject             string
+	editTeacherNote                string
+	editTeacherError               string
+	newTeacherOpen                 bool
+	newTeacherNo                   string
+	newTeacherName                 string
+	newTeacherSubject              string
+	newTeacherError                string
+	cohortArchiveFilter            int
+	scrollStates                   map[string]*ui.ScrollState
+	cohortDetailOpen               bool
+	cohortDetailTab                int
+	cohortStudentsSubTab           int
+	cohortStudentsHasNo            bool
+	cohortBaselineSummary          store.CohortBaselineSummary
+	cohortBaselineSummaryLoaded    bool
+	cohortBaselineClearConfirmOpen bool
+	cohortBaselineAlertsOpen       bool
+	cohortBaselineScope            int
+	walkingMergeOpen               bool
+	walkingMergeSubject            string
+	walkingMergeLeadChoice         string
+	walkingMergeMemberChoice       string
+	walkingMergeNote               string
+	walkingMergeError              string
+	cohortAssignments              []store.TeachingAssignmentRow
+	cohortExams                    []store.Exam
+	cohortAssessments              []store.AssessmentOverview
+	promoteOpen                    bool
+	promoteToPhase                 string
+	promoteYear                    float64
+	promoteMode                    string
+	promoteError                   string
+	graduateOpen                   bool
+	graduatePreview                store.GraduatePreview
+	graduateError                  string
+	newClassOpen                   bool
+	newClassName                   string
+	newClassTrack                  string
+	newClassRoom                   string
+	newClassError                  string
+	headTeacherOpen                bool
+	headTeacherClassID             int64
+	headTeacherClassName           string
+	headTeacherID                  int64
+	headTeacherChoice              string
+	headTeacherWarning             *store.CrossGradeWarning
+	headTeacherError               string
+	classTrendOpen                 bool
+	classTrendNodes                []store.ClassChainNode
+	classTrendResult               store.ClassTrendResult
+	classTrendError                string
+	newWalkingGroupOpen            bool
+	newWalkingSubject              string
+	newWalkingName                 string
+	newWalkingError                string
+	walkingStudentsOpen            bool
+	walkingGroupID                 int64
+	walkingGroupName               string
+	walkingStudents                []store.DataStudent
+	walkingCandidateStudents       []store.DataStudent
+	walkingAddStudentChoice        string
+	walkingStudentsError           string
+	assignTeacherOpen              bool
+	assignGroupID                  int64
+	assignGroupChoice              string
+	assignTeacherChoice            string
+	assignWarning                  *store.CrossGradeWarning
+	assignError                    string
+	newStudentOpen                 bool
+	newStudentNo                   string
+	newStudentName                 string
+	newStudentClassChoice          string
+	newStudentTrackChoice          string
+	newStudentEntryTotal           float64
+	newStudentError                string
+	studentProfile                 store.StudentProfile
+	studentProfileOpen             bool
+	studentProfileLoading          bool
+	studentProfileReqID            int64
+	studentProfileError            string
+	studentProfileCache            map[int64]store.StudentProfile
+	studentProfileStack            []studentProfileNavEntry
+	studentSelectedExamIdx         int
+	studentChartMetric             int
+	studentChartSubjects           []string
+	studentChartHover              int
+	studentEventModalOpen          bool
+	studentEventClasses            []store.SchoolClass
+	studentEventType               string
+	studentEventClassChoice        string
+	studentEventTrackChoice        string
+	studentEventElective           string
+	studentEventForeignLang        string
+	studentEventStatusChoice       string
+	studentEventNote               string
+	studentEventError              string
+	baselineEditOpen               bool
+	baselineEditScope              string
+	baselineEditClassChoice        string
+	baselineEditSubjectChoice      string
+	baselineEditAverage            float64
+	baselineEditRatio              float64
+	baselineEditError              string
+}
+
+func (a *app) ensureSignals() {
+	if a.rev == nil {
+		a.rev = ui.NewSignal[uint64](0)
+	}
+	if a.dirtyRev == nil {
+		a.dirtyRev = ui.NewSignal[uint64](0)
+	}
+	if a.settingsRev == nil {
+		a.settingsRev = ui.NewSignal[uint64](0)
+	}
+	if a.resultSelection == nil {
+		a.resultSelection = ui.NewSet[string]()
+	}
+	if a.classSelection == nil {
+		a.classSelection = ui.NewSet[string]()
+	}
+	if a.teacherSelection == nil {
+		a.teacherSelection = ui.NewSet[string]()
+	}
+}
+
+func (a *app) bump() {
+	a.ensureSignals()
+	a.rev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) bumpDirty() {
+	a.ensureSignals()
+	a.dirtyRev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) bumpSettings() {
+	a.ensureSignals()
+	a.settingsRev.Update(func(n uint64) uint64 { return n + 1 })
+}
+
+func (a *app) postMain(fn func()) {
+	if fn == nil {
+		return
+	}
+	if a.mainCtx != nil {
+		a.mainCtx.Post(fn)
+		return
+	}
+	if a.win != nil {
+		a.win.Update(fn)
+		return
+	}
+	fn()
+}
+
+func (a *app) postSettings(fn func()) {
+	if fn == nil {
+		return
+	}
+	if a.settingsCtx != nil {
+		a.settingsCtx.Post(fn)
+		return
+	}
+	if a.settingsWin != nil {
+		a.settingsWin.Update(fn)
+		return
+	}
+	fn()
 }
 
 func (a *app) notifyMain(message string) {
@@ -421,9 +484,12 @@ func (a *app) notifyMain(message string) {
 		return
 	}
 	a.mainToast = message
-	if a.win != nil {
-		a.win.Invalidate()
+	if a.mainCtx != nil {
+		msg := message
+		a.mainToast = ""
+		a.mainCtx.AddToast(ui.Toast{Title: msg})
 	}
+	a.bump()
 }
 
 func (a *app) notifySettings(message string) {
@@ -431,7 +497,12 @@ func (a *app) notifySettings(message string) {
 		return
 	}
 	a.settingsToast = message
-	a.invalidateSettings()
+	if a.settingsCtx != nil {
+		msg := message
+		a.settingsToast = ""
+		a.settingsCtx.AddToast(ui.Toast{Title: msg})
+	}
+	a.bumpSettings()
 }
 
 func (a *app) initProfileState() {
@@ -486,7 +557,6 @@ func (a *app) load() {
 	a.reloadCohorts(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.reloadQuality(ctx)
 	a.reloadSchoolSettings(ctx)
 	if syncSet, err := opened.GetSyncSettings(ctx); err == nil {
 		a.syncSettings = syncSet
@@ -602,6 +672,24 @@ func formatTime(value time.Time) string {
 	return value.Local().Format("2006-01-02 15:04")
 }
 
+// clampWindowSize 将默认窗口尺寸钳制到可用屏幕工作区内。
+func clampWindowSize(defW, defH, minW, minH int, workArea mygo.Rectangle) (int, int) {
+	w, h := defW, defH
+	if workArea.Width > 0 && workArea.Width < w {
+		w = max(minW, workArea.Width)
+		if workArea.Width < minW {
+			w = workArea.Width
+		}
+	}
+	if workArea.Height > 0 && workArea.Height < h {
+		h = max(minH, workArea.Height)
+		if workArea.Height < minH {
+			h = workArea.Height
+		}
+	}
+	return w, h
+}
+
 func main() {
 	a := &app{
 		studentSelectedExamIdx: -1,
@@ -621,17 +709,17 @@ func main() {
 		case store.AppearanceDark:
 			mygo.Theme.SetSource(mygo.ThemeDark)
 		}
+		winW, winH := clampWindowSize(1280, 800, 880, 540, mygo.Screen.PrimaryDisplay().WorkArea)
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:                locales.AppTitle(),
-			Width:                1280,
-			Height:               800,
-			MinWidth:             1024,
-			MinHeight:            640,
+			Width:                winW,
+			Height:               winH,
+			MinWidth:             880,
+			MinHeight:            540,
 			StateKey:             "tally",
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TitleBarHeight:       int(topStripHeight),
 			TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-			BackgroundColor:      "light-dark(#faf8f5, #090706)",
 			Content:              ui.View(a.view),
 		})
 		mygo.App.OnLocaleChanged(func(string) {

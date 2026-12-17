@@ -13,15 +13,15 @@ import (
 
 // 可引导导入的数据项。
 const (
-	KindClasses     = "classes"
-	KindStudents    = "students"
-	KindTeachers    = "teachers"
-	KindAssignments = "assignments"
-	KindBaselines   = "baselines"
-	KindRoster      = "roster"
-	KindScores      = "scores"
-	KindCutoffs     = "cutoffs"
-	KindTargets     = "targets"
+	KindClasses      = "classes"
+	KindStudents     = "students"
+	KindTeachers     = "teachers"
+	KindAssignments  = "assignments"
+	KindBaselines    = "baselines"
+	KindScores       = "scores"
+	KindCutoffs      = "cutoffs"
+	KindTargets      = "targets"
+	KindSchoolRoster = "school_roster"
 )
 
 // 导入向导使用的标准字段。
@@ -33,11 +33,15 @@ const (
 	FieldElective      = "elective"
 	FieldStatus        = "status"
 	FieldTotalScore    = "total_score"
+	FieldNote          = "note"
 	FieldWalking       = "walking"
 	FieldJapanese      = "japanese"
 	FieldTeacherName   = "teacher_name"
 	FieldTeacherNo     = "teacher_no"
 	FieldSubject       = "subject"
+	FieldGrade         = "grade"
+	FieldClassType     = "class_type"
+	FieldHeadTeacher   = "head_teacher"
 	FieldExamNo        = "exam_no"
 	FieldCandidateNo   = "candidate_no"
 	FieldCutoffSubject = "cutoff_subject"
@@ -88,12 +92,7 @@ func InspectWorkbook(path string, options Options) (*Workbook, error) {
 		report.Format = "xls"
 		report.Conversion = "libreoffice"
 	}
-	workbook, err := excel.Open(readPath)
-	if err != nil {
-		return nil, err
-	}
-	defer workbook.Close()
-	tables, err := readTables(workbook)
+	tables, err := excel.ReadTablesFromPath(readPath)
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +146,22 @@ func DetectSheet(kind string, table excel.Table) int {
 			score = 20
 		}
 	case KindStudents:
-		if findHeader(headers, "学号", "考号", "考生号", "学籍号") >= 0 && findHeader(headers, "姓名") >= 0 {
+		hasID := findHeader(headers, "学号", "考号", "考生号", "学籍号") >= 0
+		hasName := findHeader(headers, "姓名", "学生姓名") >= 0
+		hasClass := findHeader(headers, "班级", "行政班") >= 0
+		hasHeadTeacher := findHeader(headers, "班主任") >= 0
+		hasElective := findHeader(headers, "选科", "选科组合", "科目组合") >= 0
+		hasEntryTotal := findHeader(headers, "中考成绩", "中考总分", "入口总分") >= 0
+		if hasID && hasName {
 			score = 20
+			if hasEntryTotal || hasElective {
+				score = 30
+			}
+		} else if hasName && hasClass && !hasHeadTeacher && (hasElective || hasEntryTotal || countSubjectHeaders(headers) >= 2) {
+			score = 25
+			if hasEntryTotal || hasElective {
+				score = 30
+			}
 		}
 	case KindTeachers:
 		if findHeader(headers, "教师姓名", "任课教师", "教师") >= 0 &&
@@ -167,16 +180,13 @@ func DetectSheet(kind string, table excel.Table) int {
 			score = 20
 		}
 	case KindBaselines:
-		if findHeader(headers, "班级", "行政班") >= 0 && hasBaselineSubject(headers) {
-			score = 20
-		}
-	case KindRoster:
-		if findHeader(headers, "学号", "考号", "考生号", "学籍号") >= 0 && findHeader(headers, "姓名") >= 0 &&
-			findHeader(headers, "班级", "行政班") >= 0 {
+		if findHeader(headers, "班级", "行政班") >= 0 && hasBaselineSubject(headers) &&
+			findHeader(headers, "姓名", "学生姓名", "学号", "考号", "考生号", "学籍号") < 0 {
 			score = 20
 		}
 	case KindScores:
-		if findHeader(headers, "考号", "学号", "考生号", "学籍号") >= 0 && findHeader(headers, "姓名") >= 0 &&
+		if findHeader(headers, "考号", "学号", "考生号", "学籍号") >= 0 && findHeader(headers, "姓名", "学生姓名") >= 0 &&
+			findHeader(headers, "中考成绩", "中考总分", "入口总分") < 0 &&
 			countSubjectHeaders(headers) >= 2 {
 			score = 20
 		}
@@ -188,29 +198,45 @@ func DetectSheet(kind string, table excel.Table) int {
 		if findHeader(headers, "班级", "行政班") >= 0 && findHeader(headers, "档位", "清北", "C9", "985", "211", "特控", "本科") >= 0 {
 			score = 20
 		}
+	case KindSchoolRoster:
+		if wideAssignmentTable(table) {
+			score = 40
+			if gradeColumnIndex(table) >= 0 {
+				score += 10
+			}
+			if findHeader(headers, "班主任") >= 0 {
+				score += 10
+			}
+			if findHeader(headers, "类型", "班型", "班级类型") >= 0 {
+				score += 5
+			}
+			if findHeader(headers, "选科", "选科组合", "科目组合") >= 0 {
+				score += 5
+			}
+		}
 	}
 	if score == 0 {
 		return 0
 	}
 	switch kind {
-	case KindScores, KindRoster:
-		// 完整名单行数最多，用实际行数区分按班级拆分的表。
+	case KindScores:
+		// 完整成绩表行数最多，用实际行数区分按班级拆分的表。
 		score += len(table.Rows)
 	default:
 		score += rowScore(table.Rows)
 	}
 	switch {
-	case kind == KindStudents && (strings.Contains(table.Sheet, "学生") || strings.Contains(table.Sheet, "名单")):
+	case kind == KindStudents && (strings.Contains(table.Sheet, "学生") || strings.Contains(table.Sheet, "名单") || strings.Contains(table.Sheet, "基础数据")):
 		score += 20
 	case kind == KindTeachers && (strings.Contains(table.Sheet, "教师") || strings.Contains(table.Sheet, "任课")):
 		score += 20
 	case kind == KindAssignments && (strings.Contains(table.Sheet, "任课") || strings.Contains(table.Sheet, "排课")):
 		score += 20
+	case kind == KindSchoolRoster && (strings.Contains(table.Sheet, "任课") || strings.Contains(table.Sheet, "教师") || strings.Contains(table.Sheet, "一览") || strings.Contains(table.Sheet, "学期")):
+		score += 20
 	case kind == KindBaselines && strings.Contains(table.Sheet, "基数"):
 		score += 20
 	case kind == KindClasses && (strings.Contains(table.Sheet, "班级") || strings.Contains(table.Sheet, "结构")):
-		score += 20
-	case kind == KindRoster && (strings.Contains(table.Sheet, "报名") || strings.Contains(table.Sheet, "名单")):
 		score += 20
 	case kind == KindScores && (table.Sheet == "总" || table.Sheet == "汇总" ||
 		strings.Contains(table.Sheet, "总成绩")):
@@ -242,12 +268,15 @@ func wideAssignmentTable(table excel.Table) bool {
 	if findHeader(table.Headers, "教师姓名", "任课教师", "教师", "学科", "科目") >= 0 {
 		return false
 	}
-	if findHeader(table.Headers, "考号", "学号", "考生号") >= 0 {
+	if findHeader(table.Headers, "考号", "学号", "考生号", "学籍号") >= 0 {
+		return false
+	}
+	if findHeader(table.Headers, "姓名", "学生姓名", "中考成绩", "中考总分", "入口总分", "班级人数", "语均", "数均", "总均") >= 0 {
 		return false
 	}
 	subjects := 0
 	for _, header := range table.Headers {
-		if _, ok := subjectAliases[strings.TrimSpace(header)]; ok {
+		if _, ok := rosterSubjectAliases[strings.TrimSpace(header)]; ok {
 			subjects++
 		}
 	}
@@ -307,17 +336,25 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 	case KindClasses:
 		return []Field{{Key: FieldClassName, Required: true}}
 	case KindStudents:
-		return []Field{
-			{Key: FieldStudentNo, Required: true},
+		fields := []Field{
 			{Key: FieldName, Required: true},
 			{Key: FieldClassName, Required: true},
+			{Key: FieldStudentNo},
 			{Key: FieldTrack},
 			{Key: FieldElective},
 			{Key: FieldStatus},
 			{Key: FieldTotalScore},
+			{Key: FieldNote},
 			{Key: FieldWalking},
 			{Key: FieldJapanese},
 		}
+		for _, subject := range subjects {
+			if !subject.Enabled || !isAssessedSubjectForImport(subjects, subject) || subject.Key == "japanese" {
+				continue
+			}
+			fields = append(fields, Field{Key: "entry:" + subject.Key})
+		}
+		return fields
 	case KindTeachers:
 		return []Field{
 			{Key: FieldTeacherName, Required: true},
@@ -334,7 +371,7 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 	case KindBaselines:
 		fields := []Field{{Key: FieldClassName, Required: true}}
 		for _, subject := range subjects {
-			if !subject.Enabled || subject.Key == "japanese" {
+			if !subject.Enabled || !isAssessedSubjectForImport(subjects, subject) || subject.Key == "japanese" {
 				continue
 			}
 			fields = append(fields,
@@ -342,17 +379,13 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 				Field{Key: "ratio:" + subject.Key})
 		}
 		return fields
-	case KindRoster:
+	case KindSchoolRoster:
 		return []Field{
-			{Key: FieldClassName, Required: true},
-			{Key: FieldStudentNo, Required: true},
-			{Key: FieldName, Required: true},
-			{Key: FieldExamNo},
-			{Key: FieldCandidateNo},
-			{Key: FieldTrack},
+			{Key: FieldGrade},
+			{Key: FieldClassType},
 			{Key: FieldElective},
-			{Key: FieldStatus},
-			{Key: FieldTotalScore},
+			{Key: FieldClassName, Required: true},
+			{Key: FieldHeadTeacher},
 		}
 	case KindScores:
 		fields := []Field{
@@ -363,7 +396,7 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 			{Key: FieldElective},
 		}
 		for _, subject := range subjects {
-			if !subject.Enabled || subject.Key == "japanese" {
+			if !subject.Enabled || !isAssessedSubjectForImport(subjects, subject) || subject.Key == "japanese" {
 				continue
 			}
 			fields = append(fields, Field{Key: "score:" + subject.Key})
@@ -378,8 +411,15 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 		}
 	case KindTargets:
 		fields := []Field{{Key: FieldClassName, Required: true}}
+		hasSingle := false
 		for _, tier := range tiers {
+			if tier == "single_subject" {
+				hasSingle = true
+			}
 			fields = append(fields, Field{Key: "tier:" + tier})
+		}
+		if !hasSingle {
+			fields = append(fields, Field{Key: "tier:single_subject"})
 		}
 		return fields
 	default:
@@ -415,12 +455,14 @@ func AutoMappingFor(kind string, table excel.Table, subjects []store.Subject, ti
 			mapping[field.Key] = header
 		}
 	}
-	if kind == KindAssignments && wideAssignmentTable(table) {
+	if (kind == KindAssignments && wideAssignmentTable(table)) || kind == KindSchoolRoster {
 		for _, subject := range subjects {
 			if !subject.Enabled {
 				continue
 			}
-			if header := matchHeader("subject:"+subject.Key, table.Headers, subjects); header != "" {
+			if idx := findRosterSubjectColumn(table.Headers, subject); idx >= 0 {
+				mapping["subject:"+subject.Key] = table.Headers[idx]
+			} else if header := matchHeader("subject:"+subject.Key, table.Headers, subjects); header != "" {
 				mapping["subject:"+subject.Key] = header
 			}
 		}
@@ -471,15 +513,15 @@ func matchHeader(key string, headers []string, subjects []store.Subject) string 
 			}
 		}
 	}
-	if strings.HasPrefix(key, "score:") {
-		subjectKey := strings.TrimPrefix(key, "score:")
+	if strings.HasPrefix(key, "score:") || strings.HasPrefix(key, "entry:") {
+		subjectKey := strings.TrimPrefix(strings.TrimPrefix(key, "score:"), "entry:")
 		subject := subjectByKey(subjects, subjectKey)
 		if subject == nil {
 			return ""
 		}
 		for _, header := range headers {
 			name := strings.TrimSpace(header)
-			if name == subject.Name || name == subject.Name+"成绩" || name == subject.Name+"分数" {
+			if name == subject.Name || name == subject.Name+"成绩" || name == subject.Name+"分数" || name == "中考"+subject.Name {
 				return header
 			}
 			if alias, ok := subjectAliases[name]; ok && alias == subjectKey {
@@ -518,11 +560,13 @@ func fieldAliases(key string) []string {
 	case FieldTrack:
 		return []string{"选科类别", "类别", "科类"}
 	case FieldElective:
-		return []string{"选科组合", "选科", "科目组合"}
+		return []string{"选科", "选科组合", "科目组合"}
 	case FieldStatus:
 		return []string{"学籍状态", "状态", "学生状态"}
 	case FieldTotalScore:
-		return []string{"入口总分", "总分", "中考总分"}
+		return []string{"中考成绩", "中考总分", "入口总分", "总分"}
+	case FieldNote:
+		return []string{"备注", "说明", "异动说明"}
 	case FieldWalking:
 		return []string{"是否走班", "走班"}
 	case FieldJapanese:
@@ -533,6 +577,12 @@ func fieldAliases(key string) []string {
 		return []string{"教师工号", "工号", "教工号"}
 	case FieldSubject:
 		return []string{"学科", "科目", "任教学科"}
+	case FieldGrade:
+		return []string{"年级", "级", "Grade", "Stage"}
+	case FieldClassType:
+		return []string{"类型", "班型", "班级类型"}
+	case FieldHeadTeacher:
+		return []string{"班主任"}
 	case FieldExamNo:
 		return []string{"考号", "考试号", "准考证号"}
 	case FieldCandidateNo:
@@ -596,7 +646,7 @@ func subjectByName(subjects []store.Subject, text string) (string, bool) {
 	if text == "" {
 		return "", false
 	}
-	if key, ok := subjectAliases[text]; ok {
+	if key, ok := rosterSubjectAliases[text]; ok {
 		return key, true
 	}
 	for _, subject := range subjects {
@@ -635,8 +685,6 @@ func ParseSheetForGrade(workbook *Workbook, sheet, kind string, mapping map[stri
 		return parseAssignmentSheet(table, mapping, subjects, grade)
 	case KindBaselines:
 		return parseBaselineSheet(table, mapping, subjects)
-	case KindRoster:
-		return parseExamRosterSheet(table, mapping, subjects)
 	case KindScores:
 		return parseExamScoreSheet(table, mapping, subjects)
 	case KindCutoffs:
@@ -714,33 +762,65 @@ func parseClassSheet(table excel.Table, mapping map[string]string) (store.Import
 
 func parseRosterSheet(table excel.Table, mapping map[string]string, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
 	numberColumn := columnIndex(table, mapping, FieldStudentNo)
+	candColumn := columnIndex(table, mapping, FieldCandidateNo)
 	nameColumn := columnIndex(table, mapping, FieldName)
 	classColumn := columnIndex(table, mapping, FieldClassName)
-	if numberColumn < 0 || nameColumn < 0 || classColumn < 0 {
-		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少学号、姓名或者行政班列", table.Sheet)
+	if nameColumn < 0 || classColumn < 0 {
+		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少姓名或者行政班列", table.Sheet)
 	}
 	data := store.ImportData{}
 	var issues []store.ImportIssue
 	seen := map[string]bool{}
 	classNames := map[string]bool{}
 	columns := map[string]int{}
-	for _, key := range []string{FieldTrack, FieldElective, FieldStatus, FieldTotalScore, FieldWalking, FieldJapanese} {
+	mappedCols := map[int]bool{
+		nameColumn:  true,
+		classColumn: true,
+	}
+	if numberColumn >= 0 {
+		mappedCols[numberColumn] = true
+	}
+	if candColumn >= 0 {
+		mappedCols[candColumn] = true
+	}
+	for _, key := range []string{FieldTrack, FieldElective, FieldStatus, FieldTotalScore, FieldNote, FieldWalking, FieldJapanese} {
 		if index := columnIndex(table, mapping, key); index >= 0 {
 			columns[key] = index
+			mappedCols[index] = true
 		}
 	}
+	type entryColumn struct {
+		subject string
+		index   int
+	}
+	var entryColumns []entryColumn
+	for _, subject := range subjects {
+		if index := columnIndex(table, mapping, "entry:"+subject.Key); index >= 0 {
+			entryColumns = append(entryColumns, entryColumn{subject: subject.Key, index: index})
+			mappedCols[index] = true
+		}
+	}
+	var unnamedCols []int
+	for col := range table.Headers {
+		if !mappedCols[col] && strings.TrimSpace(table.Headers[col]) == "" {
+			unnamedCols = append(unnamedCols, col)
+		}
+	}
+	_, hasTotalScoreCol := columns[FieldTotalScore]
+	hasEntryScoreCols := hasTotalScoreCol || len(entryColumns) > 0
+
 	for _, row := range table.Rows {
 		studentNo := strings.TrimSpace(valueAt(row.Values, numberColumn))
-		name := strings.TrimSpace(valueAt(row.Values, nameColumn))
+		candCode := strings.TrimSpace(valueAt(row.Values, candColumn))
+		name := store.NormalizePersonName(valueAt(row.Values, nameColumn))
 		className := normalizeClassName(valueAt(row.Values, classColumn))
-		if studentNo == "" && name == "" && className == "" {
+		if studentNo == "" && candCode == "" && name == "" && className == "" {
 			continue
 		}
-		if skipSummaryRow(className) {
+		if className != "" && skipSummaryRow(className) {
 			continue
 		}
-		if studentNo == "" {
-			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldStudentNo]))
+		if name != "" && (name == "总计" || name == "合计" || strings.HasPrefix(name, "备注") || strings.HasPrefix(name, "说明")) {
 			continue
 		}
 		if name == "" {
@@ -751,18 +831,25 @@ func parseRosterSheet(table excel.Table, mapping map[string]string, subjects []s
 			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldClassName]))
 			continue
 		}
-		if seen[studentNo] {
-			issues = append(issues, store.ImportIssue{
-				Severity: "blocking", Row: row.Number, Column: mapping[FieldStudentNo],
-				Code: "duplicate_student", Args: []string{studentNo},
-			})
-			continue
+		if studentNo != "" {
+			if seen[studentNo] {
+				issues = append(issues, store.ImportIssue{
+					Severity: "blocking", Row: row.Number, Column: mapping[FieldStudentNo],
+					Code: "duplicate_student", Args: []string{studentNo},
+				})
+				continue
+			}
+			seen[studentNo] = true
 		}
-		seen[studentNo] = true
 		classNames[className] = true
 		student := store.ImportStudent{
-			StudentNo: studentNo, Name: name, ClassName: className,
-			SourceSheet: table.Sheet, SourceRow: row.Number,
+			StudentNo:     studentNo,
+			CandidateCode: candCode,
+			Name:          name,
+			ClassName:     className,
+			Scores:        map[string]float64{},
+			SourceSheet:   table.Sheet,
+			SourceRow:     row.Number,
 		}
 		if index, ok := columns[FieldElective]; ok {
 			student.Elective = valueAt(row.Values, index)
@@ -789,19 +876,75 @@ func parseRosterSheet(table excel.Table, mapping map[string]string, subjects []s
 		if index, ok := columns[FieldWalking]; ok {
 			student.Walking = flagValue(valueAt(row.Values, index))
 		}
+		var noteParts []string
+		seenNotes := map[string]bool{}
+		addNotePart := func(raw string) {
+			txt := strings.TrimSpace(raw)
+			if txt != "" && !seenNotes[txt] {
+				seenNotes[txt] = true
+				noteParts = append(noteParts, txt)
+			}
+		}
+		if index, ok := columns[FieldNote]; ok {
+			addNotePart(valueAt(row.Values, index))
+		}
+		for _, col := range unnamedCols {
+			if col < len(row.Values) {
+				addNotePart(row.Values[col])
+			}
+		}
+		student.Note = strings.Join(noteParts, "; ")
+
 		if index, ok := columns[FieldJapanese]; ok {
 			student.Japanese = flagValue(valueAt(row.Values, index))
+		}
+		if strings.Contains(student.Note, "日语") || strings.Contains(student.Elective, "日语") {
+			student.Japanese = true
 		}
 		if index, ok := columns[FieldTotalScore]; ok {
 			text := valueAt(row.Values, index)
 			if text != "" {
 				number, status := parseNumber(text)
-				if status == numberOK {
-					student.TotalScore = &number
-				} else {
+				switch status {
+				case numberOK:
+					if number >= 0 {
+						student.TotalScore = &number
+					} else {
+						issues = append(issues, invalidNumberIssue(row.Number, mapping[FieldTotalScore], text))
+					}
+				case numberFlag, numberEmpty:
+				default:
 					issues = append(issues, invalidNumberIssue(row.Number, mapping[FieldTotalScore], text))
 				}
 			}
+		}
+		for _, ec := range entryColumns {
+			text := valueAt(row.Values, ec.index)
+			if text == "" {
+				continue
+			}
+			number, status := parseNumber(text)
+			switch status {
+			case numberOK:
+				if number >= 0 {
+					student.Scores[ec.subject] = number
+				} else {
+					issues = append(issues, invalidNumberIssue(row.Number, mapping["entry:"+ec.subject], text))
+				}
+			case numberFlag, numberEmpty:
+			default:
+				issues = append(issues, invalidNumberIssue(row.Number, mapping["entry:"+ec.subject], text))
+			}
+		}
+		if hasEntryScoreCols && student.TotalScore == nil && len(student.Scores) == 0 {
+			col := mapping[FieldTotalScore]
+			if col == "" {
+				col = mapping[FieldName]
+			}
+			issues = append(issues, store.ImportIssue{
+				Severity: "warning", Row: row.Number, Column: col,
+				Code: "missing_entry_scores", Args: []string{student.ClassName, student.Name},
+			})
 		}
 		data.Students = append(data.Students, student)
 	}
@@ -930,23 +1073,23 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 		if !subject.Enabled {
 			continue
 		}
-		column := -1
-		for index, header := range table.Headers {
-			if strings.TrimSpace(header) == subject.Name {
-				column = index
-				break
-			}
-		}
+		column := findRosterSubjectColumn(table.Headers, subject)
 		if column < 0 {
 			continue
 		}
 		foundSubjectColumn = true
+		curGrade := ""
 		for _, row := range table.Rows {
-			if !rowInGrade(row, gradeColumn, grade) {
+			if gradeColumn >= 0 {
+				if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
+					curGrade = parsed
+				}
+			}
+			if grade != "" && gradeColumn >= 0 && curGrade != grade {
 				continue
 			}
-			name := strings.TrimSpace(valueAt(row.Values, column))
-			if name == "" || name == "/" || name == "-" || name == "—" {
+			name, alias, _ := NormalizeRosterTeacherCell(valueAt(row.Values, column), subject.Key)
+			if name == "" {
 				continue
 			}
 			key := name + "\x00" + subject.Key
@@ -954,8 +1097,12 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 				continue
 			}
 			seen[key] = true
+			var aliases []string
+			if alias != "" {
+				aliases = []string{alias}
+			}
 			data.TeacherList = append(data.TeacherList, store.ImportTeacher{
-				Name: name, Subject: subject.Key,
+				Name: name, Subject: subject.Key, Aliases: aliases,
 				SourceSheet: table.Sheet, SourceRow: row.Number,
 			})
 		}
@@ -1071,8 +1218,14 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 	var issues []store.ImportIssue
 	seen := map[string]bool{}
 	teacherSeen := map[string]bool{}
+	curGrade := ""
 	for _, row := range table.Rows {
-		if !rowInGrade(row, gradeColumn, grade) {
+		if gradeColumn >= 0 {
+			if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
+				curGrade = parsed
+			}
+		}
+		if grade != "" && gradeColumn >= 0 && curGrade != grade {
 			continue
 		}
 		className := normalizeClassName(valueAt(row.Values, classColumn))
@@ -1080,8 +1233,8 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 			continue
 		}
 		for _, column := range columns {
-			teacher := strings.TrimSpace(valueAt(row.Values, column.column))
-			if teacher == "" || teacher == "/" || teacher == "-" || teacher == "—" {
+			teacher, alias, _ := NormalizeRosterTeacherCell(valueAt(row.Values, column.column), column.subject)
+			if teacher == "" {
 				continue
 			}
 			key := teacher + "\x00" + className + "\x00" + column.subject
@@ -1101,8 +1254,12 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 			teacherKey := teacher + "\x00" + column.subject
 			if !teacherSeen[teacherKey] {
 				teacherSeen[teacherKey] = true
+				var aliases []string
+				if alias != "" {
+					aliases = []string{alias}
+				}
 				data.TeacherList = append(data.TeacherList, store.ImportTeacher{
-					Name: teacher, Subject: column.subject,
+					Name: teacher, Subject: column.subject, Aliases: aliases,
 					SourceSheet: table.Sheet, SourceRow: row.Number,
 				})
 			}
@@ -1136,24 +1293,6 @@ func gradeColumnIndex(table excel.Table) int {
 		}
 	}
 	return -1
-}
-
-// rowInGrade 判断教师一览的一行是否属于当前阶段。
-func rowInGrade(row excel.TableRow, column int, grade string) bool {
-	if column < 0 || grade == "" {
-		return true
-	}
-	text := strings.TrimSpace(valueAt(row.Values, column))
-	switch grade {
-	case "g1":
-		return strings.Contains(text, "高一") || text == "Grade 10" || text == "10"
-	case "g2":
-		return strings.Contains(text, "高二") || text == "Grade 11" || text == "11"
-	case "g3":
-		return strings.Contains(text, "高三") || text == "Grade 12" || text == "12"
-	default:
-		return true
-	}
 }
 
 func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
@@ -1198,7 +1337,7 @@ func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects [
 				continue
 			}
 			number, status := parseNumber(text)
-			if status != numberOK {
+			if status != numberOK || number <= 0 {
 				issues = append(issues, invalidNumberIssue(row.Number, mapping["subject:"+column.subject], text))
 				continue
 			}
@@ -1218,7 +1357,7 @@ func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects [
 			if column.ratio >= 0 {
 				ratioText := valueAt(row.Values, column.ratio)
 				if ratioText != "" {
-					if ratio, ratioStatus := parseNumber(ratioText); ratioStatus == numberOK {
+					if ratio, ratioStatus := parseNumber(ratioText); ratioStatus == numberOK && ratio >= 0 {
 						baseline.Ratio = &ratio
 					} else {
 						issues = append(issues, invalidNumberIssue(row.Number, mapping["ratio:"+column.subject], ratioText))
@@ -1237,99 +1376,10 @@ func parseBaselineSheet(table excel.Table, mapping map[string]string, subjects [
 	return data, issues, nil
 }
 
-func parseExamRosterSheet(table excel.Table, mapping map[string]string, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
-	numberColumn := columnIndex(table, mapping, FieldStudentNo)
-	nameColumn := columnIndex(table, mapping, FieldName)
-	classColumn := columnIndex(table, mapping, FieldClassName)
-	if numberColumn < 0 || nameColumn < 0 || classColumn < 0 {
-		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少学号、姓名或者行政班列", table.Sheet)
-	}
-	columns := map[string]int{}
-	for _, key := range []string{FieldExamNo, FieldCandidateNo, FieldTrack, FieldElective, FieldStatus, FieldTotalScore} {
-		if index := columnIndex(table, mapping, key); index >= 0 {
-			columns[key] = index
-		}
-	}
-	data := store.ImportData{}
-	var issues []store.ImportIssue
-	seen := map[string]bool{}
-	for _, row := range table.Rows {
-		studentNo := strings.TrimSpace(valueAt(row.Values, numberColumn))
-		name := strings.TrimSpace(valueAt(row.Values, nameColumn))
-		className := normalizeClassName(valueAt(row.Values, classColumn))
-		if studentNo == "" && name == "" && className == "" {
-			continue
-		}
-		if skipSummaryRow(className) {
-			continue
-		}
-		if studentNo == "" {
-			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldStudentNo]))
-			continue
-		}
-		if name == "" {
-			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldName]))
-			continue
-		}
-		if className == "" {
-			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldClassName]))
-			continue
-		}
-		if seen[studentNo] {
-			issues = append(issues, store.ImportIssue{
-				Severity: "blocking", Row: row.Number, Column: mapping[FieldStudentNo],
-				Code: "duplicate_student", Args: []string{studentNo},
-			})
-			continue
-		}
-		seen[studentNo] = true
-		entry := store.ImportRoster{
-			StudentNo: studentNo, Name: name, ClassName: className,
-			SourceSheet: table.Sheet, SourceRow: row.Number,
-		}
-		if index, ok := columns[FieldExamNo]; ok {
-			entry.ExamNo = strings.TrimSpace(valueAt(row.Values, index))
-		}
-		if index, ok := columns[FieldCandidateNo]; ok {
-			entry.CandidateNo = strings.TrimSpace(valueAt(row.Values, index))
-		}
-		if index, ok := columns[FieldTrack]; ok {
-			entry.Track = trackFromText(valueAt(row.Values, index))
-		}
-		if index, ok := columns[FieldElective]; ok {
-			entry.Elective = valueAt(row.Values, index)
-			if entry.Track == "" {
-				entry.Track = trackFromElective(entry.Elective)
-			}
-		}
-		if index, ok := columns[FieldStatus]; ok {
-			entry.Status = statusValue(valueAt(row.Values, index))
-		}
-		if index, ok := columns[FieldTotalScore]; ok {
-			text := valueAt(row.Values, index)
-			if text != "" {
-				number, status := parseNumber(text)
-				if status == numberOK {
-					entry.TotalScore = &number
-				} else {
-					issues = append(issues, invalidNumberIssue(row.Number, mapping[FieldTotalScore], text))
-				}
-			}
-		}
-		data.Roster = append(data.Roster, entry)
-	}
-	if len(data.Roster) == 0 {
-		issues = append(issues, store.ImportIssue{
-			Severity: "blocking", Row: table.HeaderRow, Column: mapping[FieldName],
-			Code: "no_rows",
-		})
-	}
-	return data, issues, nil
-}
-
 func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
 	numberColumn := columnIndex(table, mapping, FieldStudentNo)
-	if numberColumn < 0 {
+	examNoColumn := columnIndex(table, mapping, FieldExamNo)
+	if numberColumn < 0 && examNoColumn < 0 {
 		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少学号或者考号列", table.Sheet)
 	}
 	nameColumn := columnIndex(table, mapping, FieldName)
@@ -1355,28 +1405,35 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 	seen := map[string]bool{}
 	for _, row := range table.Rows {
 		studentNo := strings.TrimSpace(valueAt(row.Values, numberColumn))
-		name := strings.TrimSpace(valueAt(row.Values, nameColumn))
+		examNo := strings.TrimSpace(valueAt(row.Values, examNoColumn))
+		idValue := studentNo
+		idCol := mapping[FieldStudentNo]
+		if idValue == "" {
+			idValue = examNo
+			idCol = mapping[FieldExamNo]
+		}
+		name := store.NormalizePersonName(valueAt(row.Values, nameColumn))
 		className := normalizeClassName(valueAt(row.Values, classColumn))
-		if studentNo == "" && name == "" && className == "" {
+		if idValue == "" && name == "" && className == "" {
 			continue
 		}
-		if skipSummaryRow(className) {
+		if className != "" && skipSummaryRow(className) {
 			continue
 		}
-		if studentNo == "" {
-			issues = append(issues, missingFieldIssue(row.Number, mapping[FieldStudentNo]))
+		if idValue == "" {
+			issues = append(issues, missingFieldIssue(row.Number, idCol))
 			continue
 		}
-		if seen[studentNo] {
+		if seen[idValue] {
 			issues = append(issues, store.ImportIssue{
-				Severity: "blocking", Row: row.Number, Column: mapping[FieldStudentNo],
-				Code: "duplicate_student", Args: []string{studentNo},
+				Severity: "blocking", Row: row.Number, Column: idCol,
+				Code: "duplicate_student", Args: []string{idValue},
 			})
 			continue
 		}
-		seen[studentNo] = true
+		seen[idValue] = true
 		student := store.ImportStudent{
-			StudentNo: studentNo, Name: name, ClassName: className,
+			StudentNo: studentNo, ExamNo: examNo, Name: name, ClassName: className,
 			Scores: map[string]float64{}, Flags: map[string]string{},
 			SourceSheet: table.Sheet, SourceRow: row.Number,
 		}
@@ -1394,10 +1451,6 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 			number, status := parseNumber(text)
 			switch status {
 			case numberOK:
-				if number == 0 {
-					student.Flags[column.subject] = "zero"
-					continue
-				}
 				student.Scores[column.subject] = number
 			case numberFlag:
 				student.Flags[column.subject] = invalidFlag(text)
@@ -1625,7 +1678,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 	seenTier := map[string]bool{}
 	enabledSubjects := map[string]bool{}
 	for _, subject := range subjects {
-		if subject.Enabled {
+		if subject.Enabled && isAssessedSubjectForImport(subjects, subject) {
 			enabledSubjects[subject.Key] = true
 		}
 	}
@@ -1647,8 +1700,8 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 				}
 				if value <= 0 {
 					issues = append(issues, store.ImportIssue{
-						Severity: "warning", Row: row.Number, Column: line.header,
-						Code: "cutoff_zero", Args: []string{subjectText, group.track},
+						Severity: "blocking", Row: row.Number, Column: line.header,
+						Code: "cutoff_not_positive", Args: []string{subjectText, group.track},
 					})
 					continue
 				}
@@ -1675,7 +1728,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					})
 					continue
 				}
-				key := subject + "\x00" + group.track
+				key := subject + "\x00" + line.tier + "\x00" + group.track
 				if seenSubject[key] {
 					issues = append(issues, store.ImportIssue{
 						Severity: "blocking", Row: row.Number, Column: table.Headers[group.subjectColumn],
@@ -1685,7 +1738,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 				}
 				seenSubject[key] = true
 				data.SubjectCutoffs = append(data.SubjectCutoffs, store.ImportSubjectCutoff{
-					Subject: subject, Track: group.track, Value: value,
+					Subject: subject, TierKey: line.tier, Track: group.track, Value: value,
 				})
 			}
 		}
@@ -1709,9 +1762,18 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		index int
 	}
 	var columns []tierColumn
+	hasSingleCol := false
 	for _, tier := range tiers {
+		if tier == "single_subject" {
+			hasSingleCol = true
+		}
 		if index := columnIndex(table, mapping, "tier:"+tier); index >= 0 {
 			columns = append(columns, tierColumn{key: tier, index: index})
+		}
+	}
+	if !hasSingleCol {
+		if index := columnIndex(table, mapping, "tier:single_subject"); index >= 0 {
+			columns = append(columns, tierColumn{key: "single_subject", index: index})
 		}
 	}
 	if len(columns) == 0 {
@@ -1737,11 +1799,10 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		}
 		seen[className] = true
 		target := store.ImportClassTarget{ClassName: className, Counts: map[string]*float64{}}
+		hasValue := false
 		for _, column := range columns {
 			text := strings.TrimSpace(valueAt(row.Values, column.index))
 			if text == "" {
-				copied := 0.0
-				target.Counts[column.key] = &copied
 				continue
 			}
 			number, status := parseNumber(text)
@@ -1759,6 +1820,20 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 			}
 			copied := number
 			target.Counts[column.key] = &copied
+			hasValue = true
+		}
+		// 学校目标表通常只填该班型承担任务的档位，其余留空单元格按 0 处理；
+		// 仅整行全部留空时保留缺失状态，交由计算前的零目标拦截处理。
+		if hasValue {
+			for _, column := range columns {
+				if column.key == "single_subject" {
+					continue
+				}
+				if _, exists := target.Counts[column.key]; !exists {
+					zero := 0.0
+					target.Counts[column.key] = &zero
+				}
+			}
 		}
 		data.ClassTargets = append(data.ClassTargets, target)
 	}
@@ -1859,6 +1934,8 @@ func FieldHeader(key string, subjects []store.Subject) string {
 		return "状态"
 	case FieldTotalScore:
 		return "入口总分"
+	case FieldNote:
+		return "备注"
 	case FieldWalking:
 		return "是否走班"
 	case FieldJapanese:
@@ -1869,9 +1946,16 @@ func FieldHeader(key string, subjects []store.Subject) string {
 		return "工号"
 	case FieldSubject:
 		return "学科"
+	case FieldGrade:
+		return "年级"
+	case FieldClassType:
+		return "类型"
+	case FieldHeadTeacher:
+		return "班主任"
 	}
-	if strings.HasPrefix(key, "subject:") {
-		if subject := subjectByKey(subjects, strings.TrimPrefix(key, "subject:")); subject != nil {
+	if strings.HasPrefix(key, "subject:") || strings.HasPrefix(key, "entry:") {
+		subjKey := strings.TrimPrefix(strings.TrimPrefix(key, "subject:"), "entry:")
+		if subject := subjectByKey(subjects, subjKey); subject != nil {
 			return subject.Name
 		}
 	}
@@ -1905,6 +1989,8 @@ func TemplateExample(kind string, subjects []store.Subject) []string {
 			values = append(values, "在读")
 		case field.Key == FieldTotalScore:
 			values = append(values, "620.5")
+		case field.Key == FieldNote:
+			values = append(values, "")
 		case field.Key == FieldWalking:
 			values = append(values, "否")
 		case field.Key == FieldJapanese:
@@ -1915,7 +2001,13 @@ func TemplateExample(kind string, subjects []store.Subject) []string {
 			values = append(values, "T001")
 		case field.Key == FieldSubject:
 			values = append(values, "数学")
-		case strings.HasPrefix(field.Key, "subject:"):
+		case field.Key == FieldGrade:
+			values = append(values, "高一")
+		case field.Key == FieldClassType:
+			values = append(values, "重点")
+		case field.Key == FieldHeadTeacher:
+			values = append(values, "示例班主任")
+		case strings.HasPrefix(field.Key, "subject:"), strings.HasPrefix(field.Key, "entry:"):
 			values = append(values, "102.5")
 		default:
 			values = append(values, "")
@@ -1956,6 +2048,8 @@ func fieldDescription(key string, subjects []store.Subject) string {
 		return "在读、转学、休学、借读或者退学"
 	case FieldTotalScore:
 		return "入口考试总分，可以留空"
+	case FieldNote:
+		return "学生备注或学籍异动说明，如转入时间"
 	case FieldWalking:
 		return "填写是或者否"
 	case FieldJapanese:
@@ -1966,10 +2060,21 @@ func fieldDescription(key string, subjects []store.Subject) string {
 		return "教师工号，可以为空"
 	case FieldSubject:
 		return "学科名称，必须是设置中已经存在的学科"
+	case FieldGrade:
+		return "年级阶段，例如高一、高二、高三"
+	case FieldClassType:
+		return "班型，例如小班、精英、重点、平行"
+	case FieldHeadTeacher:
+		return "班主任姓名"
 	}
 	if strings.HasPrefix(key, "subject:") {
 		if subject := subjectByKey(subjects, strings.TrimPrefix(key, "subject:")); subject != nil {
 			return subject.Name + "入口均分"
+		}
+	}
+	if strings.HasPrefix(key, "entry:") {
+		if subject := subjectByKey(subjects, strings.TrimPrefix(key, "entry:")); subject != nil {
+			return subject.Name + "入学/中考成绩，可以留空"
 		}
 	}
 	return ""

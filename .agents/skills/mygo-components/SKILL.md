@@ -1,6 +1,9 @@
 ---
 name: mygo-components
-description: Pick MyGo's own widget before composing layout by hand. Use when writing or changing native UI that imports github.com/egoist/mygo/ui — a new screen, table, form, navigation, feedback, status, empty state or split pane, a styling/theme pass, or any moment a screen "seems to need a widget MyGo lacks". Reconciles each UI need against the official MyGo inventory at the version go.mod compiles against, and records the verdict.
+description: Choose MyGo's own widget before hand-rolling layout. Use for a new screen, table, form, navigation, feedback, status, empty state or split pane, a style or theme pass, a third-party component library or design system, or when a screen seems to need a widget MyGo lacks. Reconcile each need against the 1.0 inventory and record the verdict.
+license: MIT
+metadata:
+  mygo: "1.0.0-beta.4"
 ---
 
 # Reconcile against MyGo's inventory
@@ -10,215 +13,129 @@ A UI need is answered by the widget that already carries its meaning.
 recorded decision, not the default — the decision being *structure*, never a
 widget's job rebuilt by hand.
 
-A screen is three tiers, by how much of it each should carry:
+In 1.0 a view is `func()` and **runs once**, given to a window as
+`ui.View(f)`: the elements last while mounted,
+state is signals, and a look is one `.Style(...)` of package `style`
+attributes (`s "github.com/egoist/mygo/style"`); `c := ui.Current()` holds
+the window's services while the view and its handlers run. A screen is three tiers:
 
-- **Structure** — the layout family: `Row`/`Column`, `Grid`, `Split`,
-  `Scroll`, `Spacer`, `Divider`, sized by the theme (`t.Space`, `t.Rem`).
+- **Structure** — the layout family: `Row`/`Column`, a `Box` with
+  `s.Columns(...)` when it is a grid, `Split`, `ScrollView` (or any box with
+  `s.Overflow(...)`), `Spacer`, `Divider`, sized in the theme's units through
+  style attributes (`s.Padding(t.Space(2))`, `s.FontSize(t.Rem(1))`), with
+  `t := c.Theme()`.
   Most of the screen; heavy use here is the point.
-- **Semantics** — the map below: one widget per need, at the point of need.
+- **Semantics** — the map: one widget per need, at the point of need.
   Their count follows the needs; a widget composed to imitate another is the
   tell its row retires.
-- **Overlays** — `Popover`, `Modal`, `AlertDialog`, toasts, `WebView` — are
-  spent on a trigger: a right-click, a rare irreversible question, a transient
-  outcome, a task that must finish first. Piling up is a structure problem;
-  the fix is `Split`, `Tabs`, `Sidebar`, not more chrome.
+- **Overlays** — `Popover`, `Dialog`, `AlertDialog`, `PreviewCard`, toasts,
+  `WebView` — are spent on a trigger: a right-click, a rare irreversible
+  question, a hover on a reference, a transient outcome, a task that must
+  finish first. Piling up is a structure problem; the fix is `Split`, `Tabs`,
+  `Sidebar`, not more chrome.
+
+Structure that changes is an element too: `ui.Show(cond, then, otherwise)`,
+`ui.For(items, key, row)`, `ui.Dynamic(fn)` (and `ui.ForStore` over a store);
+a plain `if` or `for` in the view body runs once, as the view does.
 
 Scope: widget choice, layout skeletons, visual consistency, accessibility that
-comes from using the real widget; product design is the project's. Making a
-change move is `../mygo-motion`; painting beyond widgets is `../mygo-drawing`.
+comes from using the real widget; product design is the project's, and a
+third-party design system is `references/community.md`. Making a
+change move is `../mygo-motion/SKILL.md`; painting beyond widgets is `../mygo-drawing/SKILL.md`.
 
 The whole skill is one move: **reconcile**. Name the need, put it against the
 official inventory, and record which side wins.
 
+## Where the rest is
+
+| Material | Reached for |
+|---|---|
+| `references/sections.md` | the catalogue's 13 sections, in its order: one row per need — the widget, the tell it retires, and its page |
+| `references/guides.md` | once the widget is chosen: how it should look, move and be announced — theme, text, transforms, drag, routing, direction, language, roles, the inspector |
+| `references/community.md` | a third-party component library or design system: onevra, Lobe MyGo and the looks around them, and the version probe before adopting one |
+| `$MYGO/docs/ui/README.md` (`$MYGO` as `../mygo-usage/SKILL.md` defines it) | the catalogue itself, as the newest release documents it |
+
+On phones (iOS and Android) the same inventory runs; the idioms the
+desktop lacks — the `ui/mobile` kit, the system's tabs and pushed stacks,
+fingers and the wheels — are catalogued by `../mygo-mobile/SKILL.md`. Reconcile a
+phone screen here first: the kit's widgets retire the same tells.
+
 ## Reconcile, before the first line of layout
 
-1. **Resolve the source, newest first.** Version protocol at `../mygo-usage`:
-   the copy `go list -m -f '{{.Dir}}'` names is what compiles and may **lag**
-   the site; a widget the site has and the module lacks is an upgrade, not a
-   wrapper — upgrade the module, then re-read these tables. Read the module's
-   copy for what compiles — the catalogue is `$MYGO/docs/ui/README.md`, the
-   constructors are
-   `grep -rhE '^func [A-Z][A-Za-z0-9_]*[\[(]' --include='*.go' --exclude='*_test.go' $MYGO/ui | sed -E 's/func ([A-Za-z0-9_]+)[\[(].*/\1/' | sort -u`
-   (every package-level constructor: generics and hand-written ones, tests left out).
-   Read the docs' prose, not only the signature: the same page states the
+1. **Resolve the source, newest first.** Version protocol at `../mygo-usage/SKILL.md` §
+   *What this version has*: the copy `go list -m -f '{{.Dir}}'
+   github.com/egoist/mygo` names is what compiles and may **lag** the site; a
+   widget the site has and the module lacks is an upgrade, not a wrapper —
+   upgrade the module, then re-read these tables. The newest release is the
+   1.0 `ui`, retained and signal-based. Read the module's copy for what
+   compiles: the catalogue is
+   `$MYGO/docs/ui/README.md`, the constructors are `names "$MYGO"` (defined
+   under *Verify*; every package-level constructor, package-qualified,
+   generics and hand-written ones, tests left out). Read the docs' prose, not
+   only the signature: the same page states the
    keyboard, focus and assistive-technology behaviour you would otherwise
-   rebuild.
+   rebuild. The migration guide for a pre-1.0 copy is
+   `$MYGO/docs/ui/migration.md`.
    Done when: every widget you plan to use was opened in the copy that has it,
    and you know from `go list -m -versions` whether a newer release is ahead of
    this app.
 
 2. **Name the need, not the shape.** "Report that the save worked" and "two
    panes the user can resize" are needs; "a row with two texts" is a shape.
-   Restate shapes as needs, then find the row in the map below.
+   Restate shapes as needs, then find the row in `references/sections.md`.
    Done when: every UI need in the change has a row, or a recorded gap.
 
 3. **Read the widget's whole capability set** before building around it:
-   `go doc github.com/egoist/mygo/ui.TableColumn`, or
-   `sed -n '/type ListState struct/,/^}/p' $MYGO/ui/list.go`. The usual failure
-   is using a widget for its pixels and then hand-building what it already does
-   — sorting, resizing, reordering, in-place rename, menus, keyboard, focus,
-   disabled reasons, screen-reader roles.
+   `go doc github.com/egoist/mygo/ui.TableColumn` and
+   `go doc github.com/egoist/mygo/ui.ListElement`, or
+   `sed -n '/type TableColumn struct/,/^}/p' $MYGO/ui/table.go`. The usual
+   failure is using a widget for its pixels and then hand-building what it
+   already does — sorting, resizing, reordering, in-place rename, menus,
+   keyboard, focus, disabled reasons, screen-reader roles. Selection is a
+   `*ui.Signal[K]` or a `*ui.Set[K]` given to `.Select`/`.SelectMany`, not a
+   state struct the row function reads.
    Done when: for every stateful widget in the change, each behaviour you plan
    to hand-build has been checked against its methods and fields.
 
 4. **Extend only on a real gap.** No widget carrying that meaning, after step 3,
    means one small wrapper in the project's widget package — never inline in a
-   page, never a second copy elsewhere (`docs/ui/custom-widgets.md` covers the
-   lookless base widgets a wrapper composes: `Box`, the `*Base` variants, and
-   the parts they return). Its doc comment names the widgets you
-   checked, why each is a different meaning, and the MyGo version checked.
-   A stale "MyGo has no X" comment is a bug: re-check it against the source
-   go.mod resolves to whenever you touch the file.
+   page, never a second copy elsewhere (`$MYGO/docs/ui/custom-widgets.md` covers
+   the lookless base widgets a wrapper composes: `Box`, `BaseStyle`, the
+   `*Base` variants, and the parts they return). Its doc comment names the
+   widgets you checked, why each is a different meaning, and the MyGo version
+   checked. A stale "MyGo has no X" comment is a bug: re-check it against the
+   source go.mod resolves to whenever you touch the file.
+   Done when: the wrapper is the only copy, and its doc names the widgets
+   checked, their different meanings, and the MyGo version checked.
 
 5. **Verify** (commands at the end). Done when the audit output is fixed or
    explained, and every touched interaction has a `ui.NewTester` test.
 
-## Need → widget
-
-The third column is the tell: composition in the codebase that means this row.
-
-This map tracks the official catalogue, which documents the newest release. A
-name here that does not resolve in the module go.mod requires is newer than this
-app: upgrade there (step 1), rather than wrapping what MyGo is about to ship.
-
-### Actions
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| A row of controls along a window | `ui.Toolbar` | `Row` of `Button`s: loses one tab stop, arrow keys, overflow menu |
-| A command with options | `ui.MenuButton`; a menu of choices with their current one ticked `ui.PopoverMenuButton` — `PopoverMenuButtonOptions` places the menu (`At`/`Self`) and `Open` opens it from code | `Button` + `Popover` wired by hand |
-| A main action joined to related ones | `ui.SplitButton` — one control, `.Button` acts and `.Arrow.Menu` opens the related actions; in accent: `ui.PrimarySplitButton` | a `Button` beside a `MenuButton` as two controls |
-| A menu item that deletes, explains or carries a value | `MenuItem.Danger`, `.Subtitle`, `.Trailing`, `.Content` (anything at all, a download row with a progress bar); `Menu.MaxWidth` caps width; `Icon`/`IconColor` in drawn menus | a hand-drawn menu row; a destructive item the theme reads as safe |
-| Every menu of a window drawn in the window — the table's, the editor's, text inputs' too | `c.SetMenuPresentation(ui.PopoverMenus)` | per-widget menu styling |
-| Right-click on an element, row, cell or header | `Element.ContextMenu`, `ListState.CellMenu`, `ListState.HeaderMenu` | `Popover` placed at the pointer |
-| A button that stays pressed | `ui.Toggle`, `ui.ToggleGroup` | `int` field plus accent tint |
-| One of a few adjacent views | `ui.Segmented` | Row of buttons with an index |
-| Push button, main action | `ui.Button`, `ui.PrimaryButton` | `Box` + `OnClick` |
-| Icon-only button | `ui.Button(c, "").Children(Icon).Label(...).Tooltip(...)` | clickable icon with no name |
-| A URL or a router page | `ui.Link` | `Text` + `OnClick` |
-| Back and forward | `ui.BackButton`, `ui.ForwardButton` | custom history buttons |
-
-### Choices
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| On/off setting | `ui.Switch` | checkbox labelled like a setting |
-| Checks, one or a group | `ui.Checkbox`, `ui.CheckboxGroup` | `Box` + tick glyph |
-| One of a few, all visible | `ui.RadioGroup` | buttons with a selected style |
-| One of many | `ui.Select`; long and typable `ui.Combobox`; free text with hints `ui.Autocomplete` | `TextInput` + validation later |
-| Value in a range, or two | `ui.Slider`, `ui.RangeSlider`, `ui.StepSlider` | number box the user must compute |
-| Value stepped by arrows | `ui.Stepper`; typed as well `ui.NumberInput` | `TextInput` + parse on submit |
-| Stars, a level out of a few | `ui.Rating` | `Row` of star glyphs and an `int` |
-
-### Text
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| One line, many lines | `ui.TextInput`, `ui.TextArea` | — |
-| One text whose spans differ in style | `ui.RichText(c, spans…)` | a `Row` of styled `Text` fragments |
-| Search with Escape to clear | `ui.SearchField` | `TextInput` + a clear button |
-| Rename in place | `ui.EditableText` | a dialog to change a name |
-| Tags, recipients | `ui.TokenField` | comma-split string |
-| Find inside a document | `ui.FindBar` | ad-hoc search field plus counts |
-| Code or JSON, read-only | `github.com/egoist/mygo/ui/editor` | `TextArea` with monospace |
-| Code with carets, folding, completions, diagnostics, snippets | `editor.View` + `editor.Buffer`; templates with fields and Tab stops: `editor.ParseSnippet`, `State.InsertSnippet` | `TextArea` plus a gutter built by hand |
-| The changes between two texts | `editor.DiffView` + `editor.DiffState` (`DiffSplit`/`DiffUnified`); the split's divider drags, `SplitPercent` holds its share | two text areas and a column of markers |
-| Attributed text with formats, links, headings, lists, images | `richtext.NewDocument`, `richtext.ParseMarkdown`/`ParseHTML`/`ParseRTF`, `richtext.Editor` | `TextArea` behind a row of format toggles |
-| Markdown, read-only | `ui/markdown.View` | pre-split paragraphs of `Text` |
-| Text the app owns: native composition, retained geometry | `ui.TextInputBuffer`, `ui.TextAreaBuffer`, `ui.TextInputClient` | a `Box` wired to `HandleTextInput` by hand |
-
-### Dates and colours
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| A day of a month | `ui.Calendar` | a `GridView` of numbers and a `time.Time` |
-| A date, or a time of day, in a field | `ui.DateInput`, `ui.TimeInput` | three `TextInput`s and a parse |
-| A colour, as a swatch or a picker | `ui.ColorWell`, `ui.ColorPicker` | a hex `TextInput` and a preview `Box` |
-
-### Collections
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| A data table, a spreadsheet | `ui.Table` + `Sortable`, `Fixed`, `RowHeader`, `CellSelect`, `Columns`, `CellMenu`, `Reorder`, `EditableText`, `Key`; a spreadsheet's chosen cell and stripes: `ListState.HeaderCell`, `CellsStyle` | header `Row` with literal widths, rows built in a loop |
-| Rows of any height, appending; a chat or log | `ui.List` + `Key`, `FollowEnd`, `Header`, `Reorder`, `DragSelect`; a fold opening in the last row: `HoldPlace` keeps the clicked line put; `DragRows` drags rows to targets elsewhere; the app picks the row: `Choose(row)`, a `Key` keeping the choice with its item as rows shift | `Scroll` + `Column` + index loops; scroll anchoring by hand |
-| A tree | `ui.Tree`/`TreeItem`; large or columned `ui.Outline`, `ui.OutlineTable` | indented rows with a bool map |
-| A grid of items | `ui.GridView` (builds what shows); layout grid `ui.Grid` | `Column` of `Row`s |
-| A value dragged within the window, or files dropped on a target | `Element.Draggable`, `ui.DragOver[T]`/`ui.Drop[T]`, `ui.DataDragOver`/`ui.DropData`, `Element.DroppedFiles` | pointer tracking on `InputEvent` plus a bool |
-
-### Containers
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| Two panes the user resizes | `ui.Split`, `ui.SplitVertical`, `ui.SplitPercent`, `ui.SplitVerticalPercent`; double-click resets: `SplitReset(v)` | `Width(220)`, `HeightPercent`, a bool drag flag |
-| A section that opens and closes | `ui.Collapsible`; several `ui.Accordion`, `ui.AccordionItem` | bool + chevron glyph + conditional children |
-| A form | `ui.Form` + `ui.Field` + `.Description`/`.Error` + `Fieldset.Disabled` | fields stacked as `Row`s, error text tinted by hand |
-| A scrolling region | `ui.Scroll`, `ui.ScrollBoth`, `ui.ScrollHorizontal`; bars per axis `ScrollbarAxes(h, v)`, their look `ScrollbarStyle` | clipping by fixed height |
-| A carousel or pager that snaps | the scroll container's `ScrollSnap(ui.SnapMandatory)` + the item's `SnapAlign` | drag-end math and a correction animation |
-| A heading that stays until its section passes | `Element.Sticky` | scroll offsets applied by hand |
-| A web page inside the window | `ui.WebView` + `mygo.Window.NewWebView` | a second window that is only a browser |
-
-### Navigation
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| A few pages as a row of tabs | `ui.Tabs`; parts with `ui.TabsBase` | `Row` of `Button`s and an `int` |
-| Source list, with sections and counts | `ui.Sidebar`, `ui.SidebarItem`, `ui.SidebarSection` + `ui.Badge` | two rows of tabs, one per level |
-| Pages with history | `ui.Router` + sidebar or tab paths | an `int` section field, no back |
-| A path back | `ui.Breadcrumbs` | breadcrumb texts with clicks |
-
-### Dialogs and messages
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| A question before a rare, irreversible action | `ui.AlertDialog` | acting at once; or a whole page to confirm |
-| A custom dialog | `ui.DialogBase`, `ui.Modal`, `ui.Overlay` | absolutely positioned `Box` above everything |
-| A panel under an element | `ui.Popover` | absolutely positioned `Box` |
-| A tip on rest or focus | `.Tooltip(…)` on the element; **disabled controls show none**, so a reason lives in visible text or `Field.Description` | tooltip as the only explanation |
-| Transient outcome of an action | `c.Toast`, `c.ToastAction`, `c.AddToast` | the outcome only in a log line |
-
-### Status, charts, images
-
-| Need | Use | The tell it retires |
-|---|---|---|
-| Work done, or of unknown length | `ui.Progress`, `ui.Spinner` | nothing, or a stale "running" label |
-| A value inside a range, coloured by level | `ui.Meter` + `ui.MeterLevels` | a bare number |
-| A short count or label | `ui.Badge` | `Box` + `Text` + radius |
-| Several stages on one playhead | `Element.Timeline(key, ui.TimelineOptions)`; a single value `Element.AnimateTo`/`AnimateWith` | percentages recomputed each frame |
-| A trend, bars, an area | `ui/chart`: `Plot`, `Axes`, `NewLinear`/`NewBand`/`NewTime`, log `NewLog`/`NewSymLog` (a domain crossing zero needs `SymLog`), `Rect`/`Line`/`Area` marks | showing only the current sample |
-| An icon | `ui.Icon` over `ui.MustParseSVG`/`ui.ParseSVG` (MyGo draws icons, supplies none); Apple's symbols on macOS: `sfsymbols.Symbol(c, name)`, which reports none elsewhere — keep an SVG fallback | text glyphs as icons |
-| A picture, a person | `ui.Image`, `ui.Avatar` | — |
-| A clip that plays, or loops behind content | `ui.Video` over a `ui.VideoPlayer`: `ui/video.Open/OpenURL/OpenData` (the system's engines — sound, seek, rate) or a Go decoder, `ui.NewGIFDecoder`/`ui.NewAPNGDecoder` (silent, everywhere) | a timer replacing an `Image` each frame |
-
-### Platform
-
-| Need | Use |
-|---|---|
-| Theme, accent, density, text scale | `c.SetTheme(&t)` with `Spacing`, `FontSize`, `Radius`, `Accent`; size your own elements with `t.Space(n)`, `t.Rem(n)` |
-| The desktop's settings | `c.Preferences()`: accent, high contrast, text scale — the default theme already follows them |
-| Motion, enter/exit | `Element.Transition(ui.ElementTransition{Enter: &ui.Motion{…}})`, keyframes, `Element.Spring`; reduced motion is honoured by the widgets |
-| A visual move, scale or rotation; depth | `Element.Translate`, `Rotate`, `Scale`, `Skew`, `TransformOrigin`; toward the viewer: `TranslateZ`, `Translation3D` | an absolutely positioned copy that ignores the pointer |
-| Text over art, a heading wrapped evenly | `Element.TextShadow(…)`/`TextStroke`; `Balance`, `Pretty` | a blurred copy of the text behind it, line breaks by hand |
-| Clip or mask an element | `ClipInset`, `Painter.ClipPath`, `MaskLinearGradient` and the radial and conic kin, `Masks` to layer them | stacked faded copies |
-| Pixels painted of your own | `ui.NewCanvas`; painters and shaped text in `docs/ui/drawing.md` |
-| The window's options, or a title bar the view draws | `mygo.WindowOptions` (`StateKey`, min size, `TitleBarStyle`), `c.TitleBar()` | fixed window chrome drawn inside the page |
-| A layout from the right | `Element.Direction`, `MarginStart`/`MarginEnd`, `PaddingStart`/`PaddingEnd` and the other logical edges | mirrored `Left`/`Right` arithmetic |
-| The window's language and regional formats | `c.Locale`, `c.Region`, `Element.Lang`; the widgets' own strings follow them; compact numbers, currency, "3 minutes ago": `i18n.NumberOptions`, `FormatRelativeTime` | hardcoded labels and `1/2/2006` |
-| Names and roles | `.Label()`, `.Role()`, `.Description()`; announce async results with `c.Announce` |
-| See why a box is off by 4px, or tune it live | the window's developer tools (`F12`): styles edit live, **Copy as Go** writes the calls; `docs/ui/inspector.md` |
-
-The guides behind these rows: `docs/ui/accessibility.md`,
-`docs/ui/right-to-left.md`, `docs/ui/styling.md`.
-
 ## Lay it out without literal geometry
 
-- Size with the theme: `t.Space(n)`, `t.Rem(n)`, `t.FontSize`, `t.Radius`. A
+- Size with the theme (`t := c.Theme()`), through style attributes:
+  `s.Padding(t.Space(2))`, `s.FontSize(t.Rem(1))`, `s.Radius(t.Radius)`. A
   literal width is a column that must stay fixed; name it and say why.
-- Give a container a face: `Background(t.Surface).Radius(t.Radius).Border(1, t.Border)`.
-  A table on the window background reads as unfinished, not minimal.
+- Give a container a face: `.Style(s.Background(s.Palette.Surface),
+  s.Radius(t.Radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border))`.
+  `s.Palette` follows the theme without a binding; a concrete colour a mix
+  needs is `c.Theme().Resolve(s.Palette.Surface)`. A table on the window
+  background reads as unfinished, not minimal.
+- Name a shared look once: `var card = s.Of(s.Padding(18),
+  s.Radius(t.Radius), s.Background(s.Palette.Surface))`, then
+  `.Style(card, s.Width(340))`; later attributes win, and each sets exactly
+  its value (`0` and `false` too).
+- Interactive states are attributes, not polls: `s.Hover(...)`,
+  `s.Pressed(...)`, `s.Focused(...)`, `s.Disabled(...)`, `s.Checked(...)`,
+  and `s.When(cond, ...)`/`s.Dynamic(fn)` for a look that changes with a
+  signal; `s.FocusVisible` for a keyboard-only ring, and a parent with
+  `Element.Group()` styles its children with `s.GroupHover`,
+  `s.GroupPressed` and `s.GroupFocusWithin`.
 - A pane the user will want bigger is `Split`, not a fixed size.
-- Separate sections with `ui.Divider`, and hold space open with `ui.Spacer`; a fixed-height empty `Box` is the hand-rolled copy.
+- Separate sections with `ui.Divider()`, and hold space open with
+  `ui.Spacer()`; a fixed-height empty `Box` is the hand-rolled copy.
 - Empty state: centred icon, one sentence, and the action that fills it. A
-  muted "no data" line over `Grow(1)` reads as a bug.
+  muted "no data" line over `s.Grow(1)` reads as a bug.
 - Density is a theme decision (`Spacing` 3/4/5), not a per-widget padding.
 
 ## Feedback lands where the action is
@@ -231,46 +148,55 @@ The guides behind these rows: `docs/ui/accessibility.md`,
 
 ## Verify
 
-Build and test as `../mygo-usage` says, with a `ui.NewTester` test for the
-interactions you touched. This skill adds its own checks:
+Build and test as `../mygo-usage/SKILL.md` § *Verifying a change* says, with a
+`ui.NewTester` test for the interactions you touched. This skill adds its own
+checks.
+
+Drift: every entry under Actions → Images in `"$MYGO"/docs/ui/README.md` has a
+row in `references/sections.md` or a recorded gap, and every page the Page
+columns name exists under `"$MYGO"/docs/ui/`. Then ask what the newest release
+has, since the map follows the site and the app may lag it:
 
 ```bash
-MYGO=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
-grep -rhE '^func [A-Z][A-Za-z0-9_]*[\[(]' --include='*.go' --exclude='*_test.go' "$MYGO/ui" | sed -E 's/func ([A-Za-z0-9_]+)[\[(].*/\1/' | sort -u
-```
-
-Drift check: every entry under Actions → Images in `"$MYGO"/docs/ui/README.md`
-has a row here or a recorded gap. Then ask what the newest release has, since
-this map follows the site and the app may lag it:
-
-```bash
-names() { grep -rhE '^func [A-Z][A-Za-z0-9_]*[\[(]' --include='*.go' --exclude='*_test.go' "$1/ui" | sed -E 's/func ([A-Za-z0-9_]+)[\[(].*/\1/' | sort -u; }
+names() {
+	grep -rE '^func [A-Z][A-Za-z0-9_]*[\[(]' --include='*.go' --exclude='*_test.go' "$1/ui" |
+		sed -E 's#^.*/ui/(.*)/[^/]+\.go:func ([A-Za-z0-9_]+).*#ui/\1.\2#; t; s#^.*/ui/[^/]+\.go:func ([A-Za-z0-9_]+).*#ui.\1#' |
+		sort -u
+}
 V=$(go list -m -versions github.com/egoist/mygo | tr ' ' '\n' | tail -1)
 go mod download github.com/egoist/mygo@$V && NEW=$(go env GOMODCACHE)/github.com/egoist/mygo@$V
 diff <(ls "$MYGO"/docs/ui) <(ls "$NEW"/docs/ui)   # catalogue pages added since
 diff <(names "$MYGO") <(names "$NEW")              # constructors added since
 ```
 
-A name there that the module go.mod requires lacks is an upgrade, not a
-wrapper — step 1 says how. The tester's full surface is
+A name there that the module `go.mod` requires is missing is an upgrade,
+not a wrapper — step 1 says how. The tester's full surface is
 `"$MYGO"/docs/ui/testing.md`, wider than the calls a change usually needs:
 `tt.SetLocale`, `tt.SetRegion`, `tt.SetDirection`, `tt.SetDark`, `tt.Advance`
-for anything timed.
+for anything timed, `tt.AccessByRole` for what assistive technology reads.
 
 Audit, pointed at the view packages (`UI_DIR`):
 
 ```bash
 UI=${UI_DIR:-./internal/ui}
-# Literal geometry: each hit is either a real fixed column or an unmigrated default.
-grep -rnE '\.(Width|Height|FontSize|Padding|Gap)\([0-9]' "$UI" --include='*.go'
+# Pre-1.0 UI left in the source: each hit is a port, not a style choice.
+grep -rnE 'ui\.(Local|Handle)|\b(Bind|Clicked|Changed|Submitted)\(|\bt\.(Surface|Background|Text|TextMuted|Accent|Border)\b' "$UI" --include='*.go'
+# Literal geometry: each hit is either a real fixed size or a theme unit not yet used.
+grep -rnE 's\.(Width|Height|FontSize|Padding|Gap)\([0-9]' "$UI" --include='*.go'
 # Capabilities you may be rebuilding by hand.
-grep -rnE 'Sortable:|Columns:|CellMenu|HeaderMenu|Reorder:|EditableText|FollowEnd' "$UI" --include='*.go'
+grep -rnE '\.(Sort|SortBy|Columns|Select|SelectMany|CellSelect|CellMenu|HeaderMenu|Reorder|OnActivate|FollowEnd|EndReached|CellSize|Expanded|DragRows|RowWidth)\(' "$UI" --include='*.go'
 # Feedback: toasts present, and how many outcomes only reach a log.
 grep -rn 'Toast' "$UI" --include='*.go'
 # Overlays: each hit names the trigger that opens it; a pile of them is a structure problem.
-grep -rnE 'Popover|Modal|AlertDialog|WebView' "$UI" --include='*.go'
+grep -rnE 'Popover|Dialog|AlertDialog|PreviewCard|WebView' "$UI" --include='*.go'
 ```
 
+`go tool mygo vet .` is the static half of the same audit: signal reads in a
+view body, elements made outside a view, writes in a binding, an `Effect` that
+read no signal, unstable `For` keys, and style attributes that panic. Fix what
+it reports in code you touched.
+
 Done when: the inventory grep ran against the module version go.mod resolves to;
-every UI need has an official widget or a recorded gap; each audit hit is fixed
-or explained in the change description; touched interactions have a tester test.
+every UI need has an official widget or a recorded gap; each page the row names
+was read; each audit hit is fixed or explained in the change description;
+touched interactions have a tester test.

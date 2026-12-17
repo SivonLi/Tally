@@ -25,7 +25,7 @@ func TestSettingsSofficePathSaveAndDetect(t *testing.T) {
 	}
 	missingSoffice := filepath.Join(fakeDir, "missing-soffice")
 
-	tt := ui.NewTester(a.settingsView, 760, 620)
+	tt := ui.NewTester(a.settingsView, 800, 620)
 	tt.SetLocale("en")
 	settleTester(tt)
 
@@ -124,8 +124,8 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 	if tt.HasText(locales.UnsavedGuardTitle()) || tt.HasText(locales.UnsavedGuardDiscard()) {
 		t.Fatalf("unexpected dirty indicator on clean plan: %q", tt.Texts())
 	}
-	if !tt.HasText(locales.PlanSaveHint()) {
-		t.Fatalf("missing clean save hint in %q", tt.Texts())
+	if !tt.HasText(locales.PlanSaveUpdateBtn()) {
+		t.Fatalf("missing save button in %q", tt.Texts())
 	}
 
 	version := a.selectedVersion()
@@ -139,6 +139,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 	// 仅修改切片内部元素，验证深拷贝生效：不污染已保存版本且能触发脏状态与放弃还原。
 	a.planConfig.Indicators[0].Points = origIndicatorPoints + 5
 	a.planConfig.Tiers[0].Weight = origTierWeight + 0.5
+	a.bumpDirty()
 	tt.Frame()
 
 	if version.Config.Indicators[0].Points != origIndicatorPoints || version.Config.Tiers[0].Weight != origTierWeight {
@@ -154,6 +155,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 
 	a.planConfig.Description = origDesc + " (modified)"
 	a.planError = "validation notice"
+	a.bump()
 	tt.Frame()
 
 	if err := tt.Click(locales.UnsavedGuardDiscard()); err != nil {
@@ -170,7 +172,7 @@ func TestPlanSaveBarDirtyBadgeAndDiscard(t *testing.T) {
 			a.planConfigDirty(), a.planConfig.Description,
 			a.planConfig.Indicators[0].Points, a.planConfig.Tiers[0].Weight, a.planError)
 	}
-	if tt.HasText(locales.UnsavedGuardTitle()) || !tt.HasText(locales.PlanSaveHint()) {
+	if tt.HasText(locales.UnsavedGuardTitle()) || tt.HasText(locales.UnsavedGuardDiscard()) {
 		t.Fatalf("save bar did not return to clean state: %q", tt.Texts())
 	}
 }
@@ -183,14 +185,14 @@ func TestAnalysisPageEmptyWorkspaceState(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if !tt.HasText(locales.WorkspaceEmpty()) || !tt.HasText(locales.WorkspaceCreate()) {
+	if !tt.HasText(locales.CohortEmptyActive()) || !tt.HasText(locales.CohortCreate()) {
 		t.Fatalf("missing empty workspace state in analysis page: %q", tt.Texts())
 	}
 	if tt.HasText(locales.AnalysisTabTeacherTrend()) {
 		t.Fatalf("unexpected analysis tabs without workspace: %q", tt.Texts())
 	}
 
-	if err := tt.Click(locales.WorkspaceCreate()); err != nil {
+	if err := tt.Click(locales.CohortCreate()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)

@@ -2,7 +2,7 @@ package store
 
 import "github.com/egoist/mygo/plugins/sqlite"
 
-func schemaV1Statements() []sqlite.Statement {
+func schemaV2Statements() []sqlite.Statement {
 	return []sqlite.Statement{
 		// 2.1 全校永久配置与师资库
 		{SQL: `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -19,7 +19,9 @@ func schemaV1Statements() []sqlite.Statement {
 			name TEXT NOT NULL,
 			full_mark REAL NOT NULL,
 			sort_order INTEGER NOT NULL,
-			enabled INTEGER NOT NULL DEFAULT 1
+			enabled INTEGER NOT NULL DEFAULT 1,
+			has_exam INTEGER NOT NULL DEFAULT 1,
+			assessed INTEGER NOT NULL DEFAULT 1
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS tracks (
 			"key" TEXT PRIMARY KEY,
@@ -67,6 +69,7 @@ func schemaV1Statements() []sqlite.Statement {
 			teacher_no TEXT NOT NULL DEFAULT '',
 			name TEXT NOT NULL,
 			primary_subject TEXT NOT NULL DEFAULT '',
+			aliases_json TEXT NOT NULL DEFAULT '[]',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
 			note TEXT NOT NULL DEFAULT '',
 			import_run_id INTEGER,
@@ -99,6 +102,9 @@ func schemaV1Statements() []sqlite.Statement {
 			name TEXT NOT NULL,
 			continued_from_class_id INTEGER REFERENCES classes(id),
 			track_hint TEXT NOT NULL DEFAULT '',
+			class_type TEXT NOT NULL DEFAULT '',
+			elective_hint TEXT NOT NULL DEFAULT '',
+			walking_hint INTEGER NOT NULL DEFAULT 0,
 			room TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','graduated')),
 			import_run_id INTEGER,
@@ -152,6 +158,7 @@ func schemaV1Statements() []sqlite.Statement {
 			foreign_lang TEXT NOT NULL DEFAULT 'english',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','suspended','transferred','transferred_out','borrowed','left_school','graduated')),
 			entry_total_score REAL,
+			note TEXT NOT NULL DEFAULT '',
 			previous_student_id INTEGER REFERENCES students(id),
 			import_run_id INTEGER,
 			source_sheet TEXT NOT NULL DEFAULT '',
@@ -225,6 +232,19 @@ func schemaV1Statements() []sqlite.Statement {
 			source_row INTEGER NOT NULL DEFAULT 0,
 			UNIQUE(cohort_id, phase, scope_type, scope_id, subject)
 		)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS cohort_walking_merges (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			subject TEXT NOT NULL,
+			lead_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+			member_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+			note TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			UNIQUE(cohort_id, phase, subject, lead_class_id, member_class_id)
+		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_cohort_walking_merges_cohort_phase
+			ON cohort_walking_merges(cohort_id, phase)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS student_events (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -313,9 +333,10 @@ func schemaV1Statements() []sqlite.Statement {
 			exam_cohort_id INTEGER NOT NULL REFERENCES exam_cohorts(id) ON DELETE CASCADE,
 			kind TEXT NOT NULL CHECK(kind IN ('subject','tier')),
 			"key" TEXT NOT NULL,
+			tier_key TEXT NOT NULL DEFAULT 'undergraduate',
 			track TEXT NOT NULL,
 			cutoff REAL NOT NULL,
-			UNIQUE(exam_cohort_id, kind, "key", track)
+			UNIQUE(exam_cohort_id, kind, "key", tier_key, track)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -335,24 +356,6 @@ func schemaV1Statements() []sqlite.Statement {
 			actual_count REAL,
 			UNIQUE(assessment_id, class_id, tier_key)
 		)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS assessment_stat_groups (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
-			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
-			subject TEXT NOT NULL,
-			name TEXT NOT NULL,
-			lead_class_id INTEGER REFERENCES classes(id),
-			target_count REAL,
-			baseline_average REAL NOT NULL DEFAULT 0,
-			baseline_ratio REAL NOT NULL DEFAULT 0,
-			baseline_source TEXT NOT NULL DEFAULT '',
-			explicit INTEGER NOT NULL DEFAULT 0,
-			UNIQUE(assessment_id, subject, name)
-		)`},
-		{SQL: `CREATE TABLE IF NOT EXISTS assessment_stat_group_members (
-			stat_group_id INTEGER NOT NULL REFERENCES assessment_stat_groups(id) ON DELETE CASCADE,
-			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
-			PRIMARY KEY (stat_group_id, teaching_group_id)
-		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessment_target_adjustments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
@@ -363,6 +366,14 @@ func schemaV1Statements() []sqlite.Statement {
 			reason TEXT NOT NULL DEFAULT '',
 			updated_at TEXT NOT NULL,
 			UNIQUE(assessment_id, class_id, tier_key)
+		)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS assessment_walking_targets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
+			target_count REAL NOT NULL,
+			updated_at TEXT NOT NULL,
+			UNIQUE(assessment_id, teaching_group_id)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessment_boundary_overrides(
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -384,14 +395,16 @@ func schemaV1Statements() []sqlite.Statement {
 			is_official INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL
 		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_runs_assessment_official
+			ON result_runs(assessment_id, is_official)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS result_rows (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,
-			stat_group_id INTEGER NOT NULL,
-			stat_group_name TEXT NOT NULL,
+			teaching_group_id INTEGER NOT NULL,
+			teaching_group_name TEXT NOT NULL,
 			subject TEXT NOT NULL,
-			lead_class_id INTEGER,
-			lead_class_name TEXT NOT NULL,
+			class_id INTEGER,
+			class_name TEXT NOT NULL,
 			class_count INTEGER NOT NULL,
 			class_average REAL NOT NULL,
 			grade_average REAL NOT NULL,
@@ -415,6 +428,10 @@ func schemaV1Statements() []sqlite.Statement {
 			participants_json TEXT NOT NULL DEFAULT '[]',
 			indicator_values_json TEXT NOT NULL DEFAULT '{}'
 		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_run
+			ON result_rows(run_id)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_result_rows_class
+			ON result_rows(class_id)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS result_run_boundaries(
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			run_id INTEGER NOT NULL REFERENCES result_runs(id) ON DELETE CASCADE,

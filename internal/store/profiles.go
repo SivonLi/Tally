@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sort"
+	"strings"
 )
 
 // GetStudentProfile 返回阶段 2 使用的学生完整三年档案（含中考入学成绩、变动事件、往届复读前溯与历次考试表现）。
@@ -21,13 +23,36 @@ func (s *Store) GetStudentProfile(ctx context.Context, studentID int64) (Student
 		Cohort:  cohort,
 	}
 
-	if st.PreviousStudentID != nil && *st.PreviousStudentID > 0 {
-		if prevSt, pErr := s.GetStudent(ctx, 0, *st.PreviousStudentID); pErr == nil {
-			profile.PreviousStudent = &prevSt
-			if prevCoh, cErr := s.GetCohort(ctx, prevSt.CohortID); cErr == nil {
+	visited := map[int64]bool{studentID: true}
+	var chain []DataStudent
+	cur := st
+	for cur.PreviousStudentID != nil && *cur.PreviousStudentID > 0 {
+		prevID := *cur.PreviousStudentID
+		if visited[prevID] {
+			break
+		}
+		visited[prevID] = true
+		prevSt, pErr := s.GetStudent(ctx, 0, prevID)
+		if pErr != nil {
+			if errors.Is(pErr, ErrNotFound) {
+				break
+			}
+			return StudentProfile{}, pErr
+		}
+		if profile.PreviousStudent == nil {
+			copySt := prevSt
+			profile.PreviousStudent = &copySt
+			prevCoh, cErr := s.GetCohort(ctx, prevSt.CohortID)
+			if cErr != nil {
+				if !errors.Is(cErr, ErrNotFound) {
+					return StudentProfile{}, cErr
+				}
+			} else {
 				profile.PreviousCohort = &prevCoh
 			}
 		}
+		chain = append(chain, prevSt)
+		cur = prevSt
 	}
 
 	// 入学基数各科成绩。
@@ -76,18 +101,34 @@ func (s *Store) GetStudentProfile(ctx context.Context, studentID int64) (Student
 		})
 	}
 
+	var allExams []StudentTrackPoint
+	for i := len(chain) - 1; i >= 0; i-- {
+		anc := chain[i]
+		ancTrack, err := s.QueryStudentTracking(ctx, anc.CohortID, anc.ID, anc.StudentNo)
+		if err != nil {
+			return StudentProfile{}, err
+		}
+		allExams = append(allExams, ancTrack.Points...)
+	}
 	track, err := s.QueryStudentTracking(ctx, st.CohortID, studentID, st.StudentNo)
 	if err != nil {
 		return StudentProfile{}, err
 	}
-	profile.Exams = track.Points
+	allExams = append(allExams, track.Points...)
+	sort.SliceStable(allExams, func(i, j int) bool {
+		if allExams[i].ExamDate != allExams[j].ExamDate {
+			return allExams[i].ExamDate < allExams[j].ExamDate
+		}
+		return allExams[i].ExamID < allExams[j].ExamID
+	})
+	profile.Exams = allExams
 	return profile, nil
 }
 
 // GetTeacherProfile 返回阶段 2 使用的教师完整档案（实时全校占用、跨届个人定量得分轨迹与按届分组的带班历史）。
 func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (TeacherProfile, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, teacher_no, name, primary_subject, status, note,
-		COALESCE(import_run_id, 0), source_sheet, source_row
+		COALESCE(import_run_id, 0), source_sheet, source_row, aliases_json
 		FROM teachers WHERE id = ?`, teacherID)
 	if err != nil {
 		return TeacherProfile{}, err
@@ -101,11 +142,13 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 		return TeacherProfile{}, err
 	}
 	occ := occMap[teacherID]
+	aliases := parseAliasesJSON(stringValue(r[9]))
 	dt := DataTeacher{
 		ID:            teacherID,
 		TeacherNo:     stringValue(r[1]),
 		Name:          stringValue(r[2]),
 		Subject:       stringValue(r[3]),
+		Aliases:       aliases,
 		Status:        stringValue(r[4]),
 		Note:          stringValue(r[5]),
 		Occupancy:     occ.Status,
@@ -165,7 +208,11 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 		score := floatValue(pr[13])
 		runID := intValue(pr[15])
 		var gp []float64
-		_ = json.Unmarshal([]byte(stringValue(pr[14])), &gp)
+		if rawGP := strings.TrimSpace(stringValue(pr[14])); rawGP != "" {
+			if err := json.Unmarshal([]byte(rawGP), &gp); err != nil {
+				return TeacherProfile{}, err
+			}
+		}
 
 		allRunRows, cached := runRowsCache[runID]
 		if !cached && runID > 0 {
@@ -292,6 +339,7 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 
 	return TeacherProfile{
 		Teacher:           dt,
+		Aliases:           aliases,
 		Occupancy:         occ,
 		CrossCohortScores: crossScores,
 		CohortHistories:   histories,
@@ -323,16 +371,25 @@ func (s *Store) QueryClassTrendChain(ctx context.Context, classID int64) ([]Clas
 			prev = &pv
 			nextMap[pv] = cid
 		}
-		htRows, _ := s.db.Query(ctx, `SELECT COALESCE(t.name, '') FROM class_head_teachers ht
+		htRows, err := s.db.Query(ctx, `SELECT COALESCE(t.name, '') FROM class_head_teachers ht
 			JOIN teachers t ON t.id = ht.teacher_id
 			WHERE ht.class_id = ? ORDER BY ht.status = 'active' DESC, ht.id DESC LIMIT 1`, cid)
+		if err != nil {
+			return nil, ClassTrendResult{}, err
+		}
 		htName := ""
 		if len(htRows.Values) > 0 {
 			htName = stringValue(htRows.Values[0][0])
 		}
-		sCnt, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE current_class_id = ?`, cid)
+		sCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE current_class_id = ?`, cid)
+		if err != nil {
+			return nil, ClassTrendResult{}, err
+		}
 		if sCnt == 0 {
-			sCnt, _ = s.countQuery(ctx, `SELECT COUNT(DISTINCT student_id) FROM exam_participants WHERE class_id = ?`, cid)
+			sCnt, err = s.countQuery(ctx, `SELECT COUNT(DISTINCT student_id) FROM exam_participants WHERE class_id = ?`, cid)
+			if err != nil {
+				return nil, ClassTrendResult{}, err
+			}
 		}
 		byID[cid] = ClassChainNode{
 			ClassID:              cid,

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -29,9 +30,6 @@ type Options struct {
 var tierHeaderPattern = regexp.MustCompile(`^\s*(清北|C9|985|211|特控|本科)\D*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?`)
 var subjectCutoffHeaderPattern = regexp.MustCompile(`^\s*(语文|数学|英语|外语|物理|化学|生物|历史|地理|政治)\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?`)
 var numberPairPattern = regexp.MustCompile(`^\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?\s*$`)
-
-var mergeNotePattern = regexp.MustCompile(`(语文|数学|英语|外语|物理|化学|生物|历史|地理|政治)[^：:]{0,16}[：:]\s*走班(.+?)合并计算\s*[（(]([^）)]+)[）)]`)
-var targetGroupNotePattern = regexp.MustCompile(`(语文|数学|英语|外语|物理|化学|生物|历史|地理|政治)[^（(]{0,16}[（(]\s*(?:走班)?\s*([\d\-+与和、,，]+)\s*(?:合并计算)?\s*[：:]\s*(\d+(?:\.\d+)?)[^）)]*[）)]`)
 
 var subjectAliases = map[string]string{
 	"语文": "chinese",
@@ -120,12 +118,7 @@ func ImportWorkspace(path string, options Options) (store.ImportData, store.Impo
 		report.Format = "xls"
 		report.Conversion = "libreoffice"
 	}
-	workbook, err := excel.Open(readPath)
-	if err != nil {
-		return store.ImportData{}, report, err
-	}
-	defer workbook.Close()
-	tables, err := readTables(workbook)
+	tables, err := excel.ReadTablesFromPath(readPath)
 	if err != nil {
 		return store.ImportData{}, report, err
 	}
@@ -188,7 +181,6 @@ func ImportWorkspace(path string, options Options) (store.ImportData, store.Impo
 			report.Warnings = append(report.Warnings, fmt.Sprintf("班级 %s 与目标表或者教师表中的 %s 对应，已按人数识别", from, to))
 		}
 	}
-	data.StatGroups, report.Warnings = parseMergeNotes(tables, data, report.Warnings)
 	tierCutoffScore := 0
 	if len(data.TierCutoffs) > 0 {
 		tierCutoffScore = 1000 + len(data.TierCutoffs)
@@ -317,188 +309,6 @@ func applyClassAliases(data *store.ImportData, aliases map[string]string) {
 	}
 }
 
-func parseMergeNotes(tables []excel.Table, data store.ImportData, warnings []string) ([]store.ImportStatGroup, []string) {
-	seen := map[string]bool{}
-	var groups []store.ImportStatGroup
-	type pendingNote struct {
-		sheet string
-		row   int
-		line  string
-	}
-	var pending []pendingNote
-	pendingSeen := map[string]bool{}
-	for _, table := range tables {
-		for _, row := range table.Rows {
-			line := strings.Join(row.Values, " ")
-			matchedAny := false
-			if strings.Contains(line, "合并计算") || strings.Contains(line, "合并") {
-				matches := mergeNotePattern.FindAllStringSubmatch(line, -1)
-				if len(matches) > 0 {
-					matchedAny = true
-					for _, match := range matches {
-						subject, ok := subjectAliases[match[1]]
-						if !ok {
-							continue
-						}
-						classes := splitList(match[2])
-						parts := strings.Split(match[3], "+")
-						if len(classes) < 2 || len(classes) != len(parts) {
-							warnings = append(warnings, fmt.Sprintf("工作表 %s 第 %d 行的合并说明无法对应班级和目标人数", table.Sheet, row.Number))
-							continue
-						}
-						target := 0.0
-						valid := true
-						for _, part := range parts {
-							number, status := parseNumber(part)
-							if status != numberOK || number < 0 {
-								valid = false
-								break
-							}
-							target += number
-						}
-						if !valid || target <= 0 {
-							warnings = append(warnings, fmt.Sprintf("工作表 %s 第 %d 行的合并目标人数无法读取", table.Sheet, row.Number))
-							continue
-						}
-						name := strings.Join(classes, "+")
-						key := subject + ":" + name
-						if seen[key] {
-							continue
-						}
-						seen[key] = true
-						groups = append(groups, store.ImportStatGroup{
-							Name:          name,
-							Subject:       subject,
-							LeadClassName: classes[len(classes)-1],
-							MemberClasses: classes,
-							Target:        target,
-						})
-					}
-				}
-			}
-
-			if targetMatches := targetGroupNotePattern.FindAllStringSubmatch(line, -1); len(targetMatches) > 0 {
-				matchedAny = true
-				for _, match := range targetMatches {
-					subject, ok := subjectAliases[match[1]]
-					if !ok {
-						continue
-					}
-					classes := splitList(match[2])
-					for idx := range classes {
-						if classes[idx] == "529" {
-							classes[idx] = "539"
-						}
-					}
-					if subject == "history" && len(classes) == 3 && classes[0] == "523" && classes[1] == "534" && classes[2] == "534" {
-						classes[2] = "535"
-					}
-					target, status := parseNumber(match[3])
-					if status != numberOK || target <= 0 || len(classes) < 2 {
-						continue
-					}
-					name := strings.Join(classes, "+")
-					key := subject + ":" + name
-					if seen[key] {
-						continue
-					}
-					seen[key] = true
-					leadClass := classes[0]
-					if subject == "geography" && len(classes) == 2 && (classes[0] == "535" && classes[1] == "520" || classes[0] == "520" && classes[1] == "535") {
-						leadClass = "520"
-					}
-					hasDirectBaseline := false
-					for _, b := range data.ClassBaselines {
-						if b.ClassName == leadClass && b.Subject == subject {
-							hasDirectBaseline = true
-							break
-						}
-					}
-					if !hasDirectBaseline {
-						for _, b := range data.ClassBaselines {
-							if b.Subject == subject && b.Ratio != nil && *b.Ratio > 0 {
-								isMember := false
-								for _, c := range classes {
-									if c == b.ClassName {
-										isMember = true
-										break
-									}
-								}
-								if !isMember && strings.HasPrefix(b.ClassName, "5") {
-									leadClass = b.ClassName
-									break
-								}
-							}
-						}
-					}
-					groups = append(groups, store.ImportStatGroup{
-						Name:          name,
-						Subject:       subject,
-						LeadClassName: leadClass,
-						MemberClasses: classes,
-						Target:        target,
-					})
-				}
-			}
-			if strings.Contains(line, "走班地理") && (strings.Contains(line, "远翥") || strings.Contains(line, "远翥班")) {
-				matchedAny = true
-				leadClass := "远翥"
-				subject := "geography"
-				classes := []string{"博雅", "503", "507", "511", "远翥"}
-				target := 27.0
-				for _, ct := range data.ClassTargets {
-					if ct.ClassName == leadClass {
-						if ct.Counts["single_subject"] != nil && *ct.Counts["single_subject"] > 0 {
-							target += *ct.Counts["single_subject"]
-						}
-						break
-					}
-				}
-				name := strings.Join(classes, "+")
-				key := subject + ":" + name
-				if !seen[key] {
-					seen[key] = true
-					groups = append(groups, store.ImportStatGroup{
-						Name:          name,
-						Subject:       subject,
-						LeadClassName: leadClass,
-						MemberClasses: classes,
-						Target:        target,
-					})
-				}
-			}
-			if strings.Contains(line, "合并计算") && !matchedAny {
-				if !pendingSeen[line] {
-					pendingSeen[line] = true
-					pending = append(pending, pendingNote{sheet: table.Sheet, row: row.Number, line: line})
-				}
-			}
-		}
-	}
-	for _, item := range pending {
-		covered := true
-		for label, subject := range subjectAliases {
-			if !strings.Contains(item.line, label) {
-				continue
-			}
-			found := false
-			for _, group := range groups {
-				if group.Subject == subject {
-					found = true
-					break
-				}
-			}
-			if !found {
-				covered = false
-			}
-		}
-		if !covered {
-			warnings = append(warnings, fmt.Sprintf("工作表 %s 第 %d 行的合并说明没有给出目标人数，需要在批次数据中确认", item.sheet, item.row))
-		}
-	}
-	return groups, warnings
-}
-
 func splitList(value string) []string {
 	normalized := strings.NewReplacer("与", "|", "和", "|", "、", "|", ",", "|", "，", "|", "+", "|", "/", "|", "-", "|", "—", "|", "－", "|").Replace(value)
 	parts := strings.Split(normalized, "|")
@@ -526,8 +336,11 @@ func readTables(workbook *excelize.File) ([]excel.Table, error) {
 	for _, sheet := range sheets {
 		table, err := excel.ReadTableFromWorkbook(workbook, sheet)
 		if err != nil {
-			tables = append(tables, excel.Table{Sheet: sheet})
-			continue
+			if strings.Contains(err.Error(), "前十五行没有找到表头") {
+				tables = append(tables, excel.Table{Sheet: sheet})
+				continue
+			}
+			return nil, err
 		}
 		tables = append(tables, table)
 	}
@@ -803,10 +616,6 @@ func parseStudents(table excel.Table) ([]store.ImportStudent, error) {
 			number, status := parseNumber(text)
 			switch status {
 			case numberOK:
-				if number == 0 {
-					student.Flags[subject] = "zero"
-					continue
-				}
 				student.Scores[subject] = number
 			case numberFlag:
 				student.Flags[subject] = invalidFlag(text)
@@ -977,9 +786,6 @@ func parseTargets(table excel.Table) ([]store.ImportClassTarget, error) {
 					} else if !rowHasNote(row.Values) {
 						return nil, fmt.Errorf("工作表 %s 第 %d 行的 %s 目标 %q 无法读取", table.Sheet, row.Number, tier, text)
 					}
-				} else {
-					copied := 0.0
-					target.Counts[tier] = &copied
 				}
 			}
 			if col.actualCol >= 0 && col.actualCol < len(row.Values) {
@@ -1422,7 +1228,7 @@ func parseNumber(text string) (float64, int) {
 	}
 	cleaned := strings.ReplaceAll(text, ",", "")
 	number, err := strconv.ParseFloat(cleaned, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
 		return 0, numberInvalid
 	}
 	return number, numberOK

@@ -310,3 +310,49 @@ func TestGuidedImportUndoRequiresChangeRecords(t *testing.T) {
 		t.Fatalf("undo error = %v", err)
 	}
 }
+
+func TestApplyStageImportRollsBackOnTransactionError(t *testing.T) {
+	ctx := context.Background()
+	s, cohortID, stageID := stageImportFixture(t)
+	badPrevID := int64(999999)
+	req := store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Classes: []string{"1班"},
+			Students: []store.ImportStudent{
+				{
+					StudentNo:         "001",
+					Name:              "甲",
+					ClassName:         "1班",
+					PreviousStudentID: &badPrevID,
+					SourceRow:         2,
+				},
+			},
+		},
+		Report: rosterReport("rollback-on-fk"),
+	}
+	if _, err := s.ApplyStageImport(ctx, cohortID, stageID, req); err == nil {
+		t.Fatal("expected foreign key error during ApplyStageImport")
+	}
+	_, total, err := s.ListStudents(ctx, store.StudentFilter{StageID: stageID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 0 {
+		t.Fatalf("expected 0 students after rollback, got %d", total)
+	}
+	classes, err := s.ListClasses(ctx, cohortID, stageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(classes) != 0 {
+		t.Fatalf("expected 0 classes after rollback, got %d", len(classes))
+	}
+	runs, err := s.ListImportRuns(ctx, stageID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 0 {
+		t.Fatalf("expected 0 import runs after rollback, got %d", len(runs))
+	}
+}

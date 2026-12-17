@@ -89,23 +89,12 @@ func setupPipelineTestAssessment(t *testing.T, class2Counts, class3Counts map[st
 		t.Fatal(err)
 	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{FileHash: "p-roster", Path: "roster.xlsx", RowCount: 3},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: fp(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "physics", TotalScore: fp(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "3班", Track: "physics", TotalScore: fp(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "p-scores", Path: "scores.xlsx", RowCount: 3},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80}},
+			{StudentNo: "001", TotalScore: fp(140), Scores: map[string]float64{"chinese": 100}},
+			{StudentNo: "002", TotalScore: fp(120), Scores: map[string]float64{"chinese": 90}},
+			{StudentNo: "003", TotalScore: fp(100), Scores: map[string]float64{"chinese": 80}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -149,9 +138,6 @@ func setupPipelineTestAssessment(t *testing.T, class2Counts, class3Counts map[st
 	}
 	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
 		t.Fatal(err)
 	}
 	classes, err := s.ListClasses(ctx, cohort.ID, stage.ID)
@@ -225,7 +211,7 @@ func TestCalculateAssessmentWithExcludedAndZeroUndergraduateClasses(t *testing.T
 	}
 	byClass := map[string]calc.Row{}
 	for _, r := range res.Rows {
-		byClass[r.LeadClassName] = r
+		byClass[r.ClassName] = r
 	}
 	if byClass["2班"].PassScore != 0 || byClass["2班"].CompletionScore <= 0 {
 		t.Fatalf("expected 2班 PassScore=0 and positive CompletionScore, got %+v", byClass["2班"])
@@ -305,7 +291,7 @@ func TestBoundaryOverridesPipelineAndExportGuard(t *testing.T) {
 func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 	ctx := context.Background()
 
-	setupTwoTrackExam := func(t *testing.T, tierCutoffs []store.ImportTierCutoff) (*store.Store, int64, int64) {
+	setupTwoTrackExam := func(t *testing.T, tierCutoffs []store.ImportTierCutoff, counts map[string]*float64) (*store.Store, int64, int64) {
 		t.Helper()
 		s, err := store.Open(ctx, filepath.Join(t.TempDir(), "tally.db"))
 		if err != nil {
@@ -374,21 +360,11 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
-			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-			Report: store.ImportReport{FileHash: "t-roster", Path: "roster.xlsx", RowCount: 2},
-			Data: store.ImportData{Roster: []store.ImportRoster{
-				{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: fp(620)},
-				{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "history", TotalScore: fp(590)},
-			}},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 			Report: store.ImportReport{FileHash: "t-scores", Path: "scores.xlsx", RowCount: 2},
 			Data: store.ImportData{Students: []store.ImportStudent{
-				{StudentNo: "001", Scores: map[string]float64{"chinese": 105}},
-				{StudentNo: "002", Scores: map[string]float64{"chinese": 98}},
+				{StudentNo: "001", TotalScore: fp(620), Scores: map[string]float64{"chinese": 105}},
+				{StudentNo: "002", TotalScore: fp(590), Scores: map[string]float64{"chinese": 98}},
 			}},
 		}); err != nil {
 			t.Fatal(err)
@@ -405,10 +381,6 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			},
 		}); err != nil {
 			t.Fatal(err)
-		}
-		counts := map[string]*float64{
-			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
-			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		}
 		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 			ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets,
@@ -428,13 +400,10 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-			t.Fatal(err)
-		}
 		return s, assess.ID, ver.ID
 	}
 
-	// 1. 部分档位未划定任何总分线（清北、C9 全未划线，其余四档双类均已划线）：豁免阻断并按 0 达线计，目标仍计入分母
+	// 1. 部分档位未划定任何总分线且目标为 0（清北、C9 全未划线且目标为 0，其余四档双类均已划线）：豁免阻断
 	t.Run("exempt_unlined_tier_when_other_tiers_exist", func(t *testing.T) {
 		s, assessID, verID := setupTwoTrackExam(t, []store.ImportTierCutoff{
 			{TierKey: "project985", Track: "physics", Value: 600},
@@ -445,6 +414,9 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			{TierKey: "special_control", Track: "history", Value: 500},
 			{TierKey: "undergraduate", Track: "physics", Value: 460},
 			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		})
 		res, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		if err != nil {
@@ -454,18 +426,43 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			t.Fatalf("expected 2 result rows, got %d", len(res.Rows))
 		}
 		for _, r := range res.Rows {
-			// c9(权重 40 * 1) + special_control(10 * 1) + undergraduate(8 * 1) = 58
-			// 实际达线最高档为 project985(权重 30 * 1) = 30，c9 未划线按 0 计
-			wantScore := (30.0 / 58.0) * 20.0
-			if r.CompletionBase != 58 || r.CompletionActual != 30 || math.Abs(r.CompletionScore-wantScore) > 1e-6 {
-				t.Fatalf("unexpected completion metrics (want base=58, actual=30, score=%.6f): got %+v", wantScore, r)
+			// special_control(10 * 1) + undergraduate(8 * 1) = 18
+			// 实际达线最高档为 project985(权重 30 * 1) = 30
+			wantScore := (30.0 / 18.0) * 20.0
+			if r.CompletionBase != 18 || r.CompletionActual != 30 || math.Abs(r.CompletionScore-wantScore) > 1e-6 {
+				t.Fatalf("unexpected completion metrics (want base=18, actual=30, score=%.6f): got %+v", wantScore, r)
 			}
+		}
+	})
+
+	// 1b. 存在非零目标的档位缺少总分线：返回 missing_tier_cutoff 阻断
+	t.Run("block_when_non_zero_target_tier_missing_cutoffs", func(t *testing.T) {
+		s, assessID, verID := setupTwoTrackExam(t, []store.ImportTierCutoff{
+			{TierKey: "project985", Track: "physics", Value: 600},
+			{TierKey: "project985", Track: "history", Value: 580},
+			{TierKey: "project211", Track: "physics", Value: 560},
+			{TierKey: "project211", Track: "history", Value: 540},
+			{TierKey: "special_control", Track: "physics", Value: 520},
+			{TierKey: "special_control", Track: "history", Value: 500},
+			{TierKey: "undergraduate", Track: "physics", Value: 460},
+			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
+		})
+		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
+		issueErr, ok := err.(*pipeline.ValidationError)
+		if !ok || len(issueErr.Issues) == 0 || issueErr.Issues[0].Kind != "missing_tier_cutoff" {
+			t.Fatalf("expected missing_tier_cutoff error, got %v", err)
 		}
 	})
 
 	// 2. 全部档位均没有任何总分线：继续报 missing_tier_cutoff 阻断
 	t.Run("block_when_all_tiers_missing_cutoffs", func(t *testing.T) {
-		s, assessID, verID := setupTwoTrackExam(t, nil)
+		s, assessID, verID := setupTwoTrackExam(t, nil, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
+		})
 		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		issueErr, ok := err.(*pipeline.ValidationError)
 		if !ok {
@@ -494,6 +491,9 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			{TierKey: "special_control", Track: "history", Value: 500},
 			{TierKey: "undergraduate", Track: "physics", Value: 460},
 			{TierKey: "undergraduate", Track: "history", Value: 440},
+		}, map[string]*float64{
+			"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		})
 		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
 		issueErr, ok := err.(*pipeline.ValidationError)
@@ -511,4 +511,181 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 			t.Fatalf("expected missing_tier_cutoff issue for partial track cutoff, got %+v", issueErr.Issues)
 		}
 	})
+}
+
+func TestZeroScoreConsistencyAcrossPipelineAndCalc(t *testing.T) {
+	ctx := context.Background()
+	normalCounts := map[string]*float64{
+		"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
+		"project211": fp(1), "special_control": fp(1), "undergraduate": fp(1),
+	}
+	s, assessID, verID, _ := setupPipelineTestAssessment(t, normalCounts, normalCounts)
+
+	// 将 1班 学生 001 的语文成绩改为 0 分（单科 0 分按未参考处理）
+	// 此时 1班 统计组应因无有效参考学生而被跳过，且年级均分也不计入该 0 分
+	ac, err := s.LoadAssessmentContext(ctx, assessID)
+	if err != nil {
+		t.Fatalf("LoadAssessmentContext: %v", err)
+	}
+	data, err := s.LoadAssessmentData(ctx, assessID)
+	if err != nil {
+		t.Fatalf("LoadAssessmentData: %v", err)
+	}
+	var stu1ID int64
+	for _, st := range data.Students {
+		if st.StudentNo == "001" {
+			stu1ID = st.ID
+			break
+		}
+	}
+	if stu1ID == 0 {
+		t.Fatal("student 001 not found")
+	}
+	if err := s.UpdateExamScore(ctx, ac.Exam.ID, ac.Cohort.ID, stu1ID, "chinese", fp(0), ""); err != nil {
+		t.Fatalf("UpdateExamScore: %v", err)
+	}
+	res, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)
+	if err != nil {
+		t.Fatalf("CalculateAssessment: %v", err)
+	}
+	if len(res.Rows) != 2 {
+		t.Fatalf("expected 2 rows (1班 skipped due to 0 score), got %d", len(res.Rows))
+	}
+	for _, row := range res.Rows {
+		if math.Abs(row.GradeAverage-85) > 1e-9 {
+			t.Fatalf("expected grade average 85 ((90+80)/2), got %v", row.GradeAverage)
+		}
+	}
+}
+
+func TestCalculateWithNoStudentNoAndExamNoFallback(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.Open(ctx, filepath.Join(t.TempDir(), "tally.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	ver, err := s.EnsureDefaultPlan(ctx)
+	if err != nil {
+		t.Fatalf("EnsureDefaultPlan: %v", err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2025, 2025)
+	if err != nil {
+		t.Fatalf("CreateCohort: %v", err)
+	}
+	stage, err := s.GetCohortStage(ctx, cohort.ID, 2025)
+	if err != nil {
+		t.Fatalf("GetCohortStage: %v", err)
+	}
+	// 无学号花名册：3 名学生都没有 student_no，其中丙一缺考（连考号也没有）。
+	if _, err := s.MergeStageRoster(ctx, cohort.ID, stage.ID, store.ImportData{
+		Students: []store.ImportStudent{
+			{Name: "甲一", ClassName: "1班", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "乙一", ClassName: "2班", Track: "physics", Elective: "物化生", Status: "active"},
+			{Name: "丙一", ClassName: "2班", Track: "physics", Elective: "物化生", Status: "active"},
+		},
+	}, store.ImportReport{FileHash: "no-sno-roster", Path: "roster.xlsx", RowCount: 3}); err != nil {
+		t.Fatalf("MergeStageRoster: %v", err)
+	}
+	if _, err := s.MergeStageAssignments(ctx, cohort.ID, stage.ID, store.ImportData{
+		Assignments: []store.ImportAssignment{
+			{ClassName: "1班", Subject: "chinese", TeacherName: "张老师"},
+			{ClassName: "2班", Subject: "chinese", TeacherName: "李老师"},
+		},
+	}, store.ImportReport{FileHash: "no-sno-assign", Path: "assign.xlsx", RowCount: 2}); err != nil {
+		t.Fatalf("MergeStageAssignments: %v", err)
+	}
+	if _, err := s.MergeStageBaselines(ctx, cohort.ID, stage.ID, store.ImportData{
+		ClassBaselines: []store.ImportClassBaseline{
+			{ClassName: "1班", Subject: "chinese", Average: 95},
+			{ClassName: "2班", Subject: "chinese", Average: 90},
+		},
+		GradeBaselines: map[string]float64{"chinese": 92.5},
+	}, store.ImportReport{FileHash: "no-sno-base", Path: "base.xlsx", RowCount: 2}); err != nil {
+		t.Fatalf("MergeStageBaselines: %v", err)
+	}
+	exam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025, Term: store.ExamTermSecond, ExamType: store.ExamMidterm,
+		Name: "无学号期中测试", ExamDate: "2026-04-21", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatalf("CreateExam: %v", err)
+	}
+	// 仅甲一、乙一参加考试并带考号，丙一无学号也无考号。
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "EX001", Name: "甲一", ClassName: "1班", TotalScore: fp(520), Scores: map[string]float64{"chinese": 105}},
+				{StudentNo: "EX002", Name: "乙一", ClassName: "2班", TotalScore: fp(480), Scores: map[string]float64{"chinese": 95}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-scores", Path: "scores.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport scores: %v", err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs,
+		Data: store.ImportData{
+			SubjectCutoffs: []store.ImportSubjectCutoff{{Subject: "chinese", Track: "physics", Value: 90}},
+			TierCutoffs: []store.ImportTierCutoff{
+				{TierKey: "qingbei", Track: "physics", Value: 650},
+				{TierKey: "c9", Track: "physics", Value: 620},
+				{TierKey: "project985", Track: "physics", Value: 580},
+				{TierKey: "project211", Track: "physics", Value: 520},
+				{TierKey: "special_control", Track: "physics", Value: 480},
+				{TierKey: "undergraduate", Track: "physics", Value: 370},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-cutoffs", Path: "cutoffs.xlsx", RowCount: 7},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport cutoffs: %v", err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets,
+		Data: store.ImportData{
+			ClassTargets: []store.ImportClassTarget{
+				{ClassName: "1班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(1), "special_control": fp(1), "undergraduate": fp(1)}},
+				{ClassName: "2班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(1), "special_control": fp(1), "undergraduate": fp(1)}},
+			},
+		},
+		Report: store.ImportReport{FileHash: "no-sno-targets", Path: "targets.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatalf("ApplyExamImport targets: %v", err)
+	}
+
+	ec, err := s.GetExamCohort(ctx, exam.ID, cohort.ID)
+	if err != nil {
+		t.Fatalf("GetExamCohort: %v", err)
+	}
+	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
+	if err != nil {
+		t.Fatalf("AssessmentForExamCohort: %v", err)
+	}
+	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, ver.ID)
+	if err != nil {
+		t.Fatalf("CalculateAssessment failed with no-student-no roster: %v", err)
+	}
+	if len(res.Rows) != 2 {
+		t.Fatalf("expected 2 result rows, got %d", len(res.Rows))
+	}
+	runID, err := s.SaveAssessmentRun(ctx, assess.ID, ver.ID, "no-sno-hash", nil, res, true)
+	if err != nil {
+		t.Fatalf("SaveAssessmentRun: %v", err)
+	}
+	_, rows, _, err := s.AssessmentRunDetail(ctx, assess.ID, runID)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("AssessmentRunDetail: err=%v len=%d", err, len(rows))
+	}
+	// 验证结果明细反查：考号正常展示且不泄露 stu: 内部前缀，且能关联到真实成绩。
+	rowStudents, err := s.AssessmentRowStudents(ctx, runID, rows[0].TeachingGroupID, rows[0].Subject)
+	if err != nil {
+		t.Fatalf("AssessmentRowStudents: %v", err)
+	}
+	if len(rowStudents) != 1 || rowStudents[0].Score == nil || rowStudents[0].StudentID == 0 {
+		t.Fatalf("unexpected row students detail: %+v", rowStudents)
+	}
+	if rowStudents[0].StudentNo != "EX001" && rowStudents[0].StudentNo != "EX002" {
+		t.Fatalf("expected exam_no EX001/EX002 in detail, got %q", rowStudents[0].StudentNo)
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
+	"tally/locales"
 )
 
 func TestLoadFromDataDir(t *testing.T) {
@@ -42,13 +43,13 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"Assessments", "Data", "Calculate final results", "Export", "Data for this assessment", "Export results",
+		"期中考试", "Data & Calc", "Score Sheet", "Cutoffs", "Class Targets", "Results", "Calculate",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	for _, text := range []string{"Calculate final results", "Export results"} {
+	for _, text := range []string{"Calculate", "Results"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing box for %q", text)
@@ -57,7 +58,7 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 			t.Fatalf("%q is outside the window: %+v", text, box)
 		}
 	}
-	if err := tt.Click("Calculate final results"); err != nil {
+	if err := tt.Click("Calculate"); err != nil {
 		t.Fatal(err)
 	}
 	if a.assessmentError != "" {
@@ -65,6 +66,12 @@ func TestAssessmentWorkflowAtMinimumSize(t *testing.T) {
 	}
 	if len(a.assessmentRows) != 2 {
 		t.Fatalf("result rows = %d", len(a.assessmentRows))
+	}
+	a.examTab = examTabResults
+	a.bump()
+	settleTester(tt)
+	if !tt.HasText("Export results") {
+		t.Fatalf("missing Export results on results tab: %q", tt.Texts())
 	}
 }
 
@@ -79,7 +86,11 @@ func TestAssessmentExcludeClassFromZeroDialog(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Do not participate"); err != nil {
+	if err := tt.Click(a.zeroIssues[0].ClassName + " " + locales.ZeroTargetBatchExclude()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click(locales.ZeroFill()); err != nil {
 		t.Fatal(err)
 	}
 	if a.zeroError != "" {
@@ -99,11 +110,14 @@ func TestAssessmentOpenExamData(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Edit exam data"); err != nil {
-		t.Fatal(err)
+	info, ok := tt.AccessByRole(ui.RoleTab, locales.SidebarExamSubScores())
+	if !ok {
+		t.Fatalf("missing exam scores tab %q in %q", locales.SidebarExamSubScores(), tt.Texts())
 	}
-	if a.page != pageExams || a.selectedExamID != fixture.ExamID {
-		t.Fatalf("page = %q exam = %d", a.page, a.selectedExamID)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+	tt.Frame()
+	if a.page != pageExams || a.selectedExamID != fixture.ExamID || a.examTab != examTabScores {
+		t.Fatalf("page = %q exam = %d tab = %d", a.page, a.selectedExamID, a.examTab)
 	}
 	if a.examCohortID != fixture.CohortID {
 		t.Fatalf("cohort = %d", a.examCohortID)
@@ -112,7 +126,7 @@ func TestAssessmentOpenExamData(t *testing.T) {
 
 func TestAssessmentNewExamFromEmptyState(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -131,6 +145,7 @@ func TestAssessmentNewExamFromEmptyState(t *testing.T) {
 }
 
 func TestLabelHelpers(t *testing.T) {
+	ui.NewTester(func() {}, 1, 1)
 	a := newTestApp(t)
 	i18n.SetLocaleFunc(func() string { return "en" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
@@ -145,9 +160,14 @@ func TestLabelHelpers(t *testing.T) {
 			t.Errorf("levelLabel(%d) = %q", index, got)
 		}
 	}
-	if got := decodeNames(`["张老师","李老师"]`); got != "张老师、李老师" {
-		t.Errorf("decodeNames = %q", got)
+	if got := decodeNames(`["张老师","李老师"]`); got != "张老师, 李老师" {
+		t.Errorf("decodeNames (en) = %q", got)
 	}
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	if got := decodeNames(`["张老师","李老师"]`); got != "张老师、李老师" {
+		t.Errorf("decodeNames (zh-Hans) = %q", got)
+	}
+	i18n.SetLocaleFunc(func() string { return "en" })
 	if got := decodeNames("raw"); got != "raw" {
 		t.Errorf("decodeNames invalid = %q", got)
 	}
@@ -256,7 +276,7 @@ func TestAssessmentCalculateWithoutVersion(t *testing.T) {
 func TestAssessmentExportError(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	a.finishAssessmentExport("out.xlsx", os.ErrPermission)
+	a.finishAssessmentExport(a.boundaryState().reqID, "out.xlsx", os.ErrPermission)
 	if a.assessmentError == "" {
 		t.Fatal("expected export error")
 	}
@@ -287,17 +307,11 @@ func TestAssessmentSelectionAndOverview(t *testing.T) {
 
 func TestAssessmentDetailWithoutSelection(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
 	if !tt.HasText("No exams yet") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	a.assessments = []store.AssessmentOverview{{AssessmentID: 1}}
-	a.selectedAssessmentID = 0
-	tt.Frame()
-	if !tt.HasText("Select an exam to see what is ready.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -321,5 +335,37 @@ func TestAssessmentOverviewSortsRecentFirst(t *testing.T) {
 	}
 	if a.assessments[0].ExamID != exam.ID {
 		t.Fatalf("first exam = %d", a.assessments[0].ExamID)
+	}
+}
+
+func TestAssessmentStaleReqIDIgnoredAndDrawerSettles(t *testing.T) {
+	fixture := newAssessmentPageFixture(t, false)
+	a := fixture.App
+	a.assessmentBusy = true
+	oldSeq := a.boundaryState().reqID
+	newerSeq := a.nextAssessmentReqID()
+
+	// 过期请求回调不得清除 busy 或写入错误
+	a.finishAssessmentExport(oldSeq, "stale.xlsx", os.ErrPermission)
+	if !a.assessmentBusy || a.assessmentError != "" {
+		t.Fatalf("stale export callback mutated state: busy=%v err=%q", a.assessmentBusy, a.assessmentError)
+	}
+
+	// 最新请求回调应正常更新
+	a.finishAssessmentExport(newerSeq, "ok.xlsx", nil)
+	if a.assessmentBusy || a.assessmentError != "" {
+		t.Fatalf("current export callback failed: busy=%v err=%q", a.assessmentBusy, a.assessmentError)
+	}
+
+	// 对比抽屉打开后关闭应完整播放退出动画并收敛
+	a.page = pageExams
+	a.runCompareOpen = true
+	tt := ui.NewTester(a.view, 1280, 800)
+	settleTester(tt)
+	a.runCompareOpen = false
+	tt.Frame()
+	settleTester(tt)
+	if testerPending(tt) {
+		t.Fatal("expected runCompareDrawer exit animation to settle with FramePending() == false")
 	}
 }

@@ -3,10 +3,83 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"tally/locales"
 )
+
+// subjectSortRank 返回学科在中国高中教务中的标准展示顺序，避免退化为英文代码字母序。
+func subjectSortRank(code string) int {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "chinese":
+		return 0
+	case "math":
+		return 1
+	case "english":
+		return 2
+	case "japanese":
+		return 3
+	case "physics":
+		return 4
+	case "chemistry":
+		return 5
+	case "biology":
+		return 6
+	case "history":
+		return 7
+	case "politics":
+		return 8
+	case "geography":
+		return 9
+	case "music":
+		return 10
+	case "pe":
+		return 11
+	case "art":
+		return 12
+	case "it":
+		return 13
+	case "tech":
+		return 14
+	case "total":
+		return 99
+	default:
+		return 100
+	}
+}
+
+// sortSubjectCodes 按标准学科顺序对学科代码切片就地排序。
+func sortSubjectCodes(codes []string) {
+	sort.SliceStable(codes, func(i, j int) bool {
+		ri, rj := subjectSortRank(codes[i]), subjectSortRank(codes[j])
+		if ri != rj {
+			return ri < rj
+		}
+		return codes[i] < codes[j]
+	})
+}
+
+// formatIndicatorFormula 将考核方案中的表达式符号替换为面向用户的可读公式描述。
+func formatIndicatorFormula(raw string) string {
+	expr := strings.TrimSpace(raw)
+	if expr == "" {
+		return ""
+	}
+	replacer := strings.NewReplacer(
+		"class.average[subject]", locales.AssessmentDetailClassAverage(),
+		"class.passCount[subject]", locales.AssessmentDetailPassCount(),
+		"class.target[subject]", locales.AssessmentDetailPassTarget(),
+		"class.count[subject]", locales.ImportFieldClassCount(),
+		"grade.average[subject]", locales.AssessmentDetailGradeAverage(),
+		"baseline.ratio[subject]", locales.AssessmentDetailBaselineRatio(),
+		"tier.actual", locales.AssessmentDetailCompletionActual(),
+		"tier.base", locales.AssessmentDetailCompletionBase(),
+		" / ", " ÷ ",
+		" * ", " × ",
+	)
+	return replacer.Replace(expr)
+}
 
 func subjectLabel(code string) string {
 	switch code {
@@ -30,6 +103,18 @@ func subjectLabel(code string) string {
 		return locales.SubjectPolitics()
 	case "japanese":
 		return locales.SubjectJapanese()
+	case "music":
+		return locales.SubjectMusic()
+	case "pe":
+		return locales.SubjectPE()
+	case "art":
+		return locales.SubjectArt()
+	case "it":
+		return locales.SubjectIT()
+	case "tech":
+		return locales.SubjectTech()
+	case "total":
+		return locales.SubjectTotal()
 	}
 	return code
 }
@@ -56,7 +141,7 @@ func decodeNames(value string) string {
 	if err := json.Unmarshal([]byte(value), &names); err != nil {
 		return value
 	}
-	return strings.Join(names, "、")
+	return strings.Join(names, locales.ListSeparator())
 }
 
 func (a *app) semesterLabel(value string) string {

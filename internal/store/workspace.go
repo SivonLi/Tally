@@ -88,7 +88,6 @@ func (s *Store) WorkspaceSummary(ctx context.Context, cohortID, stageID int64) (
 			Term:         ov.Term,
 			ExamDate:     ov.ExamDate,
 			Status:       ov.Status,
-			RosterCount:  ov.RosterCount,
 		}
 		var runID, planVerID int64
 		var inputHash string
@@ -146,11 +145,9 @@ func (s *Store) WorkspaceSummary(ctx context.Context, cohortID, stageID int64) (
 					Term:               ov.Term,
 					ExamDate:           ov.ExamDate,
 					Status:             ov.Status,
-					RosterCount:        ov.RosterCount,
 					ScoreCount:         ov.ScoreCount,
 					CutoffCount:        ov.SubjectCutoffCnt + ov.TierCutoffCnt,
 					TargetCount:        ov.TargetCount,
-					GroupCount:         ov.StatGroupCount,
 					BlockingIssues:     blk,
 					WarningIssues:      wrn,
 					HasOfficialRun:     hasRun,

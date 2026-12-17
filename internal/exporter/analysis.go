@@ -27,7 +27,7 @@ func ExportTeacherTrend(path string, data store.TeacherTrendResult) error {
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -40,8 +40,8 @@ func ExportTeacherTrend(path string, data store.TeacherTrendResult) error {
 	summaryRows := [][]any{
 		{"教师姓名", data.TeacherName},
 		{"任教学科", data.Subject},
-		{"历次平均得分", fmt.Sprintf("%.2f", data.AveragePersonalScore)},
-		{"最近一次得分", fmt.Sprintf("%.2f", data.LatestPersonalScore)},
+		{"历次平均得分", float2Cell(data.AveragePersonalScore)},
+		{"最近一次得分", float2Cell(data.LatestPersonalScore)},
 		{"方案是否跨版本", boolText(data.HasMultiplePlans)},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
 		{},
@@ -55,31 +55,37 @@ func ExportTeacherTrend(path string, data store.TeacherTrendResult) error {
 		})
 	}
 
-	if err := writeTable(workbook, "教师趋势汇总", summaryRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "教师趋势汇总", summaryRows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth("教师趋势汇总", "A", "F", 20)
+	if err := workbook.SetColWidth("教师趋势汇总", "A", "F", 20); err != nil {
+		return err
+	}
 
 	// 明细 Sheet
 	detailSheet := "历次明细"
-	_, _ = workbook.NewSheet(detailSheet)
+	if _, err := workbook.NewSheet(detailSheet); err != nil {
+		return err
+	}
 	detailRows := [][]any{
-		{"考试名称", "考试日期", "班级", "学科", "统计组", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分"},
+		{"考试名称", "考试日期", "班级", "学科", "教学班", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分"},
 	}
 	for _, pt := range data.Points {
 		for _, r := range pt.Rows {
 			detailRows = append(detailRows, []any{
-				pt.ExamName, pt.ExamDate, r.LeadClassName, r.Subject, r.StatGroupName,
+				pt.ExamName, pt.ExamDate, r.ClassName, r.Subject, r.TeachingGroupName,
 				r.ClassAverage, r.GradeAverage, r.BaselineAverage, r.BaselineRatio,
 				r.ImprovementScore, r.PassRateScore,
 				r.CompletionScore, r.Total, r.Rank, r.Tier, r.Points,
 			})
 		}
 	}
-	if err := writeTable(workbook, detailSheet, detailRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, detailSheet, detailRows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth(detailSheet, "A", "P", 16)
+	if err := workbook.SetColWidth(detailSheet, "A", "P", 16); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
@@ -96,7 +102,7 @@ func ExportClassTrend(path string, data store.ClassTrendResult) error {
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -108,7 +114,7 @@ func ExportClassTrend(path string, data store.ClassTrendResult) error {
 
 	rows := [][]any{
 		{"班级名称", data.ClassName},
-		{"平均完成率得分", fmt.Sprintf("%.2f", data.AverageCompletionScore)},
+		{"平均完成率得分", float2Cell(data.AverageCompletionScore)},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
 		{},
 		{"考试名称", "考试日期", "学年学期", "学科", "任课教师", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "总分", "名次", "档位", "赋分"},
@@ -126,10 +132,12 @@ func ExportClassTrend(path string, data store.ClassTrendResult) error {
 		}
 	}
 
-	if err := writeTable(workbook, "班级趋势", rows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "班级趋势", rows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth("班级趋势", "A", "P", 16)
+	if err := workbook.SetColWidth("班级趋势", "A", "P", 16); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
@@ -146,7 +154,7 @@ func ExportSubjectComparison(path string, data store.SubjectComparisonResult) er
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -159,28 +167,30 @@ func ExportSubjectComparison(path string, data store.SubjectComparisonResult) er
 	rows := [][]any{
 		{"考试名称", data.ExamName},
 		{"学科", data.Subject},
-		{"参评组数", data.GroupCount},
-		{"平均量化得分", fmt.Sprintf("%.2f", data.AverageScore)},
-		{"平均提升率得分", fmt.Sprintf("%.2f", data.AverageImprovement)},
-		{"平均达线率得分", fmt.Sprintf("%.2f", data.AveragePassRate)},
+		{"参评班数", data.GroupCount},
+		{"平均量化得分", float2Cell(data.AverageScore)},
+		{"平均提升率得分", float2Cell(data.AverageImprovement)},
+		{"平均达线率得分", float2Cell(data.AveragePassRate)},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
 		{},
-		{"名次", "班级", "任课教师", "统计组", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "教学量化总分", "档位", "赋分"},
+		{"名次", "班级", "任课教师", "教学班", "班级均分", "年级均分", "基数均分", "基数比值", "提升率得分", "达线率得分", "完成率得分", "教学量化总分", "档位", "赋分"},
 	}
 
 	for _, g := range data.Groups {
 		rows = append(rows, []any{
-			g.Rank, g.LeadClassName, strings.Join(g.TeacherNames, "、"), g.StatGroupName,
+			g.Rank, g.ClassName, strings.Join(g.TeacherNames, "、"), g.TeachingGroupName,
 			g.ClassAverage, g.GradeAverage, g.BaselineAverage, g.BaselineRatio,
 			g.ImprovementScore, g.PassRateScore,
 			g.CompletionScore, g.Total, g.Tier, g.Points,
 		})
 	}
 
-	if err := writeTable(workbook, "学科对比", rows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "学科对比", rows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth("学科对比", "A", "N", 16)
+	if err := workbook.SetColWidth("学科对比", "A", "N", 16); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
@@ -197,7 +207,7 @@ func ExportStudentTracking(path string, data store.StudentTrackResult) error {
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -227,7 +237,7 @@ func ExportStudentTracking(path string, data store.StudentTrackResult) error {
 
 	rows := [][]any{
 		{"学生姓名", data.StudentName},
-		{"学号", data.StudentNo},
+		{"学号", textCell(data.StudentNo)},
 		{"班级", data.ClassName},
 		{"选科方向", data.Track},
 		{"导出时间", time.Now().Format("2006-01-02 15:04:05")},
@@ -251,10 +261,12 @@ func ExportStudentTracking(path string, data store.StudentTrackResult) error {
 		rows = append(rows, row)
 	}
 
-	if err := writeTable(workbook, "学生跟踪", rows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "学生跟踪", rows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth("学生跟踪", "A", "Z", 15)
+	if err := workbook.SetColWidth("学生跟踪", "A", "Z", 15); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
@@ -473,7 +485,7 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -483,9 +495,9 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 		return err
 	}
 
-	entryTotal := "-"
+	var entryTotal any = "-"
 	if profile.Student.TotalScore != nil {
-		entryTotal = fmt.Sprintf("%.1f", *profile.Student.TotalScore)
+		entryTotal = float1Cell(*profile.Student.TotalScore)
 	}
 	prevInfo := "无"
 	if profile.PreviousStudent != nil && profile.PreviousCohort != nil {
@@ -494,8 +506,7 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 	overviewRows := [][]any{
 		{"项目", "内容"},
 		{"姓名", profile.Student.Name},
-		{"学号", dashIfEmpty(profile.Student.StudentNo)},
-		{"考号", dashIfEmpty(profile.Student.CandidateCode)},
+		{"学号", textCell(dashIfEmpty(profile.Student.StudentNo))},
 		{"所属年级", fmt.Sprintf("%d级", profile.Cohort.EnrollmentYear)},
 		{"当前班级", dashIfEmpty(profile.Student.ClassName)},
 		{"选科方向", opt.trackLabel(profile.Student.Track)},
@@ -512,7 +523,7 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 			overviewRows = append(overviewRows, []any{opt.subjectLabel(es.Subject), es.Score})
 		}
 	}
-	if err := writeTable(workbook, "档案概览", overviewRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "档案概览", overviewRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth("档案概览", "A", "B", 24); err != nil {
@@ -556,7 +567,7 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 		}
 		examRows = append(examRows, row)
 	}
-	if err := writeTable(workbook, examSheet, examRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, examSheet, examRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth(examSheet, "A", "Z", 15); err != nil {
@@ -579,7 +590,7 @@ func ExportStudentProfileWithOptions(path string, profile store.StudentProfile, 
 			dashIfEmpty(ev.Note),
 		})
 	}
-	if err := writeTable(workbook, eventSheet, eventRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, eventSheet, eventRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth(eventSheet, "A", "F", 22); err != nil {
@@ -733,7 +744,7 @@ func teacherDutyRow(asg store.TeacherActiveAssignment, opt TeacherProfileExportO
 // teacherClassResultHeader 是跨届核算明细与考核明细共用的班级结果表头。
 func teacherClassResultHeader() []any {
 	return []any{
-		"届别", "考试名称", "统计组", "班级", "学科", "班级均分", "年级均分", "基数均分", "基数比值",
+		"届别", "考试名称", "教学班", "班级", "学科", "班级均分", "年级均分", "基数均分", "基数比值",
 		"提升率得分", "达线率得分", "完成率得分", "量化总分", "名次", "档次", "赋分",
 	}
 }
@@ -742,20 +753,20 @@ func teacherTrendResultRow(cohortText, examName string, row store.TeacherTrendRo
 	return []any{
 		cohortText,
 		dashIfEmpty(examName),
-		dashIfEmpty(row.StatGroupName),
-		dashIfEmpty(row.LeadClassName),
+		dashIfEmpty(row.TeachingGroupName),
+		dashIfEmpty(row.ClassName),
 		opt.subjectLabel(row.Subject),
-		formatScore(row.ClassAverage),
-		formatScore(row.GradeAverage),
-		formatScore(row.BaselineAverage),
-		fmt.Sprintf("%.2f", row.BaselineRatio),
-		formatScore(row.ImprovementScore),
-		formatScore(row.PassRateScore),
-		formatScore(row.CompletionScore),
-		formatScore(row.Total),
+		float1Cell(row.ClassAverage),
+		float1Cell(row.GradeAverage),
+		float1Cell(row.BaselineAverage),
+		float2Cell(row.BaselineRatio),
+		float1Cell(row.ImprovementScore),
+		float1Cell(row.PassRateScore),
+		float1Cell(row.CompletionScore),
+		float1Cell(row.Total),
 		rankOrDash(row.Rank),
 		dashIfEmpty(row.Tier),
-		formatScore(row.Points),
+		float1Cell(row.Points),
 	}
 }
 
@@ -763,20 +774,20 @@ func teacherHistoryResultRow(cohortText, examName string, row store.StoredResult
 	return []any{
 		cohortText,
 		dashIfEmpty(examName),
-		dashIfEmpty(row.StatGroupName),
-		dashIfEmpty(row.LeadClassName),
+		dashIfEmpty(row.TeachingGroupName),
+		dashIfEmpty(row.ClassName),
 		opt.subjectLabel(row.Subject),
-		formatScore(row.ClassAverage),
-		formatScore(row.GradeAverage),
-		formatScore(row.BaselineAverage),
-		fmt.Sprintf("%.2f", row.BaselineRatio),
-		formatScore(row.ImprovementScore),
-		formatScore(row.PassScore),
-		formatScore(row.CompletionScore),
-		formatScore(row.Total),
+		float1Cell(row.ClassAverage),
+		float1Cell(row.GradeAverage),
+		float1Cell(row.BaselineAverage),
+		float2Cell(row.BaselineRatio),
+		float1Cell(row.ImprovementScore),
+		float1Cell(row.PassScore),
+		float1Cell(row.CompletionScore),
+		float1Cell(row.Total),
 		rankOrDash(row.Rank),
 		levelLabel(row.TierIndex),
-		formatScore(row.Points),
+		float1Cell(row.Points),
 	}
 }
 
@@ -857,7 +868,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -896,7 +907,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			overviewRows = append(overviewRows, teacherDutyRow(asg, opt))
 		}
 	}
-	if err := writeTable(workbook, "档案概览", overviewRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "档案概览", overviewRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth("档案概览", "A", "J", 18); err != nil {
@@ -911,13 +922,13 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 		}
 	}
 
-	// Sheet 2: 跨届个人得分趋势与统计组明细
+	// Sheet 2: 跨届个人得分趋势与教学班明细
 	trendSheet := "跨届得分趋势"
 	if _, err := workbook.NewSheet(trendSheet); err != nil {
 		return err
 	}
 	trendRows := [][]any{
-		{"届别", "阶段", "考试名称", "考试日期", "学年学期", "学科", "方案版本", "个人得分", "统计组数", "统计组得分"},
+		{"届别", "阶段", "考试名称", "考试日期", "学年学期", "学科", "方案版本", "个人得分", "教学班数", "教学班得分"},
 	}
 	for _, pt := range profile.CrossCohortScores {
 		trendRows = append(trendRows, []any{
@@ -928,7 +939,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			teacherAcademicTerm(pt.AcademicYear, pt.Semester, pt.AcademicYearStart, pt.Term),
 			opt.subjectLabel(pt.Subject),
 			planVersionCell(pt.PlanVersionID),
-			formatScore(pt.PersonalScore),
+			float1Cell(pt.PersonalScore),
 			len(pt.Rows),
 			formatPointList(pt.GroupPoints),
 		})
@@ -943,7 +954,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			trendRows = append(trendRows, teacherTrendResultRow(cohortText, pt.ExamName, row, opt))
 		}
 	}
-	if err := writeTable(workbook, trendSheet, trendRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, trendSheet, trendRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth(trendSheet, "A", "P", 16); err != nil {
@@ -978,7 +989,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			historyRows = append(historyRows, teacherDutyRow(asg, opt))
 		}
 	}
-	if err := writeTable(workbook, historySheet, historyRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, historySheet, historyRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth(historySheet, "A", "J", 18); err != nil {
@@ -991,7 +1002,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 		return err
 	}
 	detailRows := [][]any{
-		{"届别", "阶段", "考试名称", "考试类型", "考试日期", "学年学期", "学科", "个人得分", "统计组数", "统计组得分"},
+		{"届别", "阶段", "考试名称", "考试类型", "考试日期", "学年学期", "学科", "个人得分", "教学班数", "教学班得分"},
 	}
 	for _, ch := range profile.CohortHistories {
 		for _, ex := range ch.Exams {
@@ -1003,7 +1014,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 				dashIfEmpty(ex.ExamDate),
 				teacherTermText(ex.AcademicYearStart, ex.Term),
 				opt.subjectLabel(ex.Subject),
-				formatScore(ex.Score),
+				float1Cell(ex.Score),
 				len(ex.ClassRows),
 				formatPointList(ex.GroupPoints),
 			})
@@ -1021,7 +1032,7 @@ func ExportTeacherProfileWithOptions(path string, profile store.TeacherProfile, 
 			}
 		}
 	}
-	if err := writeTable(workbook, detailSheet, detailRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, detailSheet, detailRows, styles); err != nil {
 		return err
 	}
 	if err := workbook.SetColWidth(detailSheet, "A", "P", 16); err != nil {
@@ -1043,7 +1054,7 @@ func ExportAssessmentComparison(path string, data store.AssessmentComparisonResu
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
@@ -1080,9 +1091,9 @@ func ExportAssessmentComparison(path string, data store.AssessmentComparisonResu
 		{"方案版本", func(item store.AssessmentComparisonItem) any { return item.PlanVersionID }},
 		{"参考人数", func(item store.AssessmentComparisonItem) any { return item.ParticipantCount }},
 		{"参评组数", func(item store.AssessmentComparisonItem) any { return item.GroupCount }},
-		{"平均教学总分", func(item store.AssessmentComparisonItem) any { return fmt.Sprintf("%.2f", item.AverageScore) }},
-		{"平均班级均分", func(item store.AssessmentComparisonItem) any { return fmt.Sprintf("%.2f", item.AverageClass) }},
-		{"平均提升率得分", func(item store.AssessmentComparisonItem) any { return fmt.Sprintf("%.2f", item.AverageImprovement) }},
+		{"平均教学总分", func(item store.AssessmentComparisonItem) any { return float2Cell(item.AverageScore) }},
+		{"平均班级均分", func(item store.AssessmentComparisonItem) any { return float2Cell(item.AverageClass) }},
+		{"平均提升率得分", func(item store.AssessmentComparisonItem) any { return float2Cell(item.AverageImprovement) }},
 		{"本科达线总人次", func(item store.AssessmentComparisonItem) any { return item.PassTotal }},
 	}
 
@@ -1094,16 +1105,18 @@ func ExportAssessmentComparison(path string, data store.AssessmentComparisonResu
 		rows = append(rows, r)
 	}
 
-	if err := writeTable(workbook, "考核并排对比", rows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, "考核并排对比", rows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth("考核并排对比", "A", "F", 24)
+	if err := workbook.SetColWidth("考核并排对比", "A", "F", 24); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
 
-// ExportExamScores 导出单场考试的成绩明细、总分排名及班级学科均分工作簿。
-func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, roster []store.ExamRosterEntry, scores []store.ExamScoreRow, avgs []store.ExamClassAverage) error {
+// ExportExamScores 导出单场考试的成绩明细及班级学科均分工作簿。
+func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, scores []store.ExamScoreRow, avgs []store.ExamClassAverage) error {
 	if path == "" {
 		return fmt.Errorf("导出路径不能为空")
 	}
@@ -1113,60 +1126,51 @@ func ExportExamScores(path string, exam store.Exam, ec store.ExamCohort, roster 
 	workbook := excel.New()
 	defer workbook.Close()
 
-	headerStyle, bodyStyle, err := createStyles(workbook)
+	styles, err := createStyles(workbook)
 	if err != nil {
 		return err
 	}
 	defaultSheet := workbook.GetSheetName(0)
-	if err := workbook.SetSheetName(defaultSheet, "总分与排名"); err != nil {
+	scoreSheet := "单科成绩明细"
+	if err := workbook.SetSheetName(defaultSheet, scoreSheet); err != nil {
 		return err
 	}
-	rosterRows := [][]any{
+	scoreRows := [][]any{
 		{"考试名称", exam.Name, "届别", ec.CohortName, "阶段", ec.GradeLevelAtExam},
 		{},
-		{"学号", "考号", "姓名", "班级", "选科", "总分", "年排", "类排", "班排"},
-	}
-	for _, r := range roster {
-		rosterRows = append(rosterRows, []any{
-			r.StudentNo, r.CandidateNo, r.Name, r.ClassName, r.Track,
-			exportOptFloat(r.TotalScore), exportOptInt(r.GradeRank), exportOptInt(r.TrackRank), exportOptInt(r.ClassRank),
-		})
-	}
-	if err := writeTable(workbook, "总分与排名", rosterRows, headerStyle, bodyStyle); err != nil {
-		return err
-	}
-	_ = workbook.SetColWidth("总分与排名", "A", "I", 16)
-
-	scoreSheet := "单科成绩明细"
-	_, _ = workbook.NewSheet(scoreSheet)
-	scoreRows := [][]any{
 		{"学号", "姓名", "班级", "学科", "成绩", "标记", "科年排", "科班排"},
 	}
 	for _, s := range scores {
 		scoreRows = append(scoreRows, []any{
-			s.StudentNo, s.Name, s.ClassName, s.Subject,
+			textCell(s.StudentNo), s.Name, s.ClassName, s.Subject,
 			exportOptFloat(s.Score), s.Flag, exportOptInt(s.SubjectGradeRank), exportOptInt(s.SubjectClassRank),
 		})
 	}
-	if err := writeTable(workbook, scoreSheet, scoreRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, scoreSheet, scoreRows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth(scoreSheet, "A", "H", 16)
+	if err := workbook.SetColWidth(scoreSheet, "A", "H", 16); err != nil {
+		return err
+	}
 
 	avgSheet := "班级均分汇总"
-	_, _ = workbook.NewSheet(avgSheet)
+	if _, err := workbook.NewSheet(avgSheet); err != nil {
+		return err
+	}
 	avgRows := [][]any{
 		{"学科", "班级", "有效人数", "班级均分"},
 	}
 	for _, avg := range avgs {
 		avgRows = append(avgRows, []any{
-			avg.Subject, avg.ClassName, avg.Count, fmt.Sprintf("%.2f", avg.Average),
+			avg.Subject, avg.ClassName, avg.Count, float2Cell(avg.Average),
 		})
 	}
-	if err := writeTable(workbook, avgSheet, avgRows, headerStyle, bodyStyle); err != nil {
+	if err := writeTable(workbook, avgSheet, avgRows, styles); err != nil {
 		return err
 	}
-	_ = workbook.SetColWidth(avgSheet, "A", "D", 18)
+	if err := workbook.SetColWidth(avgSheet, "A", "D", 18); err != nil {
+		return err
+	}
 
 	return saveAtomic(workbook, path)
 }
@@ -1175,7 +1179,7 @@ func exportOptFloat(v *float64) any {
 	if v == nil {
 		return ""
 	}
-	return fmt.Sprintf("%.1f", *v)
+	return float1Cell(*v)
 }
 
 func exportOptInt(v *int) any {
@@ -1185,7 +1189,13 @@ func exportOptInt(v *int) any {
 	return *v
 }
 
-func createStyles(workbook *excelize.File) (int, int, error) {
+func createStyles(workbook *excelize.File) (workbookStyles, error) {
+	border := []excelize.Border{
+		{Type: "left", Color: "D9E2F3", Style: 1},
+		{Type: "right", Color: "D9E2F3", Style: 1},
+		{Type: "top", Color: "D9E2F3", Style: 1},
+		{Type: "bottom", Color: "D9E2F3", Style: 1},
+	}
 	headerStyle, err := workbook.NewStyle(&excelize.Style{
 		Font:      &excelize.Font{Bold: true},
 		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"DDEBF7"}},
@@ -1198,31 +1208,76 @@ func createStyles(workbook *excelize.File) (int, int, error) {
 		},
 	})
 	if err != nil {
-		return 0, 0, err
+		return workbookStyles{}, err
 	}
 	bodyStyle, err := workbook.NewStyle(&excelize.Style{
-		Border: []excelize.Border{
-			{Type: "left", Color: "D9E2F3", Style: 1},
-			{Type: "right", Color: "D9E2F3", Style: 1},
-			{Type: "top", Color: "D9E2F3", Style: 1},
-			{Type: "bottom", Color: "D9E2F3", Style: 1},
-		},
+		Border: border,
 	})
 	if err != nil {
-		return 0, 0, err
+		return workbookStyles{}, err
 	}
-	return headerStyle, bodyStyle, nil
+	textStyle, err := workbook.NewStyle(&excelize.Style{
+		NumFmt: 49,
+		Border: border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	fmt1 := "0.0"
+	float1Style, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmt1,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	fmt2 := "0.00"
+	float2Style, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmt2,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	fmt4 := "0.0000"
+	float4Style, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmt4,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	fmtInt := "#,##0"
+	intStyle, err := workbook.NewStyle(&excelize.Style{
+		CustomNumFmt: &fmtInt,
+		Border:       border,
+	})
+	if err != nil {
+		return workbookStyles{}, err
+	}
+	return workbookStyles{
+		header: headerStyle,
+		body:   bodyStyle,
+		text:   textStyle,
+		float1: float1Style,
+		float2: float2Style,
+		float4: float4Style,
+		intFmt: intStyle,
+	}, nil
 }
 
 func saveAtomic(workbook *excelize.File, path string) error {
 	tempPath := strings.TrimSuffix(path, filepath.Ext(path)) + ".tmp.xlsx"
 	if err := workbook.SaveAs(tempPath); err != nil {
+		_ = os.Remove(tempPath)
 		return fmt.Errorf("保存导出文件: %w", err)
 	}
 	if err := workbook.Close(); err != nil {
+		_ = os.Remove(tempPath)
 		return err
 	}
 	if err := os.Rename(tempPath, path); err != nil {
+		_ = os.Remove(tempPath)
 		return fmt.Errorf("替换导出文件: %w", err)
 	}
 	return nil

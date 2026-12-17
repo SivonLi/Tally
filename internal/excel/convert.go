@@ -2,8 +2,11 @@ package excel
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -119,17 +122,22 @@ func (c Converter) Convert(inputPath, outputDir string) (string, error) {
 			return "", err
 		}
 	}
-	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+	fileHash, err := fileSHA256(inputPath)
+	if err != nil {
+		return "", fmt.Errorf("计算输入文件哈希: %w", err)
+	}
+	targetDir := filepath.Join(outputDir, fileHash)
+	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return "", fmt.Errorf("创建转换目录: %w", err)
 	}
-	profileDir, err := os.MkdirTemp(outputDir, ".soffice-profile-")
+	profileDir, err := os.MkdirTemp(targetDir, ".soffice-profile-")
 	if err != nil {
 		return "", fmt.Errorf("创建独立配置目录: %w", err)
 	}
 	defer os.RemoveAll(profileDir)
 
 	base := strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath))
-	outputPath := filepath.Join(outputDir, base+".xlsx")
+	outputPath := filepath.Join(targetDir, base+".xlsx")
 	if err := os.Remove(outputPath); err != nil && !os.IsNotExist(err) {
 		return "", fmt.Errorf("清理旧转换文件: %w", err)
 	}
@@ -144,7 +152,7 @@ func (c Converter) Convert(inputPath, outputDir string) (string, error) {
 		"--headless",
 		"-env:UserInstallation="+profileURL,
 		"--convert-to", "xlsx",
-		"--outdir", outputDir,
+		"--outdir", targetDir,
 		inputPath,
 	)
 	output, err := command.CombinedOutput()
@@ -157,8 +165,37 @@ func (c Converter) Convert(inputPath, outputDir string) (string, error) {
 	if _, err := os.Stat(outputPath); err != nil {
 		return "", fmt.Errorf("转换后没有生成文件: %s，输出: %s", outputPath, strings.TrimSpace(string(output)))
 	}
-	if _, err := InspectWorkbook(outputPath); err != nil {
+	info, err := InspectWorkbook(outputPath)
+	if err != nil {
 		return "", fmt.Errorf("转换后的工作簿无法读取: %w", err)
 	}
+	if err := validateConvertedWorkbook(info, outputPath); err != nil {
+		return "", err
+	}
 	return outputPath, nil
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func validateConvertedWorkbook(info WorkbookInfo, outputPath string) error {
+	if len(info.Sheets) == 0 {
+		return fmt.Errorf("转换后的工作簿没有工作表: %s", outputPath)
+	}
+	for _, sheet := range info.Sheets {
+		if sheet.Rows > 0 && sheet.Cols > 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("转换后的工作簿不包含有效数据: %s", outputPath)
 }

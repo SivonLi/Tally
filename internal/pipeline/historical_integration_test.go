@@ -198,13 +198,6 @@ func runHistoricalBatchIntegration(
 	if err != nil {
 		t.Fatalf("%s CreateExam: %v", label, err)
 	}
-	roster := make([]store.ImportRoster, 0, len(impData.Students))
-	for _, st := range impData.Students {
-		roster = append(roster, store.ImportRoster{
-			StudentNo: st.StudentNo, Name: st.Name, ClassName: st.ClassName,
-			Track: st.Track, Elective: st.Elective, Status: st.Status, TotalScore: st.TotalScore,
-		})
-	}
 	classes, err := s.ListClasses(ctx, cohort.ID, stage.ID)
 	if err != nil {
 		t.Fatalf("%s ListClasses: %v", label, err)
@@ -221,7 +214,6 @@ func runHistoricalBatchIntegration(
 	}
 
 	for _, req := range []store.ExamImportRequest{
-		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster, Data: store.ImportData{Roster: roster}, Report: store.ImportReport{FileHash: impRep.FileHash + "-r", Path: label, RowCount: len(roster)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores, Data: store.ImportData{Students: impData.Students}, Report: store.ImportReport{FileHash: impRep.FileHash + "-s", Path: label, RowCount: len(impData.Students)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs, Data: store.ImportData{SubjectCutoffs: impData.SubjectCutoffs, TierCutoffs: impData.TierCutoffs}, Report: store.ImportReport{FileHash: impRep.FileHash + "-c", Path: label, RowCount: len(impData.SubjectCutoffs)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets, Data: store.ImportData{ClassTargets: validTargets}, Report: store.ImportReport{FileHash: impRep.FileHash + "-t", Path: label, RowCount: len(validTargets)}},
@@ -238,9 +230,6 @@ func runHistoricalBatchIntegration(
 	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
 	if err != nil {
 		t.Fatalf("%s AssessmentForExamCohort: %v", label, err)
-	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-		t.Fatalf("%s EnsureAssessmentStatGroups: %v", label, err)
 	}
 
 	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, ver.ID)
@@ -305,7 +294,7 @@ func verifyCompletionAgainstWorkbook(t *testing.T, label, wbPath, sheetKeyword s
 	calcComp := map[string]float64{}
 	for _, r := range res.Rows {
 		if r.CompletionParticipating {
-			calcComp[r.LeadClassName] = r.CompletionScore
+			calcComp[r.ClassName] = r.CompletionScore
 		}
 	}
 	matched := 0
@@ -363,7 +352,7 @@ func verifyG1FinalMetrics(t *testing.T, wbPath string, res calc.Result) int {
 	calcImp := map[string]float64{}
 	passTotals := map[string]int{}
 	for _, r := range res.Rows {
-		calcImp[r.Subject+":"+r.LeadClassName] = r.ImprovementScore
+		calcImp[r.Subject+":"+r.ClassName] = r.ImprovementScore
 		passTotals[r.Subject] += r.PassCount
 	}
 
@@ -473,7 +462,7 @@ func verifyChemistryAllMetrics(t *testing.T, label, wbPath, sheetKeyword string,
 	byClass := map[string]calc.Row{}
 	for _, r := range res.Rows {
 		if r.Subject == "chemistry" {
-			byClass[r.LeadClassName] = r
+			byClass[r.ClassName] = r
 		}
 	}
 	matched := 0

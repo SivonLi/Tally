@@ -41,10 +41,10 @@ func TestWriteAllStandardSheets(t *testing.T) {
 		},
 		Rows: []store.StoredResultRow{
 			{
-				LeadClassName:         "高二(1)班",
+				ClassName:             "高二(1)班",
 				Subject:               "chinese",
-				StatGroupID:           101,
-				StatGroupName:         "高二(1)班语文",
+				TeachingGroupID:       101,
+				TeachingGroupName:     "高二(1)班语文",
 				TeacherNames:          `["张三"]`,
 				ClassCount:            50,
 				ClassAverage:          105.5,
@@ -69,10 +69,10 @@ func TestWriteAllStandardSheets(t *testing.T) {
 				IndicatorJSON:         `{"mock": true}`,
 			},
 			{
-				LeadClassName:         "高二(1)班",
+				ClassName:             "高二(1)班",
 				Subject:               "math",
-				StatGroupID:           102,
-				StatGroupName:         "高二(1)班数学",
+				TeachingGroupID:       102,
+				TeachingGroupName:     "高二(1)班数学",
 				TeacherNames:          `["李四"]`,
 				ClassCount:            50,
 				ClassAverage:          110.0,
@@ -97,10 +97,10 @@ func TestWriteAllStandardSheets(t *testing.T) {
 				IndicatorJSON:         `{"mock": true}`,
 			},
 			{
-				LeadClassName:         "高二(2)班",
+				ClassName:             "高二(2)班",
 				Subject:               "chinese",
-				StatGroupID:           201,
-				StatGroupName:         "高二(2)班语文",
+				TeachingGroupID:       201,
+				TeachingGroupName:     "高二(2)班语文",
 				TeacherNames:          `["王五"]`,
 				ClassCount:            48,
 				ClassAverage:          101.0,
@@ -214,6 +214,11 @@ func TestWriteAllStandardSheets(t *testing.T) {
 	if classRows[1][0] != "高二(1)班" {
 		t.Errorf("expected first row class '高二(1)班', got %s", classRows[1][0])
 	}
+	// 各科 Total (86.5 + 83.0) 已包含完成率得分，汇总总分不得重复累加 CompletionScore (20.0)
+	lastCol := classRows[1][len(classRows[1])-1]
+	if lastCol != "169.5" {
+		t.Fatalf("expected class total '169.5' (without double-counting completion), got %q (row=%v)", lastCol, classRows[1])
+	}
 
 	// 检查均分提升率
 	impRows, err := wb.GetRows("均分提升率")
@@ -243,6 +248,17 @@ func TestWriteAllStandardSheets(t *testing.T) {
 	}
 	if rosterRows[1][1] != "学生甲" || rosterRows[1][2] != "高二(1)班" {
 		t.Errorf("unexpected student row: %v", rosterRows[1])
+	}
+	styleID, err := wb.GetCellStyle("基础数据", "A2")
+	if err != nil {
+		t.Fatalf("GetCellStyle(基础数据!A2): %v", err)
+	}
+	style, err := wb.GetStyle(styleID)
+	if err != nil {
+		t.Fatalf("GetStyle(%d): %v", styleID, err)
+	}
+	if style.NumFmt != 49 {
+		t.Fatalf("基础数据!A2 NumFmt = %d, want 49", style.NumFmt)
 	}
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -126,9 +127,6 @@ func seedThreeYearStudentFixture(t *testing.T, a *app) (prevCohortID, prevStuID,
 			CohortIDs:         []int64{c2026.ID},
 		})
 		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := a.store.GenerateExamRoster(ctx, ex.ID, c2026.ID, "physics"); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
@@ -260,9 +258,10 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	}
 
 	// 向下滚动并点击历次考试行展开单科详情
-	tt.Scroll(600, 400, 0, 600)
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 600)
 	settleTester(tt)
-	if err := tt.Click("高三一模 (2028-11-08)"); err != nil {
+	examLabel := fmt.Sprintf(locales.LabelQualifier(), "高三一模", "2028-11-08")
+	if err := tt.Click(examLabel); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -271,9 +270,9 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 	}
 
 	// 滚回顶部验证复读前溯跳转与多层返回栈
-	tt.Scroll(600, 400, 0, -600)
+	tt.Scroll(ui.Point{X: 600, Y: 400}, 0, -600)
 	settleTester(tt)
-	prevLink := "曾就读于 " + a.cohortName(2025) + " · 原档案（林往届）"
+	prevLink := fmt.Sprintf(locales.StudentProfilePreviousLink(), a.cohortName(2025), "林往届")
 	if err := tt.Click(prevLink); err != nil {
 		t.Fatal(err)
 	}
@@ -339,12 +338,14 @@ func TestProfilePages_StudentProfile_EmptyAndPopulated(t *testing.T) {
 
 	// 验证 1024×640 最小窗口无溢出且状态稳定
 	a.mainToast = ""
+	a.takePendingExportToast()
 	a.studentChartMetric = 0
 	ttMin := newChineseTester(t, a.view, 1024, 640)
-	assertAccessibleWithin(t, ttMin, 1024, 640)
-	if ttMin.FramePending() {
+	if testerPending(ttMin) {
 		t.Fatal("student profile 1024x640 did not settle")
 	}
+	assertAccessibleWithin(t, ttMin, 1024, 640)
+	settleTester(ttMin)
 	captureDualSnapshot(t, ttMin, "view_student_profile_1024")
 }
 
@@ -392,7 +393,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	if !aIdle.teacherProfileOpen || aIdle.teacherProfile.Occupancy.Status != store.TeacherStatusIdle {
 		t.Fatalf("expected idle teacher profile, open=%v occ=%+v", aIdle.teacherProfileOpen, aIdle.teacherProfile.Occupancy)
 	}
-	if !ttIdle.HasText(locales.TeacherProfileIdleCardTitle()) || !ttIdle.HasText(locales.TeacherProfileCrossChartEmpty()) {
+	if !ttIdle.HasText(locales.TeacherProfileIdleCardHint()) || !ttIdle.HasText(locales.TeacherProfileCrossChartEmpty()) {
 		t.Fatalf("missing idle teacher sections: %q", ttIdle.Texts())
 	}
 	captureDualSnapshot(t, ttIdle, "view_teacher_profile_empty")
@@ -402,8 +403,8 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(ttIdle)
-	if aIdle.page != pageCohorts || !aIdle.cohortDetailOpen || aIdle.cohortDetailTab != 3 {
-		t.Fatalf("expected jump to cohort assignments tab, got page=%q detail=%v tab=%d",
+	if aIdle.page != pageCohorts || !aIdle.cohortDetailOpen || aIdle.cohortDetailTab != 1 {
+		t.Fatalf("expected jump to cohort classes/assignments tab, got page=%q detail=%v tab=%d",
 			aIdle.page, aIdle.cohortDetailOpen, aIdle.cohortDetailTab)
 	}
 
@@ -458,22 +459,22 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 	if _, err := a.store.SaveAssessmentRun(ctx, assess2025.ID, a.versions[0].ID, "h-2025", nil, calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID:      strconv.FormatInt(grp2025.ID, 10),
-			StatGroupName:    "1班语文",
-			Subject:          "chinese",
-			LeadClassID:      strconv.FormatInt(cls2025.ID, 10),
-			LeadClassName:    "1班",
-			TeacherIDs:       []string{strconv.FormatInt(zhangID, 10)},
-			TeacherNames:     []string{"张老师"},
-			ClassAverage:     108.5,
-			GradeAverage:     102.0,
-			ImprovementScore: 103.0,
-			PassScore:        96.0,
-			CompletionScore:  92.0,
-			Total:            97.8,
-			Rank:             1,
-			TierIndex:        1,
-			Points:           96.5,
+			TeachingGroupID:   strconv.FormatInt(grp2025.ID, 10),
+			TeachingGroupName: "1班语文",
+			Subject:           "chinese",
+			ClassID:           strconv.FormatInt(cls2025.ID, 10),
+			ClassName:         "1班",
+			TeacherIDs:        []string{strconv.FormatInt(zhangID, 10)},
+			TeacherNames:      []string{"张老师"},
+			ClassAverage:      108.5,
+			GradeAverage:      102.0,
+			ImprovementScore:  103.0,
+			PassScore:         96.0,
+			CompletionScore:   92.0,
+			Total:             97.8,
+			Rank:              1,
+			TierIndex:         1,
+			Points:            96.5,
 		}},
 		Personal: []calc.PersonalScore{{
 			TeacherID:   strconv.FormatInt(zhangID, 10),
@@ -500,14 +501,15 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 	a.page = pageCohorts
 	a.openCohortDetail(c2026ID)
-	a.cohortDetailTab = 3
+	a.cohortDetailTab = 1
+	a.openCohortClassDrawer(a.classes[0].ID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 	if err := tt.Click("张老师"); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
 	if !a.teacherProfileOpen || a.selectedTeacherID != zhangID || a.teacherProfileReturnCohort != c2026ID {
-		t.Fatalf("assignment matrix click failed: open=%v tid=%d ret=%d",
+		t.Fatalf("class drawer teacher click failed: open=%v tid=%d ret=%d",
 			a.teacherProfileOpen, a.selectedTeacherID, a.teacherProfileReturnCohort)
 	}
 	if !tt.HasText(locales.TeacherProfileBackToCohort()) {
@@ -517,7 +519,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.teacherProfileOpen || a.page != pageCohorts || a.cohortDetailTab != 3 {
+	if a.teacherProfileOpen || a.page != pageCohorts || a.cohortDetailTab != 1 {
 		t.Fatalf("back to cohort failed: open=%v page=%q tab=%d", a.teacherProfileOpen, a.page, a.cohortDetailTab)
 	}
 
@@ -537,7 +539,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	captureDualSnapshot(t, ttDir, "view_teacher_profile_populated")
 
 	// 向下滚动并测试折叠与展开某届历史履历
-	ttDir.Scroll(600, 400, 0, 700)
+	ttDir.Scroll(ui.Point{X: 600, Y: 400}, 0, 700)
 	settleTester(ttDir)
 	beforeExpanded := a.teacherCohortExpanded[c2025.ID]
 	summary2025 := a.cohortName(2025) + " · " + locales.TeacherProfileHistoryCohortActive()
@@ -557,7 +559,7 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 
 	// 滚回顶部并测试「编辑基本信息」弹窗
-	ttDir.Scroll(600, 400, 0, -700)
+	ttDir.Scroll(ui.Point{X: 600, Y: 400}, 0, -700)
 	settleTester(ttDir)
 	if err := ttDir.Click(locales.TeacherProfileEditBtn()); err != nil {
 		t.Fatal(err)
@@ -600,11 +602,14 @@ func TestProfilePages_TeacherProfile_EmptyIdleAndPopulated(t *testing.T) {
 	}
 
 	// 验证 1024×640 最小窗口无溢出且状态稳定
+	a.mainToast = ""
+	a.takePendingExportToast()
 	ttMin := newChineseTester(t, a.view, 1024, 640)
-	assertAccessibleWithin(t, ttMin, 1024, 640)
-	if ttMin.FramePending() {
+	if testerPending(ttMin) {
 		t.Fatal("teacher profile 1024x640 did not settle")
 	}
+	assertAccessibleWithin(t, ttMin, 1024, 640)
+	settleTester(ttMin)
 	captureDualSnapshot(t, ttMin, "view_teacher_profile_1024")
 }
 
@@ -657,5 +662,66 @@ func TestProfilePages_AsyncLoadErrorShowsErrorStateNotStaleOrZero(t *testing.T) 
 	}
 	if tt.HasText(prevTeacherName) {
 		t.Fatalf("teacher error state leaked stale profile %q: %q", prevTeacherName, tt.Texts())
+	}
+}
+
+func TestProfilePages_RightScrollbarGutterClearance(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	_, _, curCohortID, _ := seedThreeYearStudentFixture(t, a)
+
+	// 1. 学生档案：右上「导出 Excel」按钮右缘必须为垂直滚动条留出至少 12px 安全槽。
+	a.page = pageCohorts
+	a.openCohortDetail(curCohortID)
+	a.cohortDetailTab = 2
+	ttStu := newChineseTester(t, a.view, 1280, 800)
+	if err := ttStu.Click("陈远航"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(ttStu)
+	var stuScroll *ui.AccessInfo
+	for _, info := range ttStu.AccessAll() {
+		if info.Role == ui.RoleScroll && info.Bounds.X >= sidebarWidth && info.Bounds.W > 400 {
+			cp := info
+			stuScroll = &cp
+			break
+		}
+	}
+	if stuScroll == nil {
+		t.Fatal("missing student profile ScrollView")
+	}
+	exportBtn, ok := ttStu.AccessByRole(ui.RoleButton, locales.StudentProfileExportExcel())
+	if !ok {
+		t.Fatalf("missing student export button %q", locales.StudentProfileExportExcel())
+	}
+	if gap := (stuScroll.Bounds.X + stuScroll.Bounds.W) - (exportBtn.Bounds.X + exportBtn.Bounds.W); gap < 12 {
+		t.Fatalf("student profile export button too close to scrollbar edge: gap=%.1f (scroll=%+v btn=%+v)", gap, stuScroll.Bounds, exportBtn.Bounds)
+	}
+
+	// 2. 教师档案：右上停用/启用按钮右缘必须为垂直滚动条留出至少 12px 安全槽。
+	aTch := newChinesePopulatedTestApp(t)
+	aTch.page = pageFaculty
+	ttTch := newChineseTester(t, aTch.view, 1280, 800)
+	if err := ttTch.Click("张老师"); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(ttTch)
+	var tchScroll *ui.AccessInfo
+	for _, info := range ttTch.AccessAll() {
+		if info.Role == ui.RoleScroll && info.Bounds.X >= sidebarWidth && info.Bounds.W > 400 {
+			cp := info
+			tchScroll = &cp
+			break
+		}
+	}
+	if tchScroll == nil {
+		t.Fatal("missing teacher profile ScrollView")
+	}
+	toggleBtn, ok := ttTch.AccessByRole(ui.RoleButton, locales.TeachersToggleInactive())
+	if !ok {
+		t.Fatalf("missing teacher toggle button %q", locales.TeachersToggleInactive())
+	}
+	if gap := (tchScroll.Bounds.X + tchScroll.Bounds.W) - (toggleBtn.Bounds.X + toggleBtn.Bounds.W); gap < 12 {
+		t.Fatalf("teacher profile toggle button too close to scrollbar edge: gap=%.1f (scroll=%+v btn=%+v)", gap, tchScroll.Bounds, toggleBtn.Bounds)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,8 +21,8 @@ import (
 	"tally/internal/school"
 )
 
-// SchemaVersion 是 Tally v2 单一真理源数据库结构的当前版本。
-const SchemaVersion = 1
+// SchemaVersion 是 Tally 数据库结构的当前版本。
+const SchemaVersion = 2
 
 var (
 	// ErrNotFound 表示请求的记录不存在。
@@ -42,8 +43,6 @@ var (
 	ErrExamExists = errors.New("考试已经存在")
 	// ErrExamCohort 表示考试没有指定的级。
 	ErrExamCohort = errors.New("考试没有这个级")
-	// ErrExamTrackMissing 表示报名名单无法确定选科类别。
-	ErrExamTrackMissing = errors.New("报名名单缺少选科类别")
 	// ErrDuplicateImport 表示同一个文件已经导入过同一类数据。
 	ErrDuplicateImport = errors.New("该文件已经导入过这类数据")
 	// ErrImportBlocked 表示导入存在阻断问题，不能写入。
@@ -61,6 +60,7 @@ var (
 const (
 	academicYearSettingKey = "academic_year_start"
 	sofficePathSettingKey  = "soffice_path"
+	subjectTiersMigrKey    = "subject_tiers_v1"
 	systemPlanName         = "教学成绩量化考核方案"
 )
 
@@ -133,6 +133,7 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 		"class_stage_info", "student_cohorts", "student_stage_memberships",
 		"student_teaching_groups", "baseline_sets", "baseline_aggregates",
 		"exam_rosters", "exam_subjects", "sync_settings", "exports",
+		"assessment_stat_groups", "assessment_stat_group_members",
 	} {
 		if tables[legacyTable] {
 			return fmt.Errorf("%w: 发现旧版表 %s，请新建干净数据库", ErrIncompatibleDatabase, legacyTable)
@@ -152,10 +153,13 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 			return fmt.Errorf("%w: 数据库版本为 v%d，当前仅支持全新 v%d，请新建干净数据库",
 				ErrIncompatibleDatabase, current, SchemaVersion)
 		}
-		// Schema v1 的建表语句全部带 IF NOT EXISTS，同版本数据库重复执行只会补齐后续
+		// Schema v2 的建表语句全部带 IF NOT EXISTS，同版本数据库重复执行只会补齐后续
 		// 追加的表与索引，已有数据保持不变。
-		if _, err := s.db.Transaction(ctx, schemaV1Statements()); err != nil {
-			return fmt.Errorf("补齐 Schema v1 结构: %w", err)
+		if _, err := s.db.Transaction(ctx, schemaV2Statements()); err != nil {
+			return fmt.Errorf("补齐 Schema v2 结构: %w", err)
+		}
+		if err := s.ensureSchemaV1Columns(ctx); err != nil {
+			return err
 		}
 		return s.seedDefaults(ctx)
 	}
@@ -165,7 +169,7 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 	}
 
 	now := s.now().Format(time.RFC3339Nano)
-	statements := append([]sqlite.Statement(nil), schemaV1Statements()...)
+	statements := append([]sqlite.Statement(nil), schemaV2Statements()...)
 	statements = append(statements, sqlite.Statement{
 		SQL:  `INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)`,
 		Args: []any{SchemaVersion, now},
@@ -173,22 +177,115 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
 		return fmt.Errorf("初始化 Schema v1: %w", err)
 	}
+	if err := s.ensureSchemaV1Columns(ctx); err != nil {
+		return err
+	}
 	return s.seedDefaults(ctx)
+}
+
+func (s *Store) ensureSchemaV1Columns(ctx context.Context) error {
+	specs := []struct {
+		table   string
+		column  string
+		defStmt string
+	}{
+		{table: "subjects", column: "has_exam", defStmt: `ALTER TABLE subjects ADD COLUMN has_exam INTEGER NOT NULL DEFAULT 1`},
+		{table: "subjects", column: "assessed", defStmt: `ALTER TABLE subjects ADD COLUMN assessed INTEGER NOT NULL DEFAULT 1`},
+		{table: "teachers", column: "aliases_json", defStmt: `ALTER TABLE teachers ADD COLUMN aliases_json TEXT NOT NULL DEFAULT '[]'`},
+		{table: "classes", column: "class_type", defStmt: `ALTER TABLE classes ADD COLUMN class_type TEXT NOT NULL DEFAULT ''`},
+		{table: "classes", column: "elective_hint", defStmt: `ALTER TABLE classes ADD COLUMN elective_hint TEXT NOT NULL DEFAULT ''`},
+		{table: "classes", column: "walking_hint", defStmt: `ALTER TABLE classes ADD COLUMN walking_hint INTEGER NOT NULL DEFAULT 0`},
+		{table: "students", column: "note", defStmt: `ALTER TABLE students ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
+	}
+	colsByTable := map[string]map[string]bool{}
+	for _, spec := range specs {
+		cols, ok := colsByTable[spec.table]
+		if !ok {
+			rows, err := s.db.Query(ctx, fmt.Sprintf(`PRAGMA table_info(%s)`, spec.table))
+			if err != nil {
+				return fmt.Errorf("检查表 %s 字段失败: %w", spec.table, err)
+			}
+			cols = make(map[string]bool, len(rows.Values))
+			for _, r := range rows.Values {
+				if len(r) > 1 {
+					cols[stringValue(r[1])] = true
+				}
+			}
+			colsByTable[spec.table] = cols
+		}
+		if cols[spec.column] {
+			continue
+		}
+		if _, err := s.db.Execute(ctx, spec.defStmt); err != nil {
+			return fmt.Errorf("补齐 %s.%s 字段失败: %w", spec.table, spec.column, err)
+		}
+		cols[spec.column] = true
+	}
+	if err := s.ensureExamCutoffsTierKey(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureExamCutoffsTierKey 为已有数据库中的 exam_cutoffs 表无损补齐 tier_key 字段及联合唯一索引。
+func (s *Store) ensureExamCutoffsTierKey(ctx context.Context) error {
+	rows, err := s.db.Query(ctx, `PRAGMA table_info(exam_cutoffs)`)
+	if err != nil {
+		return fmt.Errorf("检查 exam_cutoffs 字段失败: %w", err)
+	}
+	hasTierKey := false
+	for _, r := range rows.Values {
+		if len(r) > 1 && stringValue(r[1]) == "tier_key" {
+			hasTierKey = true
+			break
+		}
+	}
+	if hasTierKey {
+		return nil
+	}
+	_, err = s.db.Transaction(ctx, []sqlite.Statement{
+		{SQL: `CREATE TABLE exam_cutoffs_v2 (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			exam_cohort_id INTEGER NOT NULL REFERENCES exam_cohorts(id) ON DELETE CASCADE,
+			kind TEXT NOT NULL CHECK(kind IN ('subject','tier')),
+			"key" TEXT NOT NULL,
+			tier_key TEXT NOT NULL DEFAULT 'undergraduate',
+			track TEXT NOT NULL,
+			cutoff REAL NOT NULL,
+			UNIQUE(exam_cohort_id, kind, "key", tier_key, track)
+		)`},
+		{SQL: `INSERT INTO exam_cutoffs_v2(id, exam_cohort_id, kind, "key", tier_key, track, cutoff)
+			SELECT id, exam_cohort_id, kind, "key",
+				CASE WHEN kind = 'tier' THEN "key" ELSE 'undergraduate' END,
+				track, cutoff
+			FROM exam_cutoffs`},
+		{SQL: `DROP TABLE exam_cutoffs`},
+		{SQL: `ALTER TABLE exam_cutoffs_v2 RENAME TO exam_cutoffs`},
+	})
+	if err != nil {
+		return fmt.Errorf("升级 exam_cutoffs.tier_key 失败: %w", err)
+	}
+	return nil
 }
 
 func (s *Store) seedDefaults(ctx context.Context) error {
 	now := s.now().Format(time.RFC3339Nano)
 	defaultSubjects := []Subject{
-		{Key: "chinese", Name: "语文", FullMark: 150, Sort: 1, Enabled: true},
-		{Key: "math", Name: "数学", FullMark: 150, Sort: 2, Enabled: true},
-		{Key: "english", Name: "英语", FullMark: 150, Sort: 3, Enabled: true},
-		{Key: "japanese", Name: "日语", FullMark: 150, Sort: 4, Enabled: true},
-		{Key: "physics", Name: "物理", FullMark: 100, Sort: 5, Enabled: true},
-		{Key: "chemistry", Name: "化学", FullMark: 100, Sort: 6, Enabled: true},
-		{Key: "biology", Name: "生物", FullMark: 100, Sort: 7, Enabled: true},
-		{Key: "history", Name: "历史", FullMark: 100, Sort: 8, Enabled: true},
-		{Key: "politics", Name: "政治", FullMark: 100, Sort: 9, Enabled: true},
-		{Key: "geography", Name: "地理", FullMark: 100, Sort: 10, Enabled: true},
+		{Key: "chinese", Name: "语文", FullMark: 150, Sort: 1, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "math", Name: "数学", FullMark: 150, Sort: 2, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "english", Name: "英语", FullMark: 150, Sort: 3, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "japanese", Name: "日语", FullMark: 150, Sort: 4, Enabled: true, HasExam: true, Assessed: false},
+		{Key: "physics", Name: "物理", FullMark: 100, Sort: 5, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "chemistry", Name: "化学", FullMark: 100, Sort: 6, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "biology", Name: "生物", FullMark: 100, Sort: 7, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "history", Name: "历史", FullMark: 100, Sort: 8, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "politics", Name: "政治", FullMark: 100, Sort: 9, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "geography", Name: "地理", FullMark: 100, Sort: 10, Enabled: true, HasExam: true, Assessed: true},
+		{Key: "music", Name: "音乐", FullMark: 100, Sort: 11, Enabled: true, HasExam: false, Assessed: false},
+		{Key: "pe", Name: "体育", FullMark: 100, Sort: 12, Enabled: true, HasExam: false, Assessed: false},
+		{Key: "art", Name: "美术", FullMark: 100, Sort: 13, Enabled: true, HasExam: false, Assessed: false},
+		{Key: "it", Name: "信息", FullMark: 100, Sort: 14, Enabled: true, HasExam: false, Assessed: false},
+		{Key: "tech", Name: "通用", FullMark: 100, Sort: 15, Enabled: true, HasExam: false, Assessed: false},
 	}
 	defaultTracks := []Track{
 		{Key: "physics", Name: "物理类", Sort: 1, Enabled: true},
@@ -197,9 +294,9 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	var statements []sqlite.Statement
 	for _, subject := range defaultSubjects {
 		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO subjects("key", name, full_mark, sort_order, enabled)
-				VALUES (?, ?, ?, ?, ?) ON CONFLICT("key") DO NOTHING`,
-			Args: []any{subject.Key, subject.Name, subject.FullMark, subject.Sort, boolInt(subject.Enabled)},
+			SQL: `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, has_exam, assessed)
+				VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT("key") DO NOTHING`,
+			Args: []any{subject.Key, subject.Name, subject.FullMark, subject.Sort, boolInt(subject.Enabled), boolInt(subject.HasExam), boolInt(subject.Assessed)},
 		})
 	}
 	for _, track := range defaultTracks {
@@ -209,29 +306,48 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 			Args: []any{track.Key, track.Name, track.Sort, boolInt(track.Enabled)},
 		})
 	}
-	_ = now
-	_, err := s.db.Transaction(ctx, statements)
+	migrRows, err := s.db.Query(ctx, `SELECT value FROM app_settings WHERE "key" = ?`, subjectTiersMigrKey)
+	if err != nil {
+		return err
+	}
+	if len(migrRows.Values) == 0 {
+		statements = append(statements,
+			sqlite.Statement{SQL: `UPDATE subjects SET has_exam = 1, assessed = 0 WHERE "key" = 'japanese'`},
+			sqlite.Statement{SQL: `UPDATE subjects SET has_exam = 0, assessed = 0 WHERE "key" IN ('music','pe','art','it','tech')`},
+			sqlite.Statement{
+				SQL:  `INSERT INTO app_settings("key", value, updated_at) VALUES (?, '1', ?) ON CONFLICT("key") DO UPDATE SET value = '1', updated_at = excluded.updated_at`,
+				Args: []any{subjectTiersMigrKey, now},
+			},
+		)
+	}
+	_, err = s.db.Transaction(ctx, statements)
 	return err
 }
 
-// UpdateSubject 更新单个学科的名称、满分、排序与启用状态。
+// UpdateSubject 更新单个学科的名称、满分、排序、启用状态与考试/考核标记。
 func (s *Store) UpdateSubject(ctx context.Context, subject Subject) error {
 	key := strings.TrimSpace(subject.Key)
 	name := strings.TrimSpace(subject.Name)
 	if key == "" || name == "" {
 		return fmt.Errorf("学科标识与名称不能为空")
 	}
-	if subject.FullMark <= 0 {
+	fullMark := subject.FullMark
+	if !subject.HasExam && fullMark <= 0 {
+		fullMark = 100
+	}
+	if fullMark <= 0 {
 		return fmt.Errorf("学科满分必须大于零")
 	}
-	_, err := s.db.Execute(ctx, `INSERT INTO subjects("key", name, full_mark, sort_order, enabled)
-		VALUES (?, ?, ?, ?, ?)
+	_, err := s.db.Execute(ctx, `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, has_exam, assessed)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT("key") DO UPDATE SET
 			name = excluded.name,
 			full_mark = excluded.full_mark,
 			sort_order = excluded.sort_order,
-			enabled = excluded.enabled`,
-		key, name, subject.FullMark, subject.Sort, boolInt(subject.Enabled))
+			enabled = excluded.enabled,
+			has_exam = excluded.has_exam,
+			assessed = excluded.assessed`,
+		key, name, fullMark, subject.Sort, boolInt(subject.Enabled), boolInt(subject.HasExam), boolInt(subject.Assessed))
 	return err
 }
 
@@ -278,7 +394,7 @@ func (s *Store) AcademicYear(ctx context.Context) (int, error) {
 
 // SetAcademicYear 保存当前学年起始年份。
 func (s *Store) SetAcademicYear(ctx context.Context, start int) error {
-	if start < 1900 || start > 2999 {
+	if start < school.MinAcademicYear || start > school.MaxAcademicYear {
 		return fmt.Errorf("学年起始年份超出范围")
 	}
 	now := s.now().Format(time.RFC3339Nano)
@@ -311,7 +427,7 @@ func (s *Store) SetSofficePath(ctx context.Context, path string) error {
 
 // ListSubjects 返回学科配置列表。
 func (s *Store) ListSubjects(ctx context.Context) ([]Subject, error) {
-	rows, err := s.db.Query(ctx, `SELECT "key", name, full_mark, sort_order, enabled FROM subjects ORDER BY sort_order, "key"`)
+	rows, err := s.db.Query(ctx, `SELECT "key", name, full_mark, sort_order, enabled, has_exam, assessed FROM subjects ORDER BY sort_order, "key"`)
 	if err != nil {
 		return nil, err
 	}
@@ -323,6 +439,8 @@ func (s *Store) ListSubjects(ctx context.Context) ([]Subject, error) {
 			FullMark: floatValue(row[2]),
 			Sort:     int(intValue(row[3])),
 			Enabled:  intValue(row[4]) != 0,
+			HasExam:  intValue(row[5]) != 0,
+			Assessed: intValue(row[6]) != 0,
 		})
 	}
 	return result, nil
@@ -335,19 +453,22 @@ func (s *Store) SaveSubjects(ctx context.Context, subjects []Subject) error {
 		key := strings.TrimSpace(subject.Key)
 		name := strings.TrimSpace(subject.Name)
 		if key == "" || name == "" {
-			continue
+			return fmt.Errorf("学科编码和名称不能为空")
 		}
 		fullMark := subject.FullMark
-		if fullMark <= 0 {
+		if !subject.HasExam && fullMark <= 0 {
 			fullMark = 100
+		}
+		if math.IsNaN(fullMark) || math.IsInf(fullMark, 0) || fullMark <= 0 {
+			return fmt.Errorf("学科 %s 满分必须大于 0", name)
 		}
 		sortOrder := subject.Sort
 		if sortOrder == 0 {
 			sortOrder = index + 1
 		}
 		statements = append(statements, sqlite.Statement{
-			SQL:  `INSERT INTO subjects("key", name, full_mark, sort_order, enabled) VALUES (?, ?, ?, ?, ?)`,
-			Args: []any{key, name, fullMark, sortOrder, boolInt(subject.Enabled)},
+			SQL:  `INSERT INTO subjects("key", name, full_mark, sort_order, enabled, has_exam, assessed) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			Args: []any{key, name, fullMark, sortOrder, boolInt(subject.Enabled), boolInt(subject.HasExam), boolInt(subject.Assessed)},
 		})
 	}
 	_, err := s.db.Transaction(ctx, statements)

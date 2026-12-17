@@ -70,6 +70,8 @@ func (a *app) reloadDataPages(ctx context.Context) {
 	a.baselines = baselines
 }
 
+const fullTablePageSize = 50000
+
 func (a *app) reloadStudents(ctx context.Context) {
 	stage := a.selectedStage()
 	if stage == nil || a.store == nil {
@@ -77,19 +79,15 @@ func (a *app) reloadStudents(ctx context.Context) {
 		a.studentsTotal = 0
 		return
 	}
-	pageSize := normalizePageSize(a.studentPageSize)
-	a.studentPageSize = pageSize
-	if a.studentPage < 0 {
-		a.studentPage = 0
-	}
+	a.studentPage = 0
 	students, total, err := a.store.ListStudents(ctx, store.StudentFilter{
 		StageID:  stage.ID,
 		ClassID:  a.dataClassFilter,
 		Track:    a.dataTrackFilter,
 		Status:   a.dataStatusFilter,
 		Query:    a.dataQuery,
-		Page:     a.studentPage,
-		PageSize: pageSize,
+		Page:     0,
+		PageSize: fullTablePageSize,
 	})
 	if err != nil {
 		a.dataError = err.Error()
@@ -97,26 +95,37 @@ func (a *app) reloadStudents(ctx context.Context) {
 		a.studentsTotal = 0
 		return
 	}
-	if total > 0 && len(students) == 0 && a.studentPage > 0 {
-		a.studentPage = (total - 1) / pageSize
-		students, total, err = a.store.ListStudents(ctx, store.StudentFilter{
-			StageID:  stage.ID,
-			ClassID:  a.dataClassFilter,
-			Track:    a.dataTrackFilter,
-			Status:   a.dataStatusFilter,
-			Query:    a.dataQuery,
-			Page:     a.studentPage,
-			PageSize: pageSize,
-		})
-		if err != nil {
-			a.dataError = err.Error()
-			a.students = nil
-			a.studentsTotal = 0
-			return
-		}
-	}
 	a.students = students
 	a.studentsTotal = total
+	hasNo := false
+	for _, st := range students {
+		if s := strings.TrimSpace(st.StudentNo); s != "" && s != "-" {
+			hasNo = true
+			break
+		}
+	}
+	if !hasNo && (total > len(students) || a.dataClassFilter != 0 || a.dataTrackFilter != "" || a.dataStatusFilter != "" || strings.TrimSpace(a.dataQuery) != "") {
+		for page := 0; ; page++ {
+			batch, allTotal, bErr := a.store.ListStudents(ctx, store.StudentFilter{
+				StageID:  stage.ID,
+				Page:     page,
+				PageSize: 2000,
+			})
+			if bErr != nil || len(batch) == 0 {
+				break
+			}
+			for _, st := range batch {
+				if s := strings.TrimSpace(st.StudentNo); s != "" && s != "-" {
+					hasNo = true
+					break
+				}
+			}
+			if hasNo || (page+1)*2000 >= allTotal {
+				break
+			}
+		}
+	}
+	a.cohortStudentsHasNo = hasNo
 	if a.selectedStudentID == 0 {
 		a.studentDetailOpen = false
 	}
@@ -171,7 +180,7 @@ func (a *app) chooseWorkbookImport(title string, action func(string)) {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Title:   title,
-			Filters: []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx", "xls"}}},
+			Filters: []mygo.FileFilter{{Name: "Excel / CSV", Extensions: []string{"xlsx", "xls", "csv"}}},
 		})
 		if err != nil || len(paths) == 0 {
 			return
@@ -182,6 +191,7 @@ func (a *app) chooseWorkbookImport(title string, action func(string)) {
 		}
 		a.win.Update(func() {
 			action(paths[0])
+			a.bump()
 		})
 	}()
 }
@@ -234,6 +244,7 @@ func (a *app) importStudentFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -287,6 +298,7 @@ func (a *app) importAssignmentFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -339,6 +351,7 @@ func (a *app) importBaselineFile(path string) {
 		summary, err := work()
 		a.win.Update(func() {
 			finish(summary, err)
+			a.bump()
 		})
 	}()
 }
@@ -398,6 +411,7 @@ func (a *app) selectImportRun(id int64) {
 		a.importUndoReason[id] = why
 	}
 	a.dataError = ""
+	a.bump()
 }
 
 func (a *app) undoSelectedImport() {
@@ -421,8 +435,8 @@ func (a *app) undoSelectedImport() {
 	a.reloadDataPages(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.qualityLoaded = false
 	a.reloadWorkspaceSummary(ctx)
+	a.bump()
 }
 
 func (a *app) classFilterLabels() (labels []string, ids []int64) {

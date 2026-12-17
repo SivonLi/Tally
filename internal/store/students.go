@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -83,7 +84,7 @@ func (s *Store) ListStudents(ctx context.Context, filter StudentFilter) ([]DataS
 		st.cohort_id, COALESCE(st.current_class_id, 0), COALESCE(c.name, ''),
 		st.current_track, st.elective_combo, st.foreign_lang, st.status,
 		st.entry_total_score, st.previous_student_id,
-		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row
+		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row, st.note
 		FROM students st
 		LEFT JOIN classes c ON c.id = st.current_class_id
 		WHERE `+condition+` ORDER BY st.student_no, st.id LIMIT ? OFFSET ?`, queryArgs...)
@@ -100,6 +101,9 @@ func (s *Store) ListStudents(ctx context.Context, filter StudentFilter) ([]DataS
 	if err := s.attachStudentTeachingGroups(ctx, cohortID, phase, students); err != nil {
 		return nil, 0, err
 	}
+	if err := s.attachStudentEntryScores(ctx, students); err != nil {
+		return nil, 0, err
+	}
 	return students, total, nil
 }
 
@@ -109,7 +113,7 @@ func (s *Store) GetStudent(ctx context.Context, stageID, studentID int64) (DataS
 		st.cohort_id, COALESCE(st.current_class_id, 0), COALESCE(c.name, ''),
 		st.current_track, st.elective_combo, st.foreign_lang, st.status,
 		st.entry_total_score, st.previous_student_id,
-		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row
+		COALESCE(st.import_run_id, 0), st.source_sheet, st.source_row, st.note
 		FROM students st
 		LEFT JOIN classes c ON c.id = st.current_class_id
 		WHERE st.id = ?`, studentID)
@@ -134,6 +138,9 @@ func (s *Store) GetStudent(ctx context.Context, stageID, studentID int64) (DataS
 	if err := s.attachStudentTeachingGroups(ctx, ds.CohortID, phase, slice); err != nil {
 		return DataStudent{}, err
 	}
+	if err := s.attachStudentEntryScores(ctx, slice); err != nil {
+		return DataStudent{}, err
+	}
 	return slice[0], nil
 }
 
@@ -146,6 +153,10 @@ func dataStudentFromRow(row []any, stageID int64) DataStudent {
 	foreignLang := stringValue(row[10])
 	if foreignLang == "" {
 		foreignLang = "english"
+	}
+	note := ""
+	if len(row) > 17 {
+		note = stringValue(row[17])
 	}
 	return DataStudent{
 		ID:                intValue(row[0]),
@@ -163,11 +174,41 @@ func dataStudentFromRow(row []any, stageID int64) DataStudent {
 		Status:            stringValue(row[11]),
 		Japanese:          foreignLang == "japanese",
 		TotalScore:        total,
+		Note:              note,
 		PreviousStudentID: prevID,
 		ImportRunID:       intValue(row[14]),
 		SourceSheet:       stringValue(row[15]),
 		SourceRow:         int(intValue(row[16])),
 	}
+}
+
+func (s *Store) attachStudentEntryScores(ctx context.Context, students []DataStudent) error {
+	if len(students) == 0 {
+		return nil
+	}
+	ids := make([]any, len(students))
+	indexByID := make(map[int64]int, len(students))
+	for i, st := range students {
+		ids[i] = st.ID
+		indexByID[st.ID] = i
+	}
+	rows, err := s.db.Query(ctx, `SELECT student_id, subject, score FROM student_entry_scores
+		WHERE student_id IN (`+placeholders(len(ids))+`)`, ids...)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows.Values {
+		sid := intValue(r[0])
+		idx, ok := indexByID[sid]
+		if !ok {
+			continue
+		}
+		if students[idx].EntryScores == nil {
+			students[idx].EntryScores = map[string]float64{}
+		}
+		students[idx].EntryScores[stringValue(r[1])] = floatValue(r[2])
+	}
+	return nil
 }
 
 func (s *Store) attachStudentTeachingGroups(ctx context.Context, cohortID int64, phase string, students []DataStudent) error {
@@ -248,7 +289,7 @@ func (s *Store) attachStudentTeachingGroups(ctx context.Context, cohortID int64,
 func (s *Store) MatchStudent(ctx context.Context, cohortID int64, phase, studentNo, candidateCode, name, className string) (int64, string, error) {
 	studentNo = strings.TrimSpace(studentNo)
 	candidateCode = strings.TrimSpace(candidateCode)
-	name = strings.TrimSpace(name)
+	name = NormalizePersonName(name)
 	normClass := normalizeClassName(className)
 
 	if studentNo != "" {
@@ -275,21 +316,37 @@ func (s *Store) MatchStudent(ctx context.Context, cohortID int64, phase, student
 		}
 	}
 	if name != "" && normClass != "" {
-		rows, err := s.db.Query(ctx, `SELECT st.id, st.student_no, st.candidate_code FROM students st
+		matchKey := ClassNameMatchKey(normClass)
+		compactName := strings.NewReplacer(" ", "", "　", "").Replace(name)
+		rows, err := s.db.Query(ctx, `SELECT st.id, st.student_no, st.candidate_code, COALESCE(c.name, ''),
+			COALESCE((SELECT GROUP_CONCAT(ep.class_name_snapshot, char(31))
+				FROM exam_participants ep
+				JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
+				WHERE ep.student_id = st.id AND ec.cohort_id = st.cohort_id
+				AND (? = '' OR ec.phase_at_exam = ?)), '')
+			FROM students st
 			LEFT JOIN classes c ON c.id = st.current_class_id
-			WHERE st.cohort_id = ? AND st.name = ? AND (
-				c.name = ? OR EXISTS (
-					SELECT 1 FROM exam_participants ep
-					JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
-					WHERE ep.student_id = st.id AND ec.cohort_id = st.cohort_id
-					AND (? = '' OR ec.phase_at_exam = ?) AND ep.class_name_snapshot = ?
-				)
-			)`, cohortID, name, normClass, phase, phase, normClass)
+			WHERE st.cohort_id = ? AND (st.name = ? OR REPLACE(REPLACE(st.name, ' ', ''), '　', '') = ?)`,
+			phase, phase, cohortID, name, compactName)
 		if err != nil {
 			return 0, "", err
 		}
 		var compatible []int64
 		for _, row := range rows.Values {
+			curClass := stringValue(row[3])
+			snapClasses := stringValue(row[4])
+			classMatched := curClass != "" && ClassNameMatchKey(curClass) == matchKey
+			if !classMatched && snapClasses != "" {
+				for _, sc := range strings.Split(snapClasses, "\x1f") {
+					if sc != "" && ClassNameMatchKey(sc) == matchKey {
+						classMatched = true
+						break
+					}
+				}
+			}
+			if !classMatched {
+				continue
+			}
 			existingNo := strings.TrimSpace(stringValue(row[1]))
 			existingCand := strings.TrimSpace(stringValue(row[2]))
 			if studentNo != "" && existingNo != "" && existingNo != studentNo {
@@ -502,169 +559,87 @@ func (s *Store) MergeStudents(ctx context.Context, targetStudentID, sourceStuden
 	return err
 }
 
-// ListBaselines 返回按班级和学科聚合的入学/中考基数视图。
+// ListBaselines 返回按班级和学科聚合的入学/中考基数视图（复用选科感知与走班合并引擎）。
 func (s *Store) ListBaselines(ctx context.Context, stageID, classID int64, query string) ([]BaselineRow, error) {
 	cohort, phase, err := s.resolveCohortPhaseScope(ctx, 0, stageID)
 	if err != nil {
 		return nil, err
 	}
-	classRows, err := s.db.Query(ctx, `SELECT id, name FROM classes WHERE cohort_id = ? AND phase = ? ORDER BY name`,
-		cohort.ID, phase)
+	summary, metaMap, err := s.computeCohortBaselinesDetailed(ctx, cohort.ID, phase)
 	if err != nil {
 		return nil, err
 	}
-	classNames := map[int64]string{}
-	for _, r := range classRows.Values {
-		classNames[intValue(r[0])] = stringValue(r[1])
-	}
-
-	// 读取年级平均作比值分母（先查 override，否则按学生入学成绩总平均计算）。
-	gradeAvgs := map[string]float64{}
-	ovGradeRows, err := s.db.Query(ctx, `SELECT subject, average, phase FROM cohort_baseline_overrides
-		WHERE cohort_id = ? AND scope_type = 'grade'
-		ORDER BY CASE phase WHEN '' THEN 0 WHEN 'g1' THEN 1 WHEN 'g2' THEN 2 WHEN 'g3' THEN 3 ELSE 4 END ASC, id ASC`, cohort.ID)
-	if err != nil {
-		return nil, err
-	}
-	targetPhaseIdx := PhaseIndex(phase)
-	for _, r := range ovGradeRows.Values {
-		ovPhase := stringValue(r[2])
-		if ovPhase != "" && targetPhaseIdx > 0 && PhaseIndex(ovPhase) > targetPhaseIdx {
-			continue
-		}
-		gradeAvgs[stringValue(r[0])] = floatValue(r[1])
-	}
-	stuGradeRows, err := s.db.Query(ctx, `SELECT es.subject, AVG(es.score)
-		FROM student_entry_scores es
-		JOIN students st ON st.id = es.student_id
-		WHERE st.cohort_id = ? AND st.status IN ('active','graduated')
-		GROUP BY es.subject`, cohort.ID)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range stuGradeRows.Values {
-		subj := stringValue(r[0])
-		if _, ok := gradeAvgs[subj]; !ok {
-			gradeAvgs[subj] = floatValue(r[1])
-		}
-	}
-
-	// 1. 聚合当前/对应阶段班级学生入学成绩。
-	itemsByKey := map[string]BaselineRow{}
-	aggRows, err := s.db.Query(ctx, `SELECT c.id, c.name, es.subject, AVG(es.score), COUNT(*),
-		COALESCE(MAX(es.import_run_id), 0), COALESCE(MAX(es.source_sheet), ''), COALESCE(MAX(es.source_row), 0)
-		FROM student_entry_scores es
-		JOIN students st ON st.id = es.student_id
-		JOIN classes c ON c.id = st.current_class_id
-		WHERE st.cohort_id = ? AND c.phase = ?
-		GROUP BY c.id, c.name, es.subject`, cohort.ID, phase)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range aggRows.Values {
-		cid := intValue(r[0])
-		cname := stringValue(r[1])
-		subj := stringValue(r[2])
-		avg := floatValue(r[3])
-		cnt := int(intValue(r[4]))
-		ratio := 0.0
-		if ga := gradeAvgs[subj]; ga > 0 {
-			ratio = avg / ga
-		}
-		key := fmt.Sprintf("%d\x00%s", cid, subj)
-		itemsByKey[key] = BaselineRow{
-			BaselineSetID: cohort.ID,
-			SetName:       formatCohortLabel(cohort.EnrollmentYear) + "基数",
-			ClassID:       cid,
-			ClassName:     cname,
-			Subject:       subj,
-			Average:       avg,
-			Count:         cnt,
-			Ratio:         ratio,
-			ImportRunID:   intValue(r[5]),
-			SourceSheet:   stringValue(r[6]),
-			SourceRow:     int(intValue(r[7])),
-		}
-	}
-
-	// 2. 应用班级手工/导入覆盖值（cohort_baseline_overrides，沿 continued_from_class_id 解析到目标阶段）。
-	classResolve, err := s.resolveCohortClassToPhaseMap(ctx, cohort.ID, phase)
-	if err != nil {
-		return nil, err
-	}
-	ovRows, err := s.db.Query(ctx, `SELECT ov.scope_id, ov.subject, ov.average, ov.ratio,
-		COALESCE(ov.import_run_id, 0), ov.source_sheet, ov.source_row, ov.phase
-		FROM cohort_baseline_overrides ov
-		WHERE ov.cohort_id = ? AND ov.scope_type = 'class'
-		ORDER BY CASE ov.phase WHEN '' THEN 0 WHEN 'g1' THEN 1 WHEN 'g2' THEN 2 WHEN 'g3' THEN 3 ELSE 4 END ASC, ov.id ASC`, cohort.ID)
-	if err != nil {
-		return nil, err
-	}
-	directApplied := map[string]bool{}
-	for _, r := range ovRows.Values {
-		ovPhase := stringValue(r[7])
-		if ovPhase != "" && targetPhaseIdx > 0 && PhaseIndex(ovPhase) > targetPhaseIdx {
-			continue
-		}
-		origCID := intValue(r[0])
-		cid, ok := classResolve[origCID]
-		if !ok || cid <= 0 {
-			continue
-		}
-		cname := classNames[cid]
-		subj := stringValue(r[1])
-		key := fmt.Sprintf("%d\x00%s", cid, subj)
-		isDirect := origCID == cid
-		if !isDirect && directApplied[key] {
-			continue
-		}
-		if isDirect {
-			directApplied[key] = true
-		}
-		avg := floatValue(r[2])
-		ratioPtr, hasRatio := nullableFloat(r[3])
-		ratio := 0.0
-		if hasRatio && ratioPtr != nil {
-			ratio = *ratioPtr
-		} else if ga := gradeAvgs[subj]; ga > 0 {
-			ratio = avg / ga
-		}
-		existing := itemsByKey[key]
-		cnt := existing.Count
-		if cnt == 0 && cid > 0 {
-			cnt, _ = s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE current_class_id = ?`, cid)
-		}
-		itemsByKey[key] = BaselineRow{
-			BaselineSetID: cohort.ID,
-			SetName:       formatCohortLabel(cohort.EnrollmentYear) + "基数",
-			ClassID:       cid,
-			ClassName:     cname,
-			Subject:       subj,
-			Average:       avg,
-			Count:         cnt,
-			Ratio:         ratio,
-			ImportRunID:   intValue(r[4]),
-			SourceSheet:   stringValue(r[5]),
-			SourceRow:     int(intValue(r[6])),
-		}
-	}
-
+	setName := formatCohortLabel(cohort.EnrollmentYear) + "基数"
 	like := strings.ToLower(strings.TrimSpace(query))
-	result := make([]BaselineRow, 0, len(itemsByKey))
-	for _, item := range itemsByKey {
-		if classID != 0 && item.ClassID != classID {
+	var result []BaselineRow
+	for _, cls := range summary.Classes {
+		if classID != 0 && cls.ClassID != classID {
 			continue
 		}
-		if like != "" && !strings.Contains(strings.ToLower(item.ClassName), like) &&
-			!strings.Contains(strings.ToLower(item.Subject), like) &&
-			!strings.Contains(strings.ToLower(item.SetName), like) {
-			continue
+		for subj, metric := range cls.Metrics {
+			if subj == "total" {
+				continue
+			}
+			if metric.ValidCount == 0 && !metric.IsOverridden {
+				continue
+			}
+			if like != "" && !strings.Contains(strings.ToLower(cls.ClassName), like) &&
+				!strings.Contains(strings.ToLower(subj), like) &&
+				!strings.Contains(strings.ToLower(setName), like) {
+				continue
+			}
+			cnt := metric.ValidCount
+			if cnt == 0 && metric.IsOverridden {
+				cnt = cls.StudentCount
+			}
+			meta := metaMap[fmt.Sprintf("%d\x00%s", cls.ClassID, subj)]
+			result = append(result, BaselineRow{
+				BaselineSetID:   cohort.ID,
+				SetName:         setName,
+				ClassID:         cls.ClassID,
+				ClassName:       cls.ClassName,
+				Subject:         subj,
+				Average:         metric.EffectiveAvg,
+				Count:           cnt,
+				Ratio:           metric.EffectiveRatio,
+				IsOverridden:    metric.IsOverridden,
+				ComputedAverage: metric.ComputedAvg,
+				ComputedRatio:   metric.ComputedRatio,
+				OverrideSource:  metric.OverrideSource,
+				MergedFrom:      metric.MergedFromClasses,
+				ImportRunID:     meta.ImportRunID,
+				SourceSheet:     meta.SourceSheet,
+				SourceRow:       meta.SourceRow,
+			})
 		}
-		result = append(result, item)
+	}
+	subjOrder := map[string]int{
+		"chinese":   1,
+		"math":      2,
+		"english":   3,
+		"physics":   4,
+		"chemistry": 5,
+		"biology":   6,
+		"history":   7,
+		"geography": 8,
+		"politics":  9,
+		"japanese":  10,
 	}
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].ClassName != result[j].ClassName {
 			return result[i].ClassName < result[j].ClassName
+		}
+		oi, oj := subjOrder[result[i].Subject], subjOrder[result[j].Subject]
+		if oi != 0 || oj != 0 {
+			if oi == 0 {
+				return false
+			}
+			if oj == 0 {
+				return true
+			}
+			if oi != oj {
+				return oi < oj
+			}
 		}
 		return result[i].Subject < result[j].Subject
 	})
@@ -680,54 +655,102 @@ func (s *Store) CreateStudent(ctx context.Context, cohortID int64, input ImportS
 	if cohort.CurrentPhase == PhaseGraduated {
 		return DataStudent{}, ErrCohortGraduated
 	}
-	name := strings.TrimSpace(input.Name)
+	name := NormalizePersonName(input.Name)
 	if name == "" {
 		return DataStudent{}, fmt.Errorf("学生姓名不能为空")
+	}
+	if input.TotalScore != nil {
+		if math.IsNaN(*input.TotalScore) || math.IsInf(*input.TotalScore, 0) || *input.TotalScore < 0 {
+			return DataStudent{}, fmt.Errorf("入口总分必须是非负有限数值")
+		}
+	}
+	for subj, sc := range input.Scores {
+		if math.IsNaN(sc) || math.IsInf(sc, 0) || sc < 0 {
+			return DataStudent{}, fmt.Errorf("学科 %s 入口成绩必须是非负有限数值", subj)
+		}
 	}
 	studentNo := strings.TrimSpace(input.StudentNo)
 	var classIDArg any
 	var classID int64
 	className := normalizeClassName(input.ClassName)
 	if className != "" {
-		cRows, cErr := s.db.Query(ctx, `SELECT id FROM classes WHERE cohort_id = ? AND phase = ? AND name = ? LIMIT 1`,
-			cohortID, cohort.CurrentPhase, className)
+		classMap, cErr := s.phaseClassIDMap(ctx, cohortID, cohort.CurrentPhase)
 		if cErr != nil {
 			return DataStudent{}, cErr
 		}
-		if len(cRows.Values) > 0 {
-			classID = intValue(cRows.Values[0][0])
-			classIDArg = classID
+		classID = lookupClassID(classMap, className)
+		if classID == 0 {
+			return DataStudent{}, fmt.Errorf("未找到班级 %q", className)
 		}
+		classIDArg = classID
 	}
 	track := normalizeTrackValue(input.Track)
+	if track == "" {
+		track = trackFromElective(input.Elective)
+	}
 	status := strings.TrimSpace(input.Status)
 	if status == "" {
 		status = "active"
 	}
+	note := strings.TrimSpace(input.Note)
 	foreignLang := "english"
-	if input.Japanese {
+	if input.Japanese || strings.Contains(note, "日语") {
 		foreignLang = "japanese"
 	}
 	now := s.now().Format(time.RFC3339Nano)
 	res, err := s.db.Execute(ctx, `INSERT INTO students(
 		cohort_id, student_no, candidate_code, name, gender, current_class_id,
-		current_track, elective_combo, foreign_lang, status, entry_total_score,
+		current_track, elective_combo, foreign_lang, status, entry_total_score, note,
 		previous_student_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		cohortID, studentNo, strings.TrimSpace(input.CandidateCode), name, strings.TrimSpace(input.Gender),
 		classIDArg, track, strings.TrimSpace(input.Elective), foreignLang, status,
-		optionalFloat(input.TotalScore), nullableID(idPtrVal(input.PreviousStudentID)), now, now)
+		optionalFloat(input.TotalScore), note, nullableID(idPtrVal(input.PreviousStudentID)), now, now)
 	if err != nil {
 		return DataStudent{}, err
 	}
 	sid := res.LastInsertID
+	for subj, sc := range input.Scores {
+		if _, err := s.db.Execute(ctx, `INSERT INTO student_entry_scores(student_id, subject, score)
+			VALUES (?, ?, ?) ON CONFLICT(student_id, subject) DO UPDATE SET score = excluded.score`,
+			sid, subj, sc); err != nil {
+			return DataStudent{}, err
+		}
+	}
+	eventNote := "手工建档"
+	if isTransferOrStatusNote(note) && strings.Contains(note, "转入") {
+		eventNote = note
+	}
 	if _, err := s.db.Execute(ctx, `INSERT INTO student_events(
 		student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-		VALUES (?, ?, ?, 'enrolled', '{}', ?, '手工建档', ?)`,
-		sid, cohortID, cohort.CurrentPhase, mustJSON(map[string]any{"class_id": classID, "class_name": className}), now); err != nil {
+		VALUES (?, ?, ?, 'enrolled', '{}', ?, ?, ?)`,
+		sid, cohortID, cohort.CurrentPhase, mustJSON(map[string]any{"class_id": classID, "class_name": className}), eventNote, now); err != nil {
+		return DataStudent{}, err
+	}
+	if isTransferOrStatusNote(note) && !strings.Contains(note, "转入") {
+		if _, err := s.db.Execute(ctx, `INSERT INTO student_events(
+			student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+			VALUES (?, ?, ?, 'status_changed', '{}', ?, ?, ?)`,
+			sid, cohortID, cohort.CurrentPhase, mustJSON(map[string]any{"status": status}), note, now); err != nil {
+			return DataStudent{}, err
+		}
+	}
+	if err := s.SyncCohortWalkingGroups(ctx, cohortID, cohort.CurrentPhase); err != nil {
 		return DataStudent{}, err
 	}
 	return s.GetStudent(ctx, EncodeStageID(cohortID, cohort.CurrentPhase), sid)
+}
+
+func isTransferOrStatusNote(note string) bool {
+	if note == "" {
+		return false
+	}
+	for _, kw := range []string{"转入", "休学", "借读", "转学", "退学", "转出", "离校", "复学"} {
+		if strings.Contains(note, kw) {
+			return true
+		}
+	}
+	return false
 }
 
 // UpsertBaselineOverride 新增或更新年级/班级的入口基数覆盖值。
@@ -748,6 +771,12 @@ func (s *Store) UpsertBaselineOverride(ctx context.Context, cohortID int64, phas
 	}
 	if scopeType == "grade" {
 		scopeID = 0
+	}
+	if math.IsNaN(average) || math.IsInf(average, 0) || average <= 0 {
+		return fmt.Errorf("基数均分必须大于 0")
+	}
+	if ratio != nil && (math.IsNaN(*ratio) || math.IsInf(*ratio, 0) || *ratio < 0) {
+		return fmt.Errorf("基数比值必须是非负有限数值")
 	}
 	if phase == "" {
 		phase = cohort.CurrentPhase

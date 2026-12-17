@@ -6,13 +6,14 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"tally/locales"
 )
 
 const (
-	// maxNameRunes 是名称类字段（考试名、方案名、合并组名、视图名等）的最大字符数上限。
+	// maxNameRunes 是名称类字段（考试名、方案名、视图名等）的最大字符数上限。
 	maxNameRunes = 80
 	// maxDescRunes 是描述、原因类文本字段的最大字符数上限。
 	maxDescRunes = 500
@@ -98,6 +99,90 @@ func formatPercent(ratio float64) string {
 	}
 	ratio = max(0, min(1, ratio))
 	return formatDecimal(ratio*100, 1) + "%"
+}
+
+// formatUnclampedPercent 把任意有限比率写成保留一位小数的百分数，不截断超过 100% 或负值的合理比率。
+func formatUnclampedPercent(ratio float64) string {
+	if math.IsNaN(ratio) || math.IsInf(ratio, 0) {
+		return "-"
+	}
+	return formatDecimal(ratio*100, 1) + "%"
+}
+
+// formatScore 把得分格式化为保留一位小数的字符串。
+func formatScore(v float64) string {
+	return formatDecimal(v, 1)
+}
+
+// formatBaselineRatio 把基准比率格式化为保留四位小数的字符串。
+func formatBaselineRatio(v float64) string {
+	return formatDecimal(v, 4)
+}
+
+// formatTargetCount 格式化目标人数：整数不带小数，非整数保留一位小数，整数部分带千位分隔。
+func formatTargetCount(v float64) string {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return "-"
+	}
+	rounded := math.Round(v*10) / 10
+	if rounded == 0 {
+		rounded = 0
+	}
+	if math.Abs(rounded-math.Round(rounded)) < 1e-9 {
+		return groupDigits(strconv.FormatInt(int64(math.Round(rounded)), 10))
+	}
+	formatted := strconv.FormatFloat(rounded, 'f', 1, 64)
+	intPart, decPart, hasDec := strings.Cut(formatted, ".")
+	if !hasDec {
+		return groupDigits(intPart)
+	}
+	return groupDigits(intPart) + "." + decPart
+}
+
+// formatRank 格式化名次（<= 0 返回 "-"，正数带千位分隔）。
+func formatRank(rank int) string {
+	if rank <= 0 {
+		return "-"
+	}
+	return formatInt(rank)
+}
+
+// formatRankOf 格式化「名次 / 总数」，名次或总数无效时返回 "-"。
+func formatRankOf(rank, total int) string {
+	if rank <= 0 || total <= 0 {
+		return "-"
+	}
+	return formatInt(rank) + " / " + formatInt(total)
+}
+
+// formatBytes 自适应格式化字节大小（B / KB / MB / GB）。
+func formatBytes(n int64) string {
+	if n < 0 {
+		return "-"
+	}
+	const (
+		kb = 1024
+		mb = 1024 * kb
+		gb = 1024 * mb
+	)
+	switch {
+	case n < kb:
+		return fmt.Sprintf("%d B", n)
+	case n < mb:
+		return fmt.Sprintf("%.1f KB", float64(n)/float64(kb))
+	case n < gb:
+		return fmt.Sprintf("%.1f MB", float64(n)/float64(mb))
+	default:
+		return fmt.Sprintf("%.1f GB", float64(n)/float64(gb))
+	}
+}
+
+// formatDateTime 格式化时间戳为本地日期时间（2006-01-02 15:04），零值返回 "-"。
+func formatDateTime(t time.Time) string {
+	if t.IsZero() {
+		return "-"
+	}
+	return t.Local().Format("2006-01-02 15:04")
 }
 
 // formatRatio 把倍数写成带乘号的形式，避免与分数混淆。

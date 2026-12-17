@@ -8,26 +8,16 @@
 
 | 任务 | 技能 |
 |---|---|
-| 新增或修改界面、选控件、检查页面是否用了该用的控件 | `mygo-components`、`sunbeam` |
+| 新增或修改界面、选控件、检查页面是否用了该用的控件 | `mygo-components` |
 | 窗口、视图函数、状态与身份、`ui.NewTester` 测试 | `mygo-usage` |
 | 外部自动化测试、驱动运行中的应用、获取控件树与截图 | `mygo-automation` |
 | 对话框、通知、菜单、托盘、剪贴板、全局快捷键、文件监听、电源、网络 | `mygo-desktop` |
+| 官方插件（SQLite、自动更新窗口、自动化插件、加载与权限流等 `plugins/`） | `mygo-plugins` |
 | 过渡、弹簧、关键帧、手势动画以及动画测试 | `mygo-motion` |
 | 自绘、画布、着色器、路径与文字绘制 | `mygo-drawing` |
 | 版本升级、崩溃修复、API 行为不确定 | `mygo-maintenance` |
 | 需要 Go 没有的系统能力，用 Swift、Kotlin、Rust 或 Zig 实现 | `mygo-native-modules` |
 | Excel 导入导出、xlsx 读写、多工作表、样式、合并单元格、打印布局 | `excelize` |
-| 新需求、规格、任务划分、需求澄清 | `spec-driven-development`、`planning-and-task-breakdown`、`interview-me` |
-| 实现功能、分片提交 | `incremental-implementation`、`test-driven-development` |
-| 代码审查、简化实现 | `code-review-and-quality`、`code-simplification` |
-| 分支、提交、标签、变更日志 | `git-workflow-and-versioning` |
-| 更新更严格的质量数字、维护 `CONSTRAINTS.md` | `constraint-driven-development` |
-| 写文档、记录架构决策 | `documentation-and-adrs` |
-| 处理用户数据、权限、外部输入 | `security-and-hardening` |
-| 日志、指标、崩溃诊断 | `observability-and-instrumentation` |
-| 高风险改动、不可逆操作、陌生代码 | `doubt-driven-development` |
-| 发布前检查、打标签、发布 | `shipping-and-launch` |
-| 核对 API 与文档 | `source-driven-development` |
 
 `mygo-web` 当前不适用：项目没有网页窗口。加入网页窗口时再引用它。
 
@@ -48,7 +38,7 @@ Waza 的八个通用技能已全局安装，任务匹配时先读对应的 `SKIL
 - `read`：读取 URL 或 PDF。
 - `health`：检查 agent 配置与项目规则。
 
-同一任务同时匹配 Waza 与 Agent Skills 时，使用 Waza。完整工程规则见 https://github.com/tw93/Waza/blob/main/docs/ai-coding-rules.md。
+完整工程规则见 https://github.com/tw93/Waza/blob/main/docs/ai-coding-rules.md。
 
 任务按下面的阶段执行：
 
@@ -85,7 +75,7 @@ MYGO=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
 
 开始需求或者实现前先读 `docs/README.md`。`private-data/` 只放原始 Excel、Word、PDF 和考试目录的说明文件，不复制规则。开始一个需求前先看这个目录里有没有对应文件，有就先读完再动手。
 
-计算规则、公式、指标分值、档位权重、排名并列、分档边界、合并组算法和零目标处理都属于考核方案配置。计算代码只实现通用引擎，默认值从方案版本读取，不在代码里固定另一套口径。
+计算规则、公式、指标分值、档位权重、排名并列、分档边界和零目标处理都属于考核方案配置。计算代码只实现通用引擎，默认值从方案版本读取，不在代码里固定另一套口径。
 
 ## 界面语言
 
@@ -121,6 +111,7 @@ MYGO=$(go list -m -f '{{.Dir}}' github.com/egoist/mygo)
 - `test` 上 Dependabot 的 `patch` 更新与 GitHub Actions 的 `minor` 更新在检查通过后自动合并；`major` 更新保持人工处理，PR 会自动请求 `SivonLi` 审核，合并使用 squash 与中文标题，`main` 不使用自动合并。
 - `main` 的必需批准数为 0，`.github/CODEOWNERS` 只声明归属，不强制审核，避免单人开发被自审规则阻塞。
 - 提交信息按 `docs/commits.md` 的规范写，正文使用简体中文。一次提交只做一件事。
+- 自动提交：在非 `main` 分支上完成改动且通过「完成前」全部验证门槛后，直接按 `docs/commits.md` 规范自动完成本地提交，无需再次询问；仅提交本地，不自动推送，且严禁直接向 `main` 提交。若工作区存在与当前任务无关的改动，只暂存并提交本次任务涉及的文件。
 - 版本号只改 `mygo.json` 的 `version`，同时补 `CHANGELOG.md` 的小节；新版本必须高于最近一次正式发布版本，不手动打标签。
 
 ## 命令
@@ -131,7 +122,7 @@ go tool mygo generate     # 从 locales/ 生成 catalog_gen.go
 go tool mygo i18n check   # 检查各语言目录的键是否齐全
 go test -race ./...       # 测试
 go tool mygo vet          # 原生 UI 生命周期检查
-go tool mygo build        # 打包，产物在 build/
+go tool mygo build -platform darwin/arm64,windows/amd64  # 每次打包同时产出 macOS 与 Windows 版本，产物在 build/
 go tool mygo doctor       # 检查开发环境
 ```
 
@@ -159,5 +150,7 @@ go vet ./...
 go tool mygo vet
 go tool mygo i18n check
 go test -race ./...
-go tool mygo build
+go tool mygo build -platform darwin/arm64,windows/amd64
 ```
+
+验证全部通过且位于非 `main` 分支时，直接按 `docs/commits.md` 自动执行本地提交（不自动推送）。

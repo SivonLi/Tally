@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"weak"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -21,6 +24,42 @@ type studentProfileNavEntry struct {
 	CohortID  int64
 	StudentID int64
 	Name      string
+}
+
+type pendingExportToast struct {
+	message string
+	path    string
+}
+
+var (
+	exportToastMu     sync.Mutex
+	exportToastStates = map[weak.Pointer[app]]pendingExportToast{}
+)
+
+func (a *app) setPendingExportToast(message, path string) {
+	wp := weak.Make(a)
+	exportToastMu.Lock()
+	if _, exists := exportToastStates[wp]; !exists {
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			exportToastMu.Lock()
+			delete(exportToastStates, key)
+			exportToastMu.Unlock()
+		}, wp)
+	}
+	exportToastStates[wp] = pendingExportToast{message: message, path: path}
+	exportToastMu.Unlock()
+	a.bump()
+}
+
+func (a *app) takePendingExportToast() (pendingExportToast, bool) {
+	wp := weak.Make(a)
+	exportToastMu.Lock()
+	defer exportToastMu.Unlock()
+	item, ok := exportToastStates[wp]
+	if ok {
+		delete(exportToastStates, wp)
+	}
+	return item, ok
 }
 
 // invalidateProfileCaches 清空学生与教师档案缓存，在数据变更后调用以保证下次读取最新数据。
@@ -57,6 +96,7 @@ func (a *app) popStudentProfileStack(targetIdx int) {
 	if targetIdx < 0 || targetIdx >= len(a.studentProfileStack) {
 		a.studentProfileStack = nil
 		a.studentProfileOpen = false
+		a.bump()
 		return
 	}
 	entry := a.studentProfileStack[targetIdx]
@@ -80,6 +120,7 @@ func (a *app) closeStudentProfile() {
 	a.selectedStudentID = 0
 	a.studentSelectedExamIdx = -1
 	a.studentChartHover = -1
+	a.bump()
 }
 
 func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
@@ -88,6 +129,9 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	}
 	if !keepStack {
 		a.studentProfileStack = nil
+	}
+	if a.selectedStudentID != studentID {
+		a.resetScrollState("student-profile")
 	}
 	a.selectedStudentID = studentID
 	a.studentSelectedExamIdx = -1
@@ -98,6 +142,7 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	if a.studentProfileCache != nil {
 		if cached, ok := a.studentProfileCache[studentID]; ok {
 			a.applyLoadedStudentProfile(cached)
+			a.bump()
 			return
 		}
 	}
@@ -113,15 +158,17 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 			a.studentProfileLoading = false
 			a.studentProfile = store.StudentProfile{}
 			a.studentProfileError = err.Error()
+			a.bump()
 			return
 		}
 		a.cacheStudentProfile(prof)
 		a.applyLoadedStudentProfile(prof)
+		a.bump()
 		return
 	}
 
 	a.studentProfileLoading = true
-	a.win.Invalidate()
+	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetStudentProfile(context.Background(), id)
 		a.win.Update(func() {
@@ -132,10 +179,12 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 			if err != nil {
 				a.studentProfile = store.StudentProfile{}
 				a.studentProfileError = err.Error()
+				a.bump()
 				return
 			}
 			a.cacheStudentProfile(prof)
 			a.applyLoadedStudentProfile(prof)
+			a.bump()
 		})
 	}(studentID, reqID)
 }
@@ -350,7 +399,7 @@ func (a *app) chooseStudentProfileExport() {
 			a.dataError = err.Error()
 			return
 		}
-		a.notifyMain(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path))
+		a.setPendingExportToast(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path), path)
 		return
 	}
 	go func() {
@@ -366,9 +415,10 @@ func (a *app) chooseStudentProfileExport() {
 		a.win.Update(func() {
 			if err != nil {
 				a.dataError = err.Error()
+				a.bump()
 				return
 			}
-			a.notifyMain(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path))
+			a.setPendingExportToast(fmt.Sprintf(locales.StudentProfileExportSavedToast(), path), path)
 		})
 	}()
 }
@@ -412,7 +462,7 @@ func (a *app) chooseTeacherProfileExport() {
 			a.dataError = err.Error()
 			return
 		}
-		a.notifyMain(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path))
+		a.setPendingExportToast(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path), path)
 		return
 	}
 	go func() {
@@ -428,9 +478,10 @@ func (a *app) chooseTeacherProfileExport() {
 		a.win.Update(func() {
 			if err != nil {
 				a.dataError = err.Error()
+				a.bump()
 				return
 			}
-			a.notifyMain(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path))
+			a.setPendingExportToast(fmt.Sprintf(locales.TeacherProfileExportSavedToast(), path), path)
 		})
 	}()
 }
@@ -449,6 +500,9 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	if a.store == nil || teacherID <= 0 {
 		return
 	}
+	if a.selectedTeacherID != teacherID {
+		a.resetScrollState("teacher-profile")
+	}
 	a.selectedTeacherID = teacherID
 	a.teacherProfileReturnCohort = returnCohortID
 	a.teacherChartHover = -1
@@ -458,6 +512,7 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	if a.teacherProfileCache != nil {
 		if cached, ok := a.teacherProfileCache[teacherID]; ok {
 			a.applyLoadedTeacherProfile(cached)
+			a.bump()
 			return
 		}
 	}
@@ -473,15 +528,17 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 			a.teacherProfileLoading = false
 			a.teacherProfile = store.TeacherProfile{}
 			a.teacherProfileError = err.Error()
+			a.bump()
 			return
 		}
 		a.cacheTeacherProfile(prof)
 		a.applyLoadedTeacherProfile(prof)
+		a.bump()
 		return
 	}
 
 	a.teacherProfileLoading = true
-	a.win.Invalidate()
+	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetTeacherProfile(context.Background(), id)
 		a.win.Update(func() {
@@ -492,10 +549,12 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 			if err != nil {
 				a.teacherProfile = store.TeacherProfile{}
 				a.teacherProfileError = err.Error()
+				a.bump()
 				return
 			}
 			a.cacheTeacherProfile(prof)
 			a.applyLoadedTeacherProfile(prof)
+			a.bump()
 		})
 	}(teacherID, reqID)
 }
@@ -535,7 +594,7 @@ func (a *app) closeTeacherProfile() {
 	a.teacherChartHover = -1
 	if retCohort > 0 {
 		a.openCohortDetail(retCohort)
-		a.cohortDetailTab = 3
+		a.cohortDetailTab = 1
 		a.page = pageCohorts
 	}
 }
@@ -596,6 +655,7 @@ func (a *app) toggleTeacherProfileStatus() {
 	a.reloadTeacherDirectory(context.Background())
 	a.reloadSchoolOverview(context.Background())
 	a.openTeacherProfileWithReturn(prof.Teacher.ID, a.teacherProfileReturnCohort)
+	a.notifyMain(locales.TeacherStatusUpdatedToast())
 }
 
 func (a *app) studentForeignLangName(code string) string {
@@ -605,6 +665,29 @@ func (a *app) studentForeignLangName(code string) string {
 	default:
 		return locales.SubjectEnglish()
 	}
+}
+
+func (a *app) studentEventBadge(ev store.StudentEvent) (string, badgeTone) {
+	if ev.EventType == "status_changed" {
+		tone := toneWarning
+		if ev.ToValueJSON != "" && ev.ToValueJSON != "{}" {
+			var toMap map[string]any
+			if err := json.Unmarshal([]byte(ev.ToValueJSON), &toMap); err == nil {
+				switch strings.TrimSpace(fmt.Sprint(toMap["status"])) {
+				case "active":
+					tone = toneSuccess
+				case "left_school":
+					tone = toneDanger
+				case "transferred", "suspended", "borrowed":
+					tone = toneWarning
+				case "graduated":
+					tone = toneNeutral
+				}
+			}
+		}
+		return locales.StudentEventTypeStatusChanged(), tone
+	}
+	return a.studentEventTypeLabel(ev.EventType)
 }
 
 func (a *app) studentEventTypeLabel(eventType string) (string, badgeTone) {
@@ -658,7 +741,7 @@ func (a *app) formatStudentEventTransition(ev store.StudentEvent) string {
 		fromT := dashOr(a.trackName(strVal(fromMap, "track"), strVal(fromMap, "track")))
 		toT := dashOr(a.trackName(strVal(toMap, "track"), strVal(toMap, "track")))
 		if el := strVal(toMap, "elective"); el != "" {
-			toT = toT + " · " + el
+			toT = fmt.Sprintf(locales.LabelQualifier(), toT, el)
 		}
 		return fmt.Sprintf(locales.StudentEventTransition(), fromT, toT)
 	case "status_changed":

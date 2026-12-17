@@ -16,7 +16,7 @@ func TestFormulaShapeForIgnoresWhitespace(t *testing.T) {
 	if got := FormulaShapeFor("improvement", "class.average[subject]/grade.average[subject]/baseline.ratio[subject]"); got != "class_grade_baseline" {
 		t.Fatalf("got %q", got)
 	}
-	if got := FormulaShapeFor("pass", "statGroup.passCount / statGroup.target"); got != "pass_target" {
+	if got := FormulaShapeFor("pass", "class.passCount[subject] / class.target[subject]"); got != "pass_target" {
 		t.Fatalf("got %q", got)
 	}
 }

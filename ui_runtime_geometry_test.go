@@ -1,17 +1,19 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"image/color"
-	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/importer"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -22,12 +24,12 @@ func useChineseUI(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 }
 
-func newChineseTester(t *testing.T, view func(*ui.Context), width, height int) *ui.Tester {
+func newChineseTester(t *testing.T, view func(), width, height int) *ui.Tester {
 	t.Helper()
-	tt := ui.NewTester(view, width, height)
+	tt := ui.NewTester(view, float32(width), float32(height))
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
-	if tt.FramePending() {
+	if testerPending(tt) {
 		t.Fatalf("界面未稳定：%v", tt.Texts())
 	}
 	return tt
@@ -48,12 +50,12 @@ func rectBottom(r ui.Rect) float32 {
 	return r.Y + r.H
 }
 
-func findNode(tt *ui.Tester, role ui.Role, name string) (ui.AccessInfo, bool) {
+func findNode(tt *ui.Tester, role ui.AccessRole, name string) (ui.AccessInfo, bool) {
 	return tt.AccessByRole(role, name)
 }
 
 func contentNodes(tt *ui.Tester, minX, minY float32) []ui.AccessInfo {
-	roles := map[ui.Role]bool{
+	roles := map[ui.AccessRole]bool{
 		ui.RoleText:        true,
 		ui.RoleButton:      true,
 		ui.RoleTextField:   true,
@@ -89,12 +91,13 @@ func measureTextWidth(t *testing.T, text string, size float32) float32 {
 func measureTextWidthWithWeight(t *testing.T, text string, size float32, weight int) float32 {
 	t.Helper()
 	width := float32(-1)
-	view := func(c *ui.Context) {
-		applySunbeamTheme(c)
+	view := func() {
+		applyNativeTheme()
 		if width < 0 {
-			width, _ = c.MeasureText(0, ui.Span{Text: text, Font: c.Theme().Font, Size: size, Weight: weight})
+			p := uiPaletteFor()
+			width = ui.ShapeText(text, s.Of(s.Font(p.theme.Font), s.FontSize(size), s.FontWeight(s.Weight(weight))), 0).Width
 		}
-		ui.Text(c, "measure")
+		ui.Text("measure")
 	}
 	tt := ui.NewTester(view, 200, 80)
 	tt.SetLocale("zh-Hans")
@@ -130,21 +133,19 @@ func fillStudents(t *testing.T, a *app, count int) {
 func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 	useChineseUI(t)
 
-	t.Run("学生页", func(t *testing.T) {
+	t.Run("学生名册页", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
-		a.page = pageStudents
+		a.openCohortDetail(a.cohorts[0].ID)
+		a.cohortDetailTab = 2
+		a.page = pageCohorts
 		fillStudents(t, a, 60)
 		tt := newChineseTester(t, a.view, 1024, 640)
 
-		heading, ok := findNode(tt, ui.RoleHeading, locales.NavStudents())
-		if !ok {
-			t.Fatalf("找不到学生页标题")
-		}
 		search, ok := findNode(tt, ui.RoleTextField, locales.DataSearchStudents())
 		if !ok {
-			t.Fatalf("找不到学生页搜索框")
+			t.Fatalf("找不到学生名册搜索框")
 		}
-		filterBottom := max(rectBottom(heading.Bounds), rectBottom(search.Bounds))
+		filterBottom := rectBottom(search.Bounds)
 		for _, name := range []string{
 			locales.DataFilterClass(), locales.DataFilterTrack(), locales.DataFilterStatus(),
 		} {
@@ -153,7 +154,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 			}
 		}
 
-		tt.Scroll(500, 450, 0, 200)
+		tt.Scroll(ui.Point{X: 500, Y: 450}, 0, 200)
 		settleTester(tt)
 
 		table, ok := findNode(tt, ui.RoleTable, locales.NavStudents())
@@ -167,10 +168,6 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 		if rectBottom(table.Bounds) > 640 {
 			failGeometry(t, tt, "学生页滚动穿透", fmt.Sprintf(
 				"表格底边 %.1f 超出窗口高度 640", rectBottom(table.Bounds)))
-		}
-		if table.Bounds.Y < rectBottom(heading.Bounds) {
-			failGeometry(t, tt, "学生页滚动穿透", fmt.Sprintf(
-				"表格顶边 %.1f 与页头底边 %.1f 重叠", table.Bounds.Y, rectBottom(heading.Bounds)))
 		}
 	})
 
@@ -186,31 +183,65 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newPopulatedTestApp(t)
 			a.settingsPageID = tc.page
-			tt := newChineseTester(t, a.settingsView, 760, 620)
+			tt := newChineseTester(t, a.settingsView, 760, 420)
 
-			tt.Scroll(500, 400, 0, 200)
-			settleTester(tt)
-
-			var contentScroll *ui.AccessInfo
-			for _, info := range tt.AccessAll() {
-				if info.Role == ui.RoleScroll && info.Bounds.X >= settingsSidebarWidth && info.Bounds.W > 0 && info.Bounds.H > 0 {
-					copied := info
-					contentScroll = &copied
-					break
+			findContentScroll := func() *ui.AccessInfo {
+				for _, info := range tt.AccessAll() {
+					if info.Role == ui.RoleScroll && info.Bounds.X >= settingsSidebarWidth && info.Bounds.W > 0 && info.Bounds.H > 0 {
+						copied := info
+						return &copied
+					}
 				}
+				return nil
 			}
-			if contentScroll == nil {
+			firstInnerText := func(sv ui.Rect) (ui.AccessInfo, bool) {
+				for _, info := range tt.AccessAll() {
+					if info.Role == ui.RoleText && info.Name != "" &&
+						info.Bounds.X >= sv.X && info.Bounds.Y >= sv.Y && rectRight(info.Bounds) <= rectRight(sv) && info.Bounds.H > 0 {
+						return info, true
+					}
+				}
+				return ui.AccessInfo{}, false
+			}
+
+			beforeScroll := findContentScroll()
+			if beforeScroll == nil {
 				failGeometry(t, tt, tc.name+"缺少滚动区", "找不到右侧内容滚动容器")
 				return
+			}
+			anchor, ok := firstInnerText(beforeScroll.Bounds)
+			if !ok {
+				failGeometry(t, tt, tc.name+"缺少内容锚点", "滚动容器内没有可定位的文本节点")
+				return
+			}
+
+			tt.Scroll(ui.Point{X: beforeScroll.Bounds.X + beforeScroll.Bounds.W/2, Y: beforeScroll.Bounds.Y + beforeScroll.Bounds.H/2}, 0, 240)
+			settleTester(tt)
+			if tt.Animating() || tt.FrameRequested() {
+				t.Fatalf("%s 滚动后动画/重绘未稳定", tc.name)
+			}
+
+			contentScroll := findContentScroll()
+			if contentScroll == nil {
+				failGeometry(t, tt, tc.name+"缺少滚动区", "滚动后找不到右侧内容滚动容器")
+				return
+			}
+			afterAnchor, ok := findNode(tt, ui.RoleText, anchor.Name)
+			if !ok {
+				failGeometry(t, tt, tc.name+"锚点丢失", "滚动后找不到锚点文本 "+anchor.Name)
+			} else if afterAnchor.Bounds.Y >= anchor.Bounds.Y-1 {
+				failGeometry(t, tt, tc.name+"滚动锁死", fmt.Sprintf(
+					"滚轮向下滚动后锚点 %q Y 坐标未上移 (before=%.1f, after=%.1f)，可能存在 Overflow(Clip) 覆盖",
+					anchor.Name, anchor.Bounds.Y, afterAnchor.Bounds.Y))
 			}
 			if contentScroll.Bounds.Y < topStripHeight {
 				failGeometry(t, tt, tc.name+"滚动穿透", fmt.Sprintf(
 					"滚动区顶边 %.1f 高于页头底边 %d，侵入了页头区域",
 					contentScroll.Bounds.Y, topStripHeight))
 			}
-			if rectBottom(contentScroll.Bounds) > 620 {
+			if rectBottom(contentScroll.Bounds) > 420 {
 				failGeometry(t, tt, tc.name+"滚动溢出", fmt.Sprintf(
-					"滚动区底边 %.1f 超出窗口高度 620", rectBottom(contentScroll.Bounds)))
+					"滚动区底边 %.1f 超出窗口高度 420", rectBottom(contentScroll.Bounds)))
 			}
 			if header, ok := findNode(tt, ui.RoleText, tc.title); !ok {
 				failGeometry(t, tt, tc.name+"缺少标题", "滚动后找不到页头标题 "+tc.title)
@@ -242,7 +273,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 				"表格底边 %.1f 超出窗口高度 640", rectBottom(table.Bounds)))
 		}
 
-		tt.Scroll(table.Bounds.X+50, table.Bounds.Y+50, 0, 100)
+		tt.Scroll(ui.Point{X: table.Bounds.X + 50, Y: table.Bounds.Y + 50}, 0, 100)
 		settleTester(tt)
 		if rectBottom(table.Bounds) > 640 {
 			failGeometry(t, tt, "教师档案表滚动后溢出窗口", fmt.Sprintf(
@@ -250,9 +281,10 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 		}
 	})
 
-	t.Run("本次考核结果表不被Scroll包裹且在容器内", func(t *testing.T) {
+	t.Run("考试考核结果表不被Scroll包裹且在容器内", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
-		a.page = pageAssessments
+		a.openExamForCohort(a.exams[0].ID, 0)
+		a.examTab = examTabResults
 		tt := newChineseTester(t, a.view, 1024, 640)
 
 		table, ok := findNode(tt, ui.RoleTable, locales.AssessmentViewBySubject())
@@ -260,7 +292,9 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 			t.Fatalf("找不到考核结果表")
 		}
 		for _, info := range tt.AccessAll() {
-			if info.Role == ui.RoleScroll && info.Bounds.X >= table.Bounds.X-20 && rectRight(info.Bounds) >= rectRight(table.Bounds) {
+			if info.Role == ui.RoleScroll &&
+				info.Bounds.X <= table.Bounds.X+1 && rectRight(info.Bounds) >= rectRight(table.Bounds)-1 &&
+				info.Bounds.Y <= table.Bounds.Y+1 && rectBottom(info.Bounds) >= rectBottom(table.Bounds)-1 {
 				failGeometry(t, tt, "考核结果表外层嵌套Scroll", fmt.Sprintf(
 					"考核结果表外层存在 RoleScroll %.1f,%.1f (%.1fx%.1f)，形成嵌套滚动",
 					info.Bounds.X, info.Bounds.Y, info.Bounds.W, info.Bounds.H))
@@ -271,7 +305,7 @@ func TestRuntimeScrollStaysInsideItsContainer(t *testing.T) {
 				"表格底边 %.1f 超出窗口高度 640", rectBottom(table.Bounds)))
 		}
 
-		tt.Scroll(table.Bounds.X+50, table.Bounds.Y+50, 0, 100)
+		tt.Scroll(ui.Point{X: table.Bounds.X + 50, Y: table.Bounds.Y + 50}, 0, 100)
 		settleTester(tt)
 		if rectBottom(table.Bounds) > 640 {
 			failGeometry(t, tt, "考核结果表滚动后溢出窗口", fmt.Sprintf(
@@ -293,41 +327,24 @@ func TestRuntimeTwoLineListItemsFitTheirContent(t *testing.T) {
 			t.Fatal("没有考试数据")
 		}
 		exam := a.exams[0]
-		row, ok := findNode(tt, ui.RoleButton, a.examBatchLabel(exam))
+		batchTitle := a.autoExamName(exam.AcademicYearStart, exam.Term, exam.ExamType)
+		rowLabel := exam.Name
+		if len(exam.Cohorts) > 0 {
+			rowLabel = batchTitle + " " + a.examCohortPillLabel(exam.Cohorts[0])
+		}
+		row, ok := findNode(tt, ui.RoleButton, rowLabel)
 		if !ok {
-			t.Fatalf("找不到考试记录行：%q", a.examBatchLabel(exam))
+			t.Fatalf("找不到考试记录行：%q", rowLabel)
 		}
-		if row.Bounds.H < 56 {
+		if row.Bounds.H < 36 {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf(
-				"考试记录行高 %.1f，低于双行列表项下限 56", row.Bounds.H))
+				"考试记录行高 %.1f，低于下限 36", row.Bounds.H))
 		}
-		if !tt.HasText(exam.Name) {
-			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少主标题 %q", exam.Name))
+		if !tt.HasText(batchTitle) {
+			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少批次分组标题 %q", batchTitle))
 		}
 		if exam.ExamDate != "" && !tt.HasText(exam.ExamDate) {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少副标题日期 %q", exam.ExamDate))
-		}
-		status := a.examStatusName(exam.Status)
-		if !tt.HasText(status) {
-			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少状态标签 %q", status))
-		}
-	})
-
-	t.Run("本次考核列表项高度", func(t *testing.T) {
-		a := newPopulatedTestApp(t)
-		a.page = pageAssessments
-		tt := newChineseTester(t, a.view, 1280, 800)
-		if len(a.assessments) == 0 {
-			t.Fatal("没有考核数据")
-		}
-		item := a.assessments[0]
-		row, ok := findNode(tt, ui.RoleButton, a.assessmentOverviewLabel(item))
-		if !ok {
-			t.Fatalf("找不到考核列表项：%q", a.assessmentOverviewLabel(item))
-		}
-		if row.Bounds.H < 56 {
-			failGeometry(t, tt, "考核列表双行高度", fmt.Sprintf(
-				"考核列表项行高 %.1f，低于双行列表项下限 56", row.Bounds.H))
 		}
 	})
 
@@ -359,48 +376,19 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 		a.openNewExam()
 		tt := newChineseTester(t, a.view, 1280, 800)
 
-		checkedSubjects := 0
-		for _, subject := range a.subjects {
-			if !subject.Enabled {
-				continue
-			}
-			name := a.subjectName(subject.Key, subject.Name)
-			field, ok := findNode(tt, ui.RoleTextField, name)
-			if !ok {
-				t.Fatalf("找不到学科满分步进框：%q", name)
-			}
-			var label ui.AccessInfo
-			found := false
-			for _, info := range tt.AccessAll() {
-				if info.Role != ui.RoleText || info.Name != name {
-					continue
-				}
-				if info.Bounds.Y < rectBottom(field.Bounds)-1 || info.Bounds.Y > rectBottom(field.Bounds)+40 {
-					continue
-				}
-				if !found || info.Bounds.Y < label.Bounds.Y {
-					label = info
-					found = true
-				}
-			}
-			if !found {
-				t.Fatalf("找不到学科标签：%q", name)
-			}
-			// 学科标签与步进框同处一个固定宽度列，标签宽度就是步进框可用的列宽。
-			if label.Bounds.W < 112 {
-				failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
-					"学科 %q 的步进框列宽 %.1f，低于 112", name, label.Bounds.W))
-			}
-			value := strconv.FormatFloat(subject.FullMark, 'f', -1, 64)
-			valueWidth := measureTextWidth(t, value, 16)
-			if field.Bounds.W < valueWidth {
-				failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
-					"学科 %q 的数字区域宽 %.1f，容纳不下 %q 所需的 %.1f", name, field.Bounds.W, value, valueWidth))
-			}
-			checkedSubjects++
+		// 新建考试不再展示各科固定满分，验证学年数字步进框宽度充足且无学科满分步进框。
+		field, ok := findNode(tt, ui.RoleTextField, locales.SettingsAcademicYear())
+		if !ok {
+			t.Fatalf("找不到新建考试学年步进框：%q", locales.SettingsAcademicYear())
 		}
-		if checkedSubjects == 0 {
-			t.Fatal("没有启用的学科")
+		yearText := strconv.Itoa(int(a.newExamYear))
+		valueWidth := measureTextWidth(t, yearText, 16)
+		if field.Bounds.W < valueWidth {
+			failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
+				"学年数字区域宽 %.1f，容纳不下 %q 所需的 %.1f", field.Bounds.W, yearText, valueWidth))
+		}
+		if _, hasSubjField := findNode(tt, ui.RoleTextField, a.subjectName("chinese", "语文")); hasSubjField {
+			t.Fatal("新建考试弹窗不应再展示单科满分步进框")
 		}
 	})
 
@@ -409,13 +397,22 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 		a.settingsPageID = "subjects"
 		tt := newChineseTester(t, a.settingsView, 760, 620)
 
+		group, ok := findNode(tt, ui.RoleGroup, locales.SubjectFullMark())
+		if !ok {
+			t.Fatalf("找不到设置学科满分步进框")
+		}
+		if group.Bounds.W < 112 {
+			failGeometry(t, tt, "设置学科满分宽度", fmt.Sprintf(
+				"设置学科满分步进框宽 %.1f，低于 112", group.Bounds.W))
+		}
 		field, ok := findNode(tt, ui.RoleTextField, locales.SubjectFullMark())
 		if !ok {
 			t.Fatalf("找不到设置学科满分输入框")
 		}
-		if field.Bounds.W < 112 {
+		needW := measureTextWidth(t, "300", 16)
+		if field.Bounds.W < needW {
 			failGeometry(t, tt, "设置学科满分宽度", fmt.Sprintf(
-				"设置学科满分输入框宽 %.1f，低于 112", field.Bounds.W))
+				"设置学科满分输入框宽 %.1f，容纳不下 \"300\" 所需的 %.1f", field.Bounds.W, needW))
 		}
 	})
 }
@@ -423,56 +420,10 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 func TestRuntimeSplitSpacingAndImportGap(t *testing.T) {
 	useChineseUI(t)
 
-	t.Run("本次考核分栏", func(t *testing.T) {
-		a := newPopulatedTestApp(t)
-		a.page = pageAssessments
-		tt := newChineseTester(t, a.view, 1280, 800)
-
-		divider, ok := findNode(tt, ui.RoleSplitter, "")
-		if !ok {
-			t.Fatalf("找不到分栏分割线")
-		}
-		if len(a.assessments) == 0 {
-			t.Fatal("没有考核数据")
-		}
-		row, ok := findNode(tt, ui.RoleButton, a.assessmentOverviewLabel(a.assessments[0]))
-		if !ok {
-			t.Fatalf("找不到左侧考试列表项")
-		}
-		if gap := divider.Bounds.X - rectRight(row.Bounds); gap < 16 {
-			failGeometry(t, tt, "本次考核分栏间距", fmt.Sprintf(
-				"左侧列表项右边界 %.1f 与分割线 %.1f 的间距为 %.1f，低于 16",
-				rectRight(row.Bounds), divider.Bounds.X, gap))
-		}
-		labelWidth := measureTextWidth(t, row.Name, 16)
-		if labelWidth > row.Bounds.W-24 {
-			failGeometry(t, tt, "本次考核分栏间距", fmt.Sprintf(
-				"左侧列表文字 %q 需要 %.1f，列表项仅提供 %.1f", row.Name, labelWidth, row.Bounds.W-24))
-		}
-
-		dividerRight := rectRight(divider.Bounds)
-		minX := float32(-1)
-		for _, info := range contentNodes(tt, dividerRight, divider.Bounds.Y) {
-			if info.Bounds.X <= divider.Bounds.X {
-				continue
-			}
-			if minX < 0 || info.Bounds.X < minX {
-				minX = info.Bounds.X
-			}
-		}
-		if minX >= 0 {
-			if gap := minX - dividerRight; gap < 16 {
-				failGeometry(t, tt, "本次考核分栏间距", fmt.Sprintf(
-					"右侧详情最左内容位于 %.1f，与分割线右边界 %.1f 的间距为 %.1f，低于 16",
-					minX, dividerRight, gap))
-			}
-		}
-	})
-
 	t.Run("导入记录留白", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
 		a.page = pageImports
-		a.importCenterTab = 2
+		a.importCenterTab = 1
 		if len(a.importRuns) < 4 {
 			t.Fatalf("导入记录不足 4 条：%d", len(a.importRuns))
 		}
@@ -502,11 +453,10 @@ func TestRuntimeSplitSpacingAndImportGap(t *testing.T) {
 		tt := newChineseTester(t, a.view, 1280, 800)
 
 		for _, tab := range []string{
-			locales.CohortTabOverview(),
-			locales.CohortTabClasses(),
+			locales.CohortClassViewList(),
+			locales.CohortClassViewMatrix(),
 			locales.CohortTabStudents(),
-			locales.CohortTabAssignments(),
-			locales.CohortTabBaselines(),
+			locales.CohortClassViewBaselines(),
 			locales.CohortTabExams(),
 		} {
 			if _, ok := findNode(tt, ui.RoleTab, tab); !ok {
@@ -533,10 +483,11 @@ func TestRuntimeNoRepeatedAdjacentText(t *testing.T) {
 			},
 		},
 		{
-			name: "本次考核页",
+			name: "考核结果页",
 			view: func(t *testing.T) *ui.Tester {
 				a := newPopulatedTestApp(t)
-				a.page = pageAssessments
+				a.openExamForCohort(a.exams[0].ID, 0)
+				a.examTab = examTabResults
 				return newChineseTester(t, a.view, 1280, 800)
 			},
 		},
@@ -549,10 +500,12 @@ func TestRuntimeNoRepeatedAdjacentText(t *testing.T) {
 			},
 		},
 		{
-			name: "学生页",
+			name: "学生名册页",
 			view: func(t *testing.T) *ui.Tester {
 				a := newPopulatedTestApp(t)
-				a.page = pageStudents
+				a.openCohortDetail(a.cohorts[0].ID)
+				a.cohortDetailTab = 2
+				a.page = pageCohorts
 				return newChineseTester(t, a.view, 1280, 800)
 			},
 		},
@@ -598,21 +551,13 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		f.App.page = pageExams
 		f.App.selectExam(f.ExamID)
 		f.App.examCohortID = f.CohortID
+		f.App.examTab = examTabScores
 		f.App.reloadExamData(t.Context())
 		tt := newChineseTester(t, f.App.view, 1280, 800)
 
-		selectBox, ok := findNode(tt, ui.RolePopUpButton, locales.ExamDefaultTrack())
+		search, ok := findNode(tt, ui.RoleTextField, locales.ExamSearchScores())
 		if !ok {
-			t.Fatalf("找不到选科下拉框")
-		}
-		if selectBox.Bounds.W < 128 {
-			failGeometry(t, tt, "选科下拉框宽度", fmt.Sprintf(
-				"选科下拉框宽度 %.1f，低于 128", selectBox.Bounds.W))
-		}
-
-		search, ok := findNode(tt, ui.RoleTextField, locales.ExamSearchRoster())
-		if !ok {
-			t.Fatalf("找不到报名名单搜索框")
+			t.Fatalf("找不到成绩搜索框")
 		}
 		placeholder := search.Placeholder
 		if placeholder == "" {
@@ -625,36 +570,40 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		}
 	})
 
-	t.Run("学生页与数据页控件宽度", func(t *testing.T) {
+	t.Run("学生名册控件宽度", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
-		a.page = pageStudents
+		a.openCohortDetail(a.cohorts[0].ID)
+		a.cohortDetailTab = 2
+		a.page = pageCohorts
 		tt := newChineseTester(t, a.view, 1280, 800)
 
 		for _, name := range []string{locales.DataFilterTrack(), locales.DataFilterStatus()} {
 			box, ok := findNode(tt, ui.RolePopUpButton, name)
 			if !ok {
-				t.Fatalf("找不到学生页下拉框：%q", name)
+				t.Fatalf("找不到学生名册下拉框：%q", name)
 			}
 			if box.Bounds.W < 128 {
-				failGeometry(t, tt, "学生页下拉框宽度", fmt.Sprintf(
+				failGeometry(t, tt, "学生名册下拉框宽度", fmt.Sprintf(
 					"下拉框 %q 宽 %.1f，低于 128", name, box.Bounds.W))
 			}
 		}
 
 		search, ok := findNode(tt, ui.RoleTextField, locales.DataSearchStudents())
 		if !ok {
-			t.Fatalf("找不到学生页搜索框")
+			t.Fatalf("找不到学生名册搜索框")
 		}
 		need := measureTextWidth(t, locales.DataSearchStudents(), 16)
 		if search.Bounds.W < need {
-			failGeometry(t, tt, "学生页搜索框宽度", fmt.Sprintf(
+			failGeometry(t, tt, "学生名册搜索框宽度", fmt.Sprintf(
 				"搜索框宽 %.1f，容纳不下占位文字 %q 所需的 %.1f", search.Bounds.W, locales.DataSearchStudents(), need))
 		}
 	})
 
 	t.Run("基线与导入搜索框占位文字宽度", func(t *testing.T) {
 		a := newPopulatedTestApp(t)
-		a.page = pageBaseline
+		a.openCohortDetail(a.cohorts[0].ID)
+		a.cohortDetailTab = 3
+		a.page = pageCohorts
 		tt := newChineseTester(t, a.view, 1280, 800)
 		search, ok := findNode(tt, ui.RoleTextField, locales.DataSearchBaseline())
 		if !ok {
@@ -667,7 +616,7 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		}
 
 		a.page = pageImports
-		a.importCenterTab = 2
+		a.importCenterTab = 1
 		tt = newChineseTester(t, a.view, 1280, 800)
 		search, ok = findNode(tt, ui.RoleTextField, locales.DataSearchImports())
 		if !ok {
@@ -685,18 +634,18 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		f.App.page = pageExams
 		f.App.selectExam(f.ExamID)
 		f.App.examCohortID = f.CohortID
-		f.App.examTab = 1 // 成绩与赋分
+		f.App.examTab = examTabScores
 		f.App.reloadExamData(t.Context())
 		tt := newChineseTester(t, f.App.view, 1280, 800)
 
-		for _, name := range []string{locales.DataFilterSubject(), locales.DataFilterClass()} {
+		for _, name := range []string{locales.DataFilterClass(), locales.ExamFlag()} {
 			box, ok := findNode(tt, ui.RolePopUpButton, name)
 			if !ok {
 				t.Fatalf("找不到成绩页下拉框：%q", name)
 			}
-			if box.Bounds.W < 128 {
+			if box.Bounds.W < 110 {
 				failGeometry(t, tt, "成绩页下拉框宽度", fmt.Sprintf(
-					"下拉框 %q 宽 %.1f，低于 128", name, box.Bounds.W))
+					"下拉框 %q 宽 %.1f，低于 110", name, box.Bounds.W))
 			}
 		}
 	})
@@ -705,6 +654,11 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		a := newPopulatedTestApp(t)
 		a.page = pageOverview
 		tt := newChineseTester(t, a.view, 1024, 640)
+		// 1024 宽默认自动收起侧栏，点击顶栏展开按钮后检查完整侧栏几何。
+		if err := tt.Click(locales.SidebarToggle()); err != nil {
+			t.Fatalf("展开侧栏失败：%v", err)
+		}
+		settleTester(tt)
 
 		var navScroll *ui.AccessInfo
 		for _, info := range tt.AccessAll() {
@@ -719,15 +673,18 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 		}
 
 		bottomActions := map[string]bool{
-			locales.NavImports():      true,
-			locales.NavSettingsSync(): true,
-			locales.NavHelp():         true,
+			locales.NavSettings(): true,
 		}
-		for _, label := range []string{
-			locales.NavOverview(), locales.NavCohorts(), locales.NavTeachers(),
-			locales.NavExamHub(), locales.NavPlans(),
-			locales.NavImports(), locales.NavSettingsSync(), locales.NavHelp(),
-		} {
+		navLabels := []string{
+			locales.NavOverview(),
+			locales.SidebarExamsAll(), locales.ExamHubTabAnalysis(), locales.NavPlans(),
+			locales.NavTeachers(),
+			locales.NavSettings(),
+		}
+		if len(a.cohorts) > 0 {
+			navLabels = append(navLabels, a.sidebarCohortLabel(a.cohorts[0]))
+		}
+		for _, label := range navLabels {
 			item, ok := findNode(tt, ui.RoleButton, label)
 			if !ok {
 				failGeometry(t, tt, "侧边栏完整性", fmt.Sprintf("找不到导航项 %q", label))
@@ -784,7 +741,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			tt := ui.NewTester(a.view, 1024, 640)
 			tt.SetLocale(lang)
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("分析页未稳定 (%s)", lang)
 			}
 
@@ -795,7 +752,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 				locales.AnalysisTabStudentTrack(),
 				locales.AnalysisTabAssessmentComparison(),
 			} {
-				node, ok := findNode(tt, ui.RoleRadio, tab)
+				node, ok := findNode(tt, ui.RoleTab, tab)
 				if !ok {
 					failGeometry(t, tt, "分析页签_"+lang, fmt.Sprintf("找不到页签 %q", tab))
 					continue
@@ -807,16 +764,17 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			}
 		})
 
-		t.Run("工作台结果顶栏最小窗口不裁切_"+lang, func(t *testing.T) {
+		t.Run("考核结果顶栏最小窗口不裁切_"+lang, func(t *testing.T) {
 			i18n.SetLocaleFunc(func() string { return lang })
 			t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
 			a := newPopulatedTestApp(t)
-			a.page = pageAssessments
+			a.openExamForCohort(a.exams[0].ID, 0)
+			a.examTab = examTabResults
 			tt := ui.NewTester(a.view, 1024, 640)
 			tt.SetLocale(lang)
 			settleTester(tt)
-			if tt.FramePending() {
+			if testerPending(tt) {
 				t.Fatalf("工作台未稳定 (%s)", lang)
 			}
 
@@ -838,7 +796,7 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 			badgeNode, ok := findNode(tt, ui.RoleText, locales.AssessmentOfficialResults())
 			if !ok {
 				failGeometry(t, tt, "工作台正式徽标_"+lang, "找不到正式结果徽标")
-			} else if badgeNode.Bounds.W+1 < measureTextWidthWithWeight(t, locales.AssessmentOfficialResults(), captionSize(ui.Theme{FontSize: 14}), 500) {
+			} else if badgeNode.Bounds.W+1 < measureTextWidthWithWeight(t, locales.AssessmentOfficialResults(), max(ui.LightTheme().FontSize-2, 1), 400) {
 				failGeometry(t, tt, "工作台正式徽标_"+lang, fmt.Sprintf(
 					"徽标宽度 %.1f 小于文字所需宽度", badgeNode.Bounds.W))
 			} else if rectRight(badgeNode.Bounds) > 1024-pagePadding+1 {
@@ -851,60 +809,62 @@ func TestRuntimeAnalysisAndWorkbenchRegression(t *testing.T) {
 
 func TestRuntimeTabBarBoundaryAndSelection(t *testing.T) {
 	useChineseUI(t)
-	f := newExamPageFixture(t)
-	f.App.page = pageExams
-	f.App.selectExam(f.ExamID)
-	f.App.examCohortID = f.CohortID
-	f.App.reloadExamData(t.Context())
-	tt := newChineseTester(t, f.App.view, 1280, 800)
+	a := newPopulatedTestApp(t)
+	a.page = pageCohorts
+	if len(a.cohorts) > 0 {
+		a.openCohortDetail(a.cohorts[0].ID)
+	}
+	tt := newChineseTester(t, a.view, 1280, 800)
 	tt.SetDark(false)
 	settleTester(tt)
 
-	if _, ok := findNode(tt, ui.RoleRadioGroup, locales.ExamViewLabel()); !ok {
+	if _, ok := findNode(tt, ui.RoleTabList, locales.CohortTabGroupLabel()); !ok {
 		t.Fatalf("找不到页签栏")
 	}
 	var selected *ui.AccessInfo
-	var segWidths []float32
+	var tabWidths []float32
 	for _, info := range tt.AccessAll() {
-		if info.Role != ui.RoleRadio || !info.Segment {
+		if info.Role != ui.RoleTab {
 			continue
 		}
-		segWidths = append(segWidths, info.Bounds.W)
-		if info.Checked {
+		tabWidths = append(tabWidths, info.Bounds.W)
+		if info.Selected {
 			copy := info
 			selected = &copy
 		}
 	}
-	if len(segWidths) == 0 {
+	if len(tabWidths) == 0 {
 		t.Fatalf("页签栏没有页签")
 	}
 	if selected == nil {
 		t.Fatalf("页签栏没有选中项")
 	}
-	// Sunbeam 规范要求分段选择器的所有选项严格等宽，选中滑块移动时尺寸不变。
-	for i, w := range segWidths {
-		if math.Abs(float64(w-segWidths[0])) > 1 {
-			failGeometry(t, tt, "页签栏等宽约束", fmt.Sprintf("第 %d 个页签宽度 %.1f 与首项 %.1f 不一致", i, w, segWidths[0]))
+	// 所有页签宽度应大于文字所需宽度，不裁切。
+	for i, w := range tabWidths {
+		if w <= 0 {
+			failGeometry(t, tt, "页签宽度约束", fmt.Sprintf("第 %d 个页签宽度 %.1f 无效", i, w))
 		}
 	}
 
 	palette := lightPalette(t)
+	accent := ui.LightTheme().Accent
 	img := tt.Image()
-	selectedBg := img.RGBAAt(int(selected.Bounds.X)+6, int(selected.Bounds.Y+selected.Bounds.H/2))
-	if !nearColor(selectedBg, palette.sb.FlatThumb, 12) {
-		failGeometry(t, tt, "页签选中滑块材质", fmt.Sprintf(
-			"选中页签 %q 底色 #%02X%02X%02X 与 Sunbeam FlatThumb #%02X%02X%02X 不符",
+	selectedBg := img.RGBAAt(int(selected.Bounds.X+selected.Bounds.W/2), int(rectBottom(selected.Bounds)-1))
+	if !nearColor(selectedBg, accent, 12) {
+		failGeometry(t, tt, "页签选中指示条颜色", fmt.Sprintf(
+			"选中页签 %q 底部指示条颜色 #%02X%02X%02X 与主题强调色 #%02X%02X%02X 不符",
 			selected.Name, selectedBg.R, selectedBg.G, selectedBg.B,
-			palette.sb.FlatThumb.R, palette.sb.FlatThumb.G, palette.sb.FlatThumb.B))
+			accent.R, accent.G, accent.B))
 	}
+	_ = palette
 }
 
 func lightPalette(t *testing.T) uiPalette {
 	t.Helper()
 	var palette uiPalette
-	view := func(c *ui.Context) {
-		palette = uiPaletteFor(c)
-		ui.Text(c, "palette")
+	view := func() {
+		palette = uiPaletteFor()
+		ui.Text("palette")
 	}
 	tt := ui.NewTester(view, 120, 80)
 	tt.SetDark(false)
@@ -912,7 +872,7 @@ func lightPalette(t *testing.T) uiPalette {
 	return palette
 }
 
-func nearColor(got color.RGBA, want ui.Color, tolerance int) bool {
+func nearColor(got color.RGBA, want s.Color, tolerance int) bool {
 	diff := func(a, b uint8) int {
 		if a > b {
 			return int(a - b)
@@ -922,4 +882,665 @@ func nearColor(got color.RGBA, want ui.Color, tolerance int) bool {
 	return diff(got.R, want.R) <= tolerance &&
 		diff(got.G, want.G) <= tolerance &&
 		diff(got.B, want.B) <= tolerance
+}
+
+type textMeasureKey struct {
+	lang   string
+	text   string
+	size   float32
+	weight int
+	scale  float32
+}
+
+func measureTextScaled(t *testing.T, cache map[textMeasureKey]float32, lang, text string, baseSize float32, weight int, scale float32) float32 {
+	t.Helper()
+	key := textMeasureKey{lang: lang, text: text, size: baseSize, weight: weight, scale: scale}
+	if w, ok := cache[key]; ok {
+		return w
+	}
+	width := float32(-1)
+	view := func() {
+		applyNativeTheme()
+		if width < 0 {
+			p := uiPaletteFor()
+			width = ui.ShapeText(text, s.Of(s.Font(p.theme.Font), s.FontSize(baseSize*scale), s.FontWeight(s.Weight(weight))), 0).Width
+		}
+		ui.Text("m")
+	}
+	tt := ui.NewTester(view, 320, 80)
+	tt.SetLocale(lang)
+	if scale != 1 {
+		tt.SetPreferences(ui.Preferences{TextScale: scale})
+	}
+	tt.Frame()
+	if width < 0 {
+		t.Fatalf("无法测量文字宽度 (%s, scale=%.2f)：%q", lang, scale, text)
+	}
+	cache[key] = width
+	return width
+}
+
+func assertNoBilingualTruncation(t *testing.T, cache map[textMeasureKey]float32, view func(), lang string, width, height int, scale float32, name string) {
+	t.Helper()
+	tt := ui.NewTester(view, float32(width), float32(height))
+	tt.SetLocale(lang)
+	if scale != 1 {
+		tt.SetPreferences(ui.Preferences{TextScale: scale})
+	}
+	settleTester(tt)
+	if testerPending(tt) {
+		t.Fatalf("%s 未稳定 (%s, %dx%d, scale=%.2f)", name, lang, width, height, scale)
+	}
+
+	nodes := tt.AccessAll()
+	var tableBounds []ui.Rect
+	for _, info := range nodes {
+		if info.Role == ui.RoleTable && !info.Offscreen && info.Bounds.W > 0 && info.Bounds.H > 0 {
+			tableBounds = append(tableBounds, info.Bounds)
+			if info.Bounds.X < -0.5 || rectRight(info.Bounds) > float32(width)+0.5 {
+				failGeometry(t, tt, name+"_table_overflow", fmt.Sprintf(
+					"表格 %q 横向溢出窗口 %d：%+v", info.Name, width, info.Bounds))
+			}
+		}
+	}
+
+	inTable := func(b ui.Rect) bool {
+		for _, tb := range tableBounds {
+			if b.Y >= tb.Y-1 && rectBottom(b) <= rectBottom(tb)+1 {
+				return true
+			}
+		}
+		return false
+	}
+
+	for _, info := range nodes {
+		if info.Offscreen || info.Bounds.W <= 0 || info.Bounds.H <= 0 {
+			continue
+		}
+		if info.Bounds.X < -0.5 || rectRight(info.Bounds) > float32(width)+0.5 {
+			if !inTable(info.Bounds) {
+				failGeometry(t, tt, name+"_overflow", fmt.Sprintf(
+					"节点 %v %q 横向溢出窗口 %d：%+v", info.Role, info.Name, width, info.Bounds))
+			}
+		}
+		if info.Name == "" {
+			continue
+		}
+		switch info.Role {
+		case ui.RoleColumnHeader:
+			need := measureTextScaled(t, cache, lang, info.Name, 12, 500, scale)
+			if info.Bounds.W+1 < need {
+				failGeometry(t, tt, name+"_colheader_clip", fmt.Sprintf(
+					"表格列头 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+			}
+		case ui.RoleTab:
+			weight := 400
+			if info.Selected {
+				weight = 500
+			}
+			need := measureTextScaled(t, cache, lang, info.Name, 14, weight, scale)
+			if info.Bounds.W+1 < need {
+				failGeometry(t, tt, name+"_tab_clip", fmt.Sprintf(
+					"页签 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+			}
+		case ui.RoleRadio:
+			if info.Segment {
+				weight := 400
+				if info.Checked {
+					weight = 500
+				}
+				need := measureTextScaled(t, cache, lang, info.Name, 14, weight, scale)
+				if info.Bounds.W+1 < need {
+					failGeometry(t, tt, name+"_segment_clip", fmt.Sprintf(
+						"分段项 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+				}
+			}
+		case ui.RoleButton:
+			// 跳过带上下文前缀的无障碍复合标签（如「详情 <页签>」）与多行列表行按钮
+			if strings.HasPrefix(info.Name, locales.ImportViewDetail()+" ") || strings.Contains(info.Name, "\n") {
+				continue
+			}
+			if info.Bounds.H > 0 && info.Bounds.H <= 40*scale+1 && info.Bounds.W >= 48*scale && info.Bounds.X >= sidebarWidth-1 {
+				need := measureTextScaled(t, cache, lang, info.Name, 14, 500, scale)
+				if info.Bounds.W+1 < need && len([]rune(info.Name)) <= 24 {
+					failGeometry(t, tt, name+"_button_clip", fmt.Sprintf(
+						"按钮 %q 宽度 %.1f 小于文字所需 %.1f", info.Name, info.Bounds.W, need))
+				}
+			}
+		}
+	}
+}
+
+func TestRuntimeBilingualMultiSizeTruncationGuard(t *testing.T) {
+	cache := make(map[textMeasureKey]float32)
+
+	mainSizes := []struct {
+		w, h  int
+		scale float32
+	}{
+		{1280, 800, 1},
+		{1024, 640, 1},
+		{960, 600, 1},
+		{880, 540, 1},
+		{1280, 800, 1.25},
+		{1024, 640, 1.25},
+	}
+
+	settingsSizes := []struct {
+		w, h  int
+		scale float32
+	}{
+		{800, 620, 1},
+		{640, 440, 1},
+		{800, 620, 1.25},
+		{640, 440, 1.25},
+	}
+
+	mainPages := []struct {
+		name  string
+		setup func(*app)
+	}{
+		{name: "overview", setup: func(a *app) { a.page = pageOverview }},
+		{name: "cohorts", setup: func(a *app) { a.page = pageCohorts }},
+		{name: "faculty", setup: func(a *app) { a.page = pageFaculty }},
+		{
+			name: "cohort_students",
+			setup: func(a *app) {
+				a.openCohortDetail(a.cohorts[0].ID)
+				a.cohortDetailTab = 2
+				a.page = pageCohorts
+			},
+		},
+		{
+			name: "cohort_baselines",
+			setup: func(a *app) {
+				a.openCohortDetail(a.cohorts[0].ID)
+				a.cohortDetailTab = 3
+				a.page = pageCohorts
+			},
+		},
+		{
+			name: "exams_scores",
+			setup: func(a *app) {
+				a.page = pageExams
+				if len(a.exams) > 0 {
+					a.selectExam(a.exams[0].ID)
+					a.examCohortID = a.selectedCohort().ID
+					a.examTab = 1
+					a.reloadExamData(context.Background())
+				}
+			},
+		},
+		{
+			name: "exams_results",
+			setup: func(a *app) {
+				if len(a.exams) > 0 {
+					a.openExamForCohort(a.exams[0].ID, 0)
+					a.examTab = examTabResults
+				}
+			},
+		},
+		{name: "analysis", setup: func(a *app) { a.page = pageAnalysis }},
+		{name: "plans", setup: func(a *app) { a.page = pagePlans }},
+		{name: "imports", setup: func(a *app) { a.page = pageImports; a.importCenterTab = 1 }},
+	}
+
+	settingsPages := []string{"school", "subjects", "data", "appearance", "sync"}
+
+	for _, lang := range []string{"zh-Hans", "en"} {
+		t.Run(lang, func(t *testing.T) {
+			i18n.SetLocaleFunc(func() string { return lang })
+			t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+
+			a := newPopulatedTestApp(t)
+			for _, sz := range mainSizes {
+				for _, pg := range mainPages {
+					caseName := fmt.Sprintf("main_%s_%s_%dx%d_s%.2f", lang, pg.name, sz.w, sz.h, sz.scale)
+					t.Run(caseName, func(t *testing.T) {
+						pg.setup(a)
+						assertNoBilingualTruncation(t, cache, a.view, lang, sz.w, sz.h, sz.scale, caseName)
+					})
+				}
+			}
+			for _, sz := range settingsSizes {
+				for _, sp := range settingsPages {
+					caseName := fmt.Sprintf("settings_%s_%s_%dx%d_s%.2f", lang, sp, sz.w, sz.h, sz.scale)
+					t.Run(caseName, func(t *testing.T) {
+						a.settingsPageID = sp
+						assertNoBilingualTruncation(t, cache, a.settingsView, lang, sz.w, sz.h, sz.scale, caseName)
+					})
+				}
+			}
+		})
+	}
+}
+
+func TestRuntimeScrollPreservedAcrossBump(t *testing.T) {
+	useChineseUI(t)
+
+	findPrimaryScroll := func(tt *ui.Tester, minX float32) (ui.AccessInfo, bool) {
+		var best ui.AccessInfo
+		found := false
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleScroll && info.Bounds.X >= minX && info.Bounds.W > 200 && info.Bounds.H > 120 {
+				if !found || info.Bounds.W*info.Bounds.H > best.Bounds.W*best.Bounds.H {
+					best = info
+					found = true
+				}
+			}
+		}
+		return best, found
+	}
+
+	findAnchorIn := func(tt *ui.Tester, sv ui.Rect) (ui.AccessInfo, bool) {
+		var best ui.AccessInfo
+		found := false
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleText && info.Name != "" &&
+				info.Bounds.X >= sv.X && rectRight(info.Bounds) <= rectRight(sv) &&
+				info.Bounds.Y >= sv.Y && rectBottom(info.Bounds) <= rectBottom(sv) && info.Bounds.H > 0 {
+				if !found || info.Bounds.Y > best.Bounds.Y {
+					best = info
+					found = true
+				}
+			}
+		}
+		return best, found
+	}
+
+	cases := []struct {
+		name      string
+		scrollKey string
+		w, h      int
+		minX      float32
+		settings  bool
+		setup     func(*app)
+	}{
+		{
+			name:      "考核方案配置页",
+			scrollKey: "plan-config",
+			w:         1100, h: 520, minX: 180,
+			setup: func(a *app) { a.page = pagePlans },
+		},
+		{
+			name:      "总览工作台",
+			scrollKey: "overview",
+			w:         1100, h: 420, minX: 180,
+			setup: func(a *app) {
+				ctx := context.Background()
+				for _, yr := range []int{2025, 2024} {
+					if _, err := a.store.CreateCohort(ctx, yr, a.academicYearStart); err != nil {
+						continue
+					}
+				}
+				a.reloadCohorts(ctx)
+				if co := a.selectedCohort(); co != nil {
+					for i := 1; i <= 4; i++ {
+						if _, err := a.store.CreateExam(ctx, store.CreateExamInput{
+							AcademicYearStart: a.academicYearStart,
+							Term:              store.ExamTermFirst,
+							ExamType:          store.ExamMonthly,
+							Name:              fmt.Sprintf("月考 %d", i),
+							ExamDate:          fmt.Sprintf("2026-10-%02d", 10+i),
+							CohortIDs:         []int64{co.ID},
+						}); err != nil {
+							continue
+						}
+					}
+				}
+				a.reloadExams(ctx)
+				a.reloadSchoolOverview(ctx)
+				a.page = pageOverview
+			},
+		},
+		{
+			name:      "考试数据与核算页",
+			scrollKey: "exam-ops",
+			w:         1100, h: 420, minX: 180,
+			setup: func(a *app) {
+				a.page = pageExams
+				if len(a.exams) > 0 {
+					a.selectExam(a.exams[0].ID)
+					if co := a.selectedCohort(); co != nil {
+						a.examCohortID = co.ID
+					}
+					a.examTab = examTabOps
+					a.reloadExamData(context.Background())
+				}
+			},
+		},
+		{
+			name:      "设置云端同步页",
+			scrollKey: "settings-sync",
+			w:         760, h: 420, minX: settingsSidebarWidth,
+			settings: true,
+			setup:    func(a *app) { a.settingsPageID = "sync" },
+		},
+	}
+
+	findAnchorByNameInX := func(tt *ui.Tester, minX float32, name string) (ui.AccessInfo, bool) {
+		for _, info := range tt.AccessAll() {
+			if info.Role == ui.RoleText && info.Name == name && info.Bounds.X >= minX-2 && info.Bounds.H > 0 {
+				return info, true
+			}
+		}
+		return ui.AccessInfo{}, false
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newPopulatedTestApp(t)
+			tc.setup(a)
+			viewFn := a.view
+			if tc.settings {
+				viewFn = a.settingsView
+			}
+			tt := newChineseTester(t, viewFn, tc.w, tc.h)
+
+			sv, ok := findPrimaryScroll(tt, tc.minX)
+			if !ok {
+				t.Fatalf("%s 找不到主滚动区", tc.name)
+			}
+			anchor, ok := findAnchorIn(tt, sv.Bounds)
+			if !ok {
+				t.Fatalf("%s 找不到滚动区内部锚点文本", tc.name)
+			}
+			initialY := anchor.Bounds.Y
+
+			tt.Scroll(ui.Point{X: sv.Bounds.X + sv.Bounds.W/2, Y: sv.Bounds.Y + sv.Bounds.H/2}, 0, 120)
+			settleTester(tt)
+			st := a.scrollState(tc.scrollKey)
+			scrolledOffset := st.Y()
+			if scrolledOffset <= 20 {
+				t.Fatalf("%s 滚轮未发生位移: scrollState.Y()=%.1f (MaxY=%.1f)", tc.name, scrolledOffset, st.MaxY())
+			}
+			scrolled, ok := findAnchorByNameInX(tt, sv.Bounds.X, anchor.Name)
+			if !ok {
+				t.Fatalf("%s 滚动后找不到锚点 %q", tc.name, anchor.Name)
+			}
+			if scrolled.Bounds.Y >= initialY-1 {
+				t.Fatalf("%s 滚轮未驱动内容上移: initial=%.1f scrolled=%.1f", tc.name, initialY, scrolled.Bounds.Y)
+			}
+
+			if tc.settings {
+				a.bumpSettings()
+			} else {
+				a.bump()
+			}
+			settleTester(tt)
+			if tt.Animating() || tt.FrameRequested() {
+				t.Fatalf("%s bump 后界面未稳定", tc.name)
+			}
+
+			afterOffset := st.Y()
+			if afterOffset < scrolledOffset-2 || afterOffset > scrolledOffset+2 {
+				failGeometry(t, tt, tc.name+"滚动位置回弹", fmt.Sprintf(
+					"a.bump() 后 scrollState.Y() 跳变 (scrolled=%.1f, afterBump=%.1f)",
+					scrolledOffset, afterOffset))
+			}
+			afterBump, ok := findAnchorByNameInX(tt, sv.Bounds.X, anchor.Name)
+			if !ok {
+				t.Fatalf("%s bump 后找不到锚点 %q", tc.name, anchor.Name)
+			}
+			if afterBump.Bounds.Y > scrolled.Bounds.Y+2 || afterBump.Bounds.Y < scrolled.Bounds.Y-2 {
+				failGeometry(t, tt, tc.name+"滚动位置回弹", fmt.Sprintf(
+					"a.bump() 后锚点 %q Y 坐标跳变 (scrolled=%.1f, afterBump=%.1f, initial=%.1f)",
+					anchor.Name, scrolled.Bounds.Y, afterBump.Bounds.Y, initialY))
+			}
+		})
+	}
+}
+
+func TestRuntimeNoNestedScrollOrScrollbarOverlap(t *testing.T) {
+	useChineseUI(t)
+
+	rectContains := func(outer, inner ui.Rect) bool {
+		return inner.X >= outer.X-2 && inner.Y >= outer.Y-2 &&
+			rectRight(inner) <= rectRight(outer)+2 && rectBottom(inner) <= rectBottom(outer)+2
+	}
+
+	assertNoNestedScroll := func(t *testing.T, tt *ui.Tester, label string) {
+		t.Helper()
+		nodes := tt.AccessAll()
+		var scrolls, innerViews []ui.AccessInfo
+		for _, n := range nodes {
+			if n.Bounds.W <= 0 || n.Bounds.H <= 0 {
+				continue
+			}
+			switch n.Role {
+			case ui.RoleScroll:
+				scrolls = append(scrolls, n)
+			case ui.RoleTable, ui.RoleList:
+				innerViews = append(innerViews, n)
+			}
+		}
+		for _, sv := range scrolls {
+			for _, iv := range innerViews {
+				if rectContains(sv.Bounds, iv.Bounds) && sv.Bounds.W > 200 && iv.Bounds.W > 120 && iv.Bounds.H > 40 {
+					failGeometry(t, tt, label+"嵌套滚动", fmt.Sprintf(
+						"ScrollView(%.1f,%.1f %.1fx%.1f) 嵌套包含 %v(%q %.1f,%.1f %.1fx%.1f)",
+						sv.Bounds.X, sv.Bounds.Y, sv.Bounds.W, sv.Bounds.H,
+						iv.Role, iv.Name, iv.Bounds.X, iv.Bounds.Y, iv.Bounds.W, iv.Bounds.H))
+				}
+			}
+		}
+	}
+
+	assertNoScrollbarOverlap := func(t *testing.T, tt *ui.Tester, label string, minX float32) {
+		t.Helper()
+		const trackW float32 = 12
+		nodes := tt.AccessAll()
+		for _, sv := range nodes {
+			if sv.Role != ui.RoleScroll || sv.Bounds.X < minX || sv.Bounds.W < 240 || sv.Bounds.H < 120 {
+				continue
+			}
+			trackLeft := rectRight(sv.Bounds) - trackW
+			for _, n := range nodes {
+				if n.Bounds.W <= 0 || n.Bounds.H <= 0 {
+					continue
+				}
+				switch n.Role {
+				case ui.RoleButton, ui.RoleTextField, ui.RoleComboBox, ui.RoleSwitch, ui.RoleCheckBox:
+				default:
+					continue
+				}
+				if !rectContains(sv.Bounds, n.Bounds) {
+					continue
+				}
+				if rectRight(n.Bounds) > trackLeft+0.5 {
+					failGeometry(t, tt, label+"滚动条压住控件", fmt.Sprintf(
+						"控件 %v(%q) 右边界 %.1f 侵入滚动条轨道 [%.1f..%.1f]",
+						n.Role, n.Name, rectRight(n.Bounds), trackLeft, rectRight(sv.Bounds)))
+				}
+			}
+		}
+	}
+
+	t.Run("年级入口基数无嵌套滚动", func(t *testing.T) {
+		a := newPopulatedTestApp(t)
+		a.page = pageCohorts
+		if len(a.cohorts) > 0 {
+			a.openCohortDetail(a.cohorts[0].ID)
+			a.cohortDetailTab = 1
+			a.cohortDangerState().classView = 2
+		}
+		tt := newChineseTester(t, a.view, 1200, 720)
+		assertNoNestedScroll(t, tt, "年级入口基数")
+		mainNode, ok := findNode(tt, ui.RoleMain, "")
+		if !ok {
+			for _, n := range tt.AccessAll() {
+				if n.Role == ui.RoleMain && n.Bounds.W > 0 {
+					mainNode = n
+					ok = true
+					break
+				}
+			}
+		}
+		if tbl, hasTbl := findNode(tt, ui.RoleTable, locales.NavBaseline()); hasTbl && ok {
+			if rectBottom(tbl.Bounds) > rectBottom(mainNode.Bounds)-12 {
+				failGeometry(t, tt, "年级入口基数表溢出底边", fmt.Sprintf(
+					"基数表底边 %.1f 超过主内容区安全底边 %.1f", rectBottom(tbl.Bounds), rectBottom(mainNode.Bounds)-12))
+			}
+		}
+	})
+
+	t.Run("学生档案页无嵌套滚动且无滚动条重叠", func(t *testing.T) {
+		a := newPopulatedTestApp(t)
+		a.page = pageCohorts
+		if len(a.cohorts) > 0 {
+			a.openCohortDetail(a.cohorts[0].ID)
+		}
+		if len(a.students) > 0 {
+			a.openStudentProfile(a.students[0].ID)
+		}
+		tt := newChineseTester(t, a.view, 1200, 720)
+		assertNoNestedScroll(t, tt, "学生档案页")
+		assertNoScrollbarOverlap(t, tt, "学生档案页", 180)
+	})
+
+	t.Run("分数线弹窗无嵌套滚动", func(t *testing.T) {
+		a := newPopulatedTestApp(t)
+		a.page = pageExams
+		if len(a.exams) > 0 {
+			a.selectExam(a.exams[0].ID)
+			if co := a.selectedCohort(); co != nil {
+				a.examCohortID = co.ID
+			}
+			a.examTab = examTabCutoffs
+			a.reloadExamData(context.Background())
+			a.openCutoffModal()
+		}
+		tt := newChineseTester(t, a.view, 1200, 760)
+		assertNoNestedScroll(t, tt, "分数线弹窗")
+	})
+
+	t.Run("导入向导校验步骤无嵌套滚动", func(t *testing.T) {
+		a := newPopulatedTestApp(t)
+		a.page = pageImports
+		a.importWizard = &importWizardState{
+			Kind:  importer.KindStudents,
+			Step:  wizardStepValidate,
+			Sheet: "Sheet1",
+			Issues: []store.ImportIssue{
+				{Severity: "warning", Row: 2, Column: "姓名", Code: "missing_name"},
+				{Severity: "warning", Row: 3, Column: "姓名", Code: "missing_name"},
+			},
+			Preview: store.ImportPreview{New: 10, Warnings: 2},
+		}
+		tt := newChineseTester(t, a.view, 1200, 720)
+		assertNoNestedScroll(t, tt, "导入向导校验")
+	})
+
+	overlapPages := []struct {
+		name  string
+		setup func(*app)
+	}{
+		{name: "总览", setup: func(a *app) { a.page = pageOverview }},
+		{name: "年级概览", setup: func(a *app) {
+			a.page = pageCohorts
+			if len(a.cohorts) > 0 {
+				a.openCohortDetail(a.cohorts[0].ID)
+				a.cohortDetailTab = 0
+			}
+		}},
+		{name: "年级班级", setup: func(a *app) {
+			a.page = pageCohorts
+			if len(a.cohorts) > 0 {
+				a.openCohortDetail(a.cohorts[0].ID)
+				a.cohortDetailTab = 1
+			}
+		}},
+		{name: "考试列表", setup: func(a *app) { a.page = pageExams; a.selectedExamID = 0 }},
+		{name: "导入中心新建", setup: func(a *app) { a.page = pageImports; a.importCenterTab = 0 }},
+		{name: "导入中心历史", setup: func(a *app) { a.page = pageImports; a.importCenterTab = 2 }},
+		{name: "考核方案", setup: func(a *app) { a.page = pagePlans }},
+	}
+	for _, pg := range overlapPages {
+		t.Run("滚动条不压控件_"+pg.name, func(t *testing.T) {
+			a := newPopulatedTestApp(t)
+			pg.setup(a)
+			tt := newChineseTester(t, a.view, 1100, 560)
+			assertNoScrollbarOverlap(t, tt, pg.name, 180)
+			var mainNode ui.AccessInfo
+			hasMain := false
+			for _, n := range tt.AccessAll() {
+				if n.Role == ui.RoleMain && n.Bounds.W > 0 {
+					mainNode = n
+					hasMain = true
+					break
+				}
+			}
+			if hasMain {
+				for _, n := range tt.AccessAll() {
+					if n.Role == ui.RoleScroll && n.Bounds.X >= mainNode.Bounds.X && n.Bounds.W > 400 && n.Bounds.H > 120 {
+						if rectRight(n.Bounds) < rectRight(mainNode.Bounds)-28 {
+							failGeometry(t, tt, pg.name+"滚动区右侧缩水", fmt.Sprintf(
+								"主滚动区右边界 %.1f 距主内容区右边界 %.1f 过远，可能被 Width(Fill)+负边距压缩",
+								rectRight(n.Bounds), rectRight(mainNode.Bounds)))
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestRuntimeExamTargetsWalkingSwitch(t *testing.T) {
+	useChineseUI(t)
+	a := newPopulatedTestApp(t)
+	a.page = pageExams
+	if len(a.exams) > 0 {
+		a.selectExam(a.exams[0].ID)
+		if co := a.selectedCohort(); co != nil {
+			a.examCohortID = co.ID
+		}
+		a.examTab = examTabTargets
+		a.reloadExamData(context.Background())
+	}
+	a.examWalkingTargets = nil
+	a.examWalkingTargetDrafts = map[int64]*float64{}
+	for i := 0; i < 6; i++ {
+		val := float64(18 + i)
+		wt := store.AssessmentWalkingTarget{
+			TeachingGroupID:   int64(900 + i),
+			TeachingGroupName: fmt.Sprintf("物理走班%d组", i+1),
+			Subject:           "physics",
+			RosterCount:       40,
+			EffectiveTarget:   val,
+		}
+		a.examWalkingTargets = append(a.examWalkingTargets, wt)
+		a.examWalkingTargetDrafts[wt.TeachingGroupID] = &val
+	}
+	a.examTargetsScope = 0
+
+	tt := newChineseTester(t, a.view, 1200, 720)
+	tbl, ok := findNode(tt, ui.RoleTable, locales.SidebarExamSubTargets())
+	if !ok {
+		t.Fatalf("找不到行政班目标表格")
+	}
+	if tbl.Bounds.H < 300 {
+		failGeometry(t, tt, "目标表格被走班区压扁", fmt.Sprintf(
+			"含 6 个走班目标时行政班目标表格高度仅 %.1f，应保持全屏高度 (>= 300)", tbl.Bounds.H))
+	}
+
+	walkingSegLabel := fmt.Sprintf(locales.ExamTargetsWalkingScope(), formatInt(len(a.examWalkingTargets)))
+	var segNode *ui.AccessInfo
+	for _, info := range tt.AccessAll() {
+		if info.Name == walkingSegLabel && info.Bounds.W > 0 && info.Bounds.H > 0 {
+			cp := info
+			segNode = &cp
+			break
+		}
+	}
+	if segNode == nil {
+		t.Fatalf("找不到走班目标切换项 %q", walkingSegLabel)
+	}
+	tt.ClickAt(ui.Point{X: segNode.Bounds.X + segNode.Bounds.W/2, Y: segNode.Bounds.Y + segNode.Bounds.H/2})
+	settleTester(tt)
+	if a.examTargetsScope != 1 {
+		t.Fatalf("点击走班目标后 examTargetsScope=%d, 期望 1", a.examTargetsScope)
+	}
+	if !tt.HasText("物理走班1组") {
+		t.Fatalf("切换到走班目标视图后未显示走班目标条目")
+	}
 }

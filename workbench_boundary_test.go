@@ -70,23 +70,12 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{FileHash: "mg-roster", Path: "roster.xlsx", RowCount: 3},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: scorePointer(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "2班", Track: "physics", TotalScore: scorePointer(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "3班", Track: "physics", TotalScore: scorePointer(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{FileHash: "mg-scores", Path: "scores.xlsx", RowCount: 3},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
+			{StudentNo: "001", TotalScore: scorePointer(140), Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
+			{StudentNo: "002", TotalScore: scorePointer(120), Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
+			{StudentNo: "003", TotalScore: scorePointer(100), Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -123,11 +112,7 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	assess, err := a.store.AssessmentForExamCohort(ctx, mustExamCohortID(t, a.store, exam.ID, stage.ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := a.store.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
+	if _, err := a.store.AssessmentForExamCohort(ctx, mustExamCohortID(t, a.store, exam.ID, stage.ID)); err != nil {
 		t.Fatal(err)
 	}
 	a.reloadCohorts(ctx)
@@ -138,7 +123,10 @@ func newMultiGroupAssessmentFixture(t *testing.T) *app {
 
 func typeIntoField(t *testing.T, tt *ui.Tester, label, value string) {
 	t.Helper()
-	if err := tt.Click(label); err != nil {
+	if info, ok := tt.AccessByRole(ui.RoleTextField, label); ok && info.Bounds.W > 0 && info.Bounds.H > 0 {
+		b := info.Bounds
+		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	} else if err := tt.Click(label); err != nil {
 		t.Fatalf("click field %q: %v", label, err)
 	}
 	tt.Command("select_all")
@@ -150,20 +138,38 @@ func typeIntoField(t *testing.T, tt *ui.Tester, label, value string) {
 	tt.Frame()
 }
 
+func clickWorkbenchButton(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	info, ok := tt.AccessByRole(ui.RoleButton, label)
+	if !ok {
+		t.Fatalf("missing button %q in texts=%q", label, tt.Texts())
+	}
+	b := info.Bounds
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	settleTester(tt)
+}
+
+func openBoundaryFromMenu(t *testing.T, a *app, tt *ui.Tester) {
+	t.Helper()
+	boundLabel := locales.BoundaryAdjustButton()
+	if cnt := a.boundaryState().overrideCount; cnt > 0 {
+		boundLabel = fmt.Sprintf("%s (%s)", boundLabel, fmt.Sprintf(locales.ExamOpsBoundarySummary(), formatInt(cnt)))
+	}
+	clickWorkbenchButton(t, tt, boundLabel)
+}
+
 func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 	a := newMultiGroupAssessmentFixture(t)
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabOps
 
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
 	// 1. 打开分档边界弹窗并验证 3 组预填（默认 1, 2, 第三档 3-3）
-	if err := tt.Click(locales.BoundaryAdjustButton()); err != nil {
-		t.Fatalf("click adjust boundaries: %v", err)
-	}
-	settleTester(tt)
+	openBoundaryFromMenu(t, a, tt)
 	if !a.boundaryState().open || len(a.boundaryState().rows) == 0 {
 		t.Fatal("expected boundary modal open with prefilled rows")
 	}
@@ -186,7 +192,7 @@ func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 		t.Fatal("expected invalid boundary (first > second) to block saving and show error")
 	}
 
-	// 3. 修正为有效微调 (first=2, second=2) 并验证第三档实时联动，保存后关闭并显示徽标
+	// 3. 修正为有效微调 (first=2, second=2) 并验证第三档实时联动，保存后关闭
 	typeIntoField(t, tt, firstLabel, "2")
 	typeIntoField(t, tt, secondLabel, "2")
 	typeIntoField(t, tt, reasonLabel, "语文前两名接近")
@@ -200,17 +206,14 @@ func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 	if a.boundaryState().open {
 		t.Fatalf("expected modal closed after save, err=%q", a.boundaryState().errorText)
 	}
-	if _, ok := tt.Find(fmt.Sprintf(locales.BoundaryOverrideCountBadge(), 1)); !ok {
-		t.Fatal("expected override count badge visible on workbench")
+	if a.boundaryState().overrideCount != 1 {
+		t.Fatalf("expected overrideCount = 1, got %d", a.boundaryState().overrideCount)
 	}
 
 	// 4. 第 1 次正式计算（带微调），并在结果详情中回显生效边界与来源
-	if err := tt.Click(locales.AssessmentCalculate()); err != nil {
-		t.Fatalf("click calculate run 1: %v", err)
-	}
-	settleTester(tt)
+	clickWorkbenchButton(t, tt, locales.AssessmentCalculate())
 	if len(a.assessmentRows) == 0 {
-		t.Fatal("expected calculated assessment rows for run 1")
+		t.Fatalf("expected calculated assessment rows for run 1, err=%q", a.assessmentError)
 	}
 	run1ID := a.assessmentRun.ID
 	a.openResultDetail(a.assessmentRows[0])
@@ -227,32 +230,39 @@ func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 	a.closeResultDetail()
 	settleTester(tt)
 
-	// 5. 切换英文语言，单科恢复默认后触发 stale，并执行第 2 次正式计算（默认边界）
+	// 5. 切换英文语言：单科恢复默认后点取消不写库；重新打开单科恢复默认并保存才写库并触发 stale
 	t.Setenv("MYGO_LOCALE", "en")
 	tt.SetLocale("en")
 	settleTester(tt)
-	if err := tt.Click(locales.BoundaryAdjustButton()); err != nil {
-		t.Fatalf("click adjust boundaries in en: %v", err)
-	}
-	settleTester(tt)
+	openBoundaryFromMenu(t, a, tt)
 	if err := tt.Click(subjectLabel("chinese") + " " + locales.BoundaryResetSubject()); err != nil {
 		t.Fatalf("click single subject reset: %v", err)
 	}
 	settleTester(tt)
-	if a.boundaryState().overrideCount != 0 {
-		t.Fatalf("expected overrideCount = 0 after single reset, got %d", a.boundaryState().overrideCount)
-	}
 	if err := tt.Click(locales.BoundaryCancel()); err != nil {
 		t.Fatalf("close boundary modal: %v", err)
 	}
 	settleTester(tt)
-	if !a.assessmentOfficialStale {
-		t.Fatal("expected assessment marked stale after single reset")
+	if a.boundaryState().overrideCount != 1 {
+		t.Fatalf("expected overrideCount to remain 1 after cancel, got %d", a.boundaryState().overrideCount)
 	}
-	if err := tt.Click(locales.AssessmentCalculate()); err != nil {
-		t.Fatalf("click calculate run 2: %v", err)
+
+	openBoundaryFromMenu(t, a, tt)
+	if err := tt.Click(subjectLabel("chinese") + " " + locales.BoundaryResetSubject()); err != nil {
+		t.Fatalf("click single subject reset before save: %v", err)
 	}
 	settleTester(tt)
+	if err := tt.Click(locales.BoundarySave()); err != nil {
+		t.Fatalf("save reset boundaries: %v", err)
+	}
+	settleTester(tt)
+	if a.boundaryState().overrideCount != 0 {
+		t.Fatalf("expected overrideCount = 0 after saving reset, got %d", a.boundaryState().overrideCount)
+	}
+	if !a.assessmentOfficialStale {
+		t.Fatal("expected assessment marked stale after single reset saved")
+	}
+	clickWorkbenchButton(t, tt, locales.AssessmentCalculate())
 
 	// 6. 切换回历史运行 1，验证结果详情还原运行 1 的微调边界与备注
 	a.selectAssessmentRun(run1ID)
@@ -276,17 +286,22 @@ func TestWorkbenchBoundaryOverridesFlowAndLocales(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reloadAssessments(ctx)
+	a.bump()
 	tt.Frame()
-	if err := tt.Click(locales.BoundaryAdjustButton()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	openBoundaryFromMenu(t, a, tt)
 	if err := tt.Click(locales.BoundaryResetAll()); err != nil {
 		t.Fatalf("click reset all: %v", err)
 	}
 	settleTester(tt)
+	if a.boundaryState().overrideCount != 1 {
+		t.Fatalf("expected overrideCount to stay 1 before saving, got %d", a.boundaryState().overrideCount)
+	}
+	if err := tt.Click(locales.BoundarySave()); err != nil {
+		t.Fatalf("click save after reset all: %v", err)
+	}
+	settleTester(tt)
 	if a.boundaryState().overrideCount != 0 {
-		t.Fatalf("expected overrideCount = 0 after reset all, got %d", a.boundaryState().overrideCount)
+		t.Fatalf("expected overrideCount = 0 after reset all saved, got %d", a.boundaryState().overrideCount)
 	}
 }
 
@@ -301,7 +316,7 @@ func TestWorkbenchBoundaryArchivedHidesEntry(t *testing.T) {
 		Data: store.ArchivedResultData{
 			Rows: []store.ImportArchivedResultRow{
 				{
-					ClassName: "1班", Subject: "chinese", StatGroupName: "1班",
+					ClassName: "1班", Subject: "chinese", TeachingGroupName: "1班",
 					TeacherNames: []string{"张老师"}, ClassCount: 2,
 					ClassAverage: 95, GradeAverage: 90, BaselineRatio: 1.0,
 					ImprovementScore: 30, PassCount: 2, PassScore: 40,
@@ -323,7 +338,8 @@ func TestWorkbenchBoundaryArchivedHidesEntry(t *testing.T) {
 		t.Fatalf("ApplyArchivedResultImport: %v", err)
 	}
 	a.reloadAssessments(ctx)
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabOps
 
 	tt := ui.NewTester(a.view, 1280, 820)
 	tt.SetLocale("zh-Hans")
@@ -338,7 +354,8 @@ func TestWorkbenchBoundaryStaleInterception(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	a.page = pageAssessments
+	a.openExamForCohort(fixture.ExamID, fixture.CohortID)
+	a.examTab = examTabOps
 	ctx := context.Background()
 
 	if err := a.store.SaveAssessmentBoundaryOverrides(ctx, a.selectedAssessmentID, []store.AssessmentBoundaryOverride{
@@ -352,10 +369,7 @@ func TestWorkbenchBoundaryStaleInterception(t *testing.T) {
 	tt.SetLocale("zh-Hans")
 	settleTester(tt)
 
-	if err := tt.Click(locales.AssessmentCalculate()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	clickWorkbenchButton(t, tt, locales.AssessmentCalculate())
 	if a.assessmentError == "" {
 		t.Fatal("expected BoundaryStaleError message on workbench")
 	}
@@ -381,10 +395,7 @@ func TestWorkbenchBoundaryStaleInterception(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if err := tt.Click(locales.AssessmentCalculate()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
+	clickWorkbenchButton(t, tt, locales.AssessmentCalculate())
 	if a.assessmentError != "" || len(a.assessmentRows) == 0 {
 		t.Fatalf("expected calculation to succeed after reviewing boundary, err=%q", a.assessmentError)
 	}
@@ -394,14 +405,15 @@ func TestWorkbenchBoundaryModalSnapshots(t *testing.T) {
 	t.Setenv("MYGO_LOCALE", "zh-Hans")
 
 	aEmpty := newTestApp(t)
-	aEmpty.page = pageAssessments
+	aEmpty.page = pageExams
 	aEmpty.boundaryState().open = true
 	ttEmpty := ui.NewTester(aEmpty.view, 1280, 820)
 	ttEmpty.SetLocale("zh-Hans")
 	captureDualSnapshot(t, ttEmpty, "modal_boundary_overrides_empty")
 
 	aPop := newPopulatedTestApp(t)
-	aPop.page = pageAssessments
+	aPop.openExamForCohort(aPop.exams[0].ID, 0)
+	aPop.examTab = examTabOps
 	ctx := context.Background()
 	if err := aPop.store.SaveAssessmentBoundaryOverrides(ctx, aPop.selectedAssessmentID, []store.AssessmentBoundaryOverride{
 		{Subject: "chinese", GroupCount: 1, FirstRank: 1, SecondRank: 1, Reason: "前两名分差接近"},

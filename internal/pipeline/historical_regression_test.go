@@ -92,7 +92,6 @@ func TestHistoricalRegressionMidtermOverridesAndTopTwoAverage(t *testing.T) {
 
 	classes := []string{"1班", "2班", "3班", "4班", "5班", "6班"}
 	var students []store.ImportStudent
-	var roster []store.ImportRoster
 	var baselines []store.ImportClassBaseline
 	var targets []store.ImportClassTarget
 
@@ -115,20 +114,13 @@ func TestHistoricalRegressionMidtermOverridesAndTopTwoAverage(t *testing.T) {
 		for k := 0; k < 2; k++ {
 			sno := string(rune('A'+idx)) + string(rune('1'+k))
 			students = append(students, store.ImportStudent{
-				StudentNo: sno,
-				Name:      "学生" + sno,
-				ClassName: cs.name,
-				Track:     "physics",
-				Status:    "active",
-				Scores:    map[string]float64{"chinese": cs.chi},
-			})
-			roster = append(roster, store.ImportRoster{
 				StudentNo:  sno,
 				Name:       "学生" + sno,
 				ClassName:  cs.name,
 				Track:      "physics",
 				Status:     "active",
 				TotalScore: fp(cs.total),
+				Scores:     map[string]float64{"chinese": cs.chi},
 			})
 		}
 		baselines = append(baselines, store.ImportClassBaseline{ClassName: cs.name, Subject: "chinese", Average: cs.base})
@@ -178,7 +170,6 @@ func TestHistoricalRegressionMidtermOverridesAndTopTwoAverage(t *testing.T) {
 	}
 	subCut, tierCut := fullCutoffs(85)
 	for _, req := range []store.ExamImportRequest{
-		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster, Data: store.ImportData{Roster: roster}, Report: store.ImportReport{FileHash: "reg-mid-r", Path: "r.xlsx", RowCount: len(roster)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores, Data: store.ImportData{Students: students}, Report: store.ImportReport{FileHash: "reg-mid-s", Path: "s.xlsx", RowCount: len(students)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs, Data: store.ImportData{SubjectCutoffs: subCut, TierCutoffs: tierCut}, Report: store.ImportReport{FileHash: "reg-mid-c", Path: "c.xlsx", RowCount: len(subCut)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets, Data: store.ImportData{ClassTargets: targets}, Report: store.ImportReport{FileHash: "reg-mid-t", Path: "t.xlsx", RowCount: len(targets)}},
@@ -196,9 +187,6 @@ func TestHistoricalRegressionMidtermOverridesAndTopTwoAverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-		t.Fatal(err)
-	}
 
 	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, customVer.ID)
 	if err != nil {
@@ -207,7 +195,7 @@ func TestHistoricalRegressionMidtermOverridesAndTopTwoAverage(t *testing.T) {
 
 	byClass := map[string]calc.Row{}
 	for _, row := range res.Rows {
-		byClass[row.LeadClassName] = row
+		byClass[row.ClassName] = row
 	}
 	// 1班、2班并列第 1，3班跳至第 3 名且因边界覆盖 First=3 仍属于一档（70分）。
 	if byClass["1班"].Rank != 1 || byClass["2班"].Rank != 1 || byClass["3班"].Rank != 3 {
@@ -259,48 +247,45 @@ func TestHistoricalRegressionFinalWalkingMergeUncappedAndZeroScore(t *testing.T)
 
 	classes := []string{"1班", "2班", "3班"}
 	students := []store.ImportStudent{
-		// 1班：政治走班 1 人达线（80），2班：政治本班 1 人达线（82）、1 人未达线（60）；
-		// 1班有 1 人政治 0 分（应按未参考剔除），另有 1 人正常参考。
+		// 1班：政治 1 人达线（80），1 人政治 0 分（应按未参考剔除）；2班：政治 1 人达线（82）、1 人未达线（60）。
 		{
 			StudentNo: "S101", Name: "甲1", ClassName: "1班", Track: "history", Status: "active",
-			Scores: map[string]float64{"politics": 80, "history": 75},
-			Flags:  map[string]string{},
+			TotalScore: fp(480),
+			Scores:     map[string]float64{"politics": 80, "history": 75},
+			Flags:      map[string]string{},
 		},
 		{
 			StudentNo: "S102", Name: "甲2", ClassName: "1班", Track: "history", Status: "active",
-			Scores: map[string]float64{"history": 75},
-			Flags:  map[string]string{"politics": "zero"},
+			TotalScore: fp(420),
+			Scores:     map[string]float64{"history": 75},
+			Flags:      map[string]string{"politics": "zero"},
 		},
 		{
 			StudentNo: "S201", Name: "乙1", ClassName: "2班", Track: "history", Status: "active",
-			Scores: map[string]float64{"politics": 82, "history": 80},
+			TotalScore: fp(510),
+			Scores:     map[string]float64{"politics": 82, "history": 80},
 		},
 		{
 			StudentNo: "S202", Name: "乙2", ClassName: "2班", Track: "history", Status: "active",
-			Scores: map[string]float64{"politics": 60, "history": 65},
+			TotalScore: fp(430),
+			Scores:     map[string]float64{"politics": 60, "history": 65},
 		},
 		// 3班：历史独立成班，目标 1 人，3 人全部达线（达线率 = 3/1*40 = 120 > 40，不封顶）。
 		{
 			StudentNo: "S301", Name: "丙1", ClassName: "3班", Track: "history", Status: "active",
-			Scores: map[string]float64{"history": 90},
+			TotalScore: fp(520),
+			Scores:     map[string]float64{"history": 90},
 		},
 		{
 			StudentNo: "S302", Name: "丙2", ClassName: "3班", Track: "history", Status: "active",
-			Scores: map[string]float64{"history": 85},
+			TotalScore: fp(460),
+			Scores:     map[string]float64{"history": 85},
 		},
 		{
 			StudentNo: "S303", Name: "丙3", ClassName: "3班", Track: "history", Status: "active",
-			Scores: map[string]float64{"history": 80},
+			TotalScore: fp(440),
+			Scores:     map[string]float64{"history": 80},
 		},
-	}
-	roster := []store.ImportRoster{
-		{StudentNo: "S101", Name: "甲1", ClassName: "1班", Track: "history", Status: "active", TotalScore: fp(480)},
-		{StudentNo: "S102", Name: "甲2", ClassName: "1班", Track: "history", Status: "active", TotalScore: fp(420)},
-		{StudentNo: "S201", Name: "乙1", ClassName: "2班", Track: "history", Status: "active", TotalScore: fp(510)},
-		{StudentNo: "S202", Name: "乙2", ClassName: "2班", Track: "history", Status: "active", TotalScore: fp(430)},
-		{StudentNo: "S301", Name: "丙1", ClassName: "3班", Track: "history", Status: "active", TotalScore: fp(520)},
-		{StudentNo: "S302", Name: "丙2", ClassName: "3班", Track: "history", Status: "active", TotalScore: fp(460)},
-		{StudentNo: "S303", Name: "丙3", ClassName: "3班", Track: "history", Status: "active", TotalScore: fp(440)},
 	}
 	assignments := []store.ImportAssignment{
 		{ClassName: "1班", Subject: "politics", TeacherName: "政治师A"},
@@ -320,10 +305,6 @@ func TestHistoricalRegressionFinalWalkingMergeUncappedAndZeroScore(t *testing.T)
 		{ClassName: "1班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(0), "special_control": fp(1), "undergraduate": fp(1), "single_subject": fp(1)}},
 		{ClassName: "2班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(0), "special_control": fp(1), "undergraduate": fp(1), "single_subject": fp(1)}},
 		{ClassName: "3班", Counts: map[string]*float64{"qingbei": fp(0), "c9": fp(0), "project985": fp(0), "project211": fp(0), "special_control": fp(1), "undergraduate": fp(1), "single_subject": fp(1)}},
-	}
-	// 政治合并组目标为 4（不同于成员目标之和 1+1=2）。
-	statGroups := []store.ImportStatGroup{
-		{Name: "1班+2班", Subject: "politics", LeadClassName: "2班", MemberClasses: []string{"1班", "2班"}, Target: 4},
 	}
 
 	if _, err := s.ApplyStageImport(ctx, cohort.ID, stage.ID, store.StageImportRequest{
@@ -358,10 +339,9 @@ func TestHistoricalRegressionFinalWalkingMergeUncappedAndZeroScore(t *testing.T)
 		{Subject: "history", Track: "history", Value: 70},
 	}
 	for _, req := range []store.ExamImportRequest{
-		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster, Data: store.ImportData{Roster: roster}, Report: store.ImportReport{FileHash: "reg-fin-r", Path: "r.xlsx", RowCount: len(roster)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores, Data: store.ImportData{Students: students}, Report: store.ImportReport{FileHash: "reg-fin-s", Path: "s.xlsx", RowCount: len(students)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs, Data: store.ImportData{SubjectCutoffs: subCut, TierCutoffs: tierCut}, Report: store.ImportReport{FileHash: "reg-fin-c", Path: "c.xlsx", RowCount: len(subCut)}},
-		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets, Data: store.ImportData{ClassTargets: targets, StatGroups: statGroups}, Report: store.ImportReport{FileHash: "reg-fin-t", Path: "t.xlsx", RowCount: len(targets)}},
+		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets, Data: store.ImportData{ClassTargets: targets}, Report: store.ImportReport{FileHash: "reg-fin-t", Path: "t.xlsx", RowCount: len(targets)}},
 	} {
 		if _, err := s.ApplyExamImport(ctx, req); err != nil {
 			t.Fatalf("ApplyExamImport %s: %v", req.Kind, err)
@@ -376,63 +356,34 @@ func TestHistoricalRegressionFinalWalkingMergeUncappedAndZeroScore(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-		t.Fatal(err)
-	}
-	existingGroups, err := s.ListExamStatGroups(ctx, assess.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var leadClass2ID int64
-	var memberTGIDs []int64
-	for _, g := range existingGroups {
-		if g.Subject == "politics" && (g.LeadClassName == "1班" || g.LeadClassName == "2班") {
-			if g.LeadClassName == "2班" && g.LeadClassID > 0 {
-				leadClass2ID = g.LeadClassID
-			}
-			for _, m := range g.Members {
-				memberTGIDs = append(memberTGIDs, m.TeachingGroupID)
-			}
-		}
-	}
-	if _, err := s.SaveStatGroup(ctx, store.StatGroupInput{
-		AssessmentID:    assess.ID,
-		Subject:         "politics",
-		Name:            "1班+2班",
-		LeadClassID:     leadClass2ID,
-		MemberGroupIDs:  memberTGIDs,
-		Target:          fp(4),
-		BaselineAverage: 70,
-	}); err != nil {
-		t.Fatalf("SaveStatGroup: %v", err)
-	}
 
 	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, ver.ID)
 	if err != nil {
 		t.Fatalf("CalculateAssessment: %v", err)
 	}
 
-	politicsRows := []calc.Row{}
+	politicsRows := map[string]calc.Row{}
 	historyRows := map[string]calc.Row{}
 	for _, row := range res.Rows {
 		switch row.Subject {
 		case "politics":
-			politicsRows = append(politicsRows, row)
+			politicsRows[row.ClassName] = row
 		case "history":
-			historyRows[row.LeadClassName] = row
+			historyRows[row.ClassName] = row
 		}
 	}
-	// 政治合并组应只产生 1 条结果行，归属 2班；有效人数 3 人（剔除了 0 分生 S102），达线 2 人（80、82），目标 4 -> pass = 2/4*40 = 20。
-	if len(politicsRows) != 1 {
-		t.Fatalf("expected 1 merged politics row, got %d", len(politicsRows))
+	// 政治 1班与2班独立计算：1班有效人数 1 人（剔除 0 分生 S102），达线 1 人，目标 1 -> pass = 40，均分 80；
+	// 2班有效人数 2 人（82、60），达线 1 人，目标 1 -> pass = 40，均分 71。
+	if len(politicsRows) != 2 {
+		t.Fatalf("expected 2 independent politics rows, got %d", len(politicsRows))
 	}
-	pol := politicsRows[0]
-	if pol.LeadClassName != "2班" || pol.ClassCount != 3 || pol.PassCount != 2 || !almostEqual(pol.PassTarget, 4, 1e-6) || !almostEqual(pol.PassScore, 20, 1e-6) {
-		t.Fatalf("unexpected merged politics row: %+v", pol)
+	p1 := politicsRows["1班"]
+	if p1.ClassCount != 1 || p1.PassCount != 1 || !almostEqual(p1.PassTarget, 1, 1e-6) || !almostEqual(p1.PassScore, 40, 1e-6) || !almostEqual(p1.ClassAverage, 80, 1e-6) {
+		t.Fatalf("unexpected 1班 politics row: %+v", p1)
 	}
-	expectedAvg := (80.0 + 82.0 + 60.0) / 3.0
-	if !almostEqual(pol.ClassAverage, expectedAvg, 1e-6) {
-		t.Fatalf("expected politics avg %.4f (zero score excluded), got %.4f", expectedAvg, pol.ClassAverage)
+	p2 := politicsRows["2班"]
+	if p2.ClassCount != 2 || p2.PassCount != 1 || !almostEqual(p2.PassTarget, 1, 1e-6) || !almostEqual(p2.PassScore, 40, 1e-6) || !almostEqual(p2.ClassAverage, 71, 1e-6) {
+		t.Fatalf("unexpected 2班 politics row: %+v", p2)
 	}
 
 	// 历史应有 3 条独立行；3班 3 人达线 / 目标 1 人 * 40 = 120 分（不封顶）。
@@ -465,12 +416,8 @@ func TestHistoricalRegressionGaokaoCompletionAndExplicitActuals(t *testing.T) {
 
 	classes := []string{"1班", "2班"}
 	students := []store.ImportStudent{
-		{StudentNo: "G101", Name: "高1", ClassName: "1班", Track: "physics", Status: "active", Scores: map[string]float64{"chinese": 115}},
-		{StudentNo: "G201", Name: "高2", ClassName: "2班", Track: "physics", Status: "active", Scores: map[string]float64{"chinese": 105}},
-	}
-	roster := []store.ImportRoster{
-		{StudentNo: "G101", Name: "高1", ClassName: "1班", Track: "physics", Status: "active", TotalScore: fp(600)},
-		{StudentNo: "G201", Name: "高2", ClassName: "2班", Track: "physics", Status: "active", TotalScore: fp(550)},
+		{StudentNo: "G101", Name: "高1", ClassName: "1班", Track: "physics", Status: "active", TotalScore: fp(600), Scores: map[string]float64{"chinese": 115}},
+		{StudentNo: "G201", Name: "高2", ClassName: "2班", Track: "physics", Status: "active", TotalScore: fp(550), Scores: map[string]float64{"chinese": 105}},
 	}
 	assignments := []store.ImportAssignment{
 		{ClassName: "1班", Subject: "chinese", TeacherName: "语文师1"},
@@ -539,7 +486,6 @@ func TestHistoricalRegressionGaokaoCompletionAndExplicitActuals(t *testing.T) {
 	// 高考不传总分分数线（TierCutoffs 为空），仅传单科分数线。
 	subCut := []store.ImportSubjectCutoff{{Subject: "chinese", Track: "physics", Value: 100}}
 	for _, req := range []store.ExamImportRequest{
-		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster, Data: store.ImportData{Roster: roster}, Report: store.ImportReport{FileHash: "reg-gk-r", Path: "r.xlsx", RowCount: len(roster)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores, Data: store.ImportData{Students: students}, Report: store.ImportReport{FileHash: "reg-gk-s", Path: "s.xlsx", RowCount: len(students)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportCutoffs, Data: store.ImportData{SubjectCutoffs: subCut}, Report: store.ImportReport{FileHash: "reg-gk-c", Path: "c.xlsx", RowCount: len(subCut)}},
 		{ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportTargets, Data: store.ImportData{ClassTargets: targets}, Report: store.ImportReport{FileHash: "reg-gk-t", Path: "t.xlsx", RowCount: len(targets)}},
@@ -557,9 +503,6 @@ func TestHistoricalRegressionGaokaoCompletionAndExplicitActuals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnsureAssessmentStatGroups(ctx, assess.ID); err != nil {
-		t.Fatal(err)
-	}
 
 	res, err := pipeline.CalculateAssessment(ctx, s, assess.ID, ver.ID)
 	if err != nil {
@@ -567,7 +510,7 @@ func TestHistoricalRegressionGaokaoCompletionAndExplicitActuals(t *testing.T) {
 	}
 	byClass := map[string]calc.Row{}
 	for _, r := range res.Rows {
-		byClass[r.LeadClassName] = r
+		byClass[r.ClassName] = r
 	}
 	expectedC1 := (154.0/148.0*0.6 + 12.0/10.0*0.4) * 20.0
 	if !almostEqual(byClass["1班"].CompletionScore, expectedC1, 1e-6) {

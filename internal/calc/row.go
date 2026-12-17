@@ -9,11 +9,7 @@ import (
 	"tally/internal/formula"
 )
 
-func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, teachingGroups map[string]TeachingGroup, targets map[string]ClassTarget, expressions map[string]*formula.Expression, order []string, excluded map[string]bool) (Row, error) {
-	memberSet := make(map[string]bool, len(group.MemberTeachingGroupIDs))
-	for _, memberID := range group.MemberTeachingGroupIDs {
-		memberSet[memberID] = true
-	}
+func calculateRow(input Input, group TeachingGroup, classes map[string]AdminClass, targets map[string]ClassTarget, expressions map[string]*formula.Expression, order []string, excluded map[string]bool) (Row, error) {
 	count := 0
 	sum := 0.0
 	passCount := 0
@@ -23,15 +19,11 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 		if !studentValid(student, input.Plan.Data) {
 			continue
 		}
-		teachingGroupID, ok, err := resolveStudentTeachingGroup(student, group, teachingGroups, memberSet)
-		if err != nil {
-			return Row{}, err
-		}
-		if !ok {
+		if !studentInTeachingGroup(student, group) {
 			continue
 		}
 		score, ok := student.Scores[group.Subject]
-		if !ok {
+		if !ok || score <= 0 {
 			continue
 		}
 		count++
@@ -47,10 +39,9 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 		if score >= cutoff {
 			passCount++
 		}
-		_ = teachingGroupID
 	}
 	if count == 0 {
-		return Row{}, fmt.Errorf("统计组 %s 没有可计算的有效成绩", group.ID)
+		return Row{}, fmt.Errorf("教学班 %s 没有可计算的有效成绩", group.ID)
 	}
 	classAverage := sum / float64(count)
 	baselineRatio := group.BaselineRatio
@@ -58,16 +49,16 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 		baselineRatio = group.BaselineAverage / reference.GradeBaselineAverage
 	}
 
-	completionParticipating := !excluded[group.LeadClassID]
-	target := ClassTarget{ClassID: group.LeadClassID, Counts: map[string]*float64{}}
+	completionParticipating := !excluded[group.AdminClassID]
+	target := ClassTarget{ClassID: group.AdminClassID, Counts: map[string]*float64{}}
 	if completionParticipating {
 		var ok bool
-		target, ok = targets[group.LeadClassID]
+		target, ok = targets[group.AdminClassID]
 		if !ok {
-			return Row{}, fmt.Errorf("班级 %s 缺少完成率目标", group.LeadClassID)
+			return Row{}, fmt.Errorf("班级 %s 缺少完成率目标", group.AdminClassID)
 		}
 	}
-	actualCounts := input.ActualTierCounts[group.LeadClassID]
+	actualCounts := input.ActualTierCounts[group.AdminClassID]
 	actual := 0.0
 	base := 0.0
 	tierActualValues := map[string]formula.Value{}
@@ -79,7 +70,7 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 			return Row{}, err
 		}
 		if base == 0 {
-			return Row{}, fmt.Errorf("班级 %s 的目标基础分为零", group.LeadClassID)
+			return Row{}, fmt.Errorf("班级 %s 的目标基础分为零", group.AdminClassID)
 		}
 	} else {
 		for _, tier := range input.Plan.Tiers {
@@ -103,6 +94,12 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 			"count": formula.Object(map[string]formula.Value{
 				group.Subject: formula.Number(float64(count)),
 			}),
+			"passCount": formula.Object(map[string]formula.Value{
+				group.Subject: formula.Number(float64(passCount)),
+			}),
+			"target": formula.Object(map[string]formula.Value{
+				group.Subject: formula.Number(group.Target),
+			}),
 		}),
 		"grade": formula.Object(map[string]formula.Value{
 			"average": formula.Object(map[string]formula.Value{
@@ -116,11 +113,6 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 			"ratio": formula.Object(map[string]formula.Value{
 				group.Subject: formula.Number(baselineRatio),
 			}),
-		}),
-		"statGroup": formula.Object(map[string]formula.Value{
-			"passCount":   formula.Number(float64(passCount)),
-			"target":      formula.Number(group.Target),
-			"memberCount": formula.Number(float64(len(group.MemberTeachingGroupIDs))),
 		}),
 		"tier": formula.Object(map[string]formula.Value{
 			"actual": formula.Number(actual),
@@ -152,22 +144,22 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 				rawValues[key] = 0
 				continue
 			}
-			return Row{}, fmt.Errorf("统计组 %s 的指标 %s 计算失败: %w", group.ID, key, err)
+			return Row{}, fmt.Errorf("教学班 %s 的指标 %s 计算失败: %w", group.ID, key, err)
 		}
 		number, ok := value.Number()
 		if !ok || math.IsNaN(number) || math.IsInf(number, 0) {
-			return Row{}, fmt.Errorf("统计组 %s 的指标 %s 返回值不是有限数值", group.ID, key)
+			return Row{}, fmt.Errorf("教学班 %s 的指标 %s 返回值不是有限数值", group.ID, key)
 		}
 		rawValues[key] = number * points[key]
 		values[key] = applyCap(rawValues[key], caps[key])
 	}
 
 	row := Row{
-		StatGroupID:             group.ID,
-		StatGroupName:           group.Name,
+		TeachingGroupID:         group.ID,
+		TeachingGroupName:       group.Name,
 		Subject:                 group.Subject,
-		LeadClassID:             group.LeadClassID,
-		LeadClassName:           classes[group.LeadClassID].Name,
+		ClassID:                 group.AdminClassID,
+		ClassName:               classes[group.AdminClassID].Name,
 		ClassAverage:            classAverage,
 		ClassCount:              count,
 		GradeAverage:            reference.GradeAverage,
@@ -184,7 +176,6 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 		CompletionRaw:           rawValues["completion"],
 		CompletionScore:         values["completion"],
 		CompletionParticipating: completionParticipating,
-		MemberCount:             len(group.MemberTeachingGroupIDs),
 		Participants:            participants,
 		IndicatorValues:         values,
 	}
@@ -192,7 +183,7 @@ func calculateRow(input Input, group StatGroup, classes map[string]AdminClass, t
 		row.CompletionScore = 0
 		row.IndicatorValues["completion"] = 0
 	}
-	row.TeacherIDs, row.TeacherNames = teacherRefs(input.Assignments, group)
+	row.TeacherIDs, row.TeacherNames = teacherRefs(input.Assignments, group.ID)
 	row.Total = row.ImprovementScore + row.PassScore
 	if row.CompletionParticipating {
 		row.Total += row.CompletionScore
@@ -213,16 +204,7 @@ func studentValid(student Student, data assessment.DataConfig) bool {
 			}
 		}
 	}
-	switch data.ValidStudent {
-	case "registered_and_scored":
-		return student.Registered && len(student.Scores) > 0
-	case "registered":
-		return student.Registered
-	case "scored":
-		return len(student.Scores) > 0
-	default:
-		return false
-	}
+	return len(student.Scores) > 0
 }
 
 // IsValidStudent 判断一名学生是否进入本批次的有效考生集合。
@@ -230,28 +212,11 @@ func IsValidStudent(student Student, data assessment.DataConfig) bool {
 	return studentValid(student, data)
 }
 
-func resolveStudentTeachingGroup(student Student, group StatGroup, teachingGroups map[string]TeachingGroup, memberSet map[string]bool) (string, bool, error) {
-	if groupID, ok := student.TeachingGroups[group.Subject]; ok {
-		if memberSet[groupID] {
-			return groupID, true, nil
-		}
-		return "", false, nil
+func studentInTeachingGroup(student Student, group TeachingGroup) bool {
+	if groupID, ok := student.TeachingGroups[group.Subject]; ok && groupID != "" {
+		return groupID == group.ID
 	}
-	var match string
-	for memberID := range memberSet {
-		member := teachingGroups[memberID]
-		if member.AdminClassID != student.AdminClassID {
-			continue
-		}
-		if match != "" {
-			return "", false, fmt.Errorf("学生 %s 在统计组 %s 中缺少教学班归属，无法判断", student.ID, group.ID)
-		}
-		match = memberID
-	}
-	if match == "" {
-		return "", false, nil
-	}
-	return match, true, nil
+	return student.AdminClassID == group.AdminClassID
 }
 
 func weightedTiers(tiers []assessment.TierConfig, target ClassTarget, actualCounts map[string]float64) (float64, float64, map[string]formula.Value, map[string]formula.Value, error) {
@@ -298,16 +263,12 @@ func numberObject(values map[string]float64) map[string]formula.Value {
 	return result
 }
 
-func teacherRefs(assignments []Assignment, group StatGroup) ([]string, []string) {
-	memberSet := make(map[string]bool, len(group.MemberTeachingGroupIDs))
-	for _, memberID := range group.MemberTeachingGroupIDs {
-		memberSet[memberID] = true
-	}
+func teacherRefs(assignments []Assignment, teachingGroupID string) ([]string, []string) {
 	seenIDs := map[string]bool{}
 	seenNames := map[string]bool{}
 	var ids, names []string
 	for _, assignment := range assignments {
-		if !memberSet[assignment.TeachingGroupID] {
+		if assignment.TeachingGroupID != teachingGroupID {
 			continue
 		}
 		if assignment.TeacherID != "" && !seenIDs[assignment.TeacherID] {

@@ -1,15 +1,13 @@
 package main
 
 import (
-	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/locales"
@@ -34,87 +32,139 @@ const (
 	noticeDanger
 )
 
-// Sunbeam 标准动效曲线（见 DESIGN.md 与 .agents/skills/sunbeam/SKILL.md 第 8 节）。
-var (
-	sunbeamEaseOut    = ui.CubicBezier(0.22, 1, 0.36, 1)
-	sunbeamEaseSpring = ui.CubicBezier(0.34, 1.4, 0.64, 1)
-	sunbeamEaseInOut  = ui.CubicBezier(0.65, 0, 0.35, 1)
-	sunbeamEaseDrawer = ui.CubicBezier(0.32, 0.72, 0, 1)
-
-	buttonPress      = ui.Animation{Duration: sunbeam.DurationPress, Ease: sunbeamEaseOut}
-	microButtonPress = ui.Animation{Duration: 100 * time.Millisecond, Ease: sunbeamEaseOut}
-	selectTransition = ui.ElementTransition{Duration: sunbeam.DurationPress, Ease: sunbeamEaseOut, Colors: true}
-	segmentSpring    = ui.SpringOptions{Duration: sunbeam.DurationIndicator, Bounce: 0.2}
-	popupTransition  = ui.ElementTransition{
-		Duration:     sunbeam.DurationPopup,
-		Ease:         sunbeamEaseOut,
-		ExitDuration: sunbeam.DurationPopupExit,
-		ExitEase:     sunbeamEaseOut,
-		Enter:        &ui.Motion{Scale: 0.96, Y: -4},
-		Exit:         &ui.Motion{Scale: 0.96, Y: -4},
-	}
-	drawerTransition = ui.ElementTransition{
-		Duration:     sunbeam.DurationDrawer,
-		Ease:         sunbeamEaseDrawer,
-		ExitDuration: sunbeam.DurationDrawerExit,
-		ExitEase:     sunbeamEaseDrawer,
-		Enter:        &ui.Motion{X: 16},
-		Exit:         &ui.Motion{X: 16},
-	}
-	wizardDoneEnter = ui.ElementTransition{
-		Duration: sunbeam.DurationDialog,
-		Ease:     sunbeamEaseSpring,
-		Enter:    &ui.Motion{Scale: 0.9},
-	}
-)
-
 const busyDelay = 250 * time.Millisecond
 
-// panel 是文档流内的内容卡片：遵循 Sunbeam 规范，内容卡片始终保持 Flat（白/暖墨实底 + 1px 细边，不加浮层阴影）。
-func panel(c *ui.Context, p uiPalette) ui.Element {
-	return ui.Column(c).
-		Background(p.panel).
-		Border(1, p.border).
-		Radius(sunbeam.Radius2XL)
+// panel 是实底语义卡片容器，采用主题 Surface 与 1px 柔和描边。
+func panel(p uiPalette) ui.Element {
+	return ui.Column().Style(
+		s.Radius(uiRadius2XL),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	)
 }
 
-// section 是页面内的平面分区，通过统一的分割线与间距划分层次。
-func section(c *ui.Context, p uiPalette, body func()) ui.Element {
-	t := p.theme
-	return ui.Column(c).FillWidth().Gap(t.Space(3)).Children(body)
+// tableSurface 为数据表格与列表提供统一的实底圆角卡片承托，避免内容裸铺在画布背景上。
+func tableSurface(p uiPalette, body func()) ui.Element {
+	return panel(p).Style(
+		s.Width(s.Fill),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.MinWidth(0),
+		s.Overflow(s.Clip),
+	).Children(body)
 }
 
-func sectionRule(c *ui.Context, p uiPalette, body func()) ui.Element {
+// scrollState 返回按容器标识缓存的持久化滚动状态，避免 ui.Dynamic 重建页面时滚动条弹回顶部。
+func (a *app) scrollState(key string) *ui.ScrollState {
+	if a.scrollStates == nil {
+		a.scrollStates = map[string]*ui.ScrollState{}
+	}
+	st := a.scrollStates[key]
+	if st == nil {
+		st = ui.NewScrollState()
+		a.scrollStates[key] = st
+	}
+	return st
+}
+
+// resetScrollState 重置指定滚动容器的保存位置（如切换到不同学生、教师或考试实体时）。
+func (a *app) resetScrollState(keys ...string) {
+	if a.scrollStates == nil {
+		return
+	}
+	for _, key := range keys {
+		delete(a.scrollStates, key)
+	}
+}
+
+// pageScroll 渲染页面级纵向滚动容器：
+// 通过负水平外边距将 12px 滚动条外推至页面留白槽，避免压盖卡片右边线与右对齐操作按钮，
+// 并绑定持久化 ScrollState 防止状态刷新（a.bump）时跳回顶部。
+func pageScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
 	t := p.theme
-	return ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-		rule(c)
+	sv := ui.ScrollView().KeepScrollbars(true).Style(
+		s.AlignSelf(s.Stretch),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.Margin(0, -t.Space(4)),
+		s.Padding(0, t.Space(4)),
+	)
+	if key != "" {
+		sv.Key(key)
+	}
+	if state != nil {
+		sv.TrackScroll(state)
+	}
+	return sv.Children(body)
+}
+
+// panelScroll 渲染卡片/面板内部的纵向滚动容器，将滚动条留在卡片内边距槽中而不越出圆角边界。
+func panelScroll(p uiPalette, key string, state *ui.ScrollState, body func()) ui.Element {
+	t := p.theme
+	sv := ui.ScrollView().Style(
+		s.AlignSelf(s.Stretch),
+		s.Grow(1),
+		s.Shrink(1),
+		s.MinHeight(0),
+		s.Margin(0, -t.Space(3)),
+		s.Padding(0, t.Space(3)),
+	)
+	if key != "" {
+		sv.Key(key)
+	}
+	if state != nil {
+		sv.TrackScroll(state)
+	}
+	return sv.Children(body)
+}
+
+// listCard 为内容自适应高度的列表提供实底圆角卡片容器，不在列表下方拉出多余空白。
+func listCard(p uiPalette, body func()) ui.Element {
+	return panel(p).Style(
+		s.Width(s.Fill),
+		s.MinWidth(0),
+		s.Overflow(s.Clip),
+	).Children(body)
+}
+
+// section 是页面内的平面分区，通过统一间距划分层次。
+func section(p uiPalette, body func()) ui.Element {
+	t := p.theme
+	return ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(body)
+}
+
+func sectionRule(p uiPalette, body func()) ui.Element {
+	t := p.theme
+	return ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+		rule()
 		body()
 	})
 }
 
-func (a *app) languageSwitch(c *ui.Context) {
+func (a *app) languageSwitch() {
 	tags := []string{"en", "zh-Hans"}
 	chosen := 0
 	if a.language == "zh-Hans" {
 		chosen = 1
 	}
 	next := chosen
-	segmentedField(c, &next, []string{i18n.Autonym("en"), i18n.Autonym("zh-Hans")},
-		locales.LanguageLabel())
-	if next != chosen {
-		a.language = tags[next]
-		mygo.App.SetLocale(a.language)
-	}
+	segmentedField(&next, []string{i18n.Autonym("en"), i18n.Autonym("zh-Hans")},
+		locales.LanguageLabel(), func() {
+			if next >= 0 && next < len(tags) {
+				a.language = tags[next]
+				mygo.App.SetLocale(a.language)
+				a.bump()
+				a.bumpSettings()
+			}
+		})
 }
 
-// controlHeight 返回随系统文字缩放自适应的 Sunbeam 标准控件高度（默认 40 DIP）。
+// controlHeight 返回随系统文字缩放自适应的标准控件高度（默认 36 DIP）。
 func controlHeight(t ui.Theme) float32 {
-	return max(40, bodySize(t)*2.75)
-}
-
-// controlHeightLG 返回页面级主操作按钮高度，与 Sunbeam 40 DIP 胶囊体系保持一致。
-func controlHeightLG(t ui.Theme) float32 {
-	return controlHeight(t)
+	return max(36, bodySize(t)*2.55)
 }
 
 // tableRowHeight 返回随系统文字缩放自适应的表格行高（默认 40 DIP）。
@@ -122,802 +172,796 @@ func tableRowHeight(t ui.Theme) float32 {
 	return max(40, bodySize(t)*2.75)
 }
 
-func pageHeading(c *ui.Context, p uiPalette, title, subtitle string, actions func()) {
+// pageHeading renders the primary page header on the 4-step type scale (24px Semibold title).
+func pageHeading(p uiPalette, title, subtitle string, actions func()) {
 	t := p.theme
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		ui.Row(c).FillWidth().Wrap().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(t.Space(1)).Children(func() {
-				ui.Text(c, title).FontSize(titleSize(t)).FontWeight(500).
-					SingleLine().MinWidth(0).Shrink(1).Tooltip(title).
-					Role(ui.RoleHeading).Level(1)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(spaceLG(t))).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
+				ui.Text(title).Style(
+					s.FontSize(titleSize(t)),
+					s.FontWeight(s.Semibold),
+					s.LineHeight(1.25),
+					s.SingleLine(true),
+					s.MinWidth(0),
+					s.Shrink(1),
+				).Tooltip(title).Role(ui.RoleHeading).Level(1)
 				if subtitle != "" {
-					ui.Text(c, subtitle).FontSize(bodySize(t)).TextColor(p.muted).Pretty()
+					ui.Text(subtitle).Style(
+						s.FontSize(bodySize(t)),
+						s.LineHeight(1.5),
+						s.TextColor(p.muted),
+						s.Pretty(true),
+					)
 				}
 			})
 			if actions != nil {
-				ui.Row(c).Wrap().Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(actions)
+				ui.Row().Style(s.Wrap(true), s.NoShrink(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(actions)
 			}
 		})
 	})
 }
 
-func sectionHeading(c *ui.Context, p uiPalette, title string, count int) {
+func sectionHeading(p uiPalette, title string, count int) {
 	t := p.theme
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).
-			SingleLine().MinWidth(0).Shrink(1).Tooltip(title)
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
+		ui.Text(title).Style(
+			s.FontSize(sectionSize(t)),
+			s.FontWeight(s.Semibold),
+			s.LineHeight(1.35),
+			s.SingleLine(true),
+			s.MinWidth(0),
+			s.Shrink(1),
+		).Tooltip(title)
 		if count >= 0 {
-			ui.Text(c, formatInt(count)).FontSize(captionSize(t)).TextColor(p.muted).
-				FontFeatures("tnum").Shrink(0)
+			ui.Text(formatInt(count)).Style(
+				s.FontSize(captionSize(t)),
+				s.TextColor(p.muted),
+				s.FontFeatures("tnum"),
+				s.NoShrink(true),
+			)
 		}
 	})
 }
 
-func listPanel(c *ui.Context, p uiPalette, title string, count int, body func()) {
+func listPanel(p uiPalette, title string, count int, body func()) {
 	t := p.theme
-	ui.Column(c).Fill().MinWidth(0).MinHeight(0).Role(ui.RoleComplementary).Label(title).
-		Gap(t.Space(2)).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, title).FontSize(bodySize(t)).FontWeight(600).
-				SingleLine().MinWidth(0).Shrink(1).Tooltip(title)
-			ui.Text(c, formatInt(count)).FontSize(captionSize(t)).TextColor(p.muted).
-				FontFeatures("tnum").Shrink(0)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Gap(t.Space(2))).
+		Role(ui.RoleComplementary).Label(title).
+		Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				ui.Text(title).Style(
+					s.FontSize(bodySize(t)),
+					s.FontWeight(s.Semibold),
+					s.SingleLine(true),
+					s.MinWidth(0),
+					s.Shrink(1),
+				).Tooltip(title)
+				ui.Text(formatInt(count)).Style(
+					s.FontSize(captionSize(t)),
+					s.TextColor(p.muted),
+					s.FontFeatures("tnum"),
+					s.NoShrink(true),
+				)
+			})
+			body()
 		})
-		body()
-	})
 }
 
-// badge 是 Sunbeam 风格的安静胶囊徽标：暖灰底、墨色字，状态色只以 6px 圆点呈现，
-// 从不将主动作明黄用于徽标或正文。
-func badge(c *ui.Context, p uiPalette, text string, tone badgeTone) {
+// badge renders a restrained tag using strictly the 5-color token palette (neutral / accent / danger).
+func badge(p uiPalette, text string, tone badgeTone) {
 	t := p.theme
-	var dotColor *ui.Color
+	bg, fg, bd := p.hover, p.muted, p.border
 	switch tone {
-	case toneAccent:
-		col := p.info
-		dotColor = &col
-	case toneSuccess:
-		col := p.success
-		dotColor = &col
-	case toneWarning:
-		col := p.warning
-		dotColor = &col
-	case toneDanger:
-		col := p.danger
-		dotColor = &col
+	case toneAccent, toneSuccess:
+		bg, fg, bd = p.accentSoft, p.accent, p.accent.Alpha(0.28)
+	case toneWarning, toneDanger:
+		bg, fg, bd = p.dangerSoft, p.danger, p.danger.Alpha(0.28)
 	}
-	ui.Row(c).Height(24).PaddingX(10).Gap(6).Radius(12).
-		Shrink(0).AlignItems(ui.Center).Background(p.fill).Children(func() {
-		if dotColor != nil {
-			ui.Box(c).Size(6, 6).Radius(3).Background(*dotColor).Shrink(0)
-		}
-		ui.Text(c, text).FontSize(captionSize(t)).FontWeight(500).
-			TextColor(p.inkSecondary).SingleLine()
-	})
+	ui.Badge(text).Style(
+		s.FontSize(captionSize(t)),
+		s.FontWeight(s.Medium),
+		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(bd),
+		s.TextColor(fg),
+		s.Padding(spaceXS(t), spaceSM(t)),
+		s.Radius(uiRadiusMD),
+		s.NoShrink(true),
+	)
 }
 
-func statusBadge(c *ui.Context, p uiPalette, status string, label string) {
+func statusBadge(p uiPalette, status string, label string) {
 	switch status {
-	case "published", "calculated", "ready":
-		badge(c, p, label, toneSuccess)
-	case "imported", "applied", "scored", "assessed":
-		badge(c, p, label, toneAccent)
+	case "published", "calculated", "ready", "assessed":
+		badge(p, label, toneSuccess)
+	case "imported", "applied", "scored":
+		badge(p, label, toneAccent)
 	case "draft", "pending", "stale":
-		badge(c, p, label, toneWarning)
+		badge(p, label, toneWarning)
 	default:
-		badge(c, p, label, toneNeutral)
+		badge(p, label, toneNeutral)
 	}
 }
 
-func kindBadge(c *ui.Context, p uiPalette, kind string, label string) {
+func kindBadge(p uiPalette, kind string, label string) {
 	if kind == "system" {
-		badge(c, p, label, toneAccent)
+		badge(p, label, toneAccent)
 		return
 	}
-	badge(c, p, label, toneNeutral)
-}
-
-func metric(c *ui.Context, p uiPalette, value, label string) {
-	t := p.theme
-	ui.Column(c).Gap(2).Children(func() {
-		ui.Text(c, value).FontSize(titleSize(t)).FontWeight(500).FontFeatures("tnum")
-		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted)
-	})
+	badge(p, label, toneNeutral)
 }
 
 // metricInline 把一组数量排成一行，数值跟随正文字号，标签使用次要文字颜色。
-func metricInline(c *ui.Context, p uiPalette, value uint64, label string) {
+func metricInline(p uiPalette, value uint64, label string) {
 	t := p.theme
-	ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1)).Children(func() {
-		ui.Text(c, formatCount(int64(value))).FontSize(bodySize(t)).FontWeight(600).FontFeatures("tnum")
-		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted)
+	ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1))).Children(func() {
+		ui.Text(formatCount(int64(value))).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Semibold), s.FontFeatures("tnum"))
+		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 	})
 }
 
-// notice 遵循 Sunbeam 原则：实底卡片 + 1px 细边，状态色仅用于图标，正文保持暖墨色保证 AA 对比度。
-func notice(c *ui.Context, p uiPalette, tone noticeTone, text string) {
+func noticeBanner(p uiPalette, tone noticeTone, text string, radius float32, borderAlpha float32) {
 	text = localizeErrorMessage(text)
 	t := p.theme
-	accent, icon := p.info, iconInfo
+	accent, bg, icon := p.accent, p.accentSoft, iconInfo
 	switch tone {
 	case noticeSuccess:
-		accent, icon = p.success, iconCircleCheck
+		accent, bg, icon = p.accent, p.accentSoft, iconCircleCheck
 	case noticeWarning:
-		accent, icon = p.warning, iconAlert
+		accent, bg, icon = p.danger, p.dangerSoft, iconAlert
 	case noticeDanger:
-		accent, icon = p.danger, iconCircleX
+		accent, bg, icon = p.danger, p.dangerSoft, iconCircleX
 	}
-	ui.Row(c).Gap(t.Space(2.5)).AlignSelf(ui.Stretch).AlignItems(ui.Start).
-		Radius(sunbeam.RadiusXL).Padding(t.Space(3), t.Space(4)).
-		Background(p.panel).Border(1, p.border).Children(func() {
-		ui.Row(c).Height(t.Space(5.5)).AlignItems(ui.Center).Shrink(0).Children(func() {
-			ui.Icon(c, icon).FontSize(t.Space(4)).TextColor(accent)
+	ui.Row().Style(
+		s.Gap(spaceMD(t)),
+		s.AlignSelf(s.Stretch),
+		s.Align(s.Start),
+		s.Radius(radius),
+		s.Background(bg),
+		s.BorderWidth(1),
+		s.BorderColor(accent.Alpha(borderAlpha)),
+		s.Padding(spaceMD(t), spaceLG(t)),
+	).Children(func() {
+		ui.Row().Style(s.Height(spaceXL(t)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(accent))
 		})
-		ui.Text(c, text).FontSize(bodySize(t)).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).Pretty().Selectable()
+		ui.Text(text).Style(
+			s.FontSize(bodySize(t)),
+			s.LineHeight(1.5),
+			s.TextColor(p.ink),
+			s.Grow(1),
+			s.Shrink(1),
+			s.MinWidth(0),
+			s.Pretty(true),
+		).Selectable()
 	})
 }
 
-// errorState 在启动或存储不可用时展示带恢复动作的错误空状态，避免整页死锁或纯白屏。
-func errorState(c *ui.Context, p uiPalette, title, detail string, onRetry, onSettings func()) {
+// notice 渲染带状态图标与柔和语义底色的页面级提示条。
+func notice(p uiPalette, tone noticeTone, text string) {
+	noticeBanner(p, tone, text, uiRadiusXL, 0.24)
+}
+
+// inlineNotice 是卡片或弹窗内部的轻量语义提示条。
+func inlineNotice(p uiPalette, tone noticeTone, text string) {
+	noticeBanner(p, tone, text, uiRadiusLG, 0.18)
+}
+
+// errorState 在启动或存储不可用时展示带恢复动作的错误空状态。
+func errorState(p uiPalette, title, detail string, onRetry, onSettings func()) {
 	t := p.theme
 	detail = localizeErrorMessage(detail)
-	emptyState(c, p, iconAlert, title, detail, func() {
-		ui.Row(c).Wrap().Gap(t.Space(2)).Children(func() {
+	emptyState(p, iconAlert, title, detail, func() {
+		ui.Row().Style(s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 			if onRetry != nil {
-				if primaryButton(c, locales.RetryLoad()).Clicked() {
-					onRetry()
-				}
+				primaryButton(locales.RetryLoad()).OnClick(onRetry)
 			}
 			if onSettings != nil {
-				if plainButton(c, locales.OpenSettings()).Clicked() {
-					onSettings()
-				}
+				plainButton(locales.OpenSettings()).OnClick(onSettings)
 			}
 		})
 	})
 }
 
 // cellText 渲染表格单行单元格文本：空值显示次要 "-"，非空值单行省略并提供完整 Tooltip。
-func cellText(c *ui.Context, p uiPalette, value string) ui.Element {
+func cellText(p uiPalette, value string) ui.Element {
 	if strings.TrimSpace(value) == "" {
-		return ui.Text(c, "-").TextColor(p.muted).SingleLine()
+		return ui.Text("-").Style(s.TextColor(p.muted), s.SingleLine(true))
 	}
-	return ui.Text(c, value).SingleLine().Tooltip(value)
+	return ui.Text(value).Style(s.SingleLine(true)).Tooltip(value)
 }
 
-// mutedCellText 渲染表格次要颜色单行单元格文本：空值显示 "-"，非空值单行省略并提供 Tooltip。
-func mutedCellText(c *ui.Context, p uiPalette, value string) ui.Element {
+// mutedCellText 渲染表格次要颜色单行单元格文本。
+func mutedCellText(p uiPalette, value string) ui.Element {
 	if strings.TrimSpace(value) == "" {
-		return ui.Text(c, "-").TextColor(p.muted).SingleLine()
+		return ui.Text("-").Style(s.TextColor(p.muted), s.SingleLine(true))
 	}
-	return ui.Text(c, value).TextColor(p.muted).SingleLine().Tooltip(value)
+	return ui.Text(value).Style(s.TextColor(p.muted), s.SingleLine(true)).Tooltip(value)
 }
 
-func emptyState(c *ui.Context, p uiPalette, icon *ui.SVG, title, body string, action func()) {
+func emptyState(p uiPalette, icon *ui.SVG, title, body string, action func()) {
 	t := p.theme
-	ui.Column(c).Grow(1).FillWidth().Center().Padding(t.Space(8)).Children(func() {
-		ui.Column(c).Gap(t.Space(1.5)).AlignItems(ui.Center).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(space2XL(t))).Children(func() {
+		ui.Column().Style(s.Gap(spaceSM(t)), s.Align(s.Center)).Children(func() {
 			if icon != nil {
-				ui.Icon(c, icon).FontSize(t.Space(8)).TextColor(p.muted)
+				ui.Icon(icon).Style(s.Width(iconSizeLG), s.Height(iconSizeLG), s.TextColor(p.muted))
 			}
 			if title != "" {
-				ui.Text(c, title).FontSize(bodySize(t)).FontWeight(500).
-					TextColor(p.ink).TextAlign(ui.Center)
+				ui.Text(title).Style(s.FontSize(sectionSize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.TextAlign(s.Center))
 			}
 			if body != "" {
-				ui.Text(c, body).FontSize(captionSize(t)).TextColor(p.muted).
-					TextAlign(ui.Center).Pretty().MaxWidth(t.Space(170))
+				ui.Text(body).Style(
+					s.FontSize(captionSize(t)),
+					s.LineHeight(1.4),
+					s.TextColor(p.muted),
+					s.TextAlign(s.Center),
+					s.Pretty(true),
+					s.MaxWidth(t.Space(170)),
+				)
 			}
 			if action != nil {
-				ui.Row(c).Margin(t.Space(2), 0, 0, 0).Children(action)
+				ui.Row().Style(s.Margin(spaceSM(t), 0, 0, 0)).Children(action)
 			}
 		})
 	})
 }
 
-func smallEmptyState(c *ui.Context, p uiPalette, body string) {
+func smallEmptyState(p uiPalette, body string) {
 	t := p.theme
-	ui.Column(c).Grow(1).FillWidth().Center().Padding(t.Space(6)).Children(func() {
-		ui.Text(c, body).FontSize(captionSize(t)).TextColor(p.muted).
-			TextAlign(ui.Center).Pretty().MaxWidth(t.Space(170))
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(spaceXL(t))).Children(func() {
+		ui.Text(body).Style(
+			s.FontSize(captionSize(t)),
+			s.LineHeight(1.4),
+			s.TextColor(p.muted),
+			s.TextAlign(s.Center),
+			s.Pretty(true),
+			s.MaxWidth(t.Space(170)),
+		)
 	})
 }
 
-func applyButtonPress(element ui.Element) {
-	pose := ui.Pose{}
-	if element.Pressed() && !element.IsDisabled() {
-		pose.Scale = 0.97
-	}
-	element.AnimatePose(pose, buttonPress)
+func buttonMotion() s.Attr {
+	return ui.Animate(&ui.Transition{
+		Colors:    true,
+		Pose:      true,
+		Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+	})
 }
 
-func applyMicroPress(element ui.Element) {
-	pose := ui.Pose{}
-	if element.Pressed() && !element.IsDisabled() {
-		pose.Scale = 0.94
-	}
-	element.AnimatePose(pose, microButtonPress)
-}
-
-func sunbeamPillBase(c *ui.Context, h float32, label string) ui.Element {
-	return ui.ButtonBase(c).Height(h).MinWidth(h).Radius(h / 2).
-		PaddingX(16).Gap(8).Center().Cursor(ui.CursorPointer).
-		Label(label).Shrink(0)
-}
-
-func labelledButton(c *ui.Context, label string, icon *ui.SVG, primary bool) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+// labelledButton 使用现代桌面实底按钮，支持 Accent 主按钮与带细边次按钮及平滑悬停/按压反馈。
+func labelledButton(label string, icon *ui.SVG, primary bool) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
 	h := controlHeight(t)
-	element := sunbeamPillBase(c, h, label)
+	look := s.Of(
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.TextColor(p.ink),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+	)
 	if primary {
-		element.TextColor(sb.PrimaryForeground)
-		sunbeam.PrimaryFace(c, element)
-	} else {
-		element.TextColor(sb.Foreground)
-		sunbeam.Face(c, element)
+		look = s.Of(
+			s.Background(p.accent),
+			s.BorderWidth(0),
+			s.TextColor(p.accentText),
+			s.Hover(s.Background(s.Palette.AccentHover)),
+			s.Pressed(s.Background(s.Palette.AccentPressed), s.Scale(0.98)),
+		)
 	}
-	element.Children(func() {
-		if icon != nil {
-			ui.Icon(c, icon).FontSize(16).Shrink(0)
-		}
-		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-	})
-	applyButtonPress(element)
-	return element
-}
-
-// plainButton 是 Sunbeam 次要胶囊按钮，自动跟随所在层的 Flat/Raised 材质。
-func plainButton(c *ui.Context, label string) ui.Element {
-	return labelledButton(c, label, nil, false)
-}
-
-// primaryButton 是 Sunbeam 明黄主动作胶囊按钮，一个视图只用于核心主操作。
-func primaryButton(c *ui.Context, label string) ui.Element {
-	return labelledButton(c, label, nil, true)
-}
-
-// textButton 是无底色胶囊幽灵按钮，悬停或按下时出现柔和暖墨填充。
-func textButton(c *ui.Context, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	h := controlHeight(t)
-	element := sunbeamPillBase(c, h, label).Border(1, ui.Transparent)
-	switch {
-	case element.Pressed():
-		element.Background(sb.FlatFacePressed).TextColor(sb.Foreground)
-	case element.Hovered():
-		element.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
-	default:
-		element.TextColor(sb.MutedForeground)
-	}
-	element.Children(func() {
-		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-	})
-	applyButtonPress(element)
-	return element
-}
-
-// dangerButton 是危险动作胶囊按钮：采用危险色细边与轻淡底色，避免大面积刺眼纯红块。
-func dangerButton(c *ui.Context, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	h := controlHeight(t)
-	element := sunbeamPillBase(c, h, label).Transition(selectTransition)
-	bg := sb.Danger.Alpha(0.08)
-	border := sb.Danger.Alpha(0.32)
-	fg := sb.Danger
-	switch {
-	case element.Pressed():
-		bg = sb.Danger.Alpha(0.20)
-		border = sb.Danger
-	case element.Hovered():
-		bg = sb.Danger.Alpha(0.14)
-		border = sb.Danger.Alpha(0.55)
-	}
-	element.Background(bg).Border(1, border).TextColor(fg).Children(func() {
-		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-	})
-	applyButtonPress(element)
-	return element
-}
-
-// dangerIconButton 是用于删除列表行等轻量危险动作的圆形图标按钮。
-func dangerIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	size := controlHeight(t)
-	element := ui.ButtonBase(c).Size(size, size).Radius(size/2).Center().
-		Cursor(ui.CursorPointer).Label(label).Tooltip(label).Shrink(0).
-		Border(1, ui.Transparent).TextColor(sb.MutedForeground)
-	switch {
-	case element.Pressed():
-		element.Background(sb.Danger.Alpha(0.18)).TextColor(sb.Danger)
-	case element.Hovered():
-		element.Background(sb.Danger.Alpha(0.10)).TextColor(sb.Danger)
-	}
-	element.Children(func() {
-		ui.Icon(c, icon).Size(16, 16)
-	})
-	applyMicroPress(element)
-	return element
-}
-
-// pageActionButton 是页面级主动作胶囊按钮。
-func pageActionButton(c *ui.Context, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	h := controlHeightLG(t)
-	element := sunbeamPillBase(c, h, label).PaddingX(20).TextColor(sb.PrimaryForeground)
-	sunbeam.PrimaryFace(c, element)
-	element.Children(func() {
-		ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-	})
-	applyButtonPress(element)
-	return element
-}
-
-func linkRow(c *ui.Context, p uiPalette, label string, body func()) ui.Element {
-	t := p.theme
-	element := ui.ButtonBase(c).
-		FillWidth().Label(label).MinHeight(t.Space(14)).
-		Padding(t.Space(3), t.Space(3)).Radius(sunbeam.RadiusLG).
-		Cursor(ui.CursorPointer).TextColor(p.ink)
-	switch {
-	case element.Pressed():
-		element.Background(p.sb.FlatFacePressed)
-	case element.Hovered():
-		element.Background(p.hover)
-	}
-	element.Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(body)
-	})
-	return element
-}
-
-// listRowButton 是用于列表项的透明背景行按钮，只设置无障碍名称，不插入重复视觉文本。
-func listRowButton(c *ui.Context, label string) ui.Element {
-	t := *c.Theme()
-	p := uiPaletteFor(c)
-	element := ui.ButtonBase(c).
-		FillWidth().Label(label).FontSize(bodySize(t)).Cursor(ui.CursorPointer).
-		Radius(sunbeam.RadiusLG).TextColor(p.ink)
-	switch {
-	case element.Pressed():
-		element.Background(p.sb.FlatFacePressed)
-	case element.Hovered():
-		element.Background(p.hover)
-	}
-	return element
-}
-
-// backButton 是统一的返回胶囊按钮，带左箭头图标与返回文案。
-func backButton(c *ui.Context, p uiPalette) ui.Element {
-	t := p.theme
-	h := controlHeight(t)
-	element := sunbeamPillBase(c, h, locales.Back()).Padding(0, 12).
-		Border(1, ui.Transparent).TextColor(p.muted)
-	switch {
-	case element.Pressed():
-		element.Background(p.sb.FlatFacePressed).TextColor(p.ink)
-	case element.Hovered():
-		element.Background(p.hover).TextColor(p.ink)
-	}
-	element.Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(1.5)).Children(func() {
-			ui.Icon(c, iconArrowLeft).Size(16, 16)
-			ui.Text(c, locales.Back()).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-		})
-	})
-	applyButtonPress(element)
-	return element
-}
-
-// progressBar 是 Sunbeam 风格的进度条：凹槽轨道 + 暖墨填充（不用明黄，明黄仅留给唯一主按钮）。
-func progressBar(c *ui.Context, p uiPalette, percent float32, label string) ui.Element {
-	t := p.theme
-	pct := min(max(percent, 0), 100)
-	root := ui.Column(c).FillWidth().Gap(t.Space(1.5)).Role(ui.RoleProgress).Range(0, 100, float64(pct))
-	if label != "" {
-		root.Label(label)
-	}
-	root.Children(func() {
-		if label != "" {
-			ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
-		}
-		bar := ui.Box(c).FillWidth().Height(6).Radius(3).Clip()
-		sunbeam.Well(c, bar)
-		bar.Children(func() {
-			if pct > 0 {
-				ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).WidthPercent(pct).
-					Radius(3).Background(p.ink)
+	return ui.ButtonBase().Label(label).Style(
+		s.Height(h),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Cursor(s.CursorPointer),
+		look,
+		buttonMotion(),
+	).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(spaceSM(t))).Children(func() {
+			if icon != nil {
+				ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 			}
+			ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 		})
 	})
-	return root
 }
 
-// showDelayedBusy 在异步任务超过 250ms 后才显示加载指示器，避免 <300ms 的本地计算闪现造成画面抖动。
-func showDelayedBusy(c *ui.Context, key string, busy bool) bool {
-	since := ui.Local(ui.Box(c.Key(key)).Absolute().Size(0, 0), "busy-since", func() time.Time {
-		return time.Time{}
+func plainButton(label string) ui.Element {
+	return labelledButton(label, nil, false)
+}
+
+func primaryButton(label string) ui.Element {
+	return labelledButton(label, nil, true)
+}
+
+// textButton is a flat transparent button with hover feedback.
+func textButton(label string) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	h := controlHeight(t)
+	return ui.ButtonBase().Label(label).Style(
+		s.Height(h),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Cursor(s.CursorPointer),
+		s.Background(s.Transparent),
+		s.TextColor(p.muted),
+		s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 	})
+}
+
+// dangerButton is built strictly from the danger color token.
+func dangerButton(label string) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	h := controlHeight(t)
+	return ui.ButtonBase().Label(label).Style(
+		s.Height(h),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Cursor(s.CursorPointer),
+		s.Background(p.dangerSoft),
+		s.BorderWidth(1),
+		s.BorderColor(p.danger.Alpha(0.28)),
+		s.TextColor(p.danger),
+		s.Hover(s.Background(p.danger.Alpha(0.18)), s.BorderColor(p.danger.Alpha(0.45))),
+		s.Pressed(s.Background(p.danger.Alpha(0.26)), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
+	})
+}
+
+func dangerIconButton(icon *ui.SVG, label string) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	h := controlHeight(t)
+	return ui.ButtonBase().Label(label).Tooltip(label).Style(
+		s.Width(h),
+		s.Height(h),
+		s.Padding(0),
+		s.Radius(uiRadiusMD),
+		s.NoShrink(true),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(p.dangerSoft),
+		s.BorderWidth(1),
+		s.BorderColor(p.danger.Alpha(0.28)),
+		s.TextColor(p.danger),
+		s.Hover(s.Background(p.danger.Alpha(0.18)), s.BorderColor(p.danger.Alpha(0.45))),
+		s.Pressed(s.Background(p.danger.Alpha(0.26)), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
+		ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
+	})
+}
+
+func linkRow(p uiPalette, label string, body func()) ui.Element {
+	t := p.theme
+	return ui.ButtonBase().Label(label).Style(
+		s.Width(s.Fill),
+		s.MinHeight(t.Space(14)),
+		s.Padding(spaceMD(t), spaceMD(t)),
+		s.Radius(uiRadiusMD),
+		s.Cursor(s.CursorPointer),
+		s.TextColor(p.ink),
+		s.Hover(s.Background(p.hover)),
+		s.Pressed(s.Background(p.pressed)),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t))).Children(body)
+	})
+}
+
+// backButton renders a solid surface back button.
+func backButton(p uiPalette) ui.Element {
+	t := p.theme
+	h := controlHeight(t)
+	return ui.ButtonBase().Label(locales.Back()).Style(
+		s.Height(h),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+		s.Cursor(s.CursorPointer),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.TextColor(p.ink),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+		buttonMotion(),
+	).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
+			ui.Icon(iconArrowLeft).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
+			ui.Text(locales.Back()).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
+		})
+	})
+}
+
+// delayedBusy 在异步任务超过 250ms 后才显示加载指示器，避免短暂本地计算闪现。
+func delayedBusy(busy bool, content func()) {
 	if !busy {
-		*since = time.Time{}
-		return false
+		return
 	}
-	if since.IsZero() {
-		*since = c.Now()
-	}
-	elapsed := c.Now().Sub(*since)
-	if elapsed >= busyDelay {
-		return true
-	}
-	c.After(busyDelay - elapsed)
-	return false
+	shown := ui.NewSignal(false)
+	c := ui.Current()
+	cancel := c.After(busyDelay, func() {
+		shown.Set(true)
+	})
+	ui.OnCleanup(cancel)
+	ui.Show(shown, content)
 }
 
-// rule 是页面里的 1px Sunbeam 横向分割线。
-func rule(c *ui.Context) {
-	sunbeam.Divider(c)
+// rule 是 MyGo 原生横向分割线。
+func rule() {
+	ui.Divider()
 }
 
-// selectField 是基于 ui.SelectBase 与 Sunbeam Field/PanelSurface 的下拉选择。
-// 之所以保留薄包装而不是直接调用 sunbeam.Select，是因为 Tally 下拉需要支持：
-// 1. 几十项列表时的最大高度滚动（ui.Scroll）；
-// 2. 空选项禁用态与独立 Key 避免弹层切换裁切；
-// 3. 无需调用点额外维护 sunbeam.SelectState 结构体字段。
-func selectField(c *ui.Context, key string, value *string, labels []string, label string) ui.Element {
-	empty := len(labels) == 0
-	if empty {
-		labels = []string{locales.SelectNoOptions()}
+// fieldSurfaceStyle unifies solid input surfaces on the 5-color palette and 6px control radius.
+func fieldSurfaceStyle(p uiPalette, h float32) s.Attr {
+	attrs := []s.Attr{
+		s.Radius(uiRadiusMD),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+		s.TextColor(p.ink),
+		s.Hover(s.BorderColor(p.borderStrong)),
+		s.Focused(s.BorderColor(p.accent)),
+		s.Invalid(s.BorderColor(p.danger)),
+		ui.Animate(&ui.Transition{
+			Colors:    true,
+			Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+		}),
 	}
-	chosen := 0
-	for index, item := range labels {
-		if item == *value {
-			chosen = index
+	if h > 0 {
+		attrs = append(attrs, s.Height(h))
+	}
+	return s.Of(attrs...)
+}
+
+// selectField uses ui.SelectBase with a crisp opaque surface dropdown (no translucent glass).
+func selectField(key string, value *string, labels []string, label string, onChange ...func()) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(*value)
+	sel := ui.SelectBase(sig)
+	el := sel.Trigger.Key(key).Label(label).Value(sig).
+		Disabled(len(labels) == 0).
+		Style(
+			fieldSurfaceStyle(p, controlHeight(t)),
+			s.Width(s.Fill),
+			s.MinWidth(t.Space(32)),
+			s.Padding(0, spaceMD(t)),
+			s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(spaceSM(t)),
+			s.Cursor(s.CursorPointer),
+			s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+			s.Pressed(s.Background(p.pressed)),
+		).Children(func() {
+		ui.Text(sig).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		ui.Icon(iconUpDown).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
+	})
+	sel.Popup(func(popup ui.Element) {
+		popup.Style(
+			s.Padding(spaceXS(t)),
+			s.Radius(uiRadiusLG),
+			s.MinWidth(160),
+			s.MaxHeight(320),
+			s.Overflow(s.Scroll),
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: colorShadow}),
+		)
+		for _, opt := range labels {
+			opt := opt
+			sel.Item(opt).Label(opt).Style(
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(spaceSM(t)),
+				s.Padding(spaceSM(t), spaceMD(t)), s.Radius(uiRadiusMD), s.Cursor(s.CursorPointer), s.NoShrink(true),
+				s.Hover(s.Background(p.hover)),
+			).Children(func() {
+				ui.Text(func() string {
+					if sig.Get() == opt {
+						return "✓"
+					}
+					return ""
+				}).Style(s.Width(12), s.TextColor(p.accent), s.NoShrink(true))
+				ui.Text(opt).Style(s.SingleLine(true))
+			})
 		}
+	})
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// searchField 使用 MyGo 原生 ui.SearchField，统一 36 DIP 高度与 uiRadiusLG 圆角。
+func searchField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(*value)
+	el := ui.SearchField(sig).Placeholder(placeholder)
+	el.Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// dateField 使用 MyGo 原生 ui.DateInput，与全站输入控件共享实底与边框规范。
+func dateField(value *time.Time, label string, onChange ...func()) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(*value)
+	el := ui.DateInput(sig).Label(label).Style(
+		fieldSurfaceStyle(p, controlHeight(t)),
+		s.Width(s.Fill),
+		s.Padding(0, t.Space(3)),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+		s.Pressed(s.Background(p.pressed)),
+	)
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// textField 使用 MyGo 原生 ui.TextInput，统一实底表面与边框聚焦态。
+func textField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(*value)
+	el := ui.TextInput(sig).Placeholder(placeholder)
+	el.Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// textAreaField 使用 MyGo 原生 ui.TextArea，统一实底表面与边框聚焦态。
+func textAreaField(value *string, label, placeholder string, minRows, maxRows int, onChange ...func()) *ui.TextAreaElement {
+	p := uiPaletteFor()
+	sig := ui.NewSignal(*value)
+	el := ui.TextArea(sig).Placeholder(placeholder)
+	if minRows > 0 && maxRows >= minRows {
+		el.Lines(minRows, maxRows)
 	}
-	current := strconv.Itoa(chosen)
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+	el.Label(label).Style(fieldSurfaceStyle(p, 0), s.Width(s.Fill))
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// passwordField 使用 MyGo 原生 ui.TextInput.Password 搭配统一实底显示/隐藏按钮。
+func passwordField(value *string, label, placeholder string, onChange ...func()) *ui.TextInputElement {
+	p := uiPaletteFor()
+	t := p.theme
 	h := controlHeight(t)
-	sel := ui.SelectBase(c, &current)
-	trigger := sel.Trigger.Height(h).Padding(0, 12).Gap(8).
-		FontSize(bodySize(t)).AlignItems(ui.Center).TextColor(sb.Foreground).
-		Cursor(ui.CursorPointer).Unselectable().Transition(selectTransition).
-		Label(label).Value(labels[chosen])
-	sunbeam.Field(c, trigger)
-	switch {
-	case empty:
-		trigger.Disabled(true).TextColor(sb.MutedForeground).Cursor(ui.CursorNotAllowed)
-	case sel.Open():
-		trigger.Border(1, sb.Ring)
-	case trigger.Hovered():
-		trigger.Border(1, sb.Faint)
-	}
-	trigger.Children(func() {
-		ui.Row(c).Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
-			text := ui.Text(c, labels[chosen]).SingleLine().MinWidth(0).Shrink(1)
-			if !empty && labels[chosen] != "" {
-				text.Tooltip(labels[chosen])
+	sig := ui.NewSignal(*value)
+	hidden := ui.NewSignal(true)
+	var input *ui.TextInputElement
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
+		input = ui.TextInput(sig).Password(hidden).Placeholder(placeholder)
+		input.Label(label).Style(fieldSurfaceStyle(p, h), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+		input.OnChange(func() {
+			*value = sig.Peek()
+			for _, fn := range onChange {
+				if fn != nil {
+					fn()
+				}
 			}
 		})
-		arrow := ui.Icon(c, iconUpDown).Size(14, 14).TextColor(sb.MutedForeground).Shrink(0)
-		if sel.Open() {
-			arrow.Rotate(180)
-		}
-	})
-	width := trigger.Bounds().W
-	popupMaxWidth := max(width, t.Space(96))
-	sel.Popup(func(panel ui.Element) {
-		panel.Key(key)
-		sunbeam.PanelSurface(c, panel)
-		// 同心圆角：浮层圆角 RadiusXL (14) - 内边距 4 = 列表项圆角 RadiusLG (10)。
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(sunbeam.RadiusXL).
-			MinWidth(max(width, 160)).MaxWidth(popupMaxWidth).
-			Transition(popupTransition).AttachedOrigin()
-		sunbeam.Layer(sunbeam.Raised, func() {
-			ui.Scroll(c).MaxHeight(256).Children(func() {
-				ui.Column(c).FillWidth().Gap(2).Children(func() {
-					for index, item := range labels {
-						index := index
-						selected := index == chosen
-						opt := sel.Item(strconv.Itoa(index)).Label(item).
-							Padding(0, 10).Height(34).
-							Gap(8).AlignItems(ui.Center).Radius(sunbeam.RadiusLG).
-							AlignSelf(ui.Stretch).FontSize(bodySize(t)).TextColor(sb.Foreground)
-						if opt.Highlighted() {
-							opt.Background(sb.FlatFaceHover)
-						}
-						opt.Children(func() {
-							ui.Text(c, item).Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(item)
-							if selected {
-								ui.Icon(c, iconCheck).Size(14, 14).TextColor(sb.Foreground).
-									Shrink(0).Margin(0, 0, 0, 8)
-							}
-						})
+		ui.ButtonBase().
+			Label(func() string {
+				if hidden.Get() {
+					return locales.ShowPassword()
+				}
+				return locales.HidePassword()
+			}).
+			Style(
+				s.Width(h), s.Height(h), s.NoShrink(true), s.Radius(uiRadiusMD),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				s.Background(p.panel), s.BorderWidth(1), s.BorderColor(p.border), s.TextColor(p.ink),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+				buttonMotion(),
+			).
+			OnClick(func() {
+				hidden.Set(!hidden.Peek())
+			}).
+			Children(func() {
+				ui.Icon(func() *ui.SVG {
+					if hidden.Get() {
+						return iconEyeOff
 					}
-				})
+					return iconEye
+				}).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 			})
-		})
 	})
-	if !empty {
-		if index, err := strconv.Atoi(current); err == nil && index != chosen && index < len(labels) {
-			*value = labels[index]
-		}
-	}
-	return trigger
-}
-
-func inputRow(c *ui.Context) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	return ui.Row(c).Height(controlHeight(t)).PaddingX(12).
-		AlignItems(ui.Center).Gap(8).
-		FontSize(bodySize(t)).TextColor(sb.Foreground).Cursor(ui.CursorText)
-}
-
-// searchField 是 40 高、Sunbeam Field 外观的搜索框，保留 MyGo 原生 Esc 清空行为。
-func searchField(c *ui.Context, value *string, label, placeholder string) ui.Element {
-	t := *c.Theme()
-	e := ui.SearchField(c, value).Label(label).Placeholder(placeholder).
-		MinHeight(controlHeight(t)).FontSize(bodySize(t)).FillWidth()
-	return sunbeam.Field(c, e)
-}
-
-// dateField 使用 MyGo v0.10.0 原生 ui.DateInput，并套用 Sunbeam Field 外观。
-func dateField(c *ui.Context, value *time.Time, label string) ui.Element {
-	t := *c.Theme()
-	e := ui.DateInput(c, value).Label(label).
-		Height(controlHeight(t)).FontSize(bodySize(t))
-	return sunbeam.Field(c, e)
-}
-
-func styleInputRow(c *ui.Context, root ui.Element, focused bool) {
-	sb := sunbeam.Colors(c)
-	sunbeam.Field(c, root)
-	if focused {
-		root.Border(1, sb.Ring)
-	}
-}
-
-// textField 是 40 高、Sunbeam Field 外观的单行输入框。
-func textField(c *ui.Context, value *string, label, placeholder string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	root := inputRow(c)
-	var input ui.Element
-	root.Children(func() {
-		input = ui.TextInputBase(c, value).Grow(1).MinWidth(0).Height(controlHeight(t)).
-			Placeholder(placeholder).PlaceholderColor(sb.MutedForeground).FocusRing(false)
-	})
-	styleInputRow(c, root, input.Focused())
-	input.Label(label)
 	return input
 }
 
-// textAreaField 是 Sunbeam Field 外观的多行输入框，行数由调用点控制。
-func textAreaField(c *ui.Context, value *string, label, placeholder string, minRows, maxRows int) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	root := ui.Column(c).Padding(8, 12).
-		FontSize(bodySize(t)).TextColor(sb.Foreground).Cursor(ui.CursorText)
-	var area ui.Element
-	root.Children(func() {
-		area = ui.TextAreaBase(c, value).Lines(minRows, maxRows).FocusRing(false).
-			Placeholder(placeholder).PlaceholderColor(sb.MutedForeground)
-	})
-	styleInputRow(c, root, area.Focused())
-	area.Label(label)
-	return area
-}
-
-// passwordField 是 40 高、Sunbeam Field 外观的密码输入框。
-func passwordField(c *ui.Context, value *string, label, placeholder string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	root := inputRow(c)
-	visible := ui.Local(root, "visible", func() bool { return false })
-	var input ui.Element
-	root.Children(func() {
-		input = ui.TextInputBase(c, value).Grow(1).MinWidth(0).Height(controlHeight(t)).
-			Placeholder(placeholder).PlaceholderColor(sb.MutedForeground).FocusRing(false)
-		if !*visible {
-			input.Password()
-		}
-		text, glyph := locales.ShowPassword(), iconEyeOff
-		if *visible {
-			text, glyph = locales.HidePassword(), iconEye
-		}
-		toggle := ui.ButtonBase(c).Label(text).Size(28, 28).
-			Radius(6).Center().Cursor(ui.CursorPointer).
-			TextColor(sb.MutedForeground)
-		switch {
-		case toggle.Pressed():
-			toggle.Background(sb.FlatFacePressed).TextColor(sb.Foreground)
-		case toggle.Hovered():
-			toggle.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
-		}
-		applyMicroPress(toggle)
-		if toggle.Clicked() {
-			*visible = !*visible
-		}
-		toggle.Children(func() {
-			ui.Icon(c, glyph).Size(16, 16)
-		})
-	})
-	styleInputRow(c, root, input.Focused())
-	input.Label(label)
-	return input
-}
-
-type numberDraft struct {
-	text    string
-	focused bool
-}
-
-// numberField 是 40 高、Sunbeam Field 外观的数字输入框，使用 ui.Local 托管输入草稿，无需调用点持有状态。
-func numberField(c *ui.Context, value *float64, lo, hi, step float64, label string) ui.Element {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
+// numberField 使用 MyGo 原生 ui.NumberInput 数值输入控件。
+func numberField(value *float64, lo, hi, step float64, label string, onChange ...func()) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
 	if step <= 0 {
 		step = 1
 	}
-	format := func(v float64) string {
-		return strconv.FormatFloat(v, 'f', -1, 64)
-	}
-	clamp := func(v float64) float64 {
-		if lo != hi {
-			v = math.Min(math.Max(v, lo), hi)
-		}
-		return v
-	}
-	set := func(v float64) {
-		*value = clamp(v)
-	}
-
-	root := inputRow(c)
-	draft := ui.Local(root, "draft", func() numberDraft {
-		return numberDraft{text: format(*value)}
-	})
-	commit := func() {
-		if parsed, err := strconv.ParseFloat(strings.TrimSpace(draft.text), 64); err == nil {
-			set(parsed)
-		}
-		draft.text = format(*value)
-	}
-
-	var input ui.Element
-	root.Children(func() {
-		input = ui.TextInputBase(c, &draft.text).Grow(1).MinWidth(0).Height(controlHeight(t)).
-			PlaceholderColor(sb.MutedForeground).FontFeatures("tnum").FocusRing(false)
-		focused := input.Focused()
-		switch {
-		case input.Submitted(), draft.focused && !focused:
-			commit()
-		case input.Shortcut(0, ui.KeyUp):
-			commit()
-			set(*value + step)
-			draft.text = format(*value)
-		case input.Shortcut(0, ui.KeyDown):
-			commit()
-			set(*value - step)
-			draft.text = format(*value)
-		case !focused:
-			draft.text = format(*value)
-		}
-		draft.focused = focused
-		ui.Column(c).Shrink(0).Justify(ui.Center).Children(func() {
-			if numberControl(c, iconChevronUp, locales.Increment()) {
-				set(*value + step)
-				draft.text = format(*value)
+	sig := ui.NewSignal(*value)
+	el := ui.NumberInput(sig, lo, hi, step).Label(label).Style(s.Height(controlHeight(t)), s.Align(s.Stretch))
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
 			}
-			if numberControl(c, iconUpDown, locales.Decrement()) {
-				set(*value - step)
-				draft.text = format(*value)
-			}
-		})
+		}
 	})
-	styleInputRow(c, root, input.Focused())
-	input.Label(label)
-	return input
+	return el
 }
 
-func numberControl(c *ui.Context, glyph *ui.SVG, label string) bool {
-	sb := sunbeam.Colors(c)
-	button := ui.ButtonBase(c).Label(label).Size(24, 17).
-		Radius(4).Center().Cursor(ui.CursorPointer).
-		TextColor(sb.MutedForeground)
-	switch {
-	case button.Pressed():
-		button.Background(sb.FlatFacePressed).TextColor(sb.Foreground)
-	case button.Hovered():
-		button.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
-	}
-	applyMicroPress(button)
-	button.Children(func() {
-		ui.Icon(c, glyph).Size(12, 12)
+// intField 使用 MyGo 原生 ui.NumberInput（步长 1）输入整数。
+func intField(value *int, lo, hi int, label string, onChange ...func()) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(float64(*value))
+	el := ui.NumberInput(sig, float64(lo), float64(hi), 1).Label(label).Style(s.Height(controlHeight(t)), s.Align(s.Stretch))
+	el.OnChange(func() {
+		*value = int(math.Round(sig.Peek()))
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
 	})
-	return button.Clicked()
+	return el
 }
 
-// segmentedField 是 Sunbeam 风格的等宽分段选择器：
-// 使用凹槽轨道（Well）与随弹簧滑动的选中滑块（Thumb），并保证窄容器下所有分段仍保持严格等宽且不溢出。
-func segmentedField(c *ui.Context, selected *int, labels []string, label string) ui.Element {
+// segmentedField 使用 MyGo 原生 ui.Segmented 搭配高对比实底分段轨道与高亮滑块。
+func segmentedField(selected *int, labels []string, label string, onChange ...func()) ui.Element {
 	if len(labels) == 0 {
-		return ui.Row(c)
+		return ui.Element{}
 	}
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	const wellInset float32 = 4
-	const segPad float32 = 12
-	trackH := controlHeight(t)
-	segH := trackH - 2*wellInset
-
-	segW := float32(0)
-	for _, option := range labels {
-		w, _ := c.MeasureText(0, ui.Span{Text: option, Font: t.Font, Size: bodySize(t), Weight: 500})
-		segW = max(segW, w+2*segPad+2)
+	p := uiPaletteFor()
+	t := p.theme
+	cur := *selected
+	if cur < 0 || cur >= len(labels) {
+		cur = 0
+		*selected = 0
 	}
-
-	parts := ui.SegmentedBase(c, selected, len(labels))
-	track := parts.Track.Height(trackH).MaxWidthPercent(100).
-		Padding(wellInset).Gap(wellInset).Radius(trackH / 2).Label(label)
-	sunbeam.Well(c, track)
-
-	// 若多页签场景下等宽总宽度超出父容器，按已提交宽度等比收缩，保持每段依然严格等宽。
-	if bounds := track.Bounds(); bounds.W > 0 {
-		totalNeed := float32(len(labels))*segW + float32(len(labels)-1)*wellInset + 2*wellInset
-		if totalNeed > bounds.W {
-			avail := (bounds.W - 2*wellInset - float32(len(labels)-1)*wellInset) / float32(len(labels))
-			if avail > 32 {
-				segW = avail
+	sig := ui.NewSignal(cur)
+	seg := ui.Segmented(sig, labels...)
+	seg.Label(label).Style(
+		s.Height(controlHeight(t)),
+		s.Padding(spaceXS(t)),
+		s.Gap(spaceXS(t)),
+		s.Radius(uiRadiusMD),
+		s.Background(p.canvas),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	)
+	for i := range labels {
+		seg.Choice(i).Style(
+			s.Radius(uiRadiusSM),
+			s.Padding(0, spaceMD(t)),
+			s.BorderWidth(1),
+			s.BorderColor(s.Transparent),
+			s.TextColor(p.muted),
+			s.Cursor(s.CursorPointer),
+			s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
+			s.Pressed(s.Background(p.pressed)),
+			s.Checked(
+				s.Background(p.panel),
+				s.TextColor(p.ink),
+				s.FontWeight(s.Semibold),
+				s.BorderColor(p.border),
+			),
+			ui.Animate(&ui.Transition{
+				Colors:    true,
+				Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+			}),
+		)
+	}
+	seg.OnChange(func() {
+		*selected = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
 			}
-		}
-	}
-
-	chosen := *selected
-	if chosen < 0 {
-		chosen = 0
-	} else if chosen >= len(labels) {
-		chosen = len(labels) - 1
-	}
-
-	track.Children(func() {
-		x := track.AnimateTo("thumb", float32(chosen)*(segW+wellInset), ui.Animation{Spring: segmentSpring})
-		thumb := ui.Box(c).Width(segW).Height(segH).Radius(segH / 2).
-			Absolute().Left(wellInset + x).Top(wellInset).PassThrough()
-		sunbeam.Thumb(c, thumb)
-
-		for index, option := range labels {
-			segment := parts.Segment(index).Width(segW).Height(segH).Radius(segH/2).
-				PaddingX(segPad).Center().Cursor(ui.CursorPointer).
-				Border(1, ui.Transparent).ZIndex(1)
-			color := sb.MutedForeground
-			if index == chosen {
-				color = sb.Foreground
-			} else if segment.Hovered() {
-				color = sb.Foreground
-			}
-			segment.TextColor(color)
-			segment.Children(func() {
-				ui.Text(c, option).FontSize(bodySize(t)).FontWeight(500).
-					SingleLine().MinWidth(0).Shrink(1).Tooltip(option)
-			})
 		}
 	})
-	return track
+	return seg.Element
 }
 
-// switchField 使用 Sunbeam 开关（暖墨轨道 + 弹簧滑块）。
-func switchField(c *ui.Context, value *bool, label string) ui.Element {
-	return sunbeam.Switch(c, value).Label(label)
+// switchField 使用 MyGo 原生 ui.Switch 开关控件。
+func switchField(value *bool, label string, onChange ...func()) ui.Element {
+	sig := ui.NewSignal(*value)
+	el := ui.Switch(sig, label).Label(label)
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
 }
 
-// checkboxField 使用 Sunbeam 复选框（暖墨勾选框 + 白色对勾）。
-func checkboxField(c *ui.Context, value *bool, label string) ui.Element {
-	return sunbeam.Checkbox(c, value, label).Label(label)
+// bareSwitchField 渲染不带重复可见文本的原生开关，仅保留无障碍名称，适用于左侧已有标签或表头的行内场景。
+func bareSwitchField(value *bool, accessLabel string, onChange ...func()) ui.Element {
+	sig := ui.NewSignal(*value)
+	el := ui.Switch(sig, "").Label(accessLabel)
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// checkboxField 使用 MyGo 原生 ui.Checkbox 复选框控件。
+func checkboxField(value *bool, label string, onChange ...func()) ui.Element {
+	sig := ui.NewSignal(*value)
+	el := ui.Checkbox(sig, label).Label(label)
+	el.OnChange(func() {
+		*value = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
 }
 
 // toggleCodeOption 描述多选开关组的一个选项。
@@ -926,35 +970,38 @@ type toggleCodeOption struct {
 	label string
 }
 
-// toggleCodeGroup 是多选胶囊开关组，遵循 Sunbeam「选中项用暖墨填充、未选中用柔和底色，不用明黄」原则，
-// 避免 Flat 模式下 sunbeam.Toggle 的白色 FlatThumb 与白色 Card 卡片底色融为一体。
-func toggleCodeGroup(c *ui.Context, values *[]string, options []toggleCodeOption, label string) ui.Element {
-	t := *c.Theme()
-	p := uiPaletteFor(c)
-	return ui.Row(c).Wrap().Gap(8).Role(ui.RoleGroup).Label(label).Children(func() {
+// toggleCodeGroup uses restrained accent-soft active chips so scope filters never overpower primary CTAs.
+func toggleCodeGroup(values *[]string, options []toggleCodeOption, label string, onChange ...func()) ui.Element {
+	p := uiPaletteFor()
+	t := p.theme
+	return ui.Row().Style(s.Wrap(true), s.Gap(spaceSM(t))).Role(ui.RoleGroup).Label(label).Children(func() {
 		for _, option := range options {
 			option := option
-			active := containsString(*values, option.code)
-			next := active
-			e := ui.ToggleBase(c, &next).Height(34).Padding(0, 14).Radius(17).
-				Center().Cursor(ui.CursorPointer).Label(option.label)
-			switch {
-			case active:
-				e.Background(p.ink).Border(1, p.ink).TextColor(p.canvas)
-			case e.Pressed():
-				e.Background(p.sb.FlatFacePressed).Border(1, p.border).TextColor(p.ink)
-			case e.Hovered():
-				e.Background(p.hover).Border(1, p.border).TextColor(p.ink)
-			default:
-				e.Background(p.fill).Border(1, ui.Transparent).TextColor(p.inkSecondary)
-			}
-			e.Children(func() {
-				ui.Text(c, option.label).FontSize(bodySize(t)).FontWeight(500).SingleLine()
-			})
-			applyMicroPress(e)
-			if next != active {
-				if next {
-					*values = append(*values, option.code)
+			active := ui.NewSignal(containsString(*values, option.code))
+			ui.ToggleBase(active).Label(option.label).Style(
+				s.Height(space2XL(t)),
+				s.Padding(0, spaceMD(t)),
+				s.Radius(uiRadiusMD),
+				s.Align(s.Center),
+				s.Justify(s.Center),
+				s.Cursor(s.CursorPointer),
+				s.Background(p.panel),
+				s.BorderWidth(1),
+				s.BorderColor(p.border),
+				s.TextColor(p.muted),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong), s.TextColor(p.ink)),
+				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
+				s.When(active,
+					s.Background(p.accentSoft),
+					s.BorderColor(p.accent),
+					s.TextColor(p.accent),
+				),
+				buttonMotion(),
+			).OnChange(func() {
+				if active.Peek() {
+					if !containsString(*values, option.code) {
+						*values = append(*values, option.code)
+					}
 				} else {
 					filtered := make([]string, 0, len(*values))
 					for _, existing := range *values {
@@ -964,116 +1011,91 @@ func toggleCodeGroup(c *ui.Context, values *[]string, options []toggleCodeOption
 					}
 					*values = filtered
 				}
-			}
+				for _, fn := range onChange {
+					if fn != nil {
+						fn()
+					}
+				}
+			}).Children(func() {
+				ui.Text(option.label).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
+			})
 		}
 	})
 }
 
-// formGroup 是替代 lobe-mygo/pkg/form.Group 的 Sunbeam 表单卡片分组。
-func formGroup(c *ui.Context, p uiPalette, title, desc string, extra func(), body func()) {
+// formGroup renders a standard card section with unified 16px padding and 16px Semibold heading.
+func formGroup(p uiPalette, title, desc string, extra func(), body func()) {
 	t := p.theme
-	panel(c, p).FillWidth().Padding(20).Gap(16).Children(func() {
+	panel(p).Style(s.Width(s.Fill), s.Padding(spaceLG(t)), s.Gap(spaceLG(t))).Children(func() {
 		if title != "" || desc != "" || extra != nil {
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
 					if title != "" {
-						ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(500).TextColor(p.ink).SingleLine()
+						ui.Text(title).Style(
+							s.FontSize(sectionSize(t)),
+							s.FontWeight(s.Semibold),
+							s.LineHeight(1.35),
+							s.TextColor(p.ink),
+							s.SingleLine(true),
+						)
 					}
 					if desc != "" {
-						ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+						ui.Text(desc).Style(
+							s.FontSize(captionSize(t)),
+							s.LineHeight(1.4),
+							s.TextColor(p.muted),
+							s.Pretty(true),
+						)
 					}
 				})
 				if extra != nil {
-					ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(extra)
+					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(extra)
 				}
 			})
-			rule(c)
+			rule()
 		}
-		ui.Column(c).FillWidth().Gap(16).Children(body)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceLG(t))).Children(body)
 	})
 }
 
 // formFieldItem 是表单字段行：支持垂直（标签在上）或水平（标签在左、控件在右）两种排布。
-func formFieldItem(c *ui.Context, p uiPalette, label, desc string, horizontal bool, control func()) {
+func formFieldItem(p uiPalette, label, desc string, horizontal bool, control func()) {
 	t := p.theme
 	if horizontal {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(4)).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(4))).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
 				if label != "" {
-					ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
+					ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink))
 				}
 				if desc != "" {
-					ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+					ui.Text(desc).Style(s.FontSize(captionSize(t)), s.LineHeight(1.4), s.TextColor(p.muted), s.Pretty(true))
 				}
 			})
-			ui.Row(c).Shrink(0).AlignItems(ui.Center).Children(control)
+			ui.Row().Style(s.NoShrink(true), s.Align(s.Center)).Children(control)
 		})
 		return
 	}
-	ui.Column(c).FillWidth().Gap(6).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
 		if label != "" {
-			ui.Text(c, label).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink)
+			ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink))
 		}
 		control()
 		if desc != "" {
-			ui.Text(c, desc).FontSize(captionSize(t)).TextColor(p.muted).Pretty()
+			ui.Text(desc).Style(s.FontSize(captionSize(t)), s.LineHeight(1.4), s.TextColor(p.muted), s.Pretty(true))
 		}
 	})
 }
 
-// dialogForm 承载弹窗内的垂直表单字段集合。
-func (a *app) dialogForm(c *ui.Context, body func()) {
-	ui.Column(c).FillWidth().Gap(16).Children(body)
+// dialogForm holds vertical form fields inside a modal on the 16px spacing step.
+func (a *app) dialogForm(body func()) {
+	t := uiPaletteFor().theme
+	ui.Column().Style(s.Width(s.Fill), s.Gap(spaceLG(t))).Children(body)
 }
 
 // dialogField 是弹窗内的垂直表单字段。
-func (a *app) dialogField(c *ui.Context, _ string, label, desc string, control func()) {
-	p := uiPaletteFor(c)
-	formFieldItem(c, p, label, desc, false, control)
-}
-
-// stepsBar 是步骤条组件。
-// 已核对 MyGo v0.10.0 官方组件清单与 sunbeam v0.2.0，两者均无内置步骤条控件，
-// 因此在此作为项目唯一薄封装实现，使用暖墨序号圆点与 1px 细线连接。
-func stepsBar(c *ui.Context, p uiPalette, labels []string, current int) {
-	t := p.theme
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		for index, title := range labels {
-			done := index < current
-			active := index == current
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Shrink(0).Children(func() {
-				dot := ui.Box(c).Size(24, 24).Radius(12).Center().Shrink(0)
-				switch {
-				case done:
-					dot.Background(p.ink).TextColor(p.canvas)
-				case active:
-					dot.Background(p.ink).TextColor(p.canvas)
-				default:
-					dot.Background(p.fill).Border(1, p.border).TextColor(p.muted)
-				}
-				dot.Children(func() {
-					if done {
-						ui.Icon(c, iconCheck).Size(12, 12)
-					} else {
-						ui.Text(c, strconv.Itoa(index+1)).FontSize(12).FontWeight(600).FontFeatures("tnum")
-					}
-				})
-				textColor := p.muted
-				weight := 400
-				if active || done {
-					textColor = p.ink
-				}
-				if active {
-					weight = 600
-				}
-				ui.Text(c, title).FontSize(captionSize(t)).FontWeight(weight).
-					TextColor(textColor).SingleLine()
-			})
-			if index < len(labels)-1 {
-				ui.Box(c).Grow(1).MinWidth(16).Height(1).Background(p.border)
-			}
-		}
-	})
+func (a *app) dialogField(_ string, label, desc string, control func()) {
+	p := uiPaletteFor()
+	formFieldItem(p, label, desc, false, control)
 }
 
 type actionListItem struct {
@@ -1082,320 +1104,336 @@ type actionListItem struct {
 	Description string
 	Extra       string
 	Actions     func()
+	OnClick     func()
 }
 
-// actionList 是替代 lobe-mygo/pkg/display.List 的轻量操作列表。
-func actionList(c *ui.Context, p uiPalette, items []actionListItem, borderless bool) string {
+// actionList 渲染轻量操作列表。
+func actionList(p uiPalette, items []actionListItem, borderless bool, onSelect ...func(string)) {
 	t := p.theme
-	clicked := ""
 	renderRows := func() {
 		for index, item := range items {
 			item := item
 			if index > 0 {
-				rule(c)
+				rule()
 			}
 			if item.Actions == nil {
-				btn := ui.ButtonBase(c.Key("alist-"+item.Key)).FillWidth().
-					MinHeight(44).Padding(t.Space(2), t.Space(3)).Radius(sunbeam.RadiusLG).
-					Cursor(ui.CursorPointer).Label(item.Label).TextColor(p.ink)
-				switch {
-				case btn.Pressed():
-					btn.Background(p.sb.FlatFacePressed)
-				case btn.Hovered():
-					btn.Background(p.hover)
-				}
-				btn.Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-						ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-							ui.Text(c, item.Label).FontSize(bodySize(t)).FontWeight(500).
-								TextColor(p.ink).SingleLine().Tooltip(item.Label)
+				btn := ui.ButtonBase().Key("alist-"+item.Key).Label(item.Label).Style(
+					s.Width(s.Fill),
+					s.MinHeight(44),
+					s.Padding(t.Space(2), t.Space(3)),
+					s.Radius(uiRadiusLG),
+					s.Cursor(s.CursorPointer),
+					s.TextColor(p.ink),
+					s.Hover(s.Background(p.hover)),
+					s.Pressed(s.Background(p.pressed)),
+				).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
+							ui.Text(item.Label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true)).Tooltip(item.Label)
 							if item.Description != "" {
-								ui.Text(c, item.Description).FontSize(captionSize(t)).
-									TextColor(p.muted).SingleLine().Tooltip(item.Description)
+								ui.Text(item.Description).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(item.Description)
 							}
 						})
 						if item.Extra != "" {
-							ui.Text(c, item.Extra).FontSize(captionSize(t)).
-								TextColor(p.muted).SingleLine().Shrink(0)
+							ui.Text(item.Extra).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true), s.NoShrink(true))
 						}
 					})
 				})
-				if btn.Clicked() {
-					clicked = item.Key
-				}
+				btn.OnClick(func() {
+					if item.OnClick != nil {
+						item.OnClick()
+					}
+					for _, fn := range onSelect {
+						if fn != nil {
+							fn(item.Key)
+						}
+					}
+				})
 				continue
 			}
-			row := ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).
-				MinHeight(44).Padding(t.Space(2), t.Space(3))
-			row.Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, item.Label).FontSize(bodySize(t)).FontWeight(500).
-						TextColor(p.ink).SingleLine().Tooltip(item.Label)
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.MinHeight(44), s.Padding(t.Space(2), t.Space(3))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
+					ui.Text(item.Label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true)).Tooltip(item.Label)
 					if item.Description != "" {
-						ui.Text(c, item.Description).FontSize(captionSize(t)).
-							TextColor(p.muted).SingleLine().Tooltip(item.Description)
+						ui.Text(item.Description).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(item.Description)
 					}
 				})
 				if item.Extra != "" {
-					ui.Text(c, item.Extra).FontSize(captionSize(t)).
-						TextColor(p.muted).SingleLine().Shrink(0)
+					ui.Text(item.Extra).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true), s.NoShrink(true))
 				}
-				ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(t.Space(2)).Children(item.Actions)
+				ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(item.Actions)
 			})
 		}
 	}
 	if borderless {
-		ui.Column(c).FillWidth().Children(renderRows)
-		return clicked
+		ui.Column().Style(s.Width(s.Fill)).Children(renderRows)
+		return
 	}
-	panel(c, p).FillWidth().Radius(sunbeam.RadiusXL).Padding(4).Children(renderRows)
-	return clicked
+	panel(p).Style(s.Width(s.Fill), s.Radius(uiRadiusLG), s.Padding(spaceXS(t))).Children(renderRows)
 }
 
 const (
 	modalWidthCompact float32 = 420
+	modalWidthConfirm float32 = 480
 	modalDefaultWidth float32 = 520
 	modalWidthWide    float32 = 680
 )
 
 type modalProps struct {
-	Key        string
-	Title      string
-	Width      float32
-	OkText     string
-	CancelText string
-	NoFooter   bool
+	Key         string
+	Title       string
+	Width       float32
+	OkText      string
+	CancelText  string
+	NoFooter    bool
+	FixedBody   bool
+	ScrollState *ui.ScrollState
+	OnOk        func()
+	OnClose     func()
 }
 
-type dialogState struct {
-	shown   bool
-	closing bool
-	entered bool
-}
-
-// modal 使用 Sunbeam Raised 浮层材质（PanelSurface + Layer(Raised) + 暖墨 Scrim）承载弹窗，
-// 保持同心圆角（RadiusTile 28px）与对称进出场动效。
-func modal(c *ui.Context, open *bool, p modalProps, content func()) bool {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	key := p.Key
-	if key == "" {
-		key = p.Title
+// modal renders a crisp, fully opaque surface dialog with solid scrim (no translucent glass bleed-through).
+func modal(open *bool, props modalProps, content func()) {
+	if !*open {
+		return
 	}
-	state := ui.Local(ui.Box(c.Key("modal-"+key)).Absolute().Size(0, 0), "dialog", func() dialogState {
-		return dialogState{}
-	})
-	if *open {
-		state.shown, state.closing = true, false
-	} else if state.shown {
-		state.closing = true
-	}
-	if !state.shown {
-		return false
-	}
-
-	ok := false
-	done := false
-	ui.DialogBase(c, &state.shown, func(backdrop, panel ui.Element) {
-		if !state.entered {
-			state.entered = true
-			panel.Jump("shown", 0)
-			backdrop.Jump("dim", 0)
-		}
-		target := float32(1)
-		show := ui.Animation{Duration: sunbeam.DurationDialog, Ease: sunbeamEaseOut}
-		if state.closing {
-			target = 0
-			show = ui.Animation{Duration: sunbeam.DurationDialogExit, Ease: sunbeamEaseOut}
-			backdrop.IgnoreInput(true)
-		}
-		shown := panel.AnimateTo("shown", target, show)
-		dim := backdrop.AnimateTo("dim", target, show)
-		done = state.closing && shown <= 0 && dim <= 0
-
-		backdrop.Padding(t.Space(8), t.Space(4)).
-			Background(sb.Scrim.Alpha(0.28 * dim))
-		width := p.Width
-		if width == 0 {
-			width = modalDefaultWidth
-		}
-		scale := 0.96 + 0.04*shown
-		sunbeam.PanelSurface(c, panel)
-		panel.Width(width).MaxWidthPercent(100).MaxHeightPercent(100).
-			Clip().TextColor(sb.Foreground).FontSize(bodySize(t)).
-			Scale(scale, scale).Opacity(shown)
-
-		panel.Children(func() {
-			sunbeam.Layer(sunbeam.Raised, func() {
-				if p.Title != "" {
-					ui.Row(c).MinHeight(56).Padding(16, 24, 12, 24).
-						AlignItems(ui.Center).Gap(12).Children(func() {
-						ui.Text(c, p.Title).FontSize(sectionSize(t)).FontWeight(500).
-							Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(p.Title)
-						if modalCloseButton(c, sb).Clicked() {
-							*open = false
-						}
-					})
-				}
-				ui.Scroll(c).Shrink(1).Children(func() {
-					contentColumn := ui.Column(c).Padding(0, 24, 20, 24)
-					if p.Title == "" {
-						contentColumn.Padding(24)
-					}
-					contentColumn.Children(content)
-				})
-				if !p.NoFooter {
-					ui.Row(c).Gap(8).Padding(12, 24, 20, 24).
-						Justify(ui.End).Children(func() {
-						if plainButton(c, textOr(p.CancelText, locales.Close())).Clicked() {
-							*open = false
-						}
-						if primaryButton(c, textOr(p.OkText, locales.Save())).Clicked() {
-							ok = true
-						}
-					})
-				}
-			})
-		})
-	})
-
-	switch {
-	case !state.shown:
-		*open, state.shown, state.closing = false, true, true
-		c.Invalidate()
-	case done:
-		*state = dialogState{}
-		c.Invalidate()
-	}
-	return ok
-}
-
-// confirmDangerModal 是不可恢复操作的统一确认弹窗：
-// 默认焦点放在取消按钮，危险按钮以 12px 间距与危险色描边隔离。
-func confirmDangerModal(c *ui.Context, p uiPalette, key string, open *bool, title, body, cancelText, confirmText string) bool {
+	p := uiPaletteFor()
 	t := p.theme
-	confirmed := false
-	modal(c, open, modalProps{
-		Key:      key,
-		Title:    title,
-		Width:    modalWidthCompact,
-		NoFooter: true,
-	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			if body != "" {
-				ui.Text(c, body).FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
-			}
-			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-				cancel := plainButton(c, textOr(cancelText, locales.PlanCancel())).AutoFocus()
-				if cancel.Clicked() {
-					*open = false
-				}
-				if dangerButton(c, confirmText).Clicked() {
-					confirmed = true
-					*open = false
-				}
-			})
-		})
-	})
-	return confirmed
-}
-
-func modalCloseButton(c *ui.Context, sb *sunbeam.Palette) ui.Element {
-	button := ui.ButtonBase(c).Label(locales.Close()).Size(32, 32).
-		Shrink(0).Radius(16).Center().Cursor(ui.CursorPointer).
-		TextColor(sb.MutedForeground)
-	switch {
-	case button.Pressed():
-		button.Background(sb.FlatFacePressed).TextColor(sb.Foreground)
-	case button.Hovered():
-		button.Background(sb.FlatFaceHover).TextColor(sb.Foreground)
-	}
-	applyMicroPress(button)
-	button.Children(func() {
-		ui.Icon(c, iconX).Size(16, 16)
-	})
-	return button
-}
-
-var pageSizeOptions = []int{50, 100, 200, 500}
-
-// normalizePageSize 返回合法的每页条数，未设置时默认 200。
-func normalizePageSize(size int) int {
-	for _, option := range pageSizeOptions {
-		if size == option {
-			return size
+	openSig := ui.NewSignal(true)
+	dismiss := func() {
+		if !*open {
+			return
+		}
+		*open = false
+		openSig.Set(false)
+		if props.OnClose != nil {
+			props.OnClose()
 		}
 	}
-	return 200
+	ui.Watch(openSig.Get, func(isOpen, _ bool) {
+		if !isOpen && *open {
+			*open = false
+			if props.OnClose != nil {
+				props.OnClose()
+			}
+		}
+	})
+	width := props.Width
+	if width == 0 {
+		width = modalDefaultWidth
+	}
+	ui.DialogBase(openSig, func(backdrop, dlgPanel ui.Element) {
+		backdrop.Style(
+			s.Padding(spaceXL(t)),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Background(colorScrim),
+		)
+		dlgPanel.Style(
+			s.Width(width),
+			s.MaxWidth(s.Percent(100)),
+			s.MaxHeight(s.Percent(92)),
+			s.Padding(0),
+			s.Radius(uiRadiusLG),
+			s.Overflow(s.Clip),
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: colorShadow}),
+			s.TextColor(p.ink),
+			s.FontSize(bodySize(t)),
+			s.Enter(s.Scale(0.98), s.Opacity(0)),
+			s.Exit(s.Scale(0.98), s.Opacity(0)),
+			ui.Animate(&ui.Transition{
+				Pose:         true,
+				Opacity:      true,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				ExitDuration: uiDurationDialogExit,
+				ExitEase:     ui.EaseIn,
+			}),
+		)
+		if props.Title != "" {
+			ui.Row().Style(
+				s.Width(s.Fill),
+				s.Padding(spaceLG(t), spaceXL(t)),
+				s.Align(s.Center),
+				s.Gap(spaceMD(t)),
+			).Children(func() {
+				ui.Text(props.Title).Style(
+					s.FontSize(sectionSize(t)),
+					s.FontWeight(s.Semibold),
+					s.LineHeight(1.35),
+					s.Grow(1),
+					s.Shrink(1),
+					s.MinWidth(0),
+					s.SingleLine(true),
+				).Tooltip(props.Title)
+				modalCloseButton().OnClick(dismiss)
+			})
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
+		}
+		pad := s.Padding(spaceLG(t), spaceXL(t))
+		if props.Title == "" {
+			pad = s.Padding(spaceXL(t))
+		}
+		if props.FixedBody {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), pad).Children(content)
+		} else {
+			sv := ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill))
+			if props.ScrollState != nil {
+				sv.TrackScroll(props.ScrollState)
+			}
+			sv.Children(func() {
+				ui.Column().Style(s.Width(s.Fill), pad).Children(content)
+			})
+		}
+		if !props.NoFooter {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
+			ui.Row().Style(
+				s.Width(s.Fill),
+				s.Wrap(true),
+				s.Gap(spaceSM(t)),
+				s.Padding(spaceMD(t), spaceXL(t)),
+				s.Justify(s.End),
+			).Children(func() {
+				plainButton(textOr(props.CancelText, locales.Close())).OnClick(dismiss)
+				primaryButton(textOr(props.OkText, locales.Save())).OnClick(func() {
+					if props.OnOk != nil {
+						props.OnOk()
+					}
+				})
+			})
+		}
+	})
 }
 
-// paginationBar 渲染带每页条数切换、范围统计与上一页/下一页的通用翻页栏。
-func paginationBar(c *ui.Context, p uiPalette, keyPrefix string, page, pageSize *int, total int, onChange func()) {
-	if total <= 0 {
+// confirmDangerModal renders an opaque alert dialog for irreversible actions.
+func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelText, confirmText string, onConfirm func(), onClose ...func()) {
+	if !*open {
 		return
 	}
 	t := p.theme
-	size := normalizePageSize(*pageSize)
-	*pageSize = size
-	totalPages := (total + size - 1) / size
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	if *page >= totalPages {
-		*page = totalPages - 1
-	}
-	if *page < 0 {
-		*page = 0
-	}
-	start := *page*size + 1
-	end := min((*page+1)*size, total)
-
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(2)).
-		Padding(t.Space(1), 0, 0, 0).Children(func() {
-		ui.Textf(c, locales.PaginationSummary(), formatInt(start), formatInt(end), formatInt(total)).
-			FontSize(captionSize(t)).TextColor(p.muted).FontFeatures("tnum").SingleLine()
-		ui.Spacer(c)
-		labels := make([]string, 0, len(pageSizeOptions))
-		chosen := ""
-		for _, opt := range pageSizeOptions {
-			lbl := fmt.Sprintf(locales.PaginationPerPageOption(), formatInt(opt))
-			labels = append(labels, lbl)
-			if opt == size {
-				chosen = lbl
+	openSig := ui.NewSignal(true)
+	notifyClose := func() {
+		for _, fn := range onClose {
+			if fn != nil {
+				fn()
 			}
 		}
-		nextSizeLabel := chosen
-		selectField(c, keyPrefix+"-page-size", &nextSizeLabel, labels, locales.PaginationPageSize()).
-			Width(t.Space(40))
-		if nextSizeLabel != chosen {
-			for idx, lbl := range labels {
-				if lbl == nextSizeLabel {
-					*pageSize = pageSizeOptions[idx]
-					*page = 0
-					if onChange != nil {
-						onChange()
-					}
-					break
+	}
+	dismiss := func() {
+		if !*open {
+			return
+		}
+		*open = false
+		openSig.Set(false)
+		notifyClose()
+	}
+	ui.Watch(openSig.Get, func(isOpen, _ bool) {
+		if !isOpen && *open {
+			*open = false
+			notifyClose()
+		}
+	})
+	ui.DialogBase(openSig, func(backdrop, dlgPanel ui.Element) {
+		backdrop.Style(
+			s.Padding(spaceXL(t)),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Background(colorScrim),
+		)
+		dlgPanel.Role(ui.RoleAlertDialog).Style(
+			s.Width(modalWidthCompact),
+			s.MaxWidth(s.Percent(100)),
+			s.Padding(spaceXL(t)),
+			s.Radius(uiRadiusLG),
+			s.Gap(spaceMD(t)),
+			s.Overflow(s.Clip),
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: colorShadow}),
+			s.TextColor(p.ink),
+			s.FontSize(bodySize(t)),
+			s.Enter(s.Scale(0.98), s.Opacity(0)),
+			s.Exit(s.Scale(0.98), s.Opacity(0)),
+			ui.Animate(&ui.Transition{
+				Pose:         true,
+				Opacity:      true,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				ExitDuration: uiDurationDialogExit,
+				ExitEase:     ui.EaseIn,
+			}),
+		)
+		ui.Text(title).Style(
+			s.FontSize(sectionSize(t)),
+			s.FontWeight(s.Semibold),
+			s.LineHeight(1.35),
+			s.TextColor(p.ink),
+		)
+		if body != "" {
+			ui.Text(body).Style(
+				s.FontSize(bodySize(t)),
+				s.LineHeight(1.5),
+				s.TextColor(p.muted),
+				s.Pretty(true),
+			)
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Gap(spaceSM(t)), s.Padding(spaceSM(t), 0, 0, 0)).Children(func() {
+			plainButton(textOr(cancelText, locales.PlanCancel())).AutoFocus().OnClick(dismiss)
+			dangerButton(confirmText).OnClick(func() {
+				*open = false
+				openSig.Set(false)
+				if onConfirm != nil {
+					onConfirm()
 				}
-			}
+			})
+		})
+	})
+}
+
+func modalCloseButton() ui.Element {
+	p := uiPaletteFor()
+	return ui.ButtonBase().Label(locales.Close()).Style(
+		s.Width(32),
+		s.Height(32),
+		s.NoShrink(true),
+		s.Radius(uiRadiusFull),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(p.fill),
+		s.TextColor(p.inkSecondary),
+		s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
+		s.Pressed(s.Background(p.pressed), s.Scale(0.95)),
+		buttonMotion(),
+	).Children(func() {
+		ui.Icon(iconX).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
+	})
+}
+
+// tableFooterBar 渲染全应用数据表与列表页统一的底部状态栏（固定 28px 高度），
+// 确保不同页面之间底部信息条高度、文字基准线与左右对齐节奏完全一致。
+func tableFooterBar(p uiPalette, key string, left, right func()) {
+	t := p.theme
+	row := ui.Row().Style(
+		s.Width(s.Fill),
+		s.MinHeight(t.Space(7)),
+		s.Align(s.Center),
+		s.Wrap(true),
+		s.Gap(spaceSM(t)),
+		s.NoShrink(true),
+	)
+	if key != "" {
+		row.Key(key)
+	}
+	row.Children(func() {
+		if left != nil {
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(spaceSM(t))).Children(left)
 		}
-		prev := plainButton(c, locales.PaginationPrev())
-		prev.Disabled(*page <= 0)
-		if prev.Clicked() {
-			*page--
-			if onChange != nil {
-				onChange()
-			}
-		}
-		ui.Text(c, formatInt(*page+1)+" / "+formatInt(totalPages)).
-			FontSize(captionSize(t)).TextColor(p.inkSecondary).FontFeatures("tnum").Shrink(0)
-		next := plainButton(c, locales.PaginationNext())
-		next.Disabled(*page >= totalPages-1)
-		if next.Clicked() {
-			*page++
-			if onChange != nil {
-				onChange()
-			}
+		ui.Spacer()
+		if right != nil {
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(spaceSM(t))).Children(right)
 		}
 	})
 }
@@ -1407,140 +1445,31 @@ func textOr(value, fallback string) string {
 	return value
 }
 
-// kpiCardProps 描述桌面端总览与模块页 KPI 指标卡的展示参数。
-type kpiCardProps struct {
-	Key       string
-	Title     string
-	Value     string
-	Subtitle  string
-	BadgeText string
-	BadgeTone badgeTone
-	Clickable bool
-}
-
-// kpiCard 渲染 Sunbeam Flat 风格的数据台账指标卡。
-// 已核对 MyGo v0.10.0 与 sunbeam v0.2.0，两者均无内置 KPI 卡片控件（ui.Badge 仅用于短标签、
-// sunbeam.Card 为空白容器），因此在此统一封装数值等宽（tnum）、可选状态圆点徽标与整卡点击跳转。
-func kpiCard(c *ui.Context, p uiPalette, props kpiCardProps) bool {
+// returnContextBanner 渲染进入独立「数据导入」页后的一键返回上下文提示条。
+func returnContextBanner(p uiPalette, contextText, returnLabel string, onReturn func()) {
 	t := p.theme
-	renderBody := func() {
-		ui.Text(c, props.Title).FontSize(captionSize(t)).FontWeight(500).
-			TextColor(p.muted).FillWidth().SingleLine().Tooltip(props.Title)
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			ui.Text(c, props.Value).FontSize(titleSize(t)).FontWeight(600).
-				TextColor(p.ink).FontFeatures("tnum").SingleLine().Tooltip(props.Value).
-				Grow(1).Shrink(1).MinWidth(0)
-			if props.BadgeText != "" {
-				badge(c, p, props.BadgeText, props.BadgeTone)
-			}
-		})
-		if props.Subtitle != "" {
-			ui.Text(c, props.Subtitle).FontSize(captionSize(t)).TextColor(p.muted).
-				SingleLine().MinWidth(0).Tooltip(props.Subtitle)
-		}
-	}
-	if !props.Clickable {
-		panel(c, p).Grow(1).Shrink(1).MinWidth(0).Padding(t.Space(4), t.Space(4.5)).
-			Gap(t.Space(1.5)).Children(renderBody)
-		return false
-	}
-	key := props.Key
-	if key == "" {
-		key = props.Title
-	}
-	btn := ui.ButtonBase(c.Key("kpi-"+key)).Grow(1).Shrink(1).MinWidth(0).
-		Background(p.panel).Border(1, p.border).Radius(sunbeam.Radius2XL).
-		Padding(t.Space(4), t.Space(4.5)).Cursor(ui.CursorPointer).
-		Label(props.Title).TextColor(p.ink)
-	switch {
-	case btn.Pressed():
-		btn.Background(p.sb.FlatFacePressed).Border(1, p.borderStrong)
-	case btn.Hovered():
-		btn.Background(p.panelHover).Border(1, p.borderStrong)
-	}
-	btn.Children(func() {
-		ui.Column(c).FillWidth().Gap(t.Space(1.5)).Children(renderBody)
-	})
-	return btn.Clicked()
-}
-
-// returnContextBanner 渲染独立「数据导入」页顶部的来源上下文与返回条。
-// 已核对 MyGo v0.10.0（ui.Breadcrumbs 仅表达层级路径，不承载任务目标与动作返回按钮），
-// 在此统一封装导入上下文说明与单次点击返回原页面的能力。
-func returnContextBanner(c *ui.Context, p uiPalette, contextText, returnLabel string) bool {
-	t := p.theme
-	clicked := false
-	ui.Row(c).FillWidth().Wrap().AlignItems(ui.Center).Gap(t.Space(3)).
-		Background(p.panel).Border(1, p.border).Radius(sunbeam.RadiusXL).
-		Padding(t.Space(2.5), t.Space(4)).Children(func() {
-		ui.Icon(c, iconImport).Size(16, 16).TextColor(p.muted).Shrink(0)
-		ui.Text(c, contextText).FontSize(bodySize(t)).FontWeight(500).TextColor(p.ink).
-			Grow(1).Shrink(1).MinWidth(0).SingleLine().Tooltip(contextText)
-		if returnLabel != "" {
-			if labelledButton(c, returnLabel, iconArrowLeft, false).Clicked() {
-				clicked = true
-			}
+	ui.Row().Style(
+		s.Width(s.Fill),
+		s.Align(s.Center),
+		s.Gap(t.Space(3)),
+		s.Padding(t.Space(2), t.Space(3)),
+		s.Radius(uiRadiusXL),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.border),
+	).Children(func() {
+		ui.Text(contextText).Style(
+			s.FontSize(captionSize(t)),
+			s.TextColor(p.muted),
+			s.Grow(1),
+			s.Shrink(1),
+			s.MinWidth(0),
+			s.SingleLine(true),
+		).Tooltip(contextText)
+		if onReturn != nil {
+			plainButton(returnLabel).OnClick(onReturn)
 		}
 	})
-	return clicked
-}
-
-// filterPillOption 描述轻量筛选胶囊条的一个可选项。
-type filterPillOption struct {
-	Key      string
-	Label    string
-	Count    int
-	HasCount bool
-}
-
-// filterPillBar 渲染带可选计数的单选筛选胶囊条。
-// 已核对 MyGo v0.10.0（ui.Segmented 强制等宽不适合长短不一的计数筛选、ui.ToggleGroup 为无样式组），
-// 在此使用 ui.ToggleBase + Sunbeam 暖墨选中态实现零下拉单点筛选。
-func filterPillBar(c *ui.Context, p uiPalette, active *string, options []filterPillOption, label string) bool {
-	t := p.theme
-	changed := false
-	ui.Row(c).Wrap().AlignItems(ui.Center).Gap(t.Space(1.5)).
-		Role(ui.RoleGroup).Label(label).Children(func() {
-		for _, opt := range options {
-			opt := opt
-			selected := *active == opt.Key
-			next := selected
-			accessName := opt.Label
-			if opt.HasCount {
-				accessName = fmt.Sprintf("%s (%s)", opt.Label, formatInt(opt.Count))
-			}
-			pill := ui.ToggleBase(c.Key("fpill-"+opt.Key), &next).
-				Height(34).Padding(0, 14).Radius(17).Gap(6).
-				Center().Cursor(ui.CursorPointer).Label(accessName)
-			switch {
-			case selected:
-				pill.Background(p.ink).Border(1, p.ink).TextColor(p.canvas)
-			case pill.Pressed():
-				pill.Background(p.sb.FlatFacePressed).Border(1, p.border).TextColor(p.ink)
-			case pill.Hovered():
-				pill.Background(p.hover).Border(1, p.border).TextColor(p.ink)
-			default:
-				pill.Background(p.fill).Border(1, ui.Transparent).TextColor(p.inkSecondary)
-			}
-			pill.Children(func() {
-				ui.Text(c, opt.Label).FontSize(captionSize(t)).FontWeight(500).SingleLine()
-				if opt.HasCount {
-					countColor := p.muted
-					if selected {
-						countColor = p.canvas.Alpha(0.75)
-					}
-					ui.Text(c, formatInt(opt.Count)).FontSize(captionSize(t)).
-						FontFeatures("tnum").TextColor(countColor).SingleLine()
-				}
-			})
-			applyMicroPress(pill)
-			if next && !selected {
-				*active = opt.Key
-				changed = true
-			}
-		}
-	})
-	return changed
 }
 
 // fileDropZoneProps 描述文件拖拽与点击选择区域的配置。
@@ -1550,77 +1479,118 @@ type fileDropZoneProps struct {
 	ActiveTitle string
 	Hint        string
 	ButtonLabel string
+	OnClick     func()
+	OnDrop      func([]string)
 }
 
-// fileDropZone 渲染支持桌面文件拖拽与点击浏览的上传区，底层直接使用 MyGo v0.10.0 原生
-// Element.FileDragOver 与 Element.DroppedFiles，并在拖拽悬停时展示 Sunbeam 焦点边框提示。
-func fileDropZone(c *ui.Context, p uiPalette, props fileDropZoneProps) (clicked bool, dropped []string) {
+// fileDropZone 渲染支持桌面文件拖拽与点击浏览的实底上传区。
+func fileDropZone(p uiPalette, props fileDropZoneProps) {
 	t := p.theme
 	key := props.Key
 	if key == "" {
 		key = "file-drop-zone"
 	}
-	zone := ui.ButtonBase(c.Key(key)).FillWidth().MinHeight(t.Space(36)).
-		Radius(sunbeam.Radius2XL).Padding(t.Space(6), t.Space(5)).
-		Center().Cursor(ui.CursorPointer).Label(textOr(props.ButtonLabel, props.Title)).
-		TextColor(p.ink)
-	dragOver := zone.FileDragOver()
-	dropped = zone.DroppedFiles()
-	switch {
-	case dragOver:
-		zone.Background(p.accentSoft).Border(2, p.sb.Ring)
-	case zone.Pressed():
-		zone.Background(p.sb.FlatFacePressed).Border(1, p.borderStrong)
-	case zone.Hovered():
-		zone.Background(p.panelHover).Border(1, p.borderStrong)
-	default:
-		zone.Background(p.panel).Border(1, p.borderStrong)
+	dragOver := ui.NewSignal(false)
+	zone := ui.ButtonBase().Key(key).Label(textOr(props.ButtonLabel, props.Title)).Style(
+		s.Width(s.Fill),
+		s.MinHeight(t.Space(36)),
+		s.Radius(uiRadiusLG),
+		s.Padding(spaceXL(t), spaceLG(t)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(p.panel),
+		s.BorderWidth(1),
+		s.BorderColor(p.borderStrong),
+		s.TextColor(p.ink),
+		s.Hover(s.Background(p.hover), s.BorderColor(p.accent.Alpha(0.6))),
+		s.Pressed(s.Background(p.pressed)),
+		s.When(dragOver, s.Background(p.accentSoft), s.BorderWidth(2), s.BorderColor(p.accent)),
+		ui.Animate(&ui.Transition{
+			Colors:    true,
+			Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+		}),
+	)
+	zone.OnFileDragOver(func(over bool) {
+		dragOver.Set(over)
+	})
+	zone.OnFileDrop(func(files []string) {
+		dragOver.Set(false)
+		if props.OnDrop != nil && len(files) > 0 {
+			props.OnDrop(files)
+		}
+	})
+	if props.OnClick != nil {
+		zone.OnClick(props.OnClick)
 	}
 	zone.Children(func() {
-		ui.Column(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			iconColor := p.muted
-			heading := props.Title
-			if dragOver {
-				iconColor = p.ink
-				if props.ActiveTitle != "" {
-					heading = props.ActiveTitle
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			ui.Icon(iconUpload).Style(
+				s.Width(iconSizeLG),
+				s.Height(iconSizeLG),
+				s.TextColor(p.muted),
+				s.When(dragOver, s.TextColor(p.accent)),
+			)
+			ui.Text(func() string {
+				if dragOver.Get() && props.ActiveTitle != "" {
+					return props.ActiveTitle
 				}
-			}
-			ui.Icon(c, iconUpload).Size(28, 28).TextColor(iconColor)
-			ui.Text(c, heading).FontSize(bodySize(t)).FontWeight(600).
-				TextColor(p.ink).TextAlign(ui.Center)
+				return props.Title
+			}).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.TextAlign(s.Center))
 			if props.Hint != "" {
-				ui.Text(c, props.Hint).FontSize(captionSize(t)).TextColor(p.muted).
-					TextAlign(ui.Center).Pretty().MaxWidth(t.Space(140))
+				ui.Text(props.Hint).Style(
+					s.FontSize(captionSize(t)),
+					s.LineHeight(1.4),
+					s.TextColor(p.muted),
+					s.TextAlign(s.Center),
+					s.Pretty(true),
+					s.MaxWidth(t.Space(140)),
+				)
 			}
 			if props.ButtonLabel != "" {
-				ui.Row(c).Margin(t.Space(1), 0, 0, 0).Padding(0, 16).Height(34).Radius(17).
-					AlignItems(ui.Center).Gap(6).Background(p.fill).TextColor(p.ink).Children(func() {
-					ui.Icon(c, iconFolder).Size(14, 14)
-					ui.Text(c, props.ButtonLabel).FontSize(captionSize(t)).FontWeight(500).SingleLine()
+				ui.Row().Style(
+					s.Margin(spaceXS(t), 0, 0, 0),
+					s.Padding(0, spaceMD(t)),
+					s.Height(space2XL(t)),
+					s.Radius(uiRadiusMD),
+					s.Align(s.Center),
+					s.Gap(spaceSM(t)),
+					s.Background(p.panel),
+					s.BorderWidth(1),
+					s.BorderColor(p.borderStrong),
+					s.TextColor(p.ink),
+					s.When(dragOver, s.BorderColor(p.accent), s.TextColor(p.accent)),
+				).Children(func() {
+					ui.Icon(iconFolder).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
+					ui.Text(props.ButtonLabel).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 				})
 			}
 		})
 	})
-	return zone.Clicked(), dropped
 }
 
 // detailInspectorHeader 渲染右侧分栏或抽屉顶部的统一标题、副标题与关闭按钮。
-func detailInspectorHeader(c *ui.Context, p uiPalette, title, subtitle string, onClose func()) {
+func detailInspectorHeader(p uiPalette, title, subtitle string, onClose func()) {
 	t := p.theme
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(sectionSize(t)).FontWeight(600).TextColor(p.ink).
-				SingleLine().Tooltip(title)
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
+			ui.Text(title).Style(
+				s.FontSize(sectionSize(t)),
+				s.FontWeight(s.Semibold),
+				s.LineHeight(1.3),
+				s.TextColor(p.ink),
+				s.SingleLine(true),
+			).Tooltip(title)
 			if subtitle != "" {
-				ui.Text(c, subtitle).FontSize(captionSize(t)).TextColor(p.muted).
-					SingleLine().Tooltip(subtitle)
+				ui.Text(subtitle).Style(
+					s.FontSize(captionSize(t)),
+					s.TextColor(p.muted),
+					s.SingleLine(true),
+				).Tooltip(subtitle)
 			}
 		})
 		if onClose != nil {
-			if modalCloseButton(c, p.sb).Clicked() {
-				onClose()
-			}
+			modalCloseButton().OnClick(onClose)
 		}
 	})
 }
@@ -1629,110 +1599,121 @@ const sideDrawerDefaultWidth float32 = 520
 
 // sideDrawerProps 描述右侧滑出详情抽屉的属性。
 type sideDrawerProps struct {
-	Key      string
-	Title    string
-	Subtitle string
-	Width    float32
+	Key         string
+	Title       string
+	Subtitle    string
+	Width       float32
+	ScrollState *ui.ScrollState
 }
 
-// sideDrawer 渲染右侧滑出浮层抽屉，保持主表上下文可见。
-// 已核对 MyGo v0.10.0（仅提供 DialogBase/Modal/Overlay/SplitPercent，尚无内置 Drawer/Sheet 控件），
-// 因此基于 ui.DialogBase + sunbeam.PanelSurface + Layer(Raised) 实现，支持 Esc/遮罩关闭与对称滑入滑出动效。
-func sideDrawer(c *ui.Context, open *bool, props sideDrawerProps, body func(), footer func()) {
-	t := *c.Theme()
-	sb := sunbeam.Colors(c)
-	p := uiPaletteFor(c)
-	key := props.Key
-	if key == "" {
-		key = props.Title
-	}
-	state := ui.Local(ui.Box(c.Key("drawer-"+key)).Absolute().Size(0, 0), "drawer", func() dialogState {
-		return dialogState{}
-	})
-	if *open {
-		state.shown, state.closing = true, false
-	} else if state.shown {
-		state.closing = true
-	}
-	if !state.shown {
+// sideDrawer 使用 MyGo 原生 ui.DialogBase 渲染右侧滑出浮层抽屉，保持主表上下文可见。
+func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), onClose ...func()) {
+	if !*open {
 		return
 	}
-
-	done := false
-	ui.DialogBase(c, &state.shown, func(backdrop, drawerPanel ui.Element) {
-		if !state.entered {
-			state.entered = true
-			drawerPanel.Jump("shown", 0)
-			backdrop.Jump("dim", 0)
+	p := uiPaletteFor()
+	t := p.theme
+	openSig := ui.NewSignal(true)
+	notifyClose := func() {
+		for _, fn := range onClose {
+			if fn != nil {
+				fn()
+			}
 		}
-		target := float32(1)
-		show := ui.Animation{Duration: sunbeam.DurationDrawer, Ease: sunbeamEaseDrawer}
-		if state.closing {
-			target = 0
-			show = ui.Animation{Duration: sunbeam.DurationDrawerExit, Ease: sunbeamEaseDrawer}
-			backdrop.IgnoreInput(true)
+	}
+	dismiss := func() {
+		if !*open {
+			return
 		}
-		shown := drawerPanel.AnimateTo("shown", target, show)
-		dim := backdrop.AnimateTo("dim", target, show)
-		done = state.closing && shown <= 0 && dim <= 0
-
-		backdrop.Padding(t.Space(3)).AlignItems(ui.End).Justify(ui.Center).
-			Background(sb.Scrim.Alpha(0.24 * dim))
-		width := props.Width
-		if width == 0 {
-			width = sideDrawerDefaultWidth
+		*open = false
+		openSig.Set(false)
+		notifyClose()
+	}
+	ui.Watch(openSig.Get, func(isOpen, _ bool) {
+		if !isOpen && *open {
+			*open = false
+			notifyClose()
 		}
-		sunbeam.PanelSurface(c, drawerPanel)
-		drawerPanel.Width(width).MaxWidthPercent(92).FillHeight().Clip().
-			TextColor(sb.Foreground).FontSize(bodySize(t)).
-			Translate((1-shown)*28, 0).Opacity(shown)
-
-		drawerPanel.Children(func() {
-			sunbeam.Layer(sunbeam.Raised, func() {
-				ui.Column(c).Fill().Children(func() {
-					ui.Column(c).FillWidth().Padding(16, 20, 12, 20).Children(func() {
-						detailInspectorHeader(c, p, props.Title, props.Subtitle, func() {
-							*open = false
-						})
-					})
-					rule(c)
-					ui.Scroll(c).Grow(1).Shrink(1).MinHeight(0).Children(func() {
-						ui.Column(c).FillWidth().Padding(16, 20).Gap(t.Space(3)).Children(body)
-					})
-					if footer != nil {
-						rule(c)
-						ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).
-							Gap(t.Space(2)).Padding(12, 20, 16, 20).Children(footer)
-					}
-				})
+	})
+	width := props.Width
+	if width == 0 {
+		width = sideDrawerDefaultWidth
+	}
+	ui.DialogBase(openSig, func(backdrop, drawerPanel ui.Element) {
+		backdrop.Style(
+			s.Padding(spaceMD(t)),
+			s.Align(s.End),
+			s.Justify(s.Center),
+			s.Background(colorScrim),
+		)
+		drawerPanel.Style(
+			s.Width(width),
+			s.MaxWidth(s.Percent(92)),
+			s.Height(s.Fill),
+			s.Overflow(s.Clip),
+			s.Radius(uiRadiusLG),
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{X: -6, Blur: 24, Color: colorShadow}),
+			s.TextColor(p.ink),
+			s.FontSize(bodySize(t)),
+			s.Enter(s.X(40), s.Opacity(0)),
+			s.Exit(s.X(40), s.Opacity(0)),
+			ui.Animate(&ui.Transition{
+				Pose:         true,
+				Opacity:      true,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				ExitDuration: uiDurationDialogExit,
+				ExitEase:     ui.EaseIn,
+			}),
+		)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t))).Children(func() {
+				detailInspectorHeader(p, props.Title, props.Subtitle, dismiss)
 			})
+			rule()
+			sv := ui.ScrollView().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill))
+			if props.ScrollState != nil {
+				sv.TrackScroll(props.ScrollState)
+			}
+			sv.Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t)), s.Gap(spaceMD(t))).Children(body)
+			})
+			if footer != nil {
+				rule()
+				ui.Row().Style(
+					s.Width(s.Fill),
+					s.Wrap(true),
+					s.Justify(s.End),
+					s.Align(s.Center),
+					s.Gap(spaceSM(t)),
+					s.Padding(spaceMD(t), spaceXL(t)),
+				).Children(footer)
+			}
 		})
 	})
-
-	switch {
-	case !state.shown:
-		*open, state.shown, state.closing = false, true, true
-		c.Invalidate()
-	case done:
-		*state = dialogState{}
-		c.Invalidate()
-	}
 }
 
 // deltaText 渲染带语义色与等宽数字的差值文本：direction > 0 为上升/改善（绿），< 0 为下降（红），0 为持平（次要灰）。
-func deltaText(c *ui.Context, p uiPalette, text string, direction int) ui.Element {
+func deltaText(p uiPalette, text string, direction int) ui.Element {
 	t := p.theme
 	color := p.muted
-	weight := 400
+	weight := s.Regular
 	if direction > 0 {
-		color = p.success
-		weight = 600
+		color = p.successText
+		weight = s.Semibold
 	} else if direction < 0 {
-		color = p.danger
-		weight = 600
+		color = p.dangerText
+		weight = s.Semibold
 	}
-	return ui.Text(c, text).FontSize(bodySize(t)).FontWeight(weight).
-		FontFeatures("tnum").TextColor(color).SingleLine()
+	return ui.Text(text).Style(
+		s.FontSize(bodySize(t)),
+		s.FontWeight(weight),
+		s.FontFeatures("tnum"),
+		s.TextColor(color),
+		s.SingleLine(true),
+	)
 }
 
 type unsavedGuardAction int
@@ -1744,35 +1725,175 @@ const (
 	unsavedGuardSave
 )
 
-// unsavedGuardModal 是离开含未保存草稿页面时的三态保护弹窗（留在当前页 / 放弃修改 / 保存并继续）。
-// 默认焦点置于「留在当前页」，防止回车误丢弃草稿。
-func unsavedGuardModal(c *ui.Context, p uiPalette, key string, open *bool, title, body string) unsavedGuardAction {
+// unsavedGuardModal 使用 MyGo 原生 ui.Dialog 处理未保存草稿的三态保护弹窗，
+// 默认焦点置于「留在当前页」，防止回车误触发放弃修改或保存。
+func unsavedGuardModal(p uiPalette, key string, open *bool, title, body string, onAction func(unsavedGuardAction)) {
+	if !*open {
+		return
+	}
 	t := p.theme
-	action := unsavedGuardNone
-	modal(c, open, modalProps{
+	modal(open, modalProps{
 		Key:      key,
 		Title:    textOr(title, locales.UnsavedGuardTitle()),
-		Width:    modalWidthCompact,
+		Width:    modalWidthConfirm,
 		NoFooter: true,
+		OnClose: func() {
+			if onAction != nil {
+				onAction(unsavedGuardStay)
+			}
+		},
 	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(4)).Children(func() {
-			ui.Text(c, textOr(body, locales.UnsavedGuardBody())).
-				FontSize(bodySize(t)).TextColor(p.inkSecondary).Pretty()
-			ui.Row(c).FillWidth().Wrap().Justify(ui.End).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-				if plainButton(c, locales.UnsavedGuardStay()).AutoFocus().Clicked() {
-					action = unsavedGuardStay
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(func() {
+			ui.Text(textOr(body, locales.UnsavedGuardBody())).
+				Style(s.FontSize(bodySize(t)), s.LineHeight(1.5), s.TextColor(p.inkSecondary), s.Pretty(true))
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+				plainButton(locales.UnsavedGuardStay()).AutoFocus().OnClick(func() {
 					*open = false
-				}
-				if dangerButton(c, locales.UnsavedGuardDiscard()).Clicked() {
-					action = unsavedGuardDiscard
+					if onAction != nil {
+						onAction(unsavedGuardStay)
+					}
+				})
+				dangerButton(locales.UnsavedGuardDiscard()).OnClick(func() {
 					*open = false
-				}
-				if primaryButton(c, locales.UnsavedGuardSave()).Clicked() {
-					action = unsavedGuardSave
+					if onAction != nil {
+						onAction(unsavedGuardDiscard)
+					}
+				})
+				primaryButton(locales.UnsavedGuardSave()).OnClick(func() {
 					*open = false
-				}
+					if onAction != nil {
+						onAction(unsavedGuardSave)
+					}
+				})
 			})
 		})
 	})
-	return action
+}
+
+// scaledCheckbox 使用 MyGo 原生 ui.Checkbox。
+func scaledCheckbox(_ uiPalette, checked *bool, label string, onChange ...func()) ui.Element {
+	return checkboxField(checked, label, onChange...)
+}
+
+// scaledRadioGroup 使用 MyGo 原生 ui.RadioGroup 与 ui.Radio。
+func scaledRadioGroup(p uiPalette, selected *string, options []string, label string, onChange ...func()) ui.Element {
+	t := p.theme
+	sig := ui.NewSignal(*selected)
+	return ui.RadioGroup(func() {
+		for _, option := range options {
+			option := option
+			ui.Radio(sig, option, option).OnChange(func() {
+				*selected = sig.Peek()
+				for _, fn := range onChange {
+					if fn != nil {
+						fn()
+					}
+				}
+			})
+		}
+	}).Style(s.Gap(t.Space(2))).Label(label)
+}
+
+// tabBar 使用 MyGo 原生 ui.Tabs 配合横向滚动容器构建带统一 1px 底部基线的自适应标签栏。
+func tabBar(p uiPalette, key string, selected *int, labels []string, label string, onChange ...func()) {
+	if len(labels) == 0 {
+		return
+	}
+	cur := *selected
+	if cur < 0 || cur >= len(labels) {
+		cur = 0
+		*selected = 0
+	}
+	sig := ui.NewSignal(cur)
+	ui.Column().Key(key + "-wrap").Style(s.Width(s.Fill)).
+		Draw(func(painter *ui.Painter, r ui.Rect) {
+			painter.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.border, 0)
+		}).
+		Children(func() {
+			ui.ScrollView().Key(key+"-scroll").Scrollbars(false).Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Width(s.Fill)).Children(func() {
+				tabs := ui.Tabs(sig, labels...)
+				tabs.Key(key).Label(label)
+				for i := range labels {
+					tabs.Choice(i).Style(ui.Animate(&ui.Transition{
+						Colors:    true,
+						Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
+					}))
+				}
+				tabs.OnChange(func() {
+					*selected = sig.Peek()
+					for _, fn := range onChange {
+						if fn != nil {
+							fn()
+						}
+					}
+				})
+			})
+		})
+}
+
+// comboboxField 使用 MyGo 原生 ui.Combobox，统一实底表面与边框聚焦态。
+func comboboxField(key string, selected *string, options []string, label string, onChange ...func()) *ui.TextInputElement {
+	p := uiPaletteFor()
+	t := p.theme
+	sig := ui.NewSignal(*selected)
+	el := ui.Combobox(sig, options)
+	el.Key(key).Label(label).Style(fieldSurfaceStyle(p, controlHeight(t)), s.Width(s.Fill))
+	el.OnChange(func() {
+		*selected = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// collapsibleSection 使用 MyGo 原生 ui.Collapsible 折叠区控件。
+func collapsibleSection(_ uiPalette, key string, open *bool, title string, body func(), onChange ...func()) ui.Element {
+	sig := ui.NewSignal(*open)
+	el := ui.Collapsible(title, sig, body).Key(key).Style(s.Width(s.Fill))
+	el.OnChange(func() {
+		*open = sig.Peek()
+		for _, fn := range onChange {
+			if fn != nil {
+				fn()
+			}
+		}
+	})
+	return el
+}
+
+// keyValueRow 渲染无冒号的键值行，左标签次要色、右数值主墨色等宽对齐。
+func keyValueRow(p uiPalette, label, value string) {
+	t := p.theme
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(captionSize(t)),
+			s.TextColor(p.muted),
+			s.Grow(1),
+			s.Shrink(1),
+			s.MinWidth(0),
+			s.SingleLine(true),
+		).Tooltip(label)
+		ui.Text(dashOr(value)).Style(
+			s.FontSize(bodySize(t)),
+			s.FontWeight(s.Medium),
+			s.TextColor(p.ink),
+			s.FontFeatures("tnum"),
+			s.NoShrink(true),
+			s.SingleLine(true),
+		).Tooltip(value)
+	})
+}
+
+// tableColWidth 基于 ui.ShapeText 计算适应双语与 textScale 的表格列宽，并预留至少 20px 余量。
+func tableColWidth(minWidth float32, header, sample string, extraChrome float32) float32 {
+	p := uiPaletteFor()
+	t := p.theme
+	hl := ui.ShapeText(header, s.Of(s.Font(t.Font), s.FontSize(captionSize(t)), s.FontWeight(s.Medium)), 0)
+	sl := ui.ShapeText(sample, s.Of(s.Font(t.Font), s.FontSize(bodySize(t)), s.FontWeight(s.Regular)), 0)
+	need := max(hl.Width, sl.Width) + extraChrome + 20
+	width := max(minWidth, need)
+	return float32(math.Ceil(float64(width)/4) * 4)
 }

@@ -14,35 +14,36 @@
 | `docs/release.md` | 发布流程 | 发布前 |
 | `docs/commits.md` | 提交规范 | 提交前 |
 | `AGENTS.md` | 工程规则和技能路由 | 每个新会话开始时 |
-| `DESIGN.md` | Sunbeam 设计系统 Token、材质与组件规范 | 调整配色、排版、圆角、材质与动效前 |
+| `UI_GUIDELINES.md` | Tally 界面规范：MyGo 1.0 原生主题 Token、控件尺寸、布局与边界约束 | 调整配色、排版、圆角、组件与布局前 |
 | `.agents/skills/README.md` | 项目技能索引和锁定范围 | 选择技能或者新增技能时 |
 
 ## 当前状态
 
 - 阶段：产品与数据架构重构 **v2 阶段 1、阶段 2 与阶段 3 核心开发、6 批历史复算验收、WebDAV 本地双端协议与冲突回归均已完成**，维持手动触发核算，待全套门禁通过后发起 `0.4.0` 发布 PR。旧版 `batches` / `terms` / `cohort_stages` / `class_stage_info` / `legacy_*` 表及旧库迁移代码已彻底移除，全量 UI、双态双色快照与 6 批历史复算集成测试全部通过。
 - 代码状态：
-  - 根包界面：`shell.go`、`overview.go`、`cohort_state.go`、`cohort_pages.go`、`profile_state.go`、`profile_pages.go`、`ui_theme.go`、`ui_components.go`、`ui_icons.go`、`data_state.go`、`data_pages.go`、`exam_state.go`、`exam_pages.go`、`quality_page.go`、`import_wizard.go`、`import_center.go`、`prep_wizard.go`、`plan_page.go`、`main.go`、`workbench.go`、`workbench_diff.go`、`analysis_page.go`、`analysis_state.go`、`error_localization.go`、`settings_school.go`、`settings_sync.go`、`settings_window.go`；字体与 Sunbeam 主题由 `internal/fonts` 与 `github.com/AstraFoundry/design/packages/mygo/sunbeam` 提供。
-  - 核心存储与业务引擎：`internal/store` 已完成 Schema v1 模块化拆分（`schema.go`、`store.go`、`types.go`、`cohort.go`、`faculty.go`、`students.go`、`exams.go`、`assessments.go`、`archive.go`、`profiles.go`、`imports.go`、`imports_apply.go`、`analysis.go`、`workspace.go`、`saved_views.go`、`appearance.go`、`sync_settings.go`、`backup.go`）；`internal/school`、`internal/assessment`、`internal/formula`、`internal/calc`、`internal/importer`（含结果归档导入 `archive.go`）、`internal/excel`、`internal/pipeline`、`internal/exporter`（含师生档案与五维分析导出）、`internal/sync` 保持单向依赖与计算引擎红线。当前实现细节见 `docs/system-design.md`。
+  - 根包界面：`shell.go`、`overview.go`、`cohort_state.go`、`cohort_pages.go`、`profile_state.go`、`profile_pages.go`、`ui_theme.go`、`ui_components.go`、`ui_icons.go`、`data_state.go`、`data_pages.go`、`exam_state.go`、`exam_pages.go`、`quality_page.go`、`import_wizard.go`、`import_center.go`、`prep_wizard.go`、`plan_page.go`、`main.go`、`workbench.go`、`workbench_diff.go`、`analysis_page.go`、`analysis_state.go`、`error_localization.go`、`settings_school.go`、`settings_sync.go`、`settings_window.go`；字体由 `internal/fonts` 内嵌，界面控件与浅/深色主题完全基于 MyGo 1.0 原生 `ui` 与 `style.Palette`。
+  - 核心存储与业务引擎：`internal/store` 已完成 Schema v2 模块化拆分（`schema.go`、`store.go`、`types.go`、`cohort.go`、`faculty.go`、`students.go`、`baselines.go`、`exams.go`、`assessments.go`、`archive.go`、`profiles.go`、`imports.go`、`imports_apply.go`、`analysis.go`、`workspace.go`、`saved_views.go`、`appearance.go`、`sync_settings.go`、`backup.go`）；`internal/school`、`internal/assessment`、`internal/formula`、`internal/calc`、`internal/importer`（含结果归档导入 `archive.go` 与工作簿备注识别 `remarks.go`）、`internal/excel`、`internal/pipeline`、`internal/exporter`（含师生档案与五维分析导出）、`internal/sync` 保持单向依赖与计算引擎红线。当前实现细节见 `docs/system-design.md`。
 - 阶段 1 与阶段 2 已落地能力：
-  - **全新 Schema v1 单一真理源**：首次启动检测到旧库或包含 `batches` 等旧表时直接返回 `ErrIncompatibleDatabase` 提示新建干净库，不做旧库迁移；初始化预置 10 个学科（含日语）、2 个选科类别（物理类、历史类）与内置默认考核方案。
-  - **全校统一导航与年级档案 6 页签**：移除单级工作区锁定，左侧栏统一为「总览 / 年级档案 / 教师档案 / 考试与考核 / 考核方案」主导航与底部「导入记录 / 设置与同步 / 帮助」；年级详情提供概览与周期、班级与教学班（含走班编排弹窗）、学生档案、任课安排、入口成绩与历次考试六页签。
+  - **全新 Schema v2 单一真理源**：首次启动检测到旧库或包含 `batches`、`assessment_stat_groups`、`assessment_stat_group_members` 等旧表或非 `v2` 版本号时直接返回 `ErrIncompatibleDatabase` 提示新建干净库，不做旧库迁移；已全面移除「报名名单」与「考核合并组（统计组）」概念（年级级 `cohort_walking_merges` 入口走班基数合并保持不变）。初始化预置 15 个学科（10 个考核学科 + 音乐/体育/美术/信息/通用 5 个非考核学科，按 `subjects.assessed` 区分，非考核学科不进入考试与排名）、2 个选科类别（物理类、历史类）与内置默认考核方案（Schema v2）。
+  - **Plan 1 全校源列表侧栏与年级档案 5 页签**：移除单级工作区锁定，左侧栏采用源列表分区：顶栏（应用标识 + 可点学年徽标 + 折叠钮）、顶部高频入口（工作台 / 数据导入）、**在读年级直达列表**（按高一/高二/高三展示班级数、跨级切换保留 Tab Memory、内联新建与历史届归档）、**全校事务**（教师档案 / 考试与考核 / 考核方案）与底部工具栏（设置与同步 / 帮助）；年级详情将「学生档案」与「入口成绩」合并为 **学生与基数**（共 5 页签，内设「学生花名册」与「各班入口基数」双分段视图）；空工作台提供 4 步引导与一键初始化标准在读年级。
+  - **全校任课教师一览表多年级导入（`KindSchoolRoster`）与 CSV 支持**：`数据导入` 移除无年级硬锁定，支持在零年级状态下直接拖拽 `.xlsx` / `.xls` / `.csv`（UTF-8 / UTF-8 BOM / GBK）导入全校高一至高三宽表矩阵；自动向下填充年级/班型/选科、识别学科首字母后缀别名、同班班主任消歧与 1 字疑似错字交互确认、可选同步自动创建缺失在读年级，单事务写入并支持 `UndoImportRun` 完整回滚。
   - **年级三年生命周期与升学/结届向导**：`cohorts` 以 `enrollment_year` 唯一并持久化 `current_phase`（`g1 | g2 | g3 | graduated`）；`PromoteCohort` 原子支持模式 A「原班直升」（建立 `continued_from_class_id` 继承链并延续班主任、常规教学班与任课）与模式 B「选科重分班」（旧阶段归档、`continued_from_class_id = NULL`、等待重分班）；`PreviewGraduateCohort` 与 `GraduateCohort` 及毕业封存弹窗支持结届归档并自动释放仅在该届任教的教师占用。
   - **全校师资实时占用与跨级兼任提示**：`ListTeachersWithOccupancy` 实时由 `teaching_assignments(status='active')` 与 `class_head_teachers(status='active')` 汇总教师占用状态（`idle | active_single | active_multi | inactive`）；`DetectCrossGradeWarnings`、`AssignTeacherToGroup` 与 `SetClassHeadTeacher` 在跨在读年级兼任时返回非阻断提示；`EndTeachingAssignment` 支持期中/手动释放任课。
   - **行政班阶段实例与传承链**：`classes` 按 `(cohort_id, phase, name)` 唯一并支持 `continued_from_class_id` 递归串联；`QueryClassTrendChain` 与班级走势弹窗沿继承链串联同一班集体走势，选科重分班后自动断开避免不同学生群体均分误连。
   - **师生三年完整档案与导出（档案即分析）**：`students` 按 `(cohort_id, student_no)` 建档并支持 `previous_student_id` 复读前溯一键跳转、`MergeStudents` 合并重复档案与 `student_events` 异动时间线；学生三年档案页与教师执教档案页均已上线（含趋势图、历次明细与 Excel 导出）。
   - **结果归档历史数据导入模式**：支持从历史结果工作簿（`量化计算`、`排名赋分`、`个人得分`）按表头识别并展开多行表头与合并单元格，只读预检并单事务写入 `result_runs(is_official=1, input_summary_json={"mode":"archived","import_run_id":...})`、`result_rows`、`result_row_teachers`、`personal_scores` 与 `archived_assessments`，支持完整原子撤销回滚；工作台与考试详情标记为只读（试算与重算由 `AssertAssessmentCalculable` 拒绝，上游变更免误报待重算）。
 - 产品重构设计：`docs/product-redesign.md` 已同步三项核心业务决策（教师跨年级兼任与结届释放、行政班 `(cohort_id, phase)` 实例与继承链、复读生独立建档与前溯）、Schema v1 目标模型及全校统一导航与档案即分析规格。
-- 已经确认的口径：三项指标分值 40/40/20 且都不封顶、档位权重 50/40/30/20/10/8、三档赋分 70/67/64、排名并列跳过后续名次（`competition`，如 `1, 1, 3`）、分档边界采用默认比例参考 + 按科人工维护区间表（支持 `manual` 与考核级按科微调）、个人得分取最高两个统计组、高考完成率 60/40、基数取中考、走班历史按统计组合并且新口径支持走班单独成班统计；当前仅第 20 项零目标细则待学校核准（维持安全拦截、弹窗补齐与审计策略）。
+- 已经确认的口径：三项指标分值 40/40/20 且都不封顶、档位权重 50/40/30/20/10/8、三档赋分 70/67/64、排名并列跳过后续名次（`competition`，如 `1, 1, 3`）、分档边界采用默认比例参考 + 按科人工维护区间表（支持 `manual` 与考核级按科微调）、个人得分取最高两个教学班平均、高考完成率 60/40、基数取中考、所有教学班（含走班）均独立参与单科达线率（`class.passCount[subject] / class.target[subject]`）与排名赋分，不再存在考试级「报名名单」与「合并组」；当前仅第 20 项零目标细则待学校核准（维持安全拦截、弹窗补齐与审计策略）。
 - 待确认项：第 20 项零目标具体细则（详见 `docs/requirements-analysis.md`）；导出模板最终样式（已确认后置，待核心功能打磨与数据复算无误后再确认）。
 - 外部依赖：`private-data/history/` 下已有历次期中、期末及高考专项量化材料（不入库，不在文档中出现真实名称）。开发环境已安装 LibreOffice，`soffice` 位于 `/opt/homebrew/bin/soffice`；旧版 `.xls` 已实际转换并读取。
 - 下一步：待全套 `CONSTRAINTS.md` 门禁通过后由人工确认发起 `0.4.0` 发布 PR；真实 WebDAV 网盘实测与导出模板最终样式确认延后至发版后跟进。
 - 阻塞项：第 20 项零目标细则待学校确认；导出模板最终样式后置至发版后与学校确认。
-- 当前打包体积：macOS 应用包为 35.0 MB，低于 40 MB 上限（内嵌 Allo 与 zstd 压缩的霞鹜文楷屏幕阅读版字体）。
+- 当前打包体积：macOS 应用包为 45.5 MB（DMG 19.6 MB），低于 50 MB 上限（含 MyGo 1.0 运行时及内嵌 Allo 与 zstd 压缩的霞鹜文楷屏幕阅读版字体）。
 - 真实材料验收：高一期中工作簿黄金样例导入 965 名有效考生、135 个统计组，核算 135 条结果和 73 条个人得分，导出的工作簿可以被 excelize 重新打开；年级语文总均分、实考缺考标记、走班合并归属及各科均分提升率、单科达线率、班级完成率全部对齐，697 个计算核对点差异为 0。
 
 ## 当前风险
 
-- 应用包体积上限是 40 MB（已计入内嵌 Allo 与压缩后的霞鹜文楷屏幕阅读版字体）。后续新增依赖前先测量体积。
+- 应用包体积上限是 50 MB（已计入 MyGo 1.0 运行时、内嵌 Allo 与压缩后的霞鹜文楷屏幕阅读版字体）。后续新增依赖前先测量体积。
 - 主要运行环境是 Windows，开发环境是 macOS。每个阶段都要做 Windows 交叉编译，条件允许时在 Windows 上实际运行。
 - WebDAV 服务器存在实现差异，至少验证坚果云、Nextcloud 和群晖。
 - 真实工作簿存在多行表头、合并单元格、同名多版本工作表和默认 `Sheet` 名称，导入器必须按表头与用户指定识别，不能按工作表顺序猜测。
@@ -68,10 +69,10 @@
 - 未确认项按“当前口径”实现，不得在代码里固定另一套默认值。
 - 修改默认值时，只改口径确认表，并且同步更新 `docs/assessment-plan.md` 和 `docs/design-roadmap.md` 的默认值。
 - 考核方案是一组可版本化的配置。系统初始只有内置默认方案，所有年级统一使用；方案配置页展示并允许修改全部规则和公式；方案可以保存为新的方案或者更新当前方案，版本记录只供已有核算结果引用。
-- 第 16 项排名并列（`competition`）、第 17 项分档边界（默认比例参考 + 人工维护区间表）与第 23 项合并组算法均已确认并纳入方案配置项。
+- 第 16 项排名并列（`competition`）与第 17 项分档边界（默认比例参考 + 人工维护区间表）均已确认并纳入方案配置项；已移除「报名名单」与「合并组」配置。
 - 走班学生按学科计入实际授课的教学班，行政班不重复计人；三项指标折算为 40/40/20 分后相加；完成率默认不封顶。
 - 单科达线率、均分提升率、完成率都不封顶，40、40、20 是该项满分，得分可以超过满分。
-- 单科达线率按统计组计算；走班合并时分子相加，分母取统计组目标，结果只写一条并归到承担统计职责的班级行。
+- 单科达线率按教学班独立计算，公式为 `class.passCount[subject] / class.target[subject]`（分母默认取班级单科目标或本科目标任务）。
 - 目标基础分为 0 时，计算前暂停并弹窗补齐；可以逐项补录，也可以选择本班不参与并填写原因；补齐后重算，记录审计，导出前复检。
 - 考核方案的 Word、PDF、图片只用于人工阅读；系统内通过方案页的表单录入。
 - 历史数据分完整复算和结果归档两种模式，必需文件不同。
@@ -80,16 +81,16 @@
 
 ## 数据模型规则
 
-以下为已落地的 Schema v1（`SchemaVersion = 1`，见 `internal/store/schema.go`）核心数据模型规则：
+以下为已落地的 Schema v2（`SchemaVersion = 2`，见 `internal/store/schema.go`）核心数据模型规则：
 
-- **单一真理源与不兼容旧库拒绝**：数据库版本固定为 `1`；`store.Open` 检测到旧版 `batches` / `terms` / `cohort_stages` / `legacy_*` 等表或非 `v1` 版本号时直接返回 `ErrIncompatibleDatabase` 提示新建干净数据库，不做旧库迁移。
+- **单一真理源与不兼容旧库拒绝**：数据库版本固定为 `2`；`store.Open` 检测到旧版 `batches` / `terms` / `cohort_stages` / `assessment_stat_groups` / `assessment_stat_group_members` / `legacy_*` 等表或非 `v2` 版本号时直接返回 `ErrIncompatibleDatabase` 提示新建干净数据库，不做旧库迁移。
 - **级（`cohorts`）与三年生命周期**：`cohorts` 以 `enrollment_year` 唯一，默认 `graduation_year = enrollment_year + 3`，持久化 `current_phase`（`g1 | g2 | g3 | graduated`）与 `current_academic_year_start`；界面展示名称由入学年份格式化为 `2026级`。阶段 1 界面通过 `EncodeStageID` / `DecodeStageID` 保持对 `(cohort_id, phase)` 的兼容视图映射。
 - **行政班（`classes`）按阶段建实例与继承链**：`classes` 以 `(cohort_id, phase, name)` 唯一，并包含可选自引用外键 `continued_from_class_id`。升级模式为「原班直升」（`PromoteDirect`）时，自动在新阶段生成对应班级并填充 `continued_from_class_id`；升级模式为「选科重分班」（`PromoteReclassify`）时，旧阶段班级归档，新阶段班级 `continued_from_class_id = NULL`，防止不同学生群体均分被误连成一条趋势线。
 - **教师（`teachers`）与跨级实时占用**：`teachers` 为全校级师资库（有工号按 `teacher_no` 唯一，无工号按 `(name, primary_subject)` 辅助识别）；占用状态（`idle | active_single | active_multi | inactive`）不存冗余锁布尔列，而由未毕业年级的活跃任课（`teaching_assignments.status = 'active'`）与活跃班主任（`class_head_teachers.status = 'active'`）实时聚合计算。跨在读年级分配任课或班主任时返回非阻断提示（`CrossGradeWarning`）；年级执行毕业封存（`GraduateCohort`）时，该届活跃任课与班主任自动闭合为 `ended`（`end_reason = 'graduated'`），仅在该届任教的教师即时释放为空闲。
 - **教学班（`teaching_groups`）与走班映射（`teaching_group_students`）**：常规教学班（`kind = 'admin'`）关联 `admin_class_id`，学生通过 `students.current_class_id` 自动进入；仅跨行政班走班（`kind = 'walking'`）在 `teaching_group_students` 中维护显式学生映射，并通过部分唯一索引保证同学生同阶段同科至多存在一条活跃（`ended_at IS NULL`）走班记录。
-- **学生（`students`）、入口基数与异动事件**：`students` 在级内按 `(cohort_id, student_no)` 建档（允许同批复读/留级生在新届独立建档以保持各届人数与基数统计纯净），通过可选外键 `previous_student_id` 前溯关联往届档案；学生单科入学成绩保存在 `student_entry_scores`，手工或导入的班级/年级汇总基数覆盖保存在 `cohort_baseline_overrides`；学籍、分班、升学、合并、毕业异动记入 `student_events`。
-- **考试与不可变快照（`exams` / `exam_cohorts` / `exam_participants` / `exam_scores` / `exam_cutoffs`）**：一场考试通过 `exam_cohorts` 覆盖一个或多个级并固化 `phase_at_exam` 与 `subjects_json`；`exam_participants` 固化参考时的 `class_id`、`class_name_snapshot`、`track_snapshot`、`elective_snapshot`、`foreign_lang_snapshot`、`status_snapshot` 与各级排名；`exam_scores` 固化 `teaching_group_id_snapshot` 与单科排名；后续升学或转班不改变历史考试快照。
-- **考核与结果（`assessments` / `assessment_boundary_overrides` / `result_runs` / `result_run_boundaries` / `result_rows` / `result_row_teachers` / `personal_scores`）**：每个 `exam_cohort_id` 至多对应一条 `assessments` 记录；班级六档目标保存在 `assessment_class_targets`（含 `actual_count`），补录与不参与保存在 `assessment_target_adjustments`，统计组保存在 `assessment_stat_groups` 与 `assessment_stat_group_members`，考核级按科分档边界微调保存在 `assessment_boundary_overrides`。每次核算写入一条 `result_runs`（`is_official` 区分正式与试算，保存 `input_hash` 与 `input_summary_json`）与 `result_run_boundaries`（固化各科生效边界与来源），结果行保存 `participants_json` 与 `indicator_values_json`，并通过 `result_row_teachers` 与 `personal_scores` 绑定 `teacher_id` 与快照姓名，导出路径与哈希记入 `export_records`。
+- **学生（`students`）、备注（`note`）、走班基数合并（`cohort_walking_merges`）与入口基数引擎**：`students` 支持可选学号（`student_no` 可空，有学号按 `(cohort_id, student_no)` 建档，无学号按 `(name, class_name)` 匹配并允许同班重名非阻断告警；保存学生备注 `note` 及可选复读前溯 `previous_student_id`），无学号花名册在花名册表自动隐藏学号列；一次导入《学生档案与中考成绩》（`KindStudents`）即写入学生档案与 `student_entry_scores`，并扫描表尾备注生成走班合并建议；`ComputeCohortBaselines` 基于学生实际选科按科自动计算各班入口均分与比值，自动排除缺中考分学生并检测行政班预设选科偏离，叠加 `cohort_walking_merges` 走班合并规则与 `cohort_baseline_overrides` 手工/现成基数表覆盖（`KindBaselines` 仅作可选覆盖）。学籍、分班、升学、合并、毕业异动记入 `student_events`。
+- **考试与不可变快照（`exams` / `exam_cohorts` / `exam_participants` / `exam_scores` / `exam_cutoffs`）**：一场考试通过 `exam_cohorts` 覆盖一个或多个级并固化 `phase_at_exam` 与 `subjects_json`；导入考试成绩时自动为学生生成内部不可变快照 `exam_participants`（固化 `class_id`、`class_name_snapshot`、`track_snapshot`、`elective_snapshot`、`foreign_lang_snapshot`、`status_snapshot` 与各级排名，界面不再存在独立的「报名名单」概念）；`exam_scores` 固化 `teaching_group_id_snapshot` 与单科排名；后续升学或转班不改变历史考试快照。
+- **考核与结果（`assessments` / `assessment_boundary_overrides` / `result_runs` / `result_run_boundaries` / `result_rows` / `result_row_teachers` / `personal_scores`）**：每个 `exam_cohort_id` 至多对应一条 `assessments` 记录；班级六档目标保存在 `assessment_class_targets`（含 `actual_count`），补录与不参与保存在 `assessment_target_adjustments`，考核级按科分档边界微调保存在 `assessment_boundary_overrides`。核算直接按教学班计算并写入 `result_runs`（`is_official` 区分正式与试算，保存 `input_hash` 与 `input_summary_json`）、`result_run_boundaries`（固化各科生效边界与来源）与 `result_rows`（`teaching_group_id`、`teaching_group_name`、`class_id`、`class_name`、`participants_json`、`indicator_values_json`），并通过 `result_row_teachers` 与 `personal_scores` 绑定 `teacher_id` 与快照姓名，导出路径与哈希记入 `export_records`。
 - **考核方案与版本**：`plans` 与 `plan_versions` 保存内置默认方案与派生方案，版本状态为 `draft | published | retired`；内置方案不能停用，始终保留至少一个已发布版本，旧结果继续引用历史方案版本。
 - **文档同步规则**：修改数据模型时，必须同步更新 `docs/system-design.md` 的 ER 图与表结构、`docs/product-redesign.md` 的目标模型说明与 `docs/README.md`。
 

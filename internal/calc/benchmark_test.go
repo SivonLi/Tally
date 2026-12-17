@@ -27,26 +27,17 @@ func Test10KCalculationPerformance(t *testing.T) {
 	}
 
 	teachingGroups := make([]TeachingGroup, 0, classCount*len(subjects))
-	statGroups := make([]StatGroup, 0, classCount*len(subjects))
 	for _, s := range subjects {
 		for i := 1; i <= classCount; i++ {
 			cID := fmt.Sprintf("C%d", i)
 			tgID := fmt.Sprintf("TG_%s_%d", s, i)
-			sgID := fmt.Sprintf("SG_%s_%d", s, i)
 			teachingGroups = append(teachingGroups, TeachingGroup{
-				ID:           tgID,
-				Name:         fmt.Sprintf("高一(%d)班%s", i, s),
-				Subject:      s,
-				AdminClassID: cID,
-			})
-			statGroups = append(statGroups, StatGroup{
-				ID:                     sgID,
-				Name:                   fmt.Sprintf("高一(%d)班%s", i, s),
-				Subject:                s,
-				LeadClassID:            cID,
-				MemberTeachingGroupIDs: []string{tgID},
-				Target:                 25,
-				BaselineAverage:        85.0,
+				ID:              tgID,
+				Name:            fmt.Sprintf("高一(%d)班%s", i, s),
+				Subject:         s,
+				AdminClassID:    cID,
+				Target:          25,
+				BaselineAverage: 85.0,
 			})
 		}
 	}
@@ -83,7 +74,6 @@ func Test10KCalculationPerformance(t *testing.T) {
 			ID:             fmt.Sprintf("S%d", i),
 			Name:           fmt.Sprintf("学生%d", i),
 			AdminClassID:   cID,
-			Registered:     true,
 			Scores:         scores,
 			TeachingGroups: tgMap,
 		})
@@ -105,7 +95,6 @@ func Test10KCalculationPerformance(t *testing.T) {
 		Plan:           plan,
 		Classes:        classes,
 		TeachingGroups: teachingGroups,
-		StatGroups:     statGroups,
 		ClassTargets:   targets,
 		Students:       students,
 		References:     refs,
@@ -118,8 +107,8 @@ func Test10KCalculationPerformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run failed: %v", err)
 	}
-	if len(output.Rows) != len(statGroups) {
-		t.Fatalf("expected %d rows, got %d", len(statGroups), len(output.Rows))
+	if len(output.Rows) != len(teachingGroups) {
+		t.Fatalf("expected %d rows, got %d", len(teachingGroups), len(output.Rows))
 	}
 
 	limit := 1 * time.Second
@@ -148,26 +137,17 @@ func Benchmark10KCalculation(b *testing.B) {
 	}
 
 	teachingGroups := make([]TeachingGroup, 0, classCount*len(subjects))
-	statGroups := make([]StatGroup, 0, classCount*len(subjects))
 	for _, s := range subjects {
 		for i := 1; i <= classCount; i++ {
 			cID := fmt.Sprintf("C%d", i)
 			tgID := fmt.Sprintf("TG_%s_%d", s, i)
-			sgID := fmt.Sprintf("SG_%s_%d", s, i)
 			teachingGroups = append(teachingGroups, TeachingGroup{
-				ID:           tgID,
-				Name:         fmt.Sprintf("高一(%d)班%s", i, s),
-				Subject:      s,
-				AdminClassID: cID,
-			})
-			statGroups = append(statGroups, StatGroup{
-				ID:                     sgID,
-				Name:                   fmt.Sprintf("高一(%d)班%s", i, s),
-				Subject:                s,
-				LeadClassID:            cID,
-				MemberTeachingGroupIDs: []string{tgID},
-				Target:                 25,
-				BaselineAverage:        85.0,
+				ID:              tgID,
+				Name:            fmt.Sprintf("高一(%d)班%s", i, s),
+				Subject:         s,
+				AdminClassID:    cID,
+				Target:          25,
+				BaselineAverage: 85.0,
 			})
 		}
 	}
@@ -204,7 +184,6 @@ func Benchmark10KCalculation(b *testing.B) {
 			ID:             fmt.Sprintf("S%d", i),
 			Name:           fmt.Sprintf("学生%d", i),
 			AdminClassID:   cID,
-			Registered:     true,
 			Scores:         scores,
 			TeachingGroups: tgMap,
 		})
@@ -226,7 +205,6 @@ func Benchmark10KCalculation(b *testing.B) {
 		Plan:           plan,
 		Classes:        classes,
 		TeachingGroups: teachingGroups,
-		StatGroups:     statGroups,
 		ClassTargets:   targets,
 		Students:       students,
 		References:     refs,

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -37,21 +38,6 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 		t.Fatal(err)
 	}
 	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportRoster,
-		Report: store.ImportReport{
-			FileHash: "roster", Path: "roster.xlsx", RowCount: 3,
-			StoredPath: filepath.Join(a.dataDir, "files", "roster.xlsx"),
-			Sheets:     []store.ImportSheet{{Name: "报名名单", Role: "roster", HeaderRow: 1, Rows: 3}},
-		},
-		Data: store.ImportData{Roster: []store.ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: scorePointer(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "physics", TotalScore: scorePointer(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "2班", Track: "physics", TotalScore: scorePointer(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.store.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: store.ExamImportScores,
 		Report: store.ImportReport{
 			FileHash: "scores", Path: "scores.xlsx", RowCount: 3,
@@ -59,9 +45,9 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 			Sheets:     []store.ImportSheet{{Name: "成绩", Role: "scores", HeaderRow: 1, Rows: 3}},
 		},
 		Data: store.ImportData{Students: []store.ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100, "math": 90}, Flags: map[string]string{}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90, "math": 80}, Flags: map[string]string{}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80, "math": 70}, Flags: map[string]string{}},
+			{StudentNo: "001", Track: "physics", Status: "active", TotalScore: scorePointer(140), Scores: map[string]float64{"chinese": 100, "math": 90}, Flags: map[string]string{}},
+			{StudentNo: "002", Track: "physics", Status: "active", TotalScore: scorePointer(120), Scores: map[string]float64{"chinese": 90, "math": 80}, Flags: map[string]string{}},
+			{StudentNo: "003", Track: "physics", Status: "active", TotalScore: scorePointer(100), Scores: map[string]float64{"chinese": 80, "math": 70}, Flags: map[string]string{}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -128,13 +114,11 @@ func newAssessmentPageFixture(t *testing.T, missingTarget bool) assessmentPageFi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.store.EnsureAssessmentStatGroups(ctx, assessment.ID); err != nil {
-		t.Fatal(err)
-	}
 	a.reloadCohorts(ctx)
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.page = pageAssessments
+	a.openExamForCohort(exam.ID, cohort.ID)
+	a.examTab = examTabOps
 	return assessmentPageFixture{
 		App: a, AssessmentID: assessment.ID, ExamID: exam.ID, CohortID: cohort.ID,
 		LeadClassID: byName["1班"],
@@ -151,14 +135,13 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"Assessments", "期中考试", "Midterm", "2026级", "Grade 10",
-		"Data", "Data for this assessment", "Roster", "Scores", "Cutoffs", "Targets",
+		"期中考试", "Midterm", "Score Sheet", "Cutoffs", "Class Targets",
 	} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Calculate final results"); err != nil {
+	if err := tt.Click("Calculate"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -171,6 +154,9 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 	if len(fixture.App.assessmentPersonal) != 2 {
 		t.Fatalf("personal = %d", len(fixture.App.assessmentPersonal))
 	}
+	fixture.App.examTab = examTabResults
+	fixture.App.bump()
+	settleTester(tt)
 	for _, text := range []string{"Results", "Chinese", "Math", "张老师"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -181,31 +167,24 @@ func TestAssessmentPageShowsWorkflow(t *testing.T) {
 func TestAssessmentCalculateRequiresPreparation(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	a := fixture.App
-	ctx := context.Background()
-	groups, err := a.store.ListExamStatGroups(ctx, fixture.AssessmentID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, group := range groups {
-		if err := a.store.DeleteStatGroup(ctx, fixture.AssessmentID, group.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a.reloadAssessments(ctx)
 	overview := a.selectedAssessmentOverview()
 	if overview == nil {
 		t.Fatal("no assessment selected")
 	}
-	if a.assessmentReady(*overview) {
-		t.Fatal("assessment is ready without stat groups")
+	if !a.assessmentReady(*overview) {
+		t.Fatal("expected assessment ready when scores, cutoffs, and targets are imported")
 	}
-	if got := a.assessmentMissingItems(*overview); len(got) != 1 || got[0] != "Merged groups" {
+	overview.TargetCount = 0
+	if a.assessmentReady(*overview) {
+		t.Fatal("assessment is ready without targets")
+	}
+	if got := a.assessmentMissingItems(*overview); len(got) != 1 || got[0] != "Targets" {
 		t.Fatalf("missing items = %q", got)
 	}
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText("Before calculation, prepare: Merged groups.") {
+	if !tt.HasText("Before calculation, prepare: Targets.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -295,7 +274,13 @@ func TestAssessmentTrialKeepsOfficialState(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Test results", "Test calculation finished"} {
+	if !tt.HasText("Trial complete:") {
+		t.Fatalf("missing trial message on ops tab in %q", tt.Texts())
+	}
+	a.examTab = examTabResults
+	a.bump()
+	settleTester(tt)
+	for _, text := range []string{"Trial results", locales.WorkbenchTrialExportHint()} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -345,7 +330,7 @@ func TestAssessmentStaleMarksOfficialRun(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Needs recalculation", "Data has changed: Scores"} {
+	for _, text := range []string{locales.SidebarExamStatusStale(), "Data has changed: Scores"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -359,6 +344,7 @@ func TestAssessmentRowClickOpensDetail(t *testing.T) {
 	if a.assessmentError != "" {
 		t.Fatal(a.assessmentError)
 	}
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -402,17 +388,18 @@ func TestAssessmentRunSelectorSwitchesRuns(t *testing.T) {
 	if !a.assessmentRun.IsOfficial {
 		t.Fatalf("displayed run = %+v", a.assessmentRun)
 	}
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText("Final results") {
+	if !tt.HasText("Official ·") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 	if err := tt.Click("Result version"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	trialLabel := a.runOptionLabelForID(a.assessmentRuns[1].ID)
+	trialLabel := a.runCompactLabel(a.assessmentRuns[1])
 	if err := tt.Click(trialLabel); err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +407,7 @@ func TestAssessmentRunSelectorSwitchesRuns(t *testing.T) {
 	if a.assessmentRun.IsOfficial {
 		t.Fatal("still on the official run after switching")
 	}
-	if !tt.HasText("Test results") {
+	if !tt.HasText("Trial results") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
 }
@@ -433,6 +420,7 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 		t.Fatal(a.assessmentError)
 	}
 
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 1000)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -441,19 +429,29 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 	if a.assessmentResultTab != 0 {
 		t.Fatalf("expected default tab 0, got %d", a.assessmentResultTab)
 	}
-	if !tt.HasText("Subject Rankings") {
-		t.Fatalf("missing 'Subject Rankings' in %q", tt.Texts())
+	if !tt.HasText("Subject rankings") {
+		t.Fatalf("missing 'Subject rankings' in %q", tt.Texts())
 	}
 
-	// 2. 切换到班级汇总视图
+	// 2. 切换到班级汇总视图并校验班级总分不重复累加 CompletionScore
 	a.assessmentResultTab = 1
 	tt.Frame()
-	if !tt.HasText("Class Summary") {
-		t.Fatalf("missing 'Class Summary' in %q", tt.Texts())
+	if !tt.HasText("Class summary") {
+		t.Fatalf("missing 'Class summary' in %q", tt.Texts())
+	}
+	subjects, summaryItems := a.classSummaryData()
+	for _, item := range summaryItems {
+		want := 0.0
+		for _, subj := range subjects {
+			want += item.SubjectScores[subj]
+		}
+		if math.Abs(item.Total-want) > 1e-6 {
+			t.Fatalf("class %s total = %v, want sum of subjects %v (must not double-add CompletionScore)", item.ClassName, item.Total, want)
+		}
 	}
 	// 点击班级行
 	if len(a.assessmentRows) > 0 {
-		className := a.assessmentRows[0].LeadClassName
+		className := a.assessmentRows[0].ClassName
 		if err := tt.Click(className); err == nil {
 			tt.Frame()
 			if !a.resultDetailOpen {
@@ -466,8 +464,8 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 	// 3. 切换到教师得分视图
 	a.assessmentResultTab = 2
 	tt.Frame()
-	if !tt.HasText("Teacher Scores") {
-		t.Fatalf("missing 'Teacher Scores' in %q", tt.Texts())
+	if !tt.HasText("Teacher scores") {
+		t.Fatalf("missing 'Teacher scores' in %q", tt.Texts())
 	}
 	// 点击教师行
 	if len(a.assessmentPersonal) > 0 {
@@ -484,14 +482,14 @@ func TestAssessmentMultiDimensionalViews(t *testing.T) {
 
 func TestResultDetailUsesSingleContentClose(t *testing.T) {
 	a := newTestApp(t)
-	a.page = pageAssessments
+	a.page = pageExams
 	a.resultDetailOpen = true
 	a.resultDetail = resultDetail{
 		Row: store.StoredResultRow{
-			Subject:       "chinese",
-			StatGroupName: "高一(1)班",
-			LeadClassName: "高一(1)班",
-			TeacherNames:  "张老师",
+			Subject:           "chinese",
+			TeachingGroupName: "高一(1)班",
+			ClassName:         "高一(1)班",
+			TeacherNames:      "张老师",
 		},
 		PlanLabel: "默认方案",
 	}
@@ -511,5 +509,30 @@ func TestResultDetailUsesSingleContentClose(t *testing.T) {
 	tt.Frame()
 	if a.resultDetailOpen {
 		t.Fatal("content close button did not close the result detail")
+	}
+}
+
+func TestWorkbenchSingleH1AndPopoverMenuButtonStyle(t *testing.T) {
+	useChineseUI(t)
+	fixture := newAssessmentPageFixture(t, false)
+	tt := newChineseTester(t, fixture.App.view, 1280, 800)
+
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "期中考试"); ok {
+		t.Fatal("exam detail should not show exam switcher PopoverMenuButton")
+	}
+	heading, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
+	if !ok || heading.Bounds.Y <= topNavBarHeight {
+		t.Fatalf("missing static exam heading in %q", tt.Texts())
+	}
+	trialBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentTrial())
+	if !ok {
+		t.Fatalf("missing Trial button %q", locales.AssessmentTrial())
+	}
+	calcBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentCalculate())
+	if !ok {
+		t.Fatalf("missing Calculate button %q", locales.AssessmentCalculate())
+	}
+	if trialBtn.Bounds.H != calcBtn.Bounds.H {
+		t.Fatalf("Trial button height %.1f != Calculate button height %.1f", trialBtn.Bounds.H, calcBtn.Bounds.H)
 	}
 }

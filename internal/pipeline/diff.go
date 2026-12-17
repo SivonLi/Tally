@@ -11,27 +11,27 @@ import (
 
 const diffEpsilon = 1e-6
 
-// RowDiff 记录同一统计组与学科在两次核算运行（如正式 vs 试算）间的得分、排名、档次与赋分差异。
+// RowDiff 记录同一教学班与学科在两次核算运行（如正式 vs 试算）间的得分、排名、档次与赋分差异。
 // RankDelta 为 BaseRank - CompareRank，正值表示对比运行名次上升。
 type RowDiff struct {
-	StatGroupID   int64
-	StatGroupName string
-	Subject       string
-	LeadClassName string
-	TeacherNames  string
-	Presence      string
-	BaseTotal     float64
-	CompareTotal  float64
-	TotalDelta    float64
-	BaseRank      int
-	CompareRank   int
-	RankDelta     int
-	BaseTier      int
-	CompareTier   int
-	TierChanged   bool
-	BasePoints    float64
-	ComparePoints float64
-	PointsDelta   float64
+	TeachingGroupID   int64
+	TeachingGroupName string
+	Subject           string
+	ClassName         string
+	TeacherNames      string
+	Presence          string
+	BaseTotal         float64
+	CompareTotal      float64
+	TotalDelta        float64
+	BaseRank          int
+	CompareRank       int
+	RankDelta         int
+	BaseTier          int
+	CompareTier       int
+	TierChanged       bool
+	BasePoints        float64
+	ComparePoints     float64
+	PointsDelta       float64
 }
 
 // PersonalDiff 记录同一教师在两次核算运行间的个人得分差异。
@@ -79,7 +79,7 @@ func DiffRuns(baseRun store.ResultRun, baseRows []store.StoredResultRow, basePer
 	}
 
 	rowKey := func(r store.StoredResultRow) string {
-		return fmt.Sprintf("%d\x00%s", r.StatGroupID, r.Subject)
+		return fmt.Sprintf("%d\x00%s", r.TeachingGroupID, r.Subject)
 	}
 	baseRowMap := make(map[string]store.StoredResultRow, len(baseRows))
 	for _, r := range baseRows {
@@ -97,24 +97,24 @@ func DiffRuns(baseRun store.ResultRun, baseRows []store.StoredResultRow, basePer
 		seenRow[k] = true
 		if c, ok := compareRowMap[k]; ok {
 			item := RowDiff{
-				StatGroupID:   b.StatGroupID,
-				StatGroupName: b.StatGroupName,
-				Subject:       b.Subject,
-				LeadClassName: b.LeadClassName,
-				TeacherNames:  b.TeacherNames,
-				Presence:      "both",
-				BaseTotal:     b.Total,
-				CompareTotal:  c.Total,
-				TotalDelta:    c.Total - b.Total,
-				BaseRank:      b.Rank,
-				CompareRank:   c.Rank,
-				RankDelta:     b.Rank - c.Rank,
-				BaseTier:      b.TierIndex,
-				CompareTier:   c.TierIndex,
-				TierChanged:   b.TierIndex != c.TierIndex,
-				BasePoints:    b.Points,
-				ComparePoints: c.Points,
-				PointsDelta:   c.Points - b.Points,
+				TeachingGroupID:   b.TeachingGroupID,
+				TeachingGroupName: b.TeachingGroupName,
+				Subject:           b.Subject,
+				ClassName:         b.ClassName,
+				TeacherNames:      b.TeacherNames,
+				Presence:          "both",
+				BaseTotal:         b.Total,
+				CompareTotal:      c.Total,
+				TotalDelta:        c.Total - b.Total,
+				BaseRank:          b.Rank,
+				CompareRank:       c.Rank,
+				RankDelta:         b.Rank - c.Rank,
+				BaseTier:          b.TierIndex,
+				CompareTier:       c.TierIndex,
+				TierChanged:       b.TierIndex != c.TierIndex,
+				BasePoints:        b.Points,
+				ComparePoints:     c.Points,
+				PointsDelta:       c.Points - b.Points,
 			}
 			if item.TierChanged {
 				diff.ChangedTierCount++
@@ -126,19 +126,19 @@ func DiffRuns(baseRun store.ResultRun, baseRows []store.StoredResultRow, basePer
 		} else {
 			diff.ChangedRowCount++
 			rows = append(rows, RowDiff{
-				StatGroupID:   b.StatGroupID,
-				StatGroupName: b.StatGroupName,
-				Subject:       b.Subject,
-				LeadClassName: b.LeadClassName,
-				TeacherNames:  b.TeacherNames,
-				Presence:      "only_base",
-				BaseTotal:     b.Total,
-				TotalDelta:    -b.Total,
-				BaseRank:      b.Rank,
-				BaseTier:      b.TierIndex,
-				TierChanged:   true,
-				BasePoints:    b.Points,
-				PointsDelta:   -b.Points,
+				TeachingGroupID:   b.TeachingGroupID,
+				TeachingGroupName: b.TeachingGroupName,
+				Subject:           b.Subject,
+				ClassName:         b.ClassName,
+				TeacherNames:      b.TeacherNames,
+				Presence:          "only_base",
+				BaseTotal:         b.Total,
+				TotalDelta:        -b.Total,
+				BaseRank:          b.Rank,
+				BaseTier:          b.TierIndex,
+				TierChanged:       true,
+				BasePoints:        b.Points,
+				PointsDelta:       -b.Points,
 			})
 		}
 	}
@@ -149,19 +149,19 @@ func DiffRuns(baseRun store.ResultRun, baseRows []store.StoredResultRow, basePer
 		}
 		diff.ChangedRowCount++
 		rows = append(rows, RowDiff{
-			StatGroupID:   c.StatGroupID,
-			StatGroupName: c.StatGroupName,
-			Subject:       c.Subject,
-			LeadClassName: c.LeadClassName,
-			TeacherNames:  c.TeacherNames,
-			Presence:      "only_compare",
-			CompareTotal:  c.Total,
-			TotalDelta:    c.Total,
-			CompareRank:   c.Rank,
-			CompareTier:   c.TierIndex,
-			TierChanged:   true,
-			ComparePoints: c.Points,
-			PointsDelta:   c.Points,
+			TeachingGroupID:   c.TeachingGroupID,
+			TeachingGroupName: c.TeachingGroupName,
+			Subject:           c.Subject,
+			ClassName:         c.ClassName,
+			TeacherNames:      c.TeacherNames,
+			Presence:          "only_compare",
+			CompareTotal:      c.Total,
+			TotalDelta:        c.Total,
+			CompareRank:       c.Rank,
+			CompareTier:       c.TierIndex,
+			TierChanged:       true,
+			ComparePoints:     c.Points,
+			PointsDelta:       c.Points,
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool {
@@ -177,7 +177,7 @@ func DiffRuns(baseRun store.ResultRun, baseRows []store.StoredResultRow, basePer
 			}
 			return rows[i].CompareRank < rows[j].CompareRank
 		}
-		return rows[i].StatGroupName < rows[j].StatGroupName
+		return rows[i].TeachingGroupName < rows[j].TeachingGroupName
 	})
 	diff.Rows = rows
 

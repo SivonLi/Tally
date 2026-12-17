@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/sqlite"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -34,10 +36,10 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if !tt.HasText(locales.OverviewActiveCohortsEmpty()) {
+	if !tt.HasText(locales.OverviewFirstGuideStep1()) || !tt.HasText(locales.OverviewQuickInitBtn()) {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if err := tt.Click(locales.CohortCreate()); err != nil {
+	if err := tt.Click(locales.NewCohort()); err != nil {
 		t.Fatal(err)
 	}
 	if !a.newCohortOpen {
@@ -58,10 +60,9 @@ func TestOverviewEmptyStateAndCohortCreation(t *testing.T) {
 	}
 	tt.Frame()
 	for _, text := range []string{
-		"2026 cohort",
-		"Class of 2029 · 2026-2027 academic year",
-		"Grade 10",
-		fmt.Sprintf(locales.OverviewReminderCohortSetup(), a.cohortName(2026), locales.CohortTabStudents()),
+		"Grade 10 · 2026",
+		locales.OverviewActiveCohortsTitle(),
+		locales.OverviewRecentExamsTitle(),
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
@@ -92,9 +93,8 @@ func TestStageAdvancesWithAcademicYear(t *testing.T) {
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"2026 cohort",
-		"Class of 2029 · 2027-2028 academic year",
-		"Grade 11",
+		"2027-2028 academic year",
+		"Grade 11 · 2026",
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
@@ -131,7 +131,7 @@ func TestCohortSwitcher(t *testing.T) {
 		t.Fatalf("selected cohort = %+v detailOpen=%v", cohort, a.cohortDetailOpen)
 	}
 	tt.Frame()
-	if !tt.HasText("Class of 2028 · 2026-2027 academic year") {
+	if !tt.HasText("Class of 2028") || !tt.HasText("Grade 11 (2026-2027)") {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -145,7 +145,7 @@ func TestCohortSwitcherHiddenWithoutCohorts(t *testing.T) {
 	if _, ok := tt.Find("Current cohort"); ok {
 		t.Error("the cohort switcher shows without a cohort")
 	}
-	if !tt.HasText(locales.OverviewActiveCohortsEmpty()) {
+	if !tt.HasText(locales.OverviewFirstGuideStep1()) {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
@@ -168,11 +168,13 @@ func TestStageHistorySwitching(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Grade 11 · 2027-2028"); err != nil {
+	stageG2Label := fmt.Sprintf(locales.StageOption(), a.stageName("g2"), school.AcademicYearLabel(2027))
+	if err := tt.Click(stageG2Label); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Grade 10 · 2026-2027"); err != nil {
+	stageG1Label := fmt.Sprintf(locales.StageOption(), a.stageName("g1"), school.AcademicYearLabel(2026))
+	if err := tt.Click(stageG1Label); err != nil {
 		t.Fatal(err)
 	}
 	stage := a.selectedStage()
@@ -187,29 +189,29 @@ func TestStageHistorySwitching(t *testing.T) {
 
 func TestSettingsWindowCategories(t *testing.T) {
 	a := newTestApp(t)
-	tt := ui.NewTester(a.settingsView, 760, 620)
+	tt := ui.NewTester(a.settingsView, 800, 620)
 	tt.SetLocale("en")
 	tt.Frame()
 	for _, text := range []string{
-		"School and academic year",
-		"Subjects",
-		"Data",
-		"Language and appearance",
+		locales.SettingsNavSchoolShort(),
+		locales.SettingsSubjects(),
+		locales.SettingsData(),
+		locales.SettingsNavAppearanceShort(),
 	} {
 		if !tt.HasText(text) {
 			t.Errorf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Language and appearance"); err != nil {
+	if err := tt.Click(locales.SettingsNavAppearanceShort()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Appearance") || !tt.HasText("Language") {
+	if !tt.HasText(locales.AppearanceTitle()) || !tt.HasText(locales.LanguageLabel()) {
 		t.Errorf("texts = %q", tt.Texts())
 	}
 }
 
-// 设置窗口与主窗口一致：采用 Sunbeam 深色暖墨画布与 Flat 暖灰侧栏（无毛玻璃）。
+// 设置窗口与主窗口一致：采用 MyGo 原生深色主题画布与实底语义侧栏（Surface），在常规与减少透明度模式下保持一致层次。
 func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	a := newTestApp(t)
 	tt := ui.NewTester(a.settingsView, 760, 620)
@@ -219,14 +221,30 @@ func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	img := tt.Image()
-	if got := img.RGBAAt(600, 400); got != (color.RGBA{R: 0x09, G: 0x07, B: 0x06, A: 0xff}) {
-		t.Fatalf("content background = %v, want Sunbeam dark background #090706", got)
+	dark := tallyDarkTheme()
+	wantBg := color.RGBA{R: dark.Background.R, G: dark.Background.G, B: dark.Background.B, A: dark.Background.A}
+	wantSidebar := color.RGBA{R: dark.Surface.R, G: dark.Surface.G, B: dark.Surface.B, A: dark.Surface.A}
+	if got := img.RGBAAt(600, 400); got != wantBg {
+		t.Fatalf("content background = %v, want dark theme background %v", got, wantBg)
 	}
-	if got := img.RGBAAt(40, 400); got != (color.RGBA{R: 0x11, G: 0x0f, B: 0x0d, A: 0xff}) {
-		t.Fatalf("sidebar background = %v, want Sunbeam dark canvas #110f0d", got)
+	if got := img.RGBAAt(40, 400); got != wantSidebar {
+		t.Fatalf("sidebar background = %v, want dark theme surface %v (differs from canvas %v)", got, wantSidebar, wantBg)
 	}
 	if _, ok := tt.Find("Subjects"); !ok {
 		t.Errorf("texts = %q", tt.Texts())
+	}
+
+	// 开启 ReduceTransparency 时侧栏同样使用实底 dark.Surface。
+	ttOpaque := ui.NewTesterWith(a.settingsView, 760, 620, ui.TesterOptions{
+		Dark:        true,
+		Preferences: ui.Preferences{ReduceTransparency: true},
+	})
+	ttOpaque.SetLocale("en")
+	ttOpaque.Frame()
+	ttOpaque.Advance(2 * time.Second)
+	ttOpaque.Frame()
+	if got := ttOpaque.Image().RGBAAt(40, 400); got != wantSidebar {
+		t.Fatalf("reduce-transparency sidebar background = %v, want dark theme surface %v", got, wantSidebar)
 	}
 }
 
@@ -259,22 +277,73 @@ func TestAppearanceSwitchPersists(t *testing.T) {
 	}
 }
 
+func TestClampWindowSizeAndResponsiveSidebar(t *testing.T) {
+	w, h := clampWindowSize(1280, 800, 880, 540, mygo.Rectangle{Width: 1024, Height: 600})
+	if w != 1024 || h != 600 {
+		t.Fatalf("clampWindowSize = (%d, %d), want (1024, 600)", w, h)
+	}
+
+	a := newTestApp(t)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 880, 540)
+	tt.SetLocale("en")
+	tt.Frame()
+	if tt.HasText(locales.NavTeachers()) {
+		t.Fatalf("compact sidebar should hide nav items on <1040 window, texts=%q", tt.Texts())
+	}
+	if err := tt.Click(locales.SidebarToggle()); err != nil {
+		t.Fatalf("clicking sidebar toggle failed: %v", err)
+	}
+	tt.Frame()
+	expandedBox, ok := tt.Find(locales.NavTeachers())
+	if !ok || expandedBox.W <= 64 {
+		t.Fatalf("expanded sidebar nav item box = %+v (ok=%v), want width > 64", expandedBox, ok)
+	}
+}
+
+func TestSettingsSubjectsErrorAndUnsavedGuard(t *testing.T) {
+	a := newTestApp(t)
+	a.settingsPageID = "subjects"
+	a.settingsError = "subject save error"
+	tt := ui.NewTester(a.settingsView, 800, 620)
+	tt.SetLocale("en")
+	tt.Frame()
+	if !tt.HasText("subject save error") {
+		t.Fatalf("expected settingsError on subjects page, texts=%q", tt.Texts())
+	}
+
+	// 修改学科草稿后切换分类应触发未保存确认弹窗
+	a.subjectDrafts[0].Name = "Edited Subject"
+	if err := tt.Click(locales.SettingsData()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !a.settingsGuardOpen || !tt.HasText(locales.SettingsUnsavedTitle()) {
+		t.Fatalf("expected unsaved guard dialog, guardOpen=%v texts=%q", a.settingsGuardOpen, tt.Texts())
+	}
+}
+
+func TestShellExamHubDefaultPageWhenNoPendingAssessment(t *testing.T) {
+	a := newTestApp(t)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("en")
+	tt.Frame()
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if a.page != pageExams {
+		t.Fatalf("expected clicking Exam Hub without pending assessments to open pageExams, got %q", a.page)
+	}
+}
+
 func TestSidebarNavigationToDataPages(t *testing.T) {
 	a := newTestApp(t)
 	a.page = pageOverview
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click(locales.NavCohorts()); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageCohorts {
-		t.Fatalf("page = %q", a.page)
-	}
-	tt.Frame()
-	if !tt.HasText(locales.CohortEmptyActive()) {
-		t.Errorf("texts = %q", tt.Texts())
-	}
 	if err := tt.Click(locales.NavTeachers()); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +351,7 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	if a.page != pageFaculty || !tt.HasText(locales.TeachersDirectoryTitle()) {
 		t.Fatalf("page = %q texts = %q", a.page, tt.Texts())
 	}
-	if err := tt.Click(locales.NavSettingsSync()); err != nil {
+	if err := tt.Click(locales.NavSettings()); err != nil {
 		t.Fatal(err)
 	}
 	settings := ui.NewTester(a.settingsView, 760, 620)
@@ -298,15 +367,6 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	settings.Frame()
 	if !settings.HasText(a.dataDir) {
 		t.Errorf("texts = %q", settings.Texts())
-	}
-	if err := tt.Click("Help"); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageHelp {
-		t.Fatalf("page = %q", a.page)
-	}
-	if !tt.HasText("Import guide") || !tt.HasText("Merged group") {
-		t.Errorf("texts = %q", tt.Texts())
 	}
 }
 
@@ -339,10 +399,9 @@ func TestShellAtMinimumSize(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Overview",
-		"2026 cohort",
-		"Class of 2029 · 2026-2027 academic year",
+		"Grade 10 · 2026",
 		locales.OverviewActiveCohortsTitle(),
-		locales.OverviewOccupancyTitle(),
+		locales.OverviewRecentExamsTitle(),
 	} {
 		box, ok := tt.Find(text)
 		if !ok {
@@ -367,8 +426,8 @@ func TestDarkThemeShell(t *testing.T) {
 	tt.Frame()
 	for _, text := range []string{
 		"Overview",
-		"2026 cohort",
-		locales.OverviewOccupancyTitle(),
+		"Grade 10 · 2026",
+		locales.OverviewActiveCohortsTitle(),
 		locales.OverviewRecentExamsTitle(),
 	} {
 		if !tt.HasText(text) {
@@ -462,4 +521,41 @@ func TestLoadDefaultsToOverviewAndDerivesLegacyCohort(t *testing.T) {
 	if len(a.schoolOverview.ActiveCohorts) != 1 || a.schoolOverview.ActiveCohorts[0].Cohort.CurrentPhase != "g1" {
 		t.Fatalf("active cohorts = %+v", a.schoolOverview.ActiveCohorts)
 	}
+}
+
+func TestSidebarItemsHaveVerticalSpacing(t *testing.T) {
+	t.Setenv("MYGO_LOCALE", "zh-Hans")
+	a := newTestApp(t)
+	a.language = "zh-Hans"
+	addCohort(t, a, 2026)
+
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("zh-Hans")
+	settleTester(tt)
+
+	assertGap := func(tester *ui.Tester, upperLabel, lowerLabel string) {
+		t.Helper()
+		upper, ok := tester.AccessByRole(ui.RoleButton, upperLabel)
+		if !ok {
+			t.Fatalf("missing button %q", upperLabel)
+		}
+		lower, ok := tester.AccessByRole(ui.RoleButton, lowerLabel)
+		if !ok {
+			t.Fatalf("missing button %q", lowerLabel)
+		}
+		gap := lower.Bounds.Y - (upper.Bounds.Y + upper.Bounds.H)
+		if gap < 3.5 {
+			t.Fatalf("vertical gap between %q and %q = %.1f DIP, want >= 4 DIP", upperLabel, lowerLabel, gap)
+		}
+	}
+
+	assertGap(tt, locales.SidebarExamsAll(), locales.ExamHubTabAnalysis())
+	assertGap(tt, locales.ExamHubTabAnalysis(), locales.NavPlans())
+	assertGap(tt, locales.NavTeachers(), locales.NavSettings())
+
+	stt := ui.NewTester(a.settingsView, 800, 620)
+	stt.SetLocale("zh-Hans")
+	settleTester(stt)
+	assertGap(stt, locales.SettingsNavSchoolShort(), locales.SettingsSubjects())
+	assertGap(stt, locales.SettingsSubjects(), locales.SettingsData())
 }

@@ -84,14 +84,14 @@ func TestGuidedImportWizardRunsFromFileToResult(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	for _, text := range []string{"Guided import", "Choose a workbook"} {
+	for _, text := range []string{locales.ImportKindStudents(), "Choose a workbook"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
 	tt.Frame()
-	if !tt.HasText("学生名单") || !tt.HasText("2 rows · 6 columns") {
+	if !tt.HasText("学生名单") || !tt.HasText("2 rows, 6 columns") {
 		t.Fatalf("sheet step texts = %q", tt.Texts())
 	}
 	if err := tt.Click("Next"); err != nil {
@@ -103,11 +103,11 @@ func TestGuidedImportWizardRunsFromFileToResult(t *testing.T) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
-	if err := tt.Click("Check the data"); err != nil {
+	if err := tt.Click("Validate data"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("New 2") || !tt.HasText("Blocking 0") {
+	if !tt.HasText("New 2") || !tt.HasText("Errors: 0") {
 		t.Fatalf("validation texts = %q", tt.Texts())
 	}
 	if err := tt.Click("I have reviewed the warnings (1)."); err != nil {
@@ -184,29 +184,21 @@ func TestGuidedImportSheetDropdownScrollsLongList(t *testing.T) {
 	}
 	tt.Frame()
 	last := "S24"
-	lastBox, ok := tt.Find(last)
+	lastInfo, ok := tt.AccessNamed(last)
 	if !ok {
 		t.Fatalf("dropdown missing the last option: %q", tt.Texts())
 	}
-	if lastBox.W > 0 && lastBox.H > 0 {
-		t.Fatal("the last sheet shows without scrolling")
+	if !lastInfo.Offscreen && lastInfo.Bounds.W > 0 && lastInfo.Bounds.H > 0 {
+		t.Fatalf("the last sheet shows without scrolling: %+v", lastInfo)
 	}
 	box, ok := tt.Find(first)
 	if !ok {
 		t.Fatalf("dropdown option missing: %q", tt.Texts())
 	}
-	t.Log("trigger:", box)
-	s02, _ := tt.Find("S02")
-	t.Log("S02 before:", s02)
-	t.Log("S24 before:", lastBox)
-	tt.Scroll(box.X+box.W/2, box.Y+40, 0, 800)
+	tt.Scroll(ui.Point{X: box.X + box.W/2, Y: box.Y + 40}, 0, 800)
 	tt.Frame()
-	s02, _ = tt.Find("S02")
-	s24, _ := tt.Find(last)
-	t.Log("S02 after:", s02)
-	t.Log("S24 after:", s24)
-	if lastBox, ok = tt.Find(last); !ok || lastBox.W <= 0 || lastBox.H <= 0 {
-		t.Fatalf("last sheet still hidden after scroll: %+v %v", lastBox, ok)
+	if lastInfo, ok = tt.AccessNamed(last); !ok || lastInfo.Offscreen || lastInfo.Bounds.W <= 0 || lastInfo.Bounds.H <= 0 {
+		t.Fatalf("last sheet still hidden after scroll: %+v %v", lastInfo, ok)
 	}
 	if err := tt.Click(last); err != nil {
 		t.Fatal(err)
@@ -231,7 +223,7 @@ func TestGuidedImportWizardBackFromValidationClosesWizard(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if err := tt.Click("Check the data"); err != nil {
+	if err := tt.Click("Validate data"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -261,128 +253,12 @@ func TestGuidedImportMappingShowsSubjectNames(t *testing.T) {
 	a.openImportWizard(importer.KindBaselines)
 	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
 	a.importWizard.Step = wizardStepMapping
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"语文", "语文比值", "数学", "数学比值", "102.5"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
-	}
-}
-
-func TestStageReviewBannerShowsChanges(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !tt.HasText("Entered 2027-2028 academic year") || !tt.HasText("View changes") {
-		t.Fatalf("banner texts = %q", tt.Texts())
-	}
-	if err := tt.Click("View changes"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	for _, text := range []string{"Copied from Grade 10 · 2026-2027", "Open preparation list"} {
-		if !tt.HasText(text) {
-			t.Fatalf("missing %q in %q", text, tt.Texts())
-		}
-	}
-	if err := tt.Click("Open preparation list"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !a.prepOpen || a.stageReviewOpen {
-		t.Fatalf("prepOpen = %v, stageReviewOpen = %v", a.prepOpen, a.stageReviewOpen)
-	}
-	a.page = pageOverview
-	tt.Frame()
-	if !tt.HasText("Prepare cohort data") {
-		t.Fatalf("prep texts = %q", tt.Texts())
-	}
-}
-
-func TestStageReviewBannerConfirmsStage(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if err := tt.Click("Confirm review"); err != nil {
-		t.Fatal(err)
-	}
-	stage := a.selectedStage()
-	if stage == nil || stage.ReviewStatus != "confirmed" || stage.ConfirmedAt == nil {
-		t.Fatalf("stage = %+v", stage)
-	}
-	tt.Frame()
-	if tt.HasText("View changes") {
-		t.Fatalf("banner still visible: %q", tt.Texts())
-	}
-}
-
-func TestStageReviewLaterDismissesBanner(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	seedStageData(t, a)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if err := tt.Click("Review later"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if tt.HasText("View changes") {
-		t.Fatalf("banner still visible: %q", tt.Texts())
-	}
-	stage := a.selectedStage()
-	if stage == nil || stage.ReviewStatus != "pending" {
-		t.Fatalf("stage = %+v", stage)
-	}
-}
-
-func TestOverviewContinueOpensPreparation(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	a.page = pageOverview
-	a.prepOpen = true
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !a.prepOpen || !tt.HasText("Prepare cohort data") {
-		t.Fatalf("prepOpen = %v, texts = %q", a.prepOpen, tt.Texts())
-	}
-	if err := tt.Click("Import Class structure"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.importWizard == nil || a.importWizard.Kind != importer.KindClasses {
-		t.Fatalf("wizard = %+v", a.importWizard)
 	}
 }
 
@@ -416,11 +292,11 @@ func TestImportRecordDetailAndUndo(t *testing.T) {
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
 	a.page = pageImports
-	a.importCenterTab = 2
+	a.importCenterTab = 1
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
-	if err := tt.Click("Details Entry scores"); err != nil {
+	if err := tt.Click(locales.ImportViewDetail() + " " + locales.ImportKindBaselines()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -468,14 +344,16 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 		}
 	}
 	a.reloadSelectedCohort(context.Background())
-	a.page = pageStudents
+	a.openCohortDetail(a.selectedCohort().ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
 	if !tt.HasText("This is a historical stage. Its data is read-only.") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
-	if err := tt.Click("Import students"); err != nil {
+	if err := tt.Click(locales.ImportStudents()); err != nil {
 		t.Fatal(err)
 	}
 	if a.importWizard != nil {
@@ -488,31 +366,13 @@ func TestHistoricalStageIsReadOnly(t *testing.T) {
 		}
 	}
 	a.reloadSelectedCohort(context.Background())
+	a.bump()
 	tt.Frame()
-	if err := tt.Click("Import students"); err != nil {
+	if err := tt.Click(locales.ImportStudents()); err != nil {
 		t.Fatal(err)
 	}
 	if a.importWizard == nil || a.importWizard.Kind != importer.KindStudents {
 		t.Fatalf("wizard = %+v", a.importWizard)
-	}
-}
-
-func TestCohortStageHistoryShowsReviewState(t *testing.T) {
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	cohortID := a.selectedCohort().ID
-	if _, err := a.store.CopyStageFromPrevious(context.Background(), cohortID, store.EncodeStageID(cohortID, store.PhaseG2)); err != nil {
-		t.Fatal(err)
-	}
-	a.selectedStageID = 0
-	a.reloadCohorts(context.Background())
-	a.openCohortDetail(cohortID)
-	a.page = pageCohorts
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("en")
-	tt.Frame()
-	if !tt.HasText("Grade 11 · 2027-2028") || !tt.HasText("Confirm review") {
-		t.Fatalf("stage badges = %q", tt.Texts())
 	}
 }
 
@@ -553,5 +413,96 @@ func TestGuidedImportRequiresWarningConfirmation(t *testing.T) {
 	tt.Frame()
 	if a.importWizard.Summary == nil {
 		t.Fatalf("summary = %+v, error = %q", a.importWizard.Summary, a.importWizard.Error)
+	}
+}
+
+func TestImportWizardBackAndDuplicateColumnValidation(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageOverview
+	a.openImportWizard(importer.KindStudents)
+	tt := ui.NewTester(a.view, 1280, 1200)
+	tt.SetLocale("zh-Hans")
+	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
+	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
+	settleTester(tt)
+
+	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepSheet {
+		t.Fatalf("expected sheet step, got %d", a.importWizard.Step)
+	}
+
+	// 工作表步骤点击「重选文件」回到文件选择步骤。
+	if err := tt.Click(locales.ImportWizardReselectFile()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepFile || a.importWizard.Workbook != nil {
+		t.Fatalf("expected reset to file step, got step=%d wb=%v", a.importWizard.Step, a.importWizard.Workbook)
+	}
+
+	// 重新加载后进入列映射步骤，点击「上一步」回到工作表步骤。
+	a.loadWizardFile(a.importWizard, guidedImportWorkbook(t))
+	settleTester(tt)
+	if err := tt.Click(locales.Next()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepMapping {
+		t.Fatalf("expected mapping step, got %d", a.importWizard.Step)
+	}
+	if err := tt.Click(locales.ImportWizardBackStep()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.importWizard == nil || a.importWizard.Step != wizardStepSheet {
+		t.Fatalf("expected back to sheet step, got %+v", a.importWizard)
+	}
+	if err := tt.Click(locales.Next()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+
+	// 两个标准字段映射到同一 Excel 列时展示错误并阻断进入校验步骤。
+	if a.importWizard.Mapping == nil {
+		a.importWizard.Mapping = map[string]string{}
+	}
+	a.importWizard.Mapping["student_no"] = "姓名"
+	a.importWizard.Mapping["name"] = "姓名"
+	a.bump()
+	settleTester(tt)
+	dupMsg := fmt.Sprintf(locales.ImportDuplicateColumnError(), "姓名")
+	if !tt.HasText(dupMsg) {
+		t.Fatalf("expected duplicate column error %q in %q", dupMsg, tt.Texts())
+	}
+	_ = tt.Click(locales.ImportWizardCheck())
+	settleTester(tt)
+	if a.importWizard.Step != wizardStepMapping {
+		t.Fatalf("expected duplicate column to block submit, got step %d", a.importWizard.Step)
+	}
+}
+
+func TestWizardAndPrepHeadingsAlignWithOverviewBaseline(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageOverview
+	tt := ui.NewTester(a.view, 1280, 800)
+	tt.SetLocale("en")
+	settleTester(tt)
+
+	ovHead, ok := tt.AccessByRole(ui.RoleHeading, locales.OverviewTitle())
+	if !ok {
+		t.Fatalf("missing overview heading")
+	}
+
+	a.openImportWizard(importer.KindStudents)
+	settleTester(tt)
+	wizHead, ok := tt.AccessByRole(ui.RoleHeading, locales.ImportKindStudents())
+	if !ok {
+		t.Fatalf("missing wizard heading")
+	}
+	if wizHead.Bounds.X != ovHead.Bounds.X {
+		t.Fatalf("wizard heading X=%v != overview heading X=%v", wizHead.Bounds.X, ovHead.Bounds.X)
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/sqlite"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/store"
@@ -22,6 +24,7 @@ import (
 type secretStore interface {
 	Get(key string) ([]byte, error)
 	Set(key string, value []byte) error
+	Delete(key string) error
 }
 
 type systemSecrets struct{}
@@ -32,6 +35,10 @@ func (systemSecrets) Get(key string) ([]byte, error) {
 
 func (systemSecrets) Set(key string, value []byte) error {
 	return mygo.Secrets.Set(key, value)
+}
+
+func (systemSecrets) Delete(key string) error {
+	return mygo.Secrets.Delete(key)
 }
 
 type memorySecrets struct {
@@ -62,6 +69,19 @@ func (m *memorySecrets) Set(key string, value []byte) error {
 	return nil
 }
 
+func (m *memorySecrets) Delete(key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.m == nil {
+		return mygo.ErrSecretNotFound
+	}
+	if _, ok := m.m[key]; !ok {
+		return mygo.ErrSecretNotFound
+	}
+	delete(m.m, key)
+	return nil
+}
+
 func (a *app) secretsStore() secretStore {
 	if a.secrets == nil {
 		if testing.Testing() {
@@ -82,17 +102,50 @@ func (a *app) loadSyncSecrets() {
 	}
 }
 
-func (a *app) saveSyncSecrets() {
-	if a.syncWebDAVPassword != "" {
-		_ = a.secretsStore().Set("webdav-password", []byte(a.syncWebDAVPassword))
+func (a *app) saveSyncSecretKey(key, value string) error {
+	store := a.secretsStore()
+	if value != "" {
+		return store.Set(key, []byte(value))
 	}
-	if a.syncPackagePassword != "" {
-		_ = a.secretsStore().Set("sync-password", []byte(a.syncPackagePassword))
+	err := store.Delete(key)
+	if err != nil && !errors.Is(err, mygo.ErrSecretNotFound) && !errors.Is(err, errors.ErrUnsupported) {
+		return err
 	}
+	return nil
+}
+
+func (a *app) saveSyncSecrets() error {
+	if err := a.saveSyncSecretKey("webdav-password", a.syncWebDAVPassword); err != nil {
+		return err
+	}
+	return a.saveSyncSecretKey("sync-password", a.syncPackagePassword)
+}
+
+func (a *app) validateSyncInputs(requirePassword bool) error {
+	rawURL := strings.TrimSpace(a.syncSettings.WebDAVURL)
+	if rawURL == "" {
+		return errors.New(locales.SettingsSyncWebDAVURLRequired())
+	}
+	if _, err := syncpkg.NewClient(rawURL, a.syncSettings.Username, a.syncWebDAVPassword); err != nil {
+		return err
+	}
+	if err := syncpkg.ValidateRemoteDir(a.syncSettings.RemoteDir); err != nil {
+		return err
+	}
+	if requirePassword && a.syncSettings.EncryptEnabled && a.syncPackagePassword == "" {
+		return fmt.Errorf("%s: %s", locales.SettingsSyncPassword(), locales.SettingsSyncPasswordHint())
+	}
+	return nil
 }
 
 func (a *app) saveSyncSettings() {
 	if a.store == nil {
+		return
+	}
+	if err := a.validateSyncInputs(false); err != nil {
+		a.syncError = err.Error()
+		a.syncMessage = ""
+		a.invalidateSettings()
 		return
 	}
 	ctx := context.Background()
@@ -102,10 +155,46 @@ func (a *app) saveSyncSettings() {
 		a.invalidateSettings()
 		return
 	}
-	a.saveSyncSecrets()
+	if err := a.saveSyncSecrets(); err != nil {
+		a.syncError = err.Error()
+		a.syncMessage = ""
+		a.invalidateSettings()
+		return
+	}
+	a.syncBaseline = a.syncSettings
+	a.syncBaselineSet = true
+	a.syncWebDAVPassBase = a.syncWebDAVPassword
+	a.syncPkgPassBase = a.syncPackagePassword
 	a.syncMessage = locales.SettingsSyncSaved()
 	a.syncError = ""
 	a.notifySettings(a.syncMessage)
+}
+
+// syncTransferTimeout 根据待传输文件数量动态计算超时时间（基础 60s + 每文件 5s，封顶 10 分钟）。
+func syncTransferTimeout(fileCount int) time.Duration {
+	if fileCount <= 0 {
+		return 60 * time.Second
+	}
+	d := 60*time.Second + time.Duration(fileCount)*5*time.Second
+	if d > 10*time.Minute {
+		return 10 * time.Minute
+	}
+	return d
+}
+
+func countSyncFiles(dir string) int {
+	if dir == "" {
+		return 0
+	}
+	count := 0
+	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || d == nil || d.IsDir() {
+			return nil
+		}
+		count++
+		return nil
+	})
+	return count
 }
 
 func (a *app) runSyncAsync(work func() func()) {
@@ -229,12 +318,17 @@ func (a *app) checkRemoteSync() {
 	})
 }
 
-func (a *app) startSyncUpload() {
+func (a *app) startSyncUpload(forceOverwrite bool) {
 	if a.store == nil || a.syncBusy {
 		return
 	}
+	if err := a.validateSyncInputs(true); err != nil {
+		a.syncError = err.Error()
+		a.syncMessage = ""
+		a.invalidateSettings()
+		return
+	}
 	ctx := context.Background()
-	// 1. 获取全局标识与版本
 	dbID, err := a.store.GetDatabaseID(ctx)
 	if err != nil {
 		a.syncError = err.Error()
@@ -250,7 +344,55 @@ func (a *app) startSyncUpload() {
 		return
 	}
 
-	// 2. 刷新 SQLite WAL 缓存并创建本地备份快照
+	if !forceOverwrite {
+		cfg := a.syncSettings
+		password := a.syncWebDAVPassword
+		a.runSyncAsync(func() func() {
+			client, err := syncpkg.NewClient(cfg.WebDAVURL, cfg.Username, password)
+			if err != nil {
+				return func() {
+					a.syncError = err.Error()
+					a.syncMessage = ""
+				}
+			}
+			reqCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			status, err := syncpkg.CheckRemote(reqCtx, client, cfg.RemoteDir, dbID, localRev, cfg.LastSyncRev, cfg.LastPackageHash, batchRevs)
+			if err != nil {
+				return func() {
+					a.syncError = err.Error()
+					a.syncMessage = ""
+				}
+			}
+			if status.Kind == syncpkg.StatusCanPull || status.Kind == syncpkg.StatusConflict {
+				return func() {
+					a.syncRemoteStatus = status
+					a.syncUploadConflictDevice = status.RemoteDevice
+					a.syncUploadConflictTime = ""
+					if !status.RemoteExportedAt.IsZero() {
+						a.syncUploadConflictTime = formatDateTime(status.RemoteExportedAt)
+					}
+					a.syncUploadConflictOpen = true
+					a.syncError = ""
+					a.syncMessage = ""
+				}
+			}
+			return func() {
+				a.syncRemoteStatus = status
+				a.executeSyncUpload(dbID, localRev, batchRevs)
+			}
+		})
+		return
+	}
+
+	a.executeSyncUpload(dbID, localRev, batchRevs)
+}
+
+func (a *app) executeSyncUpload(dbID string, localRev int64, batchRevs map[string]int64) {
+	if a.store == nil || a.syncBusy {
+		return
+	}
+	// 1. 刷新 SQLite WAL 缓存并创建本地备份快照
 	if err := a.store.Close(); err != nil {
 		a.syncError = err.Error()
 		a.syncMessage = ""
@@ -279,7 +421,7 @@ func (a *app) startSyncUpload() {
 		return
 	}
 
-	// 3. 在后台执行加密打包与 WebDAV 上传
+	// 2. 在后台执行加密打包与 WebDAV 上传
 	cfg := a.syncSettings
 	webdavPass := a.syncWebDAVPassword
 	pkgPass := a.syncPackagePassword
@@ -301,7 +443,7 @@ func (a *app) startSyncUpload() {
 				a.syncMessage = ""
 			}
 		}
-		reqCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		reqCtx, cancel := context.WithTimeout(context.Background(), syncTransferTimeout(countSyncFiles(filesDir)))
 		defer cancel()
 		finalManifest, err := syncpkg.UploadSync(reqCtx, client, cfg.RemoteDir, dbBytes, filesDir, baseManifest, cfg.EncryptEnabled, pkgPass)
 		if err != nil {
@@ -311,23 +453,32 @@ func (a *app) startSyncUpload() {
 			}
 		}
 		return func() {
-			// 4. 记录本地同步状态
+			// 3. 记录本地同步状态
 			a.syncSettings.LastSyncTime = finalManifest.ExportedAt.Local().Format("2006-01-02 15:04:05")
 			a.syncSettings.LastSyncRev = finalManifest.Revision
 			a.syncSettings.LastPackageHash = finalManifest.PackageHash
 			a.syncSettings.LastSyncDevice = a.syncSettings.DeviceName
 			if a.store != nil {
-				_ = a.store.SaveSyncSettings(context.Background(), a.syncSettings)
+				if err := a.store.SaveSyncSettings(context.Background(), a.syncSettings); err != nil {
+					a.syncError = err.Error()
+					return
+				}
 			}
-			a.saveSyncSecrets()
+			if err := a.saveSyncSecrets(); err != nil {
+				a.syncError = err.Error()
+				return
+			}
 
 			a.syncMessage = locales.SettingsSyncSuccess()
 			a.syncError = ""
 			a.notifySettings(a.syncMessage)
 			a.syncRemoteStatus = &syncpkg.RemoteStatus{
-				Kind:           syncpkg.StatusUpToDate,
-				Message:        a.syncMessage,
-				RemoteManifest: finalManifest,
+				Kind:             syncpkg.StatusUpToDate,
+				StatusCode:       "up_to_date",
+				Message:          a.syncMessage,
+				RemoteManifest:   finalManifest,
+				RemoteDevice:     a.syncSettings.DeviceName,
+				RemoteExportedAt: finalManifest.ExportedAt,
 			}
 		}
 	})
@@ -363,6 +514,10 @@ func (a *app) startSyncPull(force bool) {
 	pkgPass := a.syncPackagePassword
 	dataDir := a.dataDir
 	filesDir := filepath.Join(dataDir, "files")
+	knownRemoteFiles := -1
+	if a.syncRemoteStatus != nil && a.syncRemoteStatus.RemoteManifest != nil {
+		knownRemoteFiles = len(a.syncRemoteStatus.RemoteManifest.Files)
+	}
 
 	a.runSyncAsync(func() func() {
 		client, err := syncpkg.NewClient(cfg.WebDAVURL, cfg.Username, webdavPass)
@@ -372,16 +527,20 @@ func (a *app) startSyncPull(force bool) {
 				a.syncMessage = ""
 			}
 		}
-		reqCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
+		checkCtx, checkCancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer checkCancel()
 
+		fileCount := knownRemoteFiles
 		if !force {
-			status, err := syncpkg.CheckRemote(reqCtx, client, cfg.RemoteDir, dbID, localRev, cfg.LastSyncRev, cfg.LastPackageHash, localBatches)
+			status, err := syncpkg.CheckRemote(checkCtx, client, cfg.RemoteDir, dbID, localRev, cfg.LastSyncRev, cfg.LastPackageHash, localBatches)
 			if err != nil {
 				return func() {
 					a.syncError = err.Error()
 					a.syncMessage = ""
 				}
+			}
+			if status.RemoteManifest != nil {
+				fileCount = len(status.RemoteManifest.Files)
 			}
 			if status.Kind == syncpkg.StatusConflict {
 				return func() {
@@ -397,6 +556,13 @@ func (a *app) startSyncPull(force bool) {
 				}
 			}
 		}
+
+		downloadTimeout := 10 * time.Minute
+		if fileCount >= 0 {
+			downloadTimeout = syncTransferTimeout(fileCount)
+		}
+		reqCtx, cancel := context.WithTimeout(context.Background(), downloadTimeout)
+		defer cancel()
 
 		// 1. 创建临时解压目录并下载解密
 		tempDir, err := os.MkdirTemp("", "tally-pull-*")
@@ -502,131 +668,182 @@ func (a *app) startSyncPull(force bool) {
 	})
 }
 
-func (a *app) syncConflictDialog(c *ui.Context, p uiPalette) {
-	if confirmDangerModal(c, p, "sync-conflict", &a.syncConflictOpen, locales.SettingsSyncConflictModalTitle(),
+func (a *app) syncConflictDialog(p uiPalette) {
+	confirmDangerModal(p, "sync-conflict", &a.syncConflictOpen, locales.SettingsSyncConflictModalTitle(),
 		locales.SettingsSyncConflictModalBody(),
-		locales.SettingsSyncConflictCancel(), locales.SettingsSyncConflictOverwrite()) {
-		a.startSyncPull(true)
-		a.invalidateSettings()
+		locales.SettingsSyncConflictCancel(), locales.SettingsSyncConflictOverwrite(), func() {
+			a.startSyncPull(true)
+			a.invalidateSettings()
+		}, a.invalidateSettings)
+}
+
+func (a *app) syncUploadConflictDialog(p uiPalette) {
+	t := p.theme
+	modal(&a.syncUploadConflictOpen, modalProps{
+		Key:        "sync-upload-conflict",
+		Title:      locales.SyncUploadConflictTitle(),
+		OkText:     locales.SyncUploadForceOverwrite(),
+		CancelText: locales.PlanCancel(),
+		OnClose:    a.invalidateSettings,
+		OnOk: func() {
+			a.syncUploadConflictOpen = false
+			a.startSyncUpload(true)
+			a.invalidateSettings()
+		},
+	}, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+			ui.Text(locales.SyncUploadConflictBody()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true))
+			if a.syncUploadConflictDevice != "" {
+				keyValueRow(p, locales.SettingsDeviceName(), a.syncUploadConflictDevice)
+			}
+			if a.syncUploadConflictTime != "" {
+				keyValueRow(p, locales.SettingsSyncStatusTitle(), a.syncUploadConflictTime)
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Start)).Children(func() {
+				plainButton(locales.SyncUploadPullFirst()).OnClick(func() {
+					a.syncUploadConflictOpen = false
+					a.startSyncPull(false)
+					a.invalidateSettings()
+				})
+			})
+		})
+	})
+}
+
+func syncStatusDisplay(status *syncpkg.RemoteStatus) (noticeTone, string) {
+	switch status.StatusCode {
+	case "up_to_date":
+		return noticeSuccess, locales.SettingsSyncStatusUpToDate()
+	case "can_pull":
+		return noticeInfo, locales.SettingsSyncStatusCanPull()
+	case "can_upload", "remote_empty":
+		return noticeInfo, locales.SettingsSyncStatusCanPush()
+	case "conflict":
+		return noticeWarning, locales.SettingsSyncStatusConflict()
+	}
+	switch status.Kind {
+	case syncpkg.StatusUpToDate:
+		return noticeSuccess, locales.SettingsSyncStatusUpToDate()
+	case syncpkg.StatusCanPull:
+		return noticeInfo, locales.SettingsSyncStatusCanPull()
+	case syncpkg.StatusCanUpload:
+		return noticeInfo, locales.SettingsSyncStatusCanPush()
+	case syncpkg.StatusConflict:
+		return noticeWarning, locales.SettingsSyncStatusConflict()
+	default:
+		return noticeInfo, locales.SettingsSyncStatusCanPush()
 	}
 }
 
-func (a *app) settingsSyncSection(c *ui.Context, p uiPalette) {
+func (a *app) settingsSyncSection(p uiPalette) {
 	t := p.theme
-	ui.Column(c).FillWidth().MaxWidth(t.Space(170)).Gap(t.Space(5)).Children(func() {
-		formGroup(c, p, "", locales.SettingsSyncHint(), nil, func() {
+	insecureHTTP := ui.NewSignal(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(4))).Children(func() {
+		formGroup(p, "", "", nil, func() {
 			// 1. WebDAV 服务器地址
-			formFieldItem(c, p, locales.SettingsWebDAVURL(), locales.SettingsWebDAVURLHint(), false, func() {
-				textField(c, &a.syncSettings.WebDAVURL, locales.SettingsWebDAVURL(), "https://dav.example.com/dav/")
+			formFieldItem(p, locales.SettingsWebDAVURL(), "", false, func() {
+				textField(&a.syncSettings.WebDAVURL, locales.SettingsWebDAVURL(), "https://dav.example.com/dav/", func() {
+					insecureHTTP.Set(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
+				})
 			})
 
 			// 内网 HTTP 提示
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://") {
-				notice(c, p, noticeWarning, locales.SettingsInsecureHTTPWarning())
-			}
-
-			// 2. 账号与密码
-			formFieldItem(c, p, locales.SettingsWebDAVUsername(), "", false, func() {
-				textField(c, &a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
+			ui.Show(insecureHTTP, func() {
+				inlineNotice(p, noticeWarning, locales.SettingsInsecureHTTPWarning())
 			})
 
-			formFieldItem(c, p, locales.SettingsWebDAVPassword(), locales.SettingsWebDAVPasswordHint(), false, func() {
-				passwordField(c, &a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
+			// 2. 账号与密码
+			formFieldItem(p, locales.SettingsWebDAVUsername(), "", false, func() {
+				textField(&a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
+			})
+
+			formFieldItem(p, locales.SettingsWebDAVPassword(), "", false, func() {
+				passwordField(&a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
 			})
 
 			// 3. 远端目录与设备名称
-			formFieldItem(c, p, locales.SettingsRemoteDir(), locales.SettingsRemoteDirHint(), false, func() {
-				textField(c, &a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
+			formFieldItem(p, locales.SettingsRemoteDir(), "", false, func() {
+				textField(&a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
 			})
 
-			formFieldItem(c, p, locales.SettingsDeviceName(), locales.SettingsDeviceNameHint(), false, func() {
-				textField(c, &a.syncSettings.DeviceName, locales.SettingsDeviceName(), "Office PC")
+			formFieldItem(p, locales.SettingsDeviceName(), "", false, func() {
+				textField(&a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
 			})
 
 			// 4. 数据包加密开关与同步密码
-			formFieldItem(c, p, locales.SettingsEncryptSync(), locales.SettingsEncryptSyncHint(), true, func() {
-				switchField(c, &a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync())
+			formFieldItem(p, locales.SettingsEncryptSync(), "", true, func() {
+				bareSwitchField(&a.syncSettings.EncryptEnabled, locales.SettingsEncryptSync(), a.invalidateSettings)
 			})
 
 			if a.syncSettings.EncryptEnabled {
-				formFieldItem(c, p, locales.SettingsSyncPassword(), locales.SettingsSyncPasswordHint(), false, func() {
-					passwordField(c, &a.syncPackagePassword, locales.SettingsSyncPassword(), "")
+				formFieldItem(p, locales.SettingsSyncPassword(), "", false, func() {
+					passwordField(&a.syncPackagePassword, locales.SettingsSyncPassword(), "")
 				})
 			}
 		})
 
-		// 按钮行: 保存与测试连接（Sunbeam 单屏唯一明黄主动作）
-		ui.Row(c).FillWidth().Wrap().Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-			saveBtn := labelledButton(c, locales.SettingsSaveSync(), nil, true)
-			saveBtn.Disabled(a.syncBusy)
-			if saveBtn.Clicked() {
+		// 按钮行: 保存与测试连接
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2)), s.Align(s.Center)).Children(func() {
+			labelledButton(locales.SettingsSaveSync(), nil, true).Disabled(a.syncBusy).OnClick(func() {
 				a.saveSyncSettings()
-			}
-			testBtn := plainButton(c, locales.SettingsTestConnection())
-			testBtn.Disabled(a.syncBusy)
-			if testBtn.Clicked() {
+			})
+			plainButton(locales.SettingsTestConnection()).Disabled(a.syncBusy).OnClick(func() {
 				a.testWebDAVConnection()
-			}
+			})
 		})
 
 		// 5. 同步状态卡片与操作
-		formGroup(c, p, locales.SettingsSyncStatusTitle(), "", func() {
-			checkBtn := plainButton(c, locales.SettingsSyncCheckRemote())
-			checkBtn.Disabled(a.syncBusy)
-			if checkBtn.Clicked() {
+		formGroup(p, locales.SettingsSyncStatusTitle(), "", func() {
+			plainButton(locales.SettingsSyncCheckRemote()).Disabled(a.syncBusy).OnClick(func() {
 				a.checkRemoteSync()
-			}
+			})
 		}, func() {
-			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
 				if a.syncSettings.LastSyncTime != "" {
-					ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncTime(), a.syncSettings.LastSyncTime)).
-						FontSize(captionSize(t)).TextColor(p.muted)
+					ui.Text(fmt.Sprintf(locales.SettingsLastSyncTime(), a.syncSettings.LastSyncTime)).
+						Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
 				}
 				if a.syncSettings.LastSyncDevice != "" {
-					ui.Text(c, fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncSettings.LastSyncDevice)).
-						FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(a.syncSettings.LastSyncDevice)
+					ui.Text(fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncSettings.LastSyncDevice)).
+						Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(a.syncSettings.LastSyncDevice)
 				}
 
 				if a.syncBusy {
-					ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-						ui.Spinner(c).Label(locales.SettingsSyncBusy())
-						ui.Text(c, locales.SettingsSyncBusy()).FontSize(bodySize(t)).TextColor(p.muted)
+					ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+						ui.Spinner().Label(locales.SettingsSyncBusy())
+						ui.Text(locales.SettingsSyncBusy()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 					})
 				}
 
 				if a.syncRemoteStatus != nil {
-					switch a.syncRemoteStatus.Kind {
-					case syncpkg.StatusUpToDate:
-						notice(c, p, noticeSuccess, locales.SettingsSyncStatusUpToDate())
-					case syncpkg.StatusCanPull:
-						notice(c, p, noticeInfo, locales.SettingsSyncStatusCanPull())
-					case syncpkg.StatusCanUpload:
-						notice(c, p, noticeInfo, locales.SettingsSyncStatusCanPush())
-					case syncpkg.StatusConflict:
-						notice(c, p, noticeDanger, locales.SettingsSyncStatusConflict())
+					tone, statusText := syncStatusDisplay(a.syncRemoteStatus)
+					inlineNotice(p, tone, statusText)
+					if a.syncRemoteStatus.RemoteDevice != "" {
+						ui.Text(fmt.Sprintf(locales.SettingsLastSyncDevice(), a.syncRemoteStatus.RemoteDevice)).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(a.syncRemoteStatus.RemoteDevice)
+					}
+					if !a.syncRemoteStatus.RemoteExportedAt.IsZero() {
+						ui.Text(fmt.Sprintf(locales.SettingsLastSyncTime(), formatDateTime(a.syncRemoteStatus.RemoteExportedAt))).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					}
 				}
 
-				ui.Row(c).FillWidth().Wrap().Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-					uploadBtn := labelledButton(c, locales.SettingsSyncNow(), iconSync, false)
-					uploadBtn.Disabled(a.syncBusy)
-					if uploadBtn.Clicked() {
-						a.startSyncUpload()
-					}
-					pullBtn := plainButton(c, locales.SettingsPullNow())
-					pullBtn.Disabled(a.syncBusy)
-					if pullBtn.Clicked() {
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2)), s.Align(s.Center)).Children(func() {
+					labelledButton(locales.SettingsSyncNow(), iconSync, false).Disabled(a.syncBusy).OnClick(func() {
+						a.startSyncUpload(false)
+					})
+					plainButton(locales.SettingsPullNow()).Disabled(a.syncBusy).OnClick(func() {
 						a.startSyncPull(false)
-					}
+					})
 				})
 			})
 		})
 
 		if a.syncMessage != "" {
-			notice(c, p, noticeSuccess, a.syncMessage)
+			notice(p, noticeSuccess, a.syncMessage)
 		}
 		if a.syncError != "" {
-			notice(c, p, noticeDanger, a.syncError)
+			notice(p, noticeDanger, a.syncError)
 		}
 	})
 }

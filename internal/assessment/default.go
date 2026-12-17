@@ -11,7 +11,6 @@ func DefaultConfig() Config {
 			ExamTypes: []string{"midterm", "final", "gaokao"},
 		},
 		Data: DataConfig{
-			ValidStudent:   "registered_and_scored",
 			ExcludeFlags:   []string{"absent", "violation", "cheating", "invalid"},
 			ExcludeStatus:  []string{"transferred", "suspended", "borrowed"},
 			BaselineSource: "zhongkao",
@@ -40,13 +39,7 @@ func DefaultConfig() Config {
 				Key:     "pass",
 				Points:  40,
 				Cap:     nil,
-				Formula: "statGroup.passCount / statGroup.target",
-				Merge: &MergeConfig{
-					Numerator:   "sum_members",
-					Denominator: "group_target",
-					ResultRow:   "lead_class",
-					LeadClass:   "designated",
-				},
+				Formula: "class.passCount[subject] / class.target[subject]",
 			},
 			{
 				Key:     "completion",

@@ -115,9 +115,6 @@ func TestWorkspaceSummaryAndCohortFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create exam2: %v", err)
 	}
-	if _, err := s.GenerateExamRoster(ctx, exam1.ID, c1.ID, "physics"); err != nil {
-		t.Fatalf("generate roster: %v", err)
-	}
 	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
 		ExamID: exam1.ID, CohortID: c1.ID, Kind: store.ExamImportScores,
 		Data: store.ImportData{
@@ -208,8 +205,8 @@ func TestWorkspaceSummaryAndCohortFilters(t *testing.T) {
 	runID, err := s.SaveAssessmentRun(ctx, assess1.ID, planVer.ID, hash, summaryHash, calc.Result{
 		Rows: []calc.Row{
 			{
-				StatGroupID: "1", StatGroupName: "1班", Subject: "chinese",
-				LeadClassID: "1", LeadClassName: "1班", TeacherNames: []string{"张老师"},
+				TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese",
+				ClassID: "1", ClassName: "1班", TeacherNames: []string{"张老师"},
 				GradeAverage: 104, Total: 85.5, CompletionParticipating: true, CompletionScore: 18,
 				Rank: 1, TierIndex: 0, Points: 70,
 				Participants: []calc.Participant{
@@ -259,12 +256,12 @@ func TestWorkspaceSummaryAndCohortFilters(t *testing.T) {
 	}
 
 	// 原地修改一名学生成绩后，WorkspaceSummary 应识别到 OfficialStale = true
-	rosterEntries, _, err := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam1.ID, CohortID: c1.ID, PageSize: 20})
-	if err != nil || len(rosterEntries) == 0 {
-		t.Fatalf("list roster: %v", err)
+	scoreRows, _, err := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam1.ID, CohortID: c1.ID, PageSize: 20})
+	if err != nil || len(scoreRows) == 0 {
+		t.Fatalf("list scores: %v", err)
 	}
 	newScore := 130.0
-	if err := s.UpdateExamScore(ctx, exam1.ID, c1.ID, rosterEntries[0].StudentID, "chinese", &newScore, ""); err != nil {
+	if err := s.UpdateExamScore(ctx, exam1.ID, c1.ID, scoreRows[0].StudentID, "chinese", &newScore, ""); err != nil {
 		t.Fatalf("UpdateExamScore: %v", err)
 	}
 	wsAfter, err := s.WorkspaceSummary(ctx, c1.ID, st1.ID)
@@ -356,18 +353,26 @@ func TestInlineExamFixesAndSofficeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create exam: %v", err)
 	}
-	if _, err := s.GenerateExamRoster(ctx, exam.ID, c1.ID, "physics"); err != nil {
-		t.Fatalf("generate roster: %v", err)
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: c1.ID, Kind: store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "f101", Name: "甲", ClassName: "1班", Track: "physics", Scores: map[string]float64{"chinese": 100}, SourceRow: 2},
+			},
+		},
+		Report: store.ImportReport{FileHash: "inline-fix-scores", Path: "scores.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatalf("import scores: %v", err)
 	}
-	roster, _, err := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam.ID, CohortID: c1.ID, PageSize: 10})
-	if err != nil || len(roster) == 0 {
-		t.Fatalf("list roster: %v", err)
+	scoreRows, _, err := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam.ID, CohortID: c1.ID, PageSize: 10})
+	if err != nil || len(scoreRows) == 0 {
+		t.Fatalf("list scores: %v", err)
 	}
-	sid := roster[0].StudentID
-	if err := s.UpdateExamRosterTrack(ctx, exam.ID, c1.ID, sid, "history"); err != nil {
-		t.Fatalf("UpdateExamRosterTrack: %v", err)
+	sid := scoreRows[0].StudentID
+	if err := s.UpdateExamParticipantTrack(ctx, exam.ID, c1.ID, sid, "history"); err != nil {
+		t.Fatalf("UpdateExamParticipantTrack: %v", err)
 	}
-	if err := s.UpdateExamRosterTrack(ctx, exam.ID, c1.ID, sid, "nonexistent"); err == nil {
+	if err := s.UpdateExamParticipantTrack(ctx, exam.ID, c1.ID, sid, "nonexistent"); err == nil {
 		t.Fatalf("expected error for invalid track")
 	}
 	over := 999.0
@@ -417,21 +422,21 @@ func TestExamImportUndoAndReimport(t *testing.T) {
 	ec, _ := s.GetExamCohort(ctx, exam.ID, c1.ID)
 	assess, _ := s.AssessmentForExamCohort(ctx, ec.ID)
 
-	// 1. 导入报名名单
-	rosterReq := store.ExamImportRequest{
-		ExamID: exam.ID, CohortID: c1.ID, Kind: store.ExamImportRoster,
+	// 1. 导入成绩
+	scoresReq := store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: c1.ID, Kind: store.ExamImportScores,
 		Data: store.ImportData{
-			Roster: []store.ImportRoster{
-				{StudentNo: "u101", Name: "甲", ClassName: "1班", Track: "physics", SourceRow: 2},
+			Students: []store.ImportStudent{
+				{StudentNo: "u101", Name: "甲", ClassName: "1班", Track: "physics", Scores: map[string]float64{"chinese": 108}, SourceRow: 2},
 			},
 		},
 		Report: store.ImportReport{
-			FileHash: "undo-roster-1", Path: "roster1.xlsx", RowCount: 1,
-			Sheets: []store.ImportSheet{{Name: "报名", Role: "roster", HeaderRow: 1, Rows: 1}},
+			FileHash: "undo-scores-1", Path: "scores1.xlsx", RowCount: 1,
+			Sheets: []store.ImportSheet{{Name: "成绩", Role: "scores", HeaderRow: 1, Rows: 1}},
 		},
 	}
-	if _, err := s.ApplyExamImport(ctx, rosterReq); err != nil {
-		t.Fatalf("import roster: %v", err)
+	if _, err := s.ApplyExamImport(ctx, scoresReq); err != nil {
+		t.Fatalf("import scores: %v", err)
 	}
 	// 2. 导入分数线与目标
 	cutoffReq1 := store.ExamImportRequest{
@@ -518,15 +523,15 @@ func TestExamImportUndoAndReimport(t *testing.T) {
 		t.Fatalf("expected cutoffs empty after undo, got %+v", subjCutoffs)
 	}
 	if err := s.UndoImportRun(ctx, runs[3].ID); err != nil {
-		t.Fatalf("undo roster: %v", err)
+		t.Fatalf("undo scores: %v", err)
 	}
-	rosterAfter, total, _ := s.ListExamRoster(ctx, store.ExamRosterFilter{ExamID: exam.ID, CohortID: c1.ID, PageSize: 10})
-	if total != 0 || len(rosterAfter) != 0 {
-		t.Fatalf("expected roster empty after undo, got %d", total)
+	scoresAfter, total, _ := s.ListExamScores(ctx, store.ExamScoreFilter{ExamID: exam.ID, CohortID: c1.ID, PageSize: 10})
+	if total != 0 || len(scoresAfter) != 0 {
+		t.Fatalf("expected scores empty after undo, got %d", total)
 	}
 
 	// 撤销后允许重新导入同一哈希文件
-	if _, err := s.ApplyExamImport(ctx, rosterReq); err != nil {
-		t.Fatalf("re-import undone roster should succeed: %v", err)
+	if _, err := s.ApplyExamImport(ctx, scoresReq); err != nil {
+		t.Fatalf("re-import undone scores should succeed: %v", err)
 	}
 }

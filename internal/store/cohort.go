@@ -57,8 +57,19 @@ func DecodeStageID(stageID int64) (int64, string, bool) {
 	return cohortID, school.StageKey(idx), true
 }
 
+// CreateCohortOptions 是新建级时的可选项。
+type CreateCohortOptions struct {
+	// KeepG3 为 true 时，已毕业的往届级暂保留为高三在读，以便补录历史数据。
+	KeepG3 bool
+}
+
 // CreateCohort 新建一个按入学年份命名的级，并确定当前所在阶段。
 func (s *Store) CreateCohort(ctx context.Context, enrollmentYear, currentAcademicYearStart int) (Cohort, error) {
+	return s.CreateCohortWithOptions(ctx, enrollmentYear, currentAcademicYearStart, CreateCohortOptions{})
+}
+
+// CreateCohortWithOptions 新建级；往届级可通过 KeepG3 保留为高三在读。
+func (s *Store) CreateCohortWithOptions(ctx context.Context, enrollmentYear, currentAcademicYearStart int, opts CreateCohortOptions) (Cohort, error) {
 	if err := school.ValidateEnrollmentYear(enrollmentYear, currentAcademicYearStart); err != nil {
 		return Cohort{}, err
 	}
@@ -83,6 +94,9 @@ func (s *Store) CreateCohort(ctx context.Context, enrollmentYear, currentAcademi
 		phase = PhaseG2
 		academicStart = enrollmentYear + 1
 	case index == school.StageThird:
+		phase = PhaseG3
+		academicStart = enrollmentYear + 2
+	case opts.KeepG3:
 		phase = PhaseG3
 		academicStart = enrollmentYear + 2
 	default:
@@ -203,6 +217,9 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 	if toYear <= 0 {
 		toYear = cohort.EnrollmentYear + PhaseIndex(toPhase) - 1
 	}
+	if toYear < school.MinAcademicYear || toYear > school.MaxAcademicYear || toYear < cohort.EnrollmentYear {
+		return PromoteResult{}, fmt.Errorf("升学学年起始年份 %d 超出有效范围", toYear)
+	}
 
 	fromPhase := cohort.CurrentPhase
 	now := s.now().Format(time.RFC3339Nano)
@@ -232,7 +249,8 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 			if v, ok := nullableInt64(r[2]); ok {
 				cf = &v
 			}
-			toByName[normalizeClassName(stringValue(r[1]))] = existingTargetClass{
+			key := ClassNameMatchKey(stringValue(r[1]))
+			toByName[key] = existingTargetClass{
 				id:            intValue(r[0]),
 				continuedFrom: cf,
 			}
@@ -242,7 +260,7 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 		for _, r := range fromRows.Values {
 			oldID := intValue(r[0])
 			name := normalizeClassName(stringValue(r[1]))
-			if tc, exists := toByName[name]; exists {
+			if tc, exists := toByName[ClassNameMatchKey(name)]; exists {
 				if tc.continuedFrom != nil && *tc.continuedFrom != oldID {
 					return PromoteResult{}, fmt.Errorf("目标阶段班级 %s 已关联其他来源班级 (%d != %d)", name, *tc.continuedFrom, oldID)
 				}
@@ -255,8 +273,8 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 				continue
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO classes(cohort_id, phase, name, continued_from_class_id, track_hint, room, status, import_run_id, source_sheet, source_row, created_at)
-					SELECT cohort_id, ?, name, id, track_hint, room, 'active', import_run_id, source_sheet, source_row, ?
+				SQL: `INSERT INTO classes(cohort_id, phase, name, continued_from_class_id, track_hint, class_type, elective_hint, walking_hint, room, status, import_run_id, source_sheet, source_row, created_at)
+					SELECT cohort_id, ?, name, id, track_hint, class_type, elective_hint, walking_hint, room, 'active', import_run_id, source_sheet, source_row, ?
 					FROM classes WHERE id = ?`,
 				Args: []any{toPhase, now, oldID},
 			})
@@ -504,11 +522,26 @@ func (s *Store) GraduateCohort(ctx context.Context, cohortID int64) (GraduateRes
 		return GraduateResult{}, err
 	}
 
-	gradClasses, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
-	gradGroups, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
-	gradStudents, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE cohort_id = ? AND status IN ('active','suspended','borrowed')`, cohortID)
-	endedAssign, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments WHERE cohort_id = ? AND status = 'active'`, cohortID)
-	endedHeads, _ := s.countQuery(ctx, `SELECT COUNT(*) FROM class_head_teachers WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	gradClasses, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	gradGroups, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups WHERE cohort_id = ? AND status <> 'graduated'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	gradStudents, err := s.countQuery(ctx, `SELECT COUNT(*) FROM students WHERE cohort_id = ? AND status IN ('active','suspended','borrowed')`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	endedAssign, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
+	endedHeads, err := s.countQuery(ctx, `SELECT COUNT(*) FROM class_head_teachers WHERE cohort_id = ? AND status = 'active'`, cohortID)
+	if err != nil {
+		return GraduateResult{}, err
+	}
 
 	nowTime := s.now()
 	now := nowTime.Format(time.RFC3339Nano)

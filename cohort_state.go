@@ -73,7 +73,7 @@ func (a *app) reloadTeacherDirectory(ctx context.Context) {
 	}
 }
 
-// openCohortDetail 进入指定年级的 6 页签档案详情视图。
+// openCohortDetail 进入指定年级的 5 页签档案详情视图。
 func (a *app) openCohortDetail(cohortID int64) {
 	idStr := strconv.FormatInt(cohortID, 10)
 	changed := a.selectedCohortID != idStr
@@ -87,10 +87,14 @@ func (a *app) openCohortDetail(cohortID int64) {
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
 		a.studentPage = 0
+		a.cohortBaselineAlertsOpen = false
+		a.cohortBaselineScope = 0
+		a.resetScrollState("cohort-tab-overview", "cohort-tab-classes", "cohort-tab-assignments", "cohort-tab-baselines-walking", "cohort-tab-exams", "drawer-cohort-class-detail", "cohort-baseline-alerts")
 	}
 	a.cohortDetailOpen = true
 	ctx := context.Background()
 	a.reloadSelectedCohort(ctx)
+	a.bump()
 }
 
 func (a *app) reloadSelectedCohort(ctx context.Context) {
@@ -101,12 +105,12 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	a.cohortAssignments = nil
 	a.cohortExams = nil
 	a.cohortAssessments = nil
+	a.cohortBaselineSummary = store.CohortBaselineSummary{}
+	a.cohortBaselineSummaryLoaded = false
 	a.workspaceSummary = store.WorkspaceSummary{}
 	a.workspaceSummaryLoaded = false
 	cohort := a.selectedCohort()
 	if cohort == nil || a.store == nil {
-		a.qualityExams = nil
-		a.qualityLoaded = false
 		a.reloadDataPages(ctx)
 		return
 	}
@@ -136,7 +140,6 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	if stage == nil {
 		a.reloadExams(ctx)
 		a.reloadAssessments(ctx)
-		a.qualityLoaded = false
 		return
 	}
 	counts, err := a.store.StageCounts(ctx, cohort.ID, stage.AcademicYearStart, stage.GradeLevel)
@@ -164,6 +167,10 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 		a.prevPhaseClasses = lookup
 	}
 	a.reloadDataPages(ctx)
+	if sum, bErr := a.store.ComputeCohortBaselines(ctx, cohort.ID, stage.GradeLevel); bErr == nil {
+		a.cohortBaselineSummary = sum
+		a.cohortBaselineSummaryLoaded = true
+	}
 	if assigns, aErr := a.store.ListCohortAssignments(ctx, cohort.ID, stage.GradeLevel); aErr == nil {
 		a.cohortAssignments = assigns
 	}
@@ -175,10 +182,6 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	}
 	a.reloadExams(ctx)
 	a.reloadAssessments(ctx)
-	a.qualityLoaded = false
-	if a.normalizedPage() == pageQuality {
-		a.reloadQuality(ctx)
-	}
 	a.reloadWorkspaceSummary(ctx)
 }
 
@@ -299,6 +302,7 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	if a.normalizedPage() == pageAnalysis {
 		a.reloadAnalysis(ctx)
 	}
+	a.bump()
 }
 
 func (a *app) selectStage(label string) {
@@ -309,6 +313,7 @@ func (a *app) selectStage(label string) {
 		}
 		a.selectedStageID = ids[index]
 		a.reloadSelectedCohort(context.Background())
+		a.bump()
 		return
 	}
 }
@@ -326,34 +331,40 @@ func (a *app) setAcademicYear(start int) {
 	a.selectedStageID = 0
 	a.reloadCohorts(context.Background())
 	a.notifySettings(locales.SettingsAcademicYearSaved())
+	a.bump()
 }
 
 func (a *app) openNewCohort() {
 	a.newCohortOpen = true
 	a.newCohortYear = float64(a.academicYearStart)
 	a.newCohortError = ""
+	a.bump()
 }
 
 func (a *app) createCohort() {
 	year := int(a.newCohortYear)
-	cohort, err := a.store.CreateCohort(context.Background(), year, a.academicYearStart)
+	cohort, err := a.store.CreateCohortWithOptions(context.Background(), year, a.academicYearStart,
+		store.CreateCohortOptions{KeepG3: a.newCohortKeepG3})
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrCohortExists):
 			a.newCohortError = fmt.Sprintf(locales.CohortExists(), year)
 		case errors.Is(err, school.ErrEnrollmentYear):
-			a.newCohortError = fmt.Sprintf(locales.CohortYearRange(), 1990, a.academicYearStart)
+			a.newCohortError = fmt.Sprintf(locales.CohortYearRange(), school.MinAcademicYear, a.academicYearStart)
 		default:
 			a.newCohortError = err.Error()
 		}
+		a.bump()
 		return
 	}
 	a.newCohortOpen = false
 	a.newCohortError = ""
+	a.newCohortKeepG3 = false
 	a.selectedCohortID = strconv.FormatInt(cohort.ID, 10)
 	a.selectedStageID = 0
 	a.reloadCohorts(context.Background())
 	a.notifyMain(fmt.Sprintf(locales.CohortCreatedToast(), a.cohortName(cohort.EnrollmentYear)))
+	a.bump()
 }
 
 func (a *app) cohortName(enrollmentYear int) string {
@@ -404,19 +415,4 @@ func (a *app) readiness() (ready, total int) {
 		}
 	}
 	return ready, len(items)
-}
-
-func (a *app) nextSetupPage() pageID {
-	switch {
-	case a.stageCounts.Classes == 0:
-		return pageCohorts
-	case a.stageCounts.Students == 0:
-		return pageStudents
-	case a.stageCounts.Assignments == 0:
-		return pageFaculty
-	case a.stageCounts.Baselines == 0:
-		return pageBaseline
-	default:
-		return pageAssessments
-	}
 }

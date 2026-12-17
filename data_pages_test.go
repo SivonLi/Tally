@@ -85,7 +85,9 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.Frame()
@@ -96,6 +98,7 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	}
 	a.dataQuery = "002"
 	a.reloadStudents(context.Background())
+	a.bump()
 	tt.Frame()
 	if a.dataQuery != "002" {
 		t.Fatalf("query = %q", a.dataQuery)
@@ -105,6 +108,7 @@ func TestStudentPageSearchAndFilters(t *testing.T) {
 	}
 	a.dataQuery = ""
 	a.reloadStudents(context.Background())
+	a.bump()
 	tt.Frame()
 	if a.dataQuery != "" {
 		t.Fatalf("query after escape = %q", a.dataQuery)
@@ -140,6 +144,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	a.page = pageFaculty
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"张老师", "李老师", "Single cohort", "2026 cohort 1班"} {
 		if !tt.HasText(text) {
@@ -150,31 +155,25 @@ func TestStageDataPagesShowSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileOccupancyTitle()) {
+	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileActiveDutiesTitle()) {
 		t.Fatalf("teacher profile did not open: open=%v texts=%q", a.teacherProfileOpen, tt.Texts())
 	}
 	a.teacherProfileOpen = false
+	a.bump()
 	tt.Frame()
-	a.page = pageGroups
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 3
+	a.page = pageCohorts
+	a.bump()
 	tt.Frame()
-	if !tt.HasText("数学") || !tt.HasText("李老师") {
-		t.Fatalf("texts = %q", tt.Texts())
-	}
-	a.groupQuery = "语文"
-	a.reloadDataPages(context.Background())
-	tt.Frame()
-	if !tt.HasText("张老师") || tt.HasText("李老师") {
-		t.Fatalf("texts after group search = %q", tt.Texts())
-	}
-	a.page = pageBaseline
-	tt.Frame()
-	for _, text := range []string{"82.50", "90.00", "基数"} {
+	for _, text := range []string{"82.5", "90.0"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
 	}
 	a.page = pageImports
-	a.importCenterTab = 2
+	a.importCenterTab = 1
+	a.bump()
 	tt.Frame()
 	for _, text := range []string{"roster.xlsx", "assignments.xlsx", "baseline.xlsx"} {
 		if !tt.HasText(text) {
@@ -182,6 +181,7 @@ func TestStageDataPagesShowSources(t *testing.T) {
 		}
 	}
 	a.importQuery = "assignments"
+	a.bump()
 	tt.Frame()
 	if !tt.HasText("assignments.xlsx") || tt.HasText("roster.xlsx") {
 		t.Fatalf("texts after import search = %q", tt.Texts())
@@ -192,14 +192,16 @@ func TestDataPagesAtMinimumSizeAndChinese(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	a.language = "zh-Hans"
 	i18n.SetLocaleFunc(func() string { return "zh-Hans" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	tt := ui.NewTester(a.view, 1024, 640)
 	tt.SetLocale("zh-Hans")
 	tt.Frame()
-	for _, text := range []string{"学生", "姓名", "001"} {
+	for _, text := range []string{"姓名", "001"} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
@@ -214,12 +216,14 @@ func TestStudentPageInDarkTheme(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	tt.SetDark(true)
 	tt.Frame()
-	for _, text := range []string{"Students", "001", "002", "003"} {
+	for _, text := range []string{"001", "002", "003"} {
 		if !tt.HasText(text) {
 			t.Fatalf("missing %q in %q", text, tt.Texts())
 		}
@@ -262,7 +266,9 @@ func TestStudentFilterSelectHasAccessibleLabel(t *testing.T) {
 	a := newTestApp(t)
 	addCohort(t, a, 2026)
 	seedStageData(t, a)
-	a.page = pageStudents
+	a.openCohortDetail(a.cohorts[0].ID)
+	a.cohortDetailTab = 2
+	a.page = pageCohorts
 	locale := "en"
 	i18n.SetLocaleFunc(func() string { return locale })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })

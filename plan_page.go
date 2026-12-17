@@ -5,16 +5,70 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"weak"
 
-	"github.com/AstraFoundry/design/packages/mygo/sunbeam"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"tally/internal/assessment"
 	"tally/internal/store"
 	"tally/locales"
 )
+
+type planRuntimeState struct {
+	baselineVersionID int64
+	baselinePlanID    string
+	baselineJSON      string
+	nextSeq           uint64
+	overrideKeys      []uint64
+	manualKeys        []uint64
+	programKeys       []uint64
+	saveAsName        string
+}
+
+var (
+	planStatesMu sync.Mutex
+	planStates   = map[weak.Pointer[app]]*planRuntimeState{}
+)
+
+func (a *app) planRuntime() *planRuntimeState {
+	wp := weak.Make(a)
+	planStatesMu.Lock()
+	defer planStatesMu.Unlock()
+	st, ok := planStates[wp]
+	if !ok {
+		st = &planRuntimeState{}
+		planStates[wp] = st
+		runtime.AddCleanup(a, func(key weak.Pointer[app]) {
+			planStatesMu.Lock()
+			delete(planStates, key)
+			planStatesMu.Unlock()
+		}, wp)
+	}
+	return st
+}
+
+func (st *planRuntimeState) syncKeys(keys []uint64, n int) []uint64 {
+	if len(keys) > n {
+		return keys[:n]
+	}
+	for len(keys) < n {
+		st.nextSeq++
+		keys = append(keys, st.nextSeq)
+	}
+	return keys
+}
+
+func removeKeyAt(keys []uint64, idx int) []uint64 {
+	if idx < 0 || idx >= len(keys) {
+		return keys
+	}
+	return append(keys[:idx], keys[idx+1:]...)
+}
 
 type planSaveChoice int
 
@@ -31,7 +85,7 @@ type planOption struct {
 	label string
 }
 
-// 选项文字每帧重新读取，语言切换后立即生效。
+// 选项文字随视图重建读取，语言切换后立即生效。
 func planGradeChoices() []planOption {
 	return []planOption{
 		{"g1", locales.GradeG1()},
@@ -59,7 +113,6 @@ func planSubjectChoices() []planOption {
 		{"history", locales.SubjectHistory()},
 		{"geography", locales.SubjectGeography()},
 		{"politics", locales.SubjectPolitics()},
-		{"japanese", locales.SubjectJapanese()},
 	}
 }
 
@@ -89,8 +142,8 @@ func (a *app) planFormulaShapeLabel(key, code string) string {
 		return locales.PlanFormulaClassBaseline()
 	case "pass.pass_target":
 		return locales.PlanFormulaPassTarget()
-	case "pass.pass_members":
-		return locales.PlanFormulaPassMembers()
+	case "pass.pass_count":
+		return locales.PlanFormulaPassCount()
 	case "completion.tier_weighted":
 		return locales.PlanFormulaTierWeighted()
 	}
@@ -100,7 +153,7 @@ func (a *app) planFormulaShapeLabel(key, code string) string {
 // planFormulaShapeField 是指标公式的选项表单：
 // 下拉选择公式形状，公式文本由形状生成；
 // 自定义表达式只读回显，重选形状后覆盖。
-func (a *app) planFormulaShapeField(c *ui.Context, p uiPalette, key string, formula *string) {
+func (a *app) planFormulaShapeField(p uiPalette, key string, formula *string) {
 	t := p.theme
 	shapes := assessment.IndicatorFormulaShapes(key)
 	code := assessment.FormulaShapeFor(key, *formula)
@@ -112,28 +165,27 @@ func (a *app) planFormulaShapeField(c *ui.Context, p uiPalette, key string, form
 		options = append(options, planOption{code: planFormulaShapeOther, label: locales.PlanFormulaCustom()})
 		code = planFormulaShapeOther
 	}
-	a.codeSelect(c, &code, options, locales.PlanFormulaLabel(), func(value string) {
+	a.codeSelect(&code, options, locales.PlanFormulaLabel(), func(value string) {
 		if value == planFormulaShapeOther {
 			return
 		}
 		if text := assessment.FormulaForShape(key, value); text != "" {
 			*formula = text
+			a.bump()
 		}
 	})
 	if code == planFormulaShapeOther {
-		ui.Text(c, *formula).FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(*formula)
-		return
+		ui.Text(*formula).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(*formula)
 	}
-	ui.Text(c, a.planFormulaShapeLabel(key, code)).FontSize(captionSize(t)).TextColor(p.muted)
 }
 
-// planPage 是方案页：顶部的配置切换，下面是全部可编辑的配置项，末尾一个保存按钮。
-func (a *app) planPage(c *ui.Context, p uiPalette) {
+// planPage 是方案页：顶部的配置切换，下面是全部可编辑的配置项，末尾保存操作栏。
+func (a *app) planPage(p uiPalette) {
 	t := p.theme
-	ui.Column(c).Fill().Gap(t.Space(4)).Children(func() {
-		pageHeading(c, p, locales.PlanLibraryTitle(), locales.PlanPageSubtitle(), nil)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(t.Space(4))).Children(func() {
+		pageHeading(p, locales.PlanLibraryTitle(), "", nil)
 		if len(a.plans) == 0 {
-			emptyState(c, p, iconEmptyPlan, locales.PlanEmpty(), locales.PlanEmptyHint(), nil)
+			emptyState(p, iconEmptyPlan, locales.PlanEmpty(), locales.PlanEmptyHint(), nil)
 			return
 		}
 		if version := a.selectedVersion(); version == nil {
@@ -141,29 +193,30 @@ func (a *app) planPage(c *ui.Context, p uiPalette) {
 		} else if a.planConfigVersionID != version.ID || a.planConfigBaseline != a.selectedPlanID {
 			a.loadPlanConfig()
 		}
-		ui.Column(c).Grow(1).FillWidth().Gap(t.Space(3)).Children(func() {
-			a.planConfigBar(c, p)
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+			a.planConfigBar(p)
 			if a.planError != "" {
-				notice(c, p, noticeWarning, a.planError)
+				notice(p, noticeWarning, a.planError)
 			}
-			// 负边距抵消滚动条占位，左右补偿统一为 8。
-			ui.Scroll(c.Key("plan-config")).Grow(1).MinHeight(0).
-				Margin(0, -t.Space(2)).Padding(0, t.Space(2)).Children(func() {
-				ui.Column(c).FillWidth().Gap(t.Space(5)).Padding(0, 0, t.Space(3), 0).Children(func() {
+			pageScroll(p, "plan-config", a.scrollState("plan-config"), func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 					a.planFieldSeq = 0
-					a.planBasicsSection(c, p)
-					a.planScopeSection(c, p)
-					a.planDataSection(c, p)
-					a.planWalkingSection(c, p)
-					a.planIndicatorsSection(c, p)
-					a.planTiersSection(c, p)
-					a.planRankingSection(c, p)
-					a.planPersonalSection(c, p)
-					a.planProgramsSection(c, p)
-					a.planValidationSection(c, p)
+					a.planBasicsSection(p)
+					a.planScopeSection(p)
+					a.planDataSection(p)
+					a.planWalkingSection(p)
+					a.planIndicatorsSection(p)
+					a.planTiersSection(p)
+					a.planRankingSection(p)
+					a.planPersonalSection(p)
+					a.planProgramsSection(p)
+					a.planValidationSection(p)
 				})
 			})
-			a.planSaveBar(c, p)
+			ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(t.Space(2))).Children(func() {
+				rule()
+				a.planSaveBar(p)
+			})
 		})
 	})
 }
@@ -184,13 +237,29 @@ func clonePlanConfig(src assessment.Config) assessment.Config {
 // loadPlanConfig 把当前方案的版本读入可编辑配置。
 func (a *app) loadPlanConfig() {
 	version := a.selectedVersion()
+	st := a.planRuntime()
 	if version == nil {
 		a.planConfigVersionID = 0
+		st.baselineVersionID = 0
+		st.baselinePlanID = ""
+		st.baselineJSON = ""
 		return
 	}
 	a.planConfig = clonePlanConfig(version.Config)
 	a.planConfigVersionID = version.ID
 	a.planConfigBaseline = a.selectedPlanID
+	if saved, err := json.Marshal(version.Config); err == nil {
+		st.baselineVersionID = version.ID
+		st.baselinePlanID = a.selectedPlanID
+		st.baselineJSON = string(saved)
+	} else {
+		st.baselineVersionID = 0
+		st.baselinePlanID = ""
+		st.baselineJSON = ""
+	}
+	st.overrideKeys = nil
+	st.manualKeys = nil
+	st.programKeys = nil
 }
 
 // planConfigDirty 判断当前考核方案编辑区是否存在未保存的改动。
@@ -202,12 +271,21 @@ func (a *app) planConfigDirty() bool {
 	if version == nil || version.ID != a.planConfigVersionID {
 		return false
 	}
-	saved, err1 := json.Marshal(version.Config)
-	current, err2 := json.Marshal(a.planConfig)
-	if err1 != nil || err2 != nil {
+	st := a.planRuntime()
+	if st.baselineVersionID != version.ID || st.baselinePlanID != a.selectedPlanID || st.baselineJSON == "" {
+		saved, err := json.Marshal(version.Config)
+		if err != nil {
+			return false
+		}
+		st.baselineVersionID = version.ID
+		st.baselinePlanID = a.selectedPlanID
+		st.baselineJSON = string(saved)
+	}
+	current, err := json.Marshal(a.planConfig)
+	if err != nil {
 		return false
 	}
-	return string(saved) != string(current)
+	return st.baselineJSON != string(current)
 }
 
 // switchPlan 切换当前编辑的方案，并读出它最新的版本。
@@ -223,17 +301,18 @@ func (a *app) switchPlan(id string) {
 	a.loadPlanConfig()
 }
 
-func (a *app) planConfigBar(c *ui.Context, p uiPalette) {
+func (a *app) planConfigBar(p uiPalette) {
 	t := p.theme
 	plan := a.selectedPlan()
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(t.Space(3)).Children(func() {
-		ui.Column(c).Width(t.Space(80)).Shrink(0).Children(func() {
-			a.codeSelect(c, &a.selectedPlanID, a.planChoices(), locales.PlanSelectorLabel(), func(value string) {
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
+		ui.Column().Style(s.Width(t.Space(80)), s.NoShrink(true)).Children(func() {
+			a.codeSelect(&a.selectedPlanID, a.planChoices(), locales.PlanSelectorLabel(), func(value string) {
 				a.switchPlan(value)
+				a.bump()
 			})
 		})
 		if plan != nil {
-			kindBadge(c, p, plan.Kind, a.kindLabel(plan.Kind))
+			kindBadge(p, plan.Kind, a.kindLabel(plan.Kind))
 		}
 	})
 }
@@ -246,13 +325,13 @@ func (a *app) planChoices() []planOption {
 	return options
 }
 
-// planSection 用 Sunbeam 表单分组卡片显示方案的一个分区。
-func (a *app) planSection(c *ui.Context, p uiPalette, title, desc string, body func()) {
-	formGroup(c, p, title, desc, nil, body)
+// planSection 用表单分组卡片显示方案的一个分区。
+func (a *app) planSection(p uiPalette, title, desc string, body func()) {
+	formGroup(p, title, desc, nil, body)
 }
 
 // codeSelect 是保存代码的下拉框，选项文字跟随语言。
-func (a *app) codeSelect(c *ui.Context, value *string, options []planOption, label string, onChange func(string)) {
+func (a *app) codeSelect(value *string, options []planOption, label string, onChange func(string)) {
 	a.planFieldSeq++
 	labels := make([]string, 0, len(options))
 	chosenLabel := ""
@@ -266,91 +345,83 @@ func (a *app) codeSelect(c *ui.Context, value *string, options []planOption, lab
 		chosenLabel = labels[0]
 	}
 	current := chosenLabel
-	selectField(c, "plan-code-"+strconv.Itoa(a.planFieldSeq), &current, labels, label).FillWidth()
-	if current != chosenLabel {
+	selectField("plan-code-"+strconv.Itoa(a.planFieldSeq), &current, labels, label, func() {
 		for _, option := range options {
 			if option.label == current {
 				if onChange != nil {
 					onChange(option.code)
 				} else {
 					*value = option.code
+					a.bumpDirty()
 				}
 				break
 			}
 		}
-	}
+	}).Style(s.Width(s.Fill))
 }
 
-func (a *app) codeField(c *ui.Context, value *string, options []planOption, label string) {
-	a.codeSelect(c, value, options, label, nil)
+func (a *app) codeField(value *string, options []planOption, label string) {
+	a.codeSelect(value, options, label, nil)
 }
 
 // toggleCodes 是多选开关组，直接读写配置里的代码列表。
-func (a *app) toggleCodes(c *ui.Context, values *[]string, options []planOption, label string) {
+func (a *app) toggleCodes(values *[]string, options []planOption, label string) {
 	items := make([]toggleCodeOption, 0, len(options))
 	for _, option := range options {
 		items = append(items, toggleCodeOption{code: option.code, label: option.label})
 	}
-	toggleCodeGroup(c, values, items, label)
+	toggleCodeGroup(values, items, label, a.bumpDirty)
 }
 
-func (a *app) planField(c *ui.Context, label, desc string, control func()) {
+func (a *app) planField(label, desc string, control func()) {
 	a.planFieldSeq++
-	p := uiPaletteFor(c)
-	formFieldItem(c, p, label, desc, false, control)
+	p := uiPaletteFor()
+	formFieldItem(p, label, desc, false, control)
 }
 
-func (a *app) planBasicsSection(c *ui.Context, p uiPalette) {
-	a.planSection(c, p, locales.PlanSectionBasics(), locales.PlanSectionBasicsHint(), func() {
-		a.planField(c, locales.PlanNameLabel(), "", func() {
-			textField(c, &a.planConfig.Name, locales.PlanNameLabel(), "")
+func (a *app) planBasicsSection(p uiPalette) {
+	a.planSection(p, locales.PlanSectionBasics(), "", func() {
+		a.planField(locales.PlanNameLabel(), "", func() {
+			textField(&a.planConfig.Name, locales.PlanNameLabel(), "", a.bumpDirty)
 		})
-		a.planField(c, locales.PlanDescriptionLabel(), "", func() {
-			textAreaField(c, &a.planConfig.Description, locales.PlanDescriptionLabel(), "", 2, 4)
+		a.planField(locales.PlanDescriptionLabel(), "", func() {
+			textAreaField(&a.planConfig.Description, locales.PlanDescriptionLabel(), "", 1, 3, a.bumpDirty)
 		})
 	})
 }
 
-func (a *app) planScopeSection(c *ui.Context, p uiPalette) {
-	a.planSection(c, p, locales.PlanSectionScope(), "", func() {
-		a.planField(c, locales.PlanGradesLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.AppliesTo.Grades, planGradeChoices(), locales.PlanGradesLabel())
+func (a *app) planScopeSection(p uiPalette) {
+	a.planSection(p, locales.PlanSectionScope(), "", func() {
+		a.planField(locales.PlanGradesLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.AppliesTo.Grades, planGradeChoices(), locales.PlanGradesLabel())
 		})
-		a.planField(c, locales.PlanExamTypesLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.AppliesTo.ExamTypes, planExamTypeChoices(), locales.PlanExamTypesLabel())
+		a.planField(locales.PlanExamTypesLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.AppliesTo.ExamTypes, planExamTypeChoices(), locales.PlanExamTypesLabel())
 		})
 	})
 }
 
-func (a *app) planDataSection(c *ui.Context, p uiPalette) {
+func (a *app) planDataSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionData(), "", func() {
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(60)), ui.Fr(1).Min(t.Space(60))).
-			Gap(t.Space(4)).Children(func() {
-			a.planField(c, locales.PlanValidStudentLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.ValidStudent, []planOption{
-					{"registered_and_scored", locales.PlanValidRegisteredAndScored()},
-					{"registered", locales.PlanValidRegistered()},
-					{"scored", locales.PlanValidScored()},
-				}, locales.PlanValidStudentLabel())
-			})
-			a.planField(c, locales.PlanBaselineSourceLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.BaselineSource, []planOption{
+	a.planSection(p, locales.PlanSectionData(), "", func() {
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(60)), s.Fr(1).Min(t.Space(60)))), s.Gap(t.Space(4))).Children(func() {
+			a.planField(locales.PlanBaselineSourceLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.BaselineSource, []planOption{
 					{"zhongkao", locales.PlanBaselineZhongkao()},
 					{"placement", locales.PlanBaselinePlacement()},
 					{"previous_exam", locales.PlanBaselinePreviousExam()},
 					{"imported", locales.PlanBaselineImported()},
 				}, locales.PlanBaselineSourceLabel())
 			})
-			a.planField(c, locales.PlanGradeAverageLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.GradeAverage, []planOption{
+			a.planField(locales.PlanGradeAverageLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.GradeAverage, []planOption{
 					{"total_row", locales.PlanGradeAverageTotalRow()},
 					{"class_row", locales.PlanGradeAverageClassRow()},
 				}, locales.PlanGradeAverageLabel())
 			})
 		})
-		a.planField(c, locales.PlanExcludeFlagsLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.Data.ExcludeFlags, []planOption{
+		a.planField(locales.PlanExcludeFlagsLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.Data.ExcludeFlags, []planOption{
 				{"absent", locales.PlanFlagAbsent()},
 				{"violation", locales.PlanFlagViolation()},
 				{"cheating", locales.PlanFlagCheating()},
@@ -358,8 +429,8 @@ func (a *app) planDataSection(c *ui.Context, p uiPalette) {
 				{"not_selected", locales.PlanFlagNotSelected()},
 			}, locales.PlanExcludeFlagsLabel())
 		})
-		a.planField(c, locales.PlanExcludeStatusLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.Data.ExcludeStatus, []planOption{
+		a.planField(locales.PlanExcludeStatusLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.Data.ExcludeStatus, []planOption{
 				{"transferred", locales.PlanStatusTransferred()},
 				{"suspended", locales.PlanStatusSuspended()},
 				{"borrowed", locales.PlanStatusBorrowed()},
@@ -369,40 +440,33 @@ func (a *app) planDataSection(c *ui.Context, p uiPalette) {
 	})
 }
 
-func (a *app) planWalkingSection(c *ui.Context, p uiPalette) {
+func (a *app) planWalkingSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionWalking(), "", func() {
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(60)), ui.Fr(1).Min(t.Space(60))).
-			Gap(t.Space(4)).Children(func() {
-			a.planField(c, locales.PlanWalkingCountInLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.Walking.CountIn, []planOption{
+	a.planSection(p, locales.PlanSectionWalking(), "", func() {
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(60)), s.Fr(1).Min(t.Space(60)))), s.Gap(t.Space(4))).Children(func() {
+			a.planField(locales.PlanWalkingCountInLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.Walking.CountIn, []planOption{
 					{"teaching_group", locales.PlanWalkingTeachingGroup()},
 					{"admin_class", locales.PlanWalkingAdminClass()},
 				}, locales.PlanWalkingCountInLabel())
 			})
-			a.planField(c, locales.PlanWalkingDoubleCount(), "", func() {
-				switchField(c, &a.planConfig.Data.Walking.AdminClassDoubleCount, locales.PlanWalkingDoubleCount())
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(t.Space(4), 0, 0, 0)).Children(func() {
+				switchField(&a.planConfig.Data.Walking.AdminClassDoubleCount, locales.PlanWalkingDoubleCount(), a.bumpDirty)
 			})
-			a.planField(c, locales.PlanJapaneseEnglishLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.Walking.Japanese.EnglishStatistics, []planOption{
+			a.planField(locales.PlanJapaneseEnglishLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.Walking.Japanese.EnglishStatistics, []planOption{
 					{"exclude", locales.PlanJapaneseExclude()},
 					{"include", locales.PlanJapaneseInclude()},
 				}, locales.PlanJapaneseEnglishLabel())
 			})
-			a.planField(c, locales.PlanJapaneseTotalLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.Walking.Japanese.TotalScore, []planOption{
+			a.planField(locales.PlanJapaneseTotalLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.Walking.Japanese.TotalScore, []planOption{
 					{"include", locales.PlanJapaneseInclude()},
 					{"exclude", locales.PlanJapaneseExclude()},
 				}, locales.PlanJapaneseTotalLabel())
 			})
-			a.planField(c, locales.PlanJapaneseRankLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.Walking.Japanese.RankGroup, []planOption{
-					{"teaching_group", locales.PlanRankTeachingGroup()},
-					{"separate", locales.PlanRankSeparate()},
-				}, locales.PlanJapaneseRankLabel())
-			})
-			a.planField(c, locales.PlanArtSportsRankLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Data.Walking.ArtSports.RankGroup, []planOption{
+			a.planField(locales.PlanArtSportsRankLabel(), "", func() {
+				a.codeField(&a.planConfig.Data.Walking.ArtSports.RankGroup, []planOption{
 					{"teaching_group", locales.PlanRankTeachingGroup()},
 					{"separate", locales.PlanRankSeparate()},
 				}, locales.PlanArtSportsRankLabel())
@@ -411,85 +475,48 @@ func (a *app) planWalkingSection(c *ui.Context, p uiPalette) {
 	})
 }
 
-func (a *app) planIndicatorsSection(c *ui.Context, p uiPalette) {
+func (a *app) planIndicatorsSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionIndicators(), locales.PlanSectionIndicatorsHint(), func() {
+	a.planSection(p, locales.PlanSectionIndicators(), "", func() {
 		for index := range a.planConfig.Indicators {
+			if index > 0 {
+				rule()
+			}
 			indicator := &a.planConfig.Indicators[index]
 			key := indicator.Key
-			ui.Column(c).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(16).Gap(t.Space(3)).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Text(c, planIndicatorLabel(key)).FontSize(bodySize(t)).FontWeight(600)
+			ui.Column().Key("plan-indicator-"+key).
+				Style(s.Width(s.Fill), s.Padding(t.Space(2), 0), s.Gap(t.Space(3))).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+					ui.Text(planIndicatorLabel(key)).Style(s.FontSize(bodySize(t)), s.FontWeight(600))
 				})
-				ui.Grid(c).ColumnTracks(ui.Fixed(t.Space(36)), ui.Fr(1).Min(t.Space(60))).
-					Gap(t.Space(4)).Children(func() {
-					a.planField(c, locales.PlanPointsLabel(), "", func() {
-						numberField(c, &indicator.Points, 0, 100, 1, locales.PlanPointsLabel())
+				ui.Box().Style(s.Columns(s.Tracks(s.Fixed(t.Space(36)), s.Fr(1).Min(t.Space(60)))), s.Gap(t.Space(4))).Children(func() {
+					a.planField(locales.PlanPointsLabel(), "", func() {
+						numberField(&indicator.Points, 0, 100, 1, locales.PlanPointsLabel(), a.bumpDirty)
 					})
-					a.planField(c, locales.PlanFormulaLabel(), "", func() {
-						a.planFormulaShapeField(c, p, key, &indicator.Formula)
+					a.planField(locales.PlanFormulaLabel(), "", func() {
+						a.planFormulaShapeField(p, key, &indicator.Formula)
 					})
 				})
-				if indicator.Merge != nil {
-					a.planMergeFields(c, p, indicator.Merge)
-				}
-				a.planCapFields(c, p, indicator)
+				a.planCapFields(p, indicator)
 			})
 		}
 	})
 }
 
-func (a *app) planMergeFields(c *ui.Context, p uiPalette, merge *assessment.MergeConfig) {
-	t := p.theme
-	ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-		ui.Text(c, locales.PlanMergeTitle()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(50)), ui.Fr(1).Min(t.Space(50))).
-			Gap(t.Space(4)).Children(func() {
-			a.planField(c, locales.PlanMergeNumerator(), "", func() {
-				a.codeField(c, &merge.Numerator, []planOption{
-					{"sum_members", locales.PlanMergeSumMembers()},
-				}, locales.PlanMergeNumerator())
-			})
-			a.planField(c, locales.PlanMergeDenominator(), "", func() {
-				a.codeField(c, &merge.Denominator, []planOption{
-					{"group_target", locales.PlanMergeGroupTarget()},
-					{"sum_member_targets", locales.PlanMergeSumMemberTargets()},
-					{"lead_class_target", locales.PlanMergeLeadClassTarget()},
-				}, locales.PlanMergeDenominator())
-			})
-			a.planField(c, locales.PlanMergeResultRow(), "", func() {
-				a.codeField(c, &merge.ResultRow, []planOption{
-					{"lead_class", locales.PlanMergeLeadClass()},
-					{"each_member", locales.PlanMergeEachMember()},
-					{"new_row", locales.PlanMergeNewRow()},
-				}, locales.PlanMergeResultRow())
-			})
-			a.planField(c, locales.PlanMergeLeadClassField(), "", func() {
-				a.codeField(c, &merge.LeadClass, []planOption{
-					{"designated", locales.PlanMergeLeadDesignated()},
-					{"largest_target", locales.PlanMergeLeadLargest()},
-					{"first_by_name", locales.PlanMergeLeadFirst()},
-				}, locales.PlanMergeLeadClassField())
-			})
-		})
-	})
-}
-
-func (a *app) planCapFields(c *ui.Context, p uiPalette, indicator *assessment.IndicatorConfig) {
+func (a *app) planCapFields(p uiPalette, indicator *assessment.IndicatorConfig) {
 	t := p.theme
 	on := indicator.Cap != nil
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-			switchField(c, &on, locales.PlanCapLabel())
-			ui.Text(c, locales.PlanCapLabel()).FontSize(bodySize(t))
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+		switchField(&on, locales.PlanCapLabel(), func() {
+			if !on {
+				indicator.Cap = nil
+			} else if indicator.Cap == nil {
+				lo := float64(0)
+				hi := indicator.Points
+				indicator.Cap = &assessment.CapConfig{Min: &lo, Max: &hi}
+			}
+			a.bump()
 		})
-		switch {
-		case !on && indicator.Cap != nil:
-			indicator.Cap = nil
-		case on && indicator.Cap == nil:
-			indicator.Cap = &assessment.CapConfig{Max: &indicator.Points}
-		}
 		if indicator.Cap == nil {
 			return
 		}
@@ -501,61 +528,81 @@ func (a *app) planCapFields(c *ui.Context, p uiPalette, indicator *assessment.In
 			hi := indicator.Points
 			indicator.Cap.Max = &hi
 		}
-		ui.Grid(c).ColumnTracks(ui.Fixed(t.Space(36)), ui.Fixed(t.Space(36))).
-			Gap(t.Space(3)).Children(func() {
-			a.planField(c, locales.PlanCapMinLabel(), "", func() {
-				numberField(c, indicator.Cap.Min, math.Inf(-1), math.Inf(1), 1, locales.PlanCapMinLabel())
+		ui.Box().Style(s.Columns(s.Tracks(s.Fixed(t.Space(36)), s.Fixed(t.Space(36)))), s.Gap(t.Space(3))).Children(func() {
+			a.planField(locales.PlanCapMinLabel(), "", func() {
+				numberField(indicator.Cap.Min, math.Inf(-1), math.Inf(1), 1, locales.PlanCapMinLabel(), a.bumpDirty)
 			})
-			a.planField(c, locales.PlanCapMaxLabel(), "", func() {
-				numberField(c, indicator.Cap.Max, math.Inf(-1), math.Inf(1), 1, locales.PlanCapMaxLabel())
+			a.planField(locales.PlanCapMaxLabel(), "", func() {
+				numberField(indicator.Cap.Max, math.Inf(-1), math.Inf(1), 1, locales.PlanCapMaxLabel(), a.bumpDirty)
 			})
 		})
 	})
 }
 
-func (a *app) planTiersSection(c *ui.Context, p uiPalette) {
+func (a *app) planTiersSection(p uiPalette) {
 	t := p.theme
-	removed := -1
-	a.planSection(c, p, locales.PlanSectionTiers(), locales.PlanSectionTiersHint(), func() {
+	a.planSection(p, locales.PlanSectionTiers(), "", func() {
 		for index := range a.planConfig.Tiers {
 			index := index
 			tier := &a.planConfig.Tiers[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					a.planField(c, locales.PlanTierLabel(), "", func() {
-						textField(c, &tier.Label, locales.PlanTierLabel(), "")
+			rowKey := tier.Key
+			if rowKey == "" {
+				rowKey = fmt.Sprintf("idx-%d", index)
+			}
+			ui.Row().Key("plan-tier-"+rowKey).Style(s.Width(s.Fill), s.Align(s.End), s.Gap(t.Space(4))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					a.planField(locales.PlanTierLabel(), "", func() {
+						textField(&tier.Label, locales.PlanTierLabel(), "", a.bumpDirty)
 					})
 				})
-				ui.Column(c).Width(t.Space(30)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanTierWeightLabel(), "", func() {
-						a.planFieldNumber(c, &tier.Weight, locales.PlanTierWeightLabel())
+				ui.Column().Style(s.Width(t.Space(30)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanTierWeightLabel(), "", func() {
+						a.planFieldNumber(&tier.Weight, locales.PlanTierWeightLabel())
 					})
 				})
-				remove := dangerIconButton(c, iconTrash, locales.PlanRemoveRow())
-				if remove.Clicked() {
-					removed = index
+				remove := dangerIconButton(iconTrash, locales.PlanRemoveRow())
+				if len(a.planConfig.Tiers) <= 1 {
+					remove.Disabled(true).Tooltip(locales.PlanKeepOneTierTooltip())
 				}
+				remove.OnClick(func() {
+					if index >= 0 && index < len(a.planConfig.Tiers) && len(a.planConfig.Tiers) > 1 {
+						a.planConfig.Tiers = append(a.planConfig.Tiers[:index], a.planConfig.Tiers[index+1:]...)
+						a.bump()
+					}
+				})
 			})
 		}
-		if plainButton(c, locales.PlanAddTier()).Clicked() {
+		plainButton(locales.PlanAddTier()).OnClick(func() {
+			n := len(a.planConfig.Tiers) + 1
+			tierKey := fmt.Sprintf("tier_%d", n)
+			for hasTierKey(a.planConfig.Tiers, tierKey) {
+				n++
+				tierKey = fmt.Sprintf("tier_%d", n)
+			}
 			a.planConfig.Tiers = append(a.planConfig.Tiers, assessment.TierConfig{
-				Key:    fmt.Sprintf("tier_%d", len(a.planConfig.Tiers)+1),
-				Label:  fmt.Sprintf("%s %d", locales.PlanTierLabel(), len(a.planConfig.Tiers)+1),
+				Key:    tierKey,
+				Label:  fmt.Sprintf("%s %d", locales.PlanTierLabel(), n),
 				Weight: 10,
 			})
-		}
+			a.bump()
+		})
 	})
-	if removed >= 0 && len(a.planConfig.Tiers) > 1 {
-		a.planConfig.Tiers = append(a.planConfig.Tiers[:removed], a.planConfig.Tiers[removed+1:]...)
-	}
 }
 
-func (a *app) planRankingSection(c *ui.Context, p uiPalette) {
+func hasTierKey(tiers []assessment.TierConfig, key string) bool {
+	for _, tier := range tiers {
+		if tier.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) planRankingSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionRanking(), "", func() {
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(55)), ui.Fr(1).Min(t.Space(55))).
-			Gap(t.Space(4)).Children(func() {
-			a.planField(c, locales.PlanRankingGroupLabel(), "", func() {
+	a.planSection(p, locales.PlanSectionRanking(), "", func() {
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(55)), s.Fr(1).Min(t.Space(55)))), s.Gap(t.Space(4))).Children(func() {
+			a.planField(locales.PlanRankingGroupLabel(), "", func() {
 				group := ""
 				switch strings.Join(a.planConfig.Ranking.GroupBy, ",") {
 				case "grade,subject":
@@ -565,7 +612,7 @@ func (a *app) planRankingSection(c *ui.Context, p uiPalette) {
 				case "school":
 					group = "school"
 				}
-				a.codeSelect(c, &group, []planOption{
+				a.codeSelect(&group, []planOption{
 					{"grade_subject", locales.PlanRankingGradeSubject()},
 					{"grade", locales.PlanRankingGrade()},
 					{"school", locales.PlanRankingSchool()},
@@ -578,36 +625,41 @@ func (a *app) planRankingSection(c *ui.Context, p uiPalette) {
 					case "school":
 						a.planConfig.Ranking.GroupBy = []string{"school"}
 					}
+					a.bumpDirty()
 				})
 			})
-			a.planField(c, locales.PlanTieModeLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Ranking.TieMode, []planOption{
+			a.planField(locales.PlanTieModeLabel(), "", func() {
+				a.codeField(&a.planConfig.Ranking.TieMode, []planOption{
 					{"competition", locales.PlanTieCompetition()},
 					{"dense", locales.PlanTieDense()},
 					{"ordinal", locales.PlanTieOrdinal()},
 				}, locales.PlanTieModeLabel())
 			})
-			a.planField(c, locales.PlanBoundaryModeLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Ranking.Boundary.Mode, []planOption{
+			a.planField(locales.PlanBoundaryModeLabel(), "", func() {
+				a.codeSelect(&a.planConfig.Ranking.Boundary.Mode, []planOption{
 					{"ratio", locales.PlanBoundaryRatio()},
 					{"manual", locales.PlanBoundaryManual()},
-				}, locales.PlanBoundaryModeLabel())
+				}, locales.PlanBoundaryModeLabel(), func(value string) {
+					if a.planConfig.Ranking.Boundary.Mode != value {
+						a.planConfig.Ranking.Boundary.Mode = value
+						a.bump()
+					}
+				})
 			})
 		})
 		if a.planConfig.Ranking.Boundary.Mode == "ratio" {
-			a.planBoundaryRatioField(c, p)
-			a.planOverrides(c, p)
+			a.planBoundaryRatioField(p)
+			a.planOverrides(p)
 		} else {
-			a.planManualBoundaries(c, p)
+			a.planManualBoundaries(p)
 		}
-		ui.Text(c, locales.PlanTierPointsHint()).FontSize(captionSize(t)).TextColor(p.muted)
-		ui.Grid(c).ColumnTracks(ui.Fixed(t.Space(32)), ui.Fixed(t.Space(32)), ui.Fixed(t.Space(32))).
-			Gap(t.Space(3)).Children(func() {
+		ui.Text(locales.PlanTierPointsHint()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+		ui.Box().Style(s.Columns(s.Tracks(s.Fixed(t.Space(32)), s.Fixed(t.Space(32)), s.Fixed(t.Space(32)))), s.Gap(t.Space(3))).Children(func() {
 			for index := range a.planConfig.Ranking.Points {
 				index := index
-				a.planField(c, fmt.Sprintf(locales.PlanTierPointsItem(), index+1), "", func() {
-					numberField(c, &a.planConfig.Ranking.Points[index], 0, math.Inf(1), 1,
-						fmt.Sprintf(locales.PlanTierPointsItem(), index+1))
+				a.planField(fmt.Sprintf(locales.PlanTierPointsItem(), index+1), "", func() {
+					numberField(&a.planConfig.Ranking.Points[index], 0, math.Inf(1), 1,
+						fmt.Sprintf(locales.PlanTierPointsItem(), index+1), a.bumpDirty)
 				})
 			}
 		})
@@ -617,7 +669,7 @@ func (a *app) planRankingSection(c *ui.Context, p uiPalette) {
 // planBoundaryRatioField 是比例模式分档边界的选项表单：
 // 输入均等份数生成一档与二档边界表达式；
 // 自定义表达式只读回显，改动份数后覆盖。
-func (a *app) planBoundaryRatioField(c *ui.Context, p uiPalette) {
+func (a *app) planBoundaryRatioField(p uiPalette) {
 	t := p.theme
 	boundary := &a.planConfig.Ranking.Boundary
 	matched := assessment.BoundaryRatioParts(boundary.First, boundary.Second)
@@ -625,135 +677,149 @@ func (a *app) planBoundaryRatioField(c *ui.Context, p uiPalette) {
 	if display == 0 {
 		display = 3
 	}
-	if matched == 0 {
-		ui.Column(c).FillWidth().Gap(t.Space(1)).Children(func() {
-			ui.Text(c, locales.PlanBoundaryCustomEcho()).FontSize(captionSize(t)).TextColor(p.muted)
-			ui.Row(c).Gap(t.Space(3)).Children(func() {
-				ui.Text(c, boundary.First).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
-				ui.Text(c, boundary.Second).FontSize(captionSize(t)).TextColor(p.muted).SingleLine()
+	partsSig := ui.NewSignal(display)
+	customSig := ui.NewSignal(matched == 0)
+	ui.Dynamic(func() {
+		if !customSig.Get() {
+			return
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
+			ui.Text(locales.PlanBoundaryCustomEcho()).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+			ui.Row().Style(s.Gap(t.Space(3))).Children(func() {
+				ui.Text(boundary.First).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true))
+				ui.Text(boundary.Second).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true))
 			})
 		})
-	}
-	a.planField(c, locales.PlanBoundaryPartsLabel(), "", func() {
-		original := float64(display)
-		value := original
-		numberField(c, &value, 2, 10, 1, locales.PlanBoundaryPartsLabel())
-		if value != original {
-			boundary.First, boundary.Second = assessment.BoundaryRatioFormulas(int(value))
-		}
 	})
-	ui.Text(c, fmt.Sprintf(locales.PlanBoundaryPartsPreview(), display, display, display-1, display)).
-		FontSize(captionSize(t)).TextColor(p.muted)
+	a.planField(locales.PlanBoundaryPartsLabel(), "", func() {
+		value := float64(display)
+		numberField(&value, 2, 10, 1, locales.PlanBoundaryPartsLabel(), func() {
+			parts := int(math.Round(value))
+			boundary.First, boundary.Second = assessment.BoundaryRatioFormulas(parts)
+			partsSig.Set(parts)
+			customSig.Set(false)
+			a.bumpDirty()
+		})
+	})
+	ui.Text(func() string {
+		d := partsSig.Get()
+		return fmt.Sprintf(locales.PlanBoundaryPartsPreview(), d, d, d-1, d)
+	}).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 }
 
-func (a *app) planOverrides(c *ui.Context, p uiPalette) {
+func (a *app) planOverrides(p uiPalette) {
 	t := p.theme
-	removed := -1
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		ui.Text(c, locales.PlanOverridesLabel()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+	st := a.planRuntime()
+	st.overrideKeys = st.syncKeys(st.overrideKeys, len(a.planConfig.Ranking.Boundary.Overrides))
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+		ui.Text(locales.PlanOverridesLabel()).Style(s.FontSize(captionSize(t)), s.FontWeight(600), s.TextColor(p.muted))
 		for index := range a.planConfig.Ranking.Boundary.Overrides {
 			index := index
 			row := &a.planConfig.Ranking.Boundary.Overrides[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					a.planField(c, locales.PlanOverrideSubject(), "", func() {
-						a.codeField(c, &row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
+			rowKey := st.overrideKeys[index]
+			ui.Row().Key("plan-override-"+strconv.FormatUint(rowKey, 10)).Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(4))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(140)).Children(func() {
+					a.planField(locales.PlanOverrideSubject(), "", func() {
+						a.codeField(&row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanOverrideCount(), "", func() {
-						count := float64(row.N)
-						a.planFieldNumber(c, &count, locales.PlanOverrideCount())
-						row.N = int(count)
+				ui.Column().Style(s.Width(t.Space(36)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanOverrideCount(), "", func() {
+						intField(&row.N, 1, 1000, locales.PlanOverrideCount(), a.bumpDirty).Style(s.Width(s.Fill))
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanOverrideFirst(), "", func() {
-						first := float64(row.First)
-						a.planFieldNumber(c, &first, locales.PlanOverrideFirst())
-						row.First = int(first)
+				ui.Column().Style(s.Width(t.Space(36)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanOverrideFirst(), "", func() {
+						intField(&row.First, 1, 1000, locales.PlanOverrideFirst(), a.bumpDirty).Style(s.Width(s.Fill))
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanOverrideSecond(), "", func() {
-						second := float64(row.Second)
-						a.planFieldNumber(c, &second, locales.PlanOverrideSecond())
-						row.Second = int(second)
+				ui.Column().Style(s.Width(t.Space(36)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanOverrideSecond(), "", func() {
+						intField(&row.Second, 1, 1000, locales.PlanOverrideSecond(), a.bumpDirty).Style(s.Width(s.Fill))
 					})
 				})
-				if dangerIconButton(c, iconTrash, locales.PlanRemoveRow()).Clicked() {
-					removed = index
-				}
+				dangerIconButton(iconTrash, locales.PlanRemoveRow()).OnClick(func() {
+					if index >= 0 && index < len(a.planConfig.Ranking.Boundary.Overrides) {
+						a.planConfig.Ranking.Boundary.Overrides = append(
+							a.planConfig.Ranking.Boundary.Overrides[:index],
+							a.planConfig.Ranking.Boundary.Overrides[index+1:]...)
+						st.overrideKeys = removeKeyAt(st.overrideKeys, index)
+						a.bump()
+					}
+				})
 			})
 		}
-		if plainButton(c, locales.PlanAddOverride()).Clicked() {
+		plainButton(locales.PlanAddOverride()).OnClick(func() {
 			a.planConfig.Ranking.Boundary.Overrides = append(a.planConfig.Ranking.Boundary.Overrides,
 				assessment.BoundaryOverride{Subject: "chinese", N: 1, First: 1, Second: 1})
-		}
+			a.bump()
+		})
 	})
-	if removed >= 0 {
-		a.planConfig.Ranking.Boundary.Overrides = append(
-			a.planConfig.Ranking.Boundary.Overrides[:removed],
-			a.planConfig.Ranking.Boundary.Overrides[removed+1:]...)
-	}
 }
 
-func (a *app) planManualBoundaries(c *ui.Context, p uiPalette) {
+func (a *app) planManualBoundaries(p uiPalette) {
 	t := p.theme
-	removed := -1
-	ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-		ui.Text(c, locales.PlanManualLabel()).FontSize(captionSize(t)).FontWeight(600).TextColor(p.muted)
+	st := a.planRuntime()
+	st.manualKeys = st.syncKeys(st.manualKeys, len(a.planConfig.Ranking.Boundary.Manual))
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+		ui.Text(locales.PlanManualLabel()).Style(s.FontSize(captionSize(t)), s.FontWeight(600), s.TextColor(p.muted))
 		for index := range a.planConfig.Ranking.Boundary.Manual {
 			index := index
 			row := &a.planConfig.Ranking.Boundary.Manual[index]
-			ui.Row(c).FillWidth().AlignItems(ui.End).Gap(t.Space(4)).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-					a.planField(c, locales.PlanOverrideSubject(), "", func() {
-						a.codeField(c, &row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
+			rowKey := st.manualKeys[index]
+			ui.Row().Key("plan-manual-"+strconv.FormatUint(rowKey, 10)).Style(s.Width(s.Fill), s.Align(s.End), s.Gap(t.Space(4))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					a.planField(locales.PlanOverrideSubject(), "", func() {
+						a.codeField(&row.Subject, planSubjectChoices(), locales.PlanOverrideSubject())
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanOverrideFirst(), "", func() {
+				ui.Column().Style(s.Width(t.Space(24)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanOverrideFirst(), "", func() {
 						first := float64(row.First)
-						a.planFieldNumber(c, &first, locales.PlanOverrideFirst())
-						row.First = int(first)
+						numberField(&first, 0, math.Inf(1), 1, locales.PlanOverrideFirst(), func() {
+							row.First = int(math.Round(first))
+							a.bumpDirty()
+						})
 					})
 				})
-				ui.Column(c).Width(t.Space(24)).Shrink(0).Children(func() {
-					a.planField(c, locales.PlanOverrideSecond(), "", func() {
+				ui.Column().Style(s.Width(t.Space(24)), s.NoShrink(true)).Children(func() {
+					a.planField(locales.PlanOverrideSecond(), "", func() {
 						second := float64(row.Second)
-						a.planFieldNumber(c, &second, locales.PlanOverrideSecond())
-						row.Second = int(second)
+						numberField(&second, 0, math.Inf(1), 1, locales.PlanOverrideSecond(), func() {
+							row.Second = int(math.Round(second))
+							a.bumpDirty()
+						})
 					})
 				})
-				if dangerIconButton(c, iconTrash, locales.PlanRemoveRow()).Clicked() {
-					removed = index
-				}
+				dangerIconButton(iconTrash, locales.PlanRemoveRow()).OnClick(func() {
+					if index >= 0 && index < len(a.planConfig.Ranking.Boundary.Manual) {
+						a.planConfig.Ranking.Boundary.Manual = append(
+							a.planConfig.Ranking.Boundary.Manual[:index],
+							a.planConfig.Ranking.Boundary.Manual[index+1:]...)
+						st.manualKeys = removeKeyAt(st.manualKeys, index)
+						a.bump()
+					}
+				})
 			})
 		}
-		if plainButton(c, locales.PlanAddManual()).Clicked() {
+		plainButton(locales.PlanAddManual()).OnClick(func() {
 			a.planConfig.Ranking.Boundary.Manual = append(a.planConfig.Ranking.Boundary.Manual,
 				assessment.ManualBoundary{Subject: "chinese", First: 1, Second: 1})
-		}
+			a.bump()
+		})
 	})
-	if removed >= 0 {
-		a.planConfig.Ranking.Boundary.Manual = append(
-			a.planConfig.Ranking.Boundary.Manual[:removed],
-			a.planConfig.Ranking.Boundary.Manual[removed+1:]...)
-	}
 }
 
-func (a *app) planFieldNumber(c *ui.Context, value *float64, label string) {
-	numberField(c, value, 0, math.Inf(1), 1, label)
+func (a *app) planFieldNumber(value *float64, label string) {
+	numberField(value, 0, math.Inf(1), 1, label, a.bumpDirty)
 }
 
-func (a *app) planPersonalSection(c *ui.Context, p uiPalette) {
+func (a *app) planPersonalSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionPersonal(), "", func() {
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(60)), ui.Fr(1).Min(t.Space(60))).
-			Gap(t.Space(4)).Children(func() {
-			a.planField(c, locales.PlanPersonalModeLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Personal.Mode, []planOption{
+	a.planSection(p, locales.PlanSectionPersonal(), "", func() {
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(60)), s.Fr(1).Min(t.Space(60)))), s.Gap(t.Space(4))).Children(func() {
+			a.planField(locales.PlanPersonalModeLabel(), "", func() {
+				a.codeField(&a.planConfig.Personal.Mode, []planOption{
 					{"top_two_average", locales.PlanPersonalTopTwo()},
 					{"weighted_by_count", locales.PlanPersonalWeighted()},
 					{"average_all", locales.PlanPersonalAverageAll()},
@@ -761,8 +827,8 @@ func (a *app) planPersonalSection(c *ui.Context, p uiPalette) {
 					{"lowest_one", locales.PlanPersonalLowestOne()},
 				}, locales.PlanPersonalModeLabel())
 			})
-			a.planField(c, locales.PlanPersonalScopeLabel(), "", func() {
-				a.codeField(c, &a.planConfig.Personal.Scope, []planOption{
+			a.planField(locales.PlanPersonalScopeLabel(), "", func() {
+				a.codeField(&a.planConfig.Personal.Scope, []planOption{
 					{"per_grade", locales.PlanPersonalScopePerGrade()},
 				}, locales.PlanPersonalScopeLabel())
 			})
@@ -770,79 +836,85 @@ func (a *app) planPersonalSection(c *ui.Context, p uiPalette) {
 	})
 }
 
-func (a *app) planProgramsSection(c *ui.Context, p uiPalette) {
+func (a *app) planProgramsSection(p uiPalette) {
 	t := p.theme
-	removed := -1
-	a.planSection(c, p, locales.PlanSectionPrograms(), locales.PlanSectionProgramsHint(), func() {
+	st := a.planRuntime()
+	st.programKeys = st.syncKeys(st.programKeys, len(a.planConfig.Programs))
+	a.planSection(p, locales.PlanSectionPrograms(), "", func() {
 		for index := range a.planConfig.Programs {
+			if index > 0 {
+				rule()
+			}
 			index := index
 			program := &a.planConfig.Programs[index]
-			ui.Column(c).Background(p.panelMuted).Radius(sunbeam.RadiusXL).
-				FillWidth().Padding(16).Gap(t.Space(3)).Children(func() {
-				ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-					ui.Textf(c, "%s %d", locales.PlanProgramTitle(), index+1).
-						FontSize(bodySize(t)).FontWeight(600)
-					ui.Spacer(c)
-					if dangerIconButton(c, iconTrash, locales.PlanRemoveRow()).Clicked() {
-						removed = index
-					}
-				})
-				ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(45)), ui.Fr(1).Min(t.Space(45)), ui.Fr(1).Min(t.Space(45))).
-					Gap(t.Space(3)).Children(func() {
-					a.planProgramExamType(c, p, program)
-					a.planProgramGrade(c, p, program)
-					a.planField(c, locales.PlanProgramCohort(), "", func() {
-						cohort := program.When.Cohort
-						textField(c, &cohort, locales.PlanProgramCohort(), locales.PlanProgramAny())
-						program.When.Cohort = cohort
+			rowKey := st.programKeys[index]
+			ui.Column().Key("plan-program-"+strconv.FormatUint(rowKey, 10)).
+				Style(s.Width(s.Fill), s.Padding(t.Space(2), 0), s.Gap(t.Space(3))).Children(func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+					ui.Textf("%s %d", locales.PlanProgramTitle(), index+1).
+						Style(s.FontSize(bodySize(t)), s.FontWeight(600))
+					ui.Spacer()
+					dangerIconButton(iconTrash, locales.PlanRemoveRow()).OnClick(func() {
+						if index >= 0 && index < len(a.planConfig.Programs) {
+							a.planConfig.Programs = append(a.planConfig.Programs[:index], a.planConfig.Programs[index+1:]...)
+							st.programKeys = removeKeyAt(st.programKeys, index)
+							a.bump()
+						}
 					})
 				})
-				ui.Text(c, locales.PlanProgramOverrides()).FontSize(captionSize(t)).
-					FontWeight(600).TextColor(p.muted)
+				ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(45)), s.Fr(1).Min(t.Space(45)), s.Fr(1).Min(t.Space(45)))), s.Gap(t.Space(3))).Children(func() {
+					a.planProgramExamType(p, program)
+					a.planProgramGrade(p, program)
+					a.planField(locales.PlanProgramCohort(), "", func() {
+						textField(&program.When.Cohort, locales.PlanProgramCohort(), locales.PlanProgramAny(), a.bumpDirty)
+					})
+				})
+				ui.Text(locales.PlanProgramOverrides()).Style(s.FontSize(captionSize(t)), s.FontWeight(600), s.TextColor(p.muted))
 				for _, key := range []string{"improvement", "pass", "completion"} {
 					key := key
-					a.planField(c, planIndicatorLabel(key), "", func() {
-						if key == "completion" {
-							a.planCompletionOverrideField(c, p, program)
-							return
-						}
-						a.planProgramOverrideField(c, program, key)
+					ui.Column().Key("plan-program-ind-" + key).Style(s.Width(s.Fill)).Children(func() {
+						a.planField(planIndicatorLabel(key), "", func() {
+							if key == "completion" {
+								a.planCompletionOverrideField(p, program)
+								return
+							}
+							a.planProgramOverrideField(program, key)
+						})
 					})
 				}
 			})
 		}
-		if plainButton(c, locales.PlanAddProgram()).Clicked() {
+		plainButton(locales.PlanAddProgram()).OnClick(func() {
 			a.planConfig.Programs = append(a.planConfig.Programs, assessment.ProgramConfig{
 				When:               assessment.ProgramWhen{ExamType: "gaokao"},
 				IndicatorOverrides: map[string]assessment.IndicatorOverride{},
 			})
-		}
+			a.bump()
+		})
 	})
-	if removed >= 0 {
-		a.planConfig.Programs = append(a.planConfig.Programs[:removed], a.planConfig.Programs[removed+1:]...)
-	}
 }
 
-func (a *app) planProgramExamType(c *ui.Context, p uiPalette, program *assessment.ProgramConfig) {
+func (a *app) planProgramExamType(p uiPalette, program *assessment.ProgramConfig) {
 	options := append([]planOption{{"", locales.PlanProgramAny()}}, planExamTypeChoices()...)
-	a.planField(c, locales.PlanProgramExamType(), "", func() {
-		a.codeField(c, &program.When.ExamType, options, locales.PlanProgramExamType())
+	a.planField(locales.PlanProgramExamType(), "", func() {
+		a.codeField(&program.When.ExamType, options, locales.PlanProgramExamType())
 	})
 }
 
 // planProgramOverrideField 是提升率与达线率覆盖表达式的原始输入。
-func (a *app) planProgramOverrideField(c *ui.Context, program *assessment.ProgramConfig, key string) {
+func (a *app) planProgramOverrideField(program *assessment.ProgramConfig, key string) {
 	formula := ""
 	if program.IndicatorOverrides != nil {
 		formula = program.IndicatorOverrides[key].Formula
 	}
-	textField(c, &formula, planIndicatorLabel(key), "")
-	a.setProgramOverride(program, key, formula)
+	textField(&formula, planIndicatorLabel(key), "", func() {
+		a.setProgramOverride(program, key, formula)
+		a.bumpDirty()
+	})
 }
 
-// setProgramOverride 把覆盖表达式写入专项规则；空表达式移除该指标的覆盖。
+// setProgramOverride 把覆盖表达式写入专项规则；输入阶段保留首尾空格，仅空字符串移除该指标覆盖。
 func (a *app) setProgramOverride(program *assessment.ProgramConfig, key, formula string) {
-	formula = strings.TrimSpace(formula)
 	switch {
 	case formula == "" && program.IndicatorOverrides != nil:
 		delete(program.IndicatorOverrides, key)
@@ -857,7 +929,7 @@ func (a *app) setProgramOverride(program *assessment.ProgramConfig, key, formula
 // planCompletionOverrideField 是完成率覆盖表达式的选项表单：
 // 目标完成率与本科达线率按权重合成；
 // 自定义表达式只读回显，重选形状后覆盖。
-func (a *app) planCompletionOverrideField(c *ui.Context, p uiPalette, program *assessment.ProgramConfig) {
+func (a *app) planCompletionOverrideField(p uiPalette, program *assessment.ProgramConfig) {
 	t := p.theme
 	formula := ""
 	if program.IndicatorOverrides != nil {
@@ -878,172 +950,197 @@ func (a *app) planCompletionOverrideField(c *ui.Context, p uiPalette, program *a
 	if code == planFormulaShapeOther {
 		options = append(options, planOption{code: planFormulaShapeOther, label: locales.PlanFormulaCustom()})
 	}
-	ui.Column(c).FillWidth().Gap(t.Space(1.5)).Children(func() {
-		a.codeSelect(c, &code, options, planIndicatorLabel("completion"), func(value string) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
+		a.codeSelect(&code, options, planIndicatorLabel("completion"), func(value string) {
 			switch value {
 			case "none":
 				a.setProgramOverride(program, "completion", "")
 			case "weighted":
 				a.setProgramOverride(program, "completion", assessment.CompletionWeightsFormula(0.6, 0.4))
 			}
+			a.bump()
 		})
 		if code == planFormulaShapeOther {
-			ui.Text(c, formula).FontSize(captionSize(t)).TextColor(p.muted).SingleLine().Tooltip(formula)
+			ui.Text(formula).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).Tooltip(formula)
 			return
 		}
 		if code != "weighted" {
 			return
 		}
-		originalTarget := weights.TargetCompletion
-		originalUndergraduate := weights.Undergraduate
-		targetWeight := originalTarget
-		undergraduateWeight := originalUndergraduate
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(28)), ui.Fr(1).Min(t.Space(28))).
-			Gap(t.Space(3)).Children(func() {
-			a.planWeightInput(c, p, locales.PlanCompletionWeightCompletion(), &targetWeight)
-			a.planWeightInput(c, p, locales.PlanCompletionWeightUndergraduate(), &undergraduateWeight)
-		})
-		if targetWeight != originalTarget || undergraduateWeight != originalUndergraduate {
+		targetWeight := weights.TargetCompletion
+		undergraduateWeight := weights.Undergraduate
+		targetSig := ui.NewSignal(targetWeight)
+		undergradSig := ui.NewSignal(undergraduateWeight)
+		updateWeights := func() {
+			targetSig.Set(targetWeight)
+			undergradSig.Set(undergraduateWeight)
 			a.setProgramOverride(program, "completion",
 				assessment.CompletionWeightsFormula(targetWeight, undergraduateWeight))
+			a.bumpDirty()
 		}
-		ui.Text(c, fmt.Sprintf(locales.PlanCompletionWeightedPreview(),
-			assessment.FormatWeight(targetWeight), assessment.FormatWeight(undergraduateWeight))).
-			FontSize(captionSize(t)).TextColor(p.muted)
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(28)), s.Fr(1).Min(t.Space(28)))), s.Gap(t.Space(3))).Children(func() {
+			a.planWeightInput(p, locales.PlanCompletionWeightCompletion(), &targetWeight, updateWeights)
+			a.planWeightInput(p, locales.PlanCompletionWeightUndergraduate(), &undergraduateWeight, updateWeights)
+		})
+		ui.Text(func() string {
+			return fmt.Sprintf(locales.PlanCompletionWeightedPreview(),
+				assessment.FormatWeight(targetSig.Get()), assessment.FormatWeight(undergradSig.Get()))
+		}).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 	})
 }
 
 // planWeightInput 是 0 到 1 的权重输入，标签在控件上方。
-func (a *app) planWeightInput(c *ui.Context, p uiPalette, label string, value *float64) {
+func (a *app) planWeightInput(p uiPalette, label string, value *float64, onChange func()) {
 	t := p.theme
-	ui.Column(c).FillWidth().Gap(t.Space(0.5)).Children(func() {
-		ui.Text(c, label).FontSize(captionSize(t)).TextColor(p.muted)
-		numberField(c, value, 0, 1, 0.05, label)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
+		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+		numberField(value, 0, 1, 0.05, label, onChange)
 	})
 }
 
-func (a *app) planProgramGrade(c *ui.Context, p uiPalette, program *assessment.ProgramConfig) {
+func (a *app) planProgramGrade(p uiPalette, program *assessment.ProgramConfig) {
 	options := append([]planOption{{"", locales.PlanProgramAny()}}, planGradeChoices()...)
-	a.planField(c, locales.PlanProgramGrade(), "", func() {
-		a.codeField(c, &program.When.Grade, options, locales.PlanProgramGrade())
+	a.planField(locales.PlanProgramGrade(), "", func() {
+		a.codeField(&program.When.Grade, options, locales.PlanProgramGrade())
 	})
 }
 
-func (a *app) planValidationSection(c *ui.Context, p uiPalette) {
+func (a *app) planValidationSection(p uiPalette) {
 	t := p.theme
-	a.planSection(c, p, locales.PlanSectionValidation(), "", func() {
-		a.planField(c, locales.PlanValidationBlockingLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.Validation.Blocking, []planOption{
+	a.planSection(p, locales.PlanSectionValidation(), "", func() {
+		a.planField(locales.PlanValidationBlockingLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.Validation.Blocking, []planOption{
 				{"missing_required_column", locales.PlanIssueMissingColumn()},
 				{"duplicate_student", locales.PlanIssueDuplicateStudent()},
 				{"zero_target_base", locales.PlanIssueZeroTarget()},
 			}, locales.PlanValidationBlockingLabel())
 		})
-		a.planField(c, locales.PlanValidationWarningLabel(), "", func() {
-			a.toggleCodes(c, &a.planConfig.Validation.Warning, []planOption{
+		a.planField(locales.PlanValidationWarningLabel(), "", func() {
+			a.toggleCodes(&a.planConfig.Validation.Warning, []planOption{
 				{"count_mismatch", locales.PlanIssueCountMismatch()},
 				{"missing_score_without_flag", locales.PlanIssueMissingScore()},
 			}, locales.PlanValidationWarningLabel())
 		})
-		a.planField(c, locales.PlanZeroTargetActionLabel(), "", func() {
-			a.codeField(c, &a.planConfig.Validation.ZeroTarget.Action, []planOption{
+		a.planField(locales.PlanZeroTargetActionLabel(), "", func() {
+			a.codeField(&a.planConfig.Validation.ZeroTarget.Action, []planOption{
 				{"pause_and_prompt", locales.PlanZeroPausePrompt()},
 				{"pause_and_exclude", locales.PlanZeroPauseExclude()},
 			}, locales.PlanZeroTargetActionLabel())
 		})
-		ui.Grid(c).ColumnTracks(ui.Fr(1).Min(t.Space(55)), ui.Fr(1).Min(t.Space(55))).
-			Gap(t.Space(2)).Children(func() {
-			a.planSwitch(c, &a.planConfig.Validation.ZeroTarget.AllowNotParticipating, locales.PlanZeroAllowSkip())
-			a.planSwitch(c, &a.planConfig.Validation.ZeroTarget.RecomputeAfterFill, locales.PlanZeroRecompute())
-			a.planSwitch(c, &a.planConfig.Validation.ZeroTarget.Audit, locales.PlanZeroAudit())
-			a.planSwitch(c, &a.planConfig.Validation.ZeroTarget.RecheckBeforeExport, locales.PlanZeroRecheck())
+		ui.Box().Style(s.Columns(s.Tracks(s.Fr(1).Min(t.Space(55)), s.Fr(1).Min(t.Space(55)))), s.Gap(t.Space(2))).Children(func() {
+			a.planSwitch(&a.planConfig.Validation.ZeroTarget.AllowNotParticipating, locales.PlanZeroAllowSkip())
+			a.planSwitch(&a.planConfig.Validation.ZeroTarget.RecomputeAfterFill, locales.PlanZeroRecompute())
+			a.planSwitch(&a.planConfig.Validation.ZeroTarget.Audit, locales.PlanZeroAudit())
+			a.planSwitch(&a.planConfig.Validation.ZeroTarget.RecheckBeforeExport, locales.PlanZeroRecheck())
 		})
 	})
 }
 
-func (a *app) planSwitch(c *ui.Context, value *bool, label string) {
-	t := *c.Theme()
-	ui.Row(c).AlignItems(ui.Center).Gap(t.Space(2)).Children(func() {
-		switchField(c, value, label)
-		ui.Text(c, label).FontSize(bodySize(t))
-	})
+func (a *app) planSwitch(value *bool, label string) {
+	switchField(value, label, a.bumpDirty)
 }
 
-func (a *app) planSaveBar(c *ui.Context, p uiPalette) {
+func (a *app) planSaveBar(p uiPalette) {
+	a.ensureSignals()
+	c := ui.Current()
 	t := p.theme
-	dirty := a.planConfigDirty()
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.End).Gap(t.Space(2)).
-		Padding(t.Space(2), 0, 0, 0).Children(func() {
-		if dirty {
-			badge(c, p, locales.UnsavedGuardTitle(), toneWarning)
-			ui.Spacer(c)
-			if plainButton(c, locales.UnsavedGuardDiscard()).Clicked() {
-				a.loadPlanConfig()
-				a.planError = ""
+	ui.Dynamic(func() {
+		a.dirtyRev.Get()
+		dirty := a.planConfigDirty()
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Justify(s.End), s.Gap(t.Space(2)), s.Padding(t.Space(1), 0, 0, 0)).Children(func() {
+			if dirty {
+				badge(p, locales.UnsavedGuardTitle(), toneWarning)
+				ui.Spacer()
+				plainButton(locales.UnsavedGuardDiscard()).OnClick(func() {
+					a.loadPlanConfig()
+					a.planError = ""
+					a.bump()
+				})
+			} else {
+				ui.Spacer()
 			}
-		} else {
-			ui.Text(c, locales.PlanSaveHint()).FontSize(captionSize(t)).TextColor(p.muted).
-				Grow(1).Shrink(1).MinWidth(0).SingleLine()
-		}
-		if pageActionButton(c, locales.PlanSave()).Clicked() {
-			a.planError = ""
-			a.planMessage = ""
-			a.planSaveChoice = planSaveAsking
-		}
-	})
-}
-
-func (a *app) planSaveDialog(c *ui.Context, p uiPalette) {
-	t := p.theme
-	chosen := planSaveNone
-	open := a.planSaveChoice == planSaveAsking
-	modal(c, &open, modalProps{
-		Key:      "plan-save",
-		Title:    locales.PlanSaveTitle(),
-		NoFooter: true,
-		Width:    modalWidthCompact,
-	}, func() {
-		ui.Column(c).FillWidth().Gap(t.Space(3)).Children(func() {
-			ui.Text(c, locales.PlanSaveMessage()).FontSize(bodySize(t)).TextColor(p.inkSecondary).
-				Pretty()
-			ui.Column(c).FillWidth().Gap(t.Space(2)).Children(func() {
-				if primaryButton(c, locales.PlanUpdate()).Clicked() {
-					chosen = planSaveUpdate
-					open = false
+			plainButton(locales.PlanSaveAsNewBtn()).OnClick(func() {
+				a.planError = ""
+				a.planMessage = ""
+				a.planRuntime().saveAsName = a.planConfig.Name
+				a.planSaveChoice = planSaveAsking
+				a.bump()
+			})
+			updateBtn := labelledButton(locales.PlanSaveUpdateBtn(), nil, dirty)
+			updateBtn.Disabled(!dirty)
+			updateBtn.OnClick(func() {
+				a.planError = ""
+				a.planMessage = ""
+				a.savePlan(true)
+				if a.planError != "" {
+					c.Toast(localizeErrorMessage(a.planError))
+				} else if a.planMessage != "" {
+					c.Toast(a.planMessage)
+					a.planMessage = ""
 				}
-				if plainButton(c, locales.PlanSaveAsNew()).Clicked() {
-					chosen = planSaveNew
-					open = false
-				}
-				if textButton(c, locales.PlanCancel()).Clicked() {
-					chosen = planSaveCancel
-					open = false
-				}
+				a.bump()
 			})
 		})
 	})
-	if chosen == planSaveNone {
-		if !open && a.planSaveChoice == planSaveAsking {
+}
+
+func (a *app) planSaveDialog(p uiPalette) {
+	c := ui.Current()
+	t := p.theme
+	st := a.planRuntime()
+	open := a.planSaveChoice == planSaveAsking
+	modal(&open, modalProps{
+		Key:        "plan-save",
+		Title:      locales.PlanSaveAsNewBtn(),
+		OkText:     locales.PlanSaveAsNewBtn(),
+		CancelText: locales.PlanCancel(),
+		Width:      modalWidthCompact,
+		OnOk: func() {
+			a.planConfig.Name = st.saveAsName
+			a.savePlan(false)
+			if a.planError != "" {
+				c.Toast(localizeErrorMessage(a.planError))
+				a.bump()
+				return
+			}
 			a.planSaveChoice = planSaveNone
-		}
-		return
-	}
-	a.planSaveChoice = planSaveNone
-	switch chosen {
-	case planSaveNew:
-		a.savePlan(false)
-	case planSaveUpdate:
-		a.savePlan(true)
-	}
-	if a.planError == "" && a.planMessage != "" {
-		c.Toast(a.planMessage)
-		a.planMessage = ""
-	}
+			if a.planMessage != "" {
+				c.Toast(a.planMessage)
+				a.planMessage = ""
+			}
+			a.bump()
+		},
+		OnClose: func() {
+			a.planSaveChoice = planSaveNone
+			a.bump()
+		},
+	}, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(3))).Children(func() {
+			a.dialogField("plan-save-as-name", locales.PlanNameLabel(), "", func() {
+				textField(&st.saveAsName, locales.PlanNameLabel(), "")
+			})
+			if a.planError != "" {
+				inlineNotice(p, noticeDanger, a.planError)
+			}
+		})
+	})
 }
 
 // savePlan 保存可视化配置。update 为真时更新当前方案，否则保存成新的方案。
 // 两种保存都会发布结果，核算页可以直接选用。
 func (a *app) savePlan(update bool) {
+	for index := range a.planConfig.Programs {
+		overrides := a.planConfig.Programs[index].IndicatorOverrides
+		for key, ov := range overrides {
+			trimmed := strings.TrimSpace(ov.Formula)
+			if trimmed == "" {
+				delete(overrides, key)
+			} else if trimmed != ov.Formula {
+				ov.Formula = trimmed
+				overrides[key] = ov
+			}
+		}
+	}
 	a.planConfig.Name = strings.TrimSpace(a.planConfig.Name)
 	if a.planConfig.Name == "" {
 		a.planError = locales.PlanNameRequired()

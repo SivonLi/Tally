@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// 学年起始年份允许的上下界。
+const (
+	MinAcademicYear = 1900
+	MaxAcademicYear = 2999
+)
+
 // 阶段序号。1 到 3 对应高一、高二、高三。
 const (
 	StageUpcoming  = 0

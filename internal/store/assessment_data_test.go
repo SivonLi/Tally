@@ -100,29 +100,15 @@ func openAssessmentFixture(t *testing.T) assessmentFixture {
 		t.Fatal(err)
 	}
 	if _, err := opened.ApplyExamImport(ctx, ExamImportRequest{
-		ExamID: exam.ID, CohortID: cohort.ID, Kind: ExamImportRoster,
-		Report: ImportReport{
-			FileHash: "roster", StoredPath: filepath.Join(t.TempDir(), "roster.xlsx"), RowCount: 3,
-			Sheets: []ImportSheet{{Name: "报名名单", Role: "roster", HeaderRow: 1, Rows: 3}},
-		},
-		Data: ImportData{Roster: []ImportRoster{
-			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: floatPointer(140)},
-			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "physics", TotalScore: floatPointer(120)},
-			{StudentNo: "003", Name: "丙", ClassName: "2班", Track: "physics", TotalScore: floatPointer(100)},
-		}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := opened.ApplyExamImport(ctx, ExamImportRequest{
 		ExamID: exam.ID, CohortID: cohort.ID, Kind: ExamImportScores,
 		Report: ImportReport{
 			FileHash: "scores", StoredPath: filepath.Join(t.TempDir(), "scores.xlsx"), RowCount: 3,
 			Sheets: []ImportSheet{{Name: "成绩", Role: "scores", HeaderRow: 1, Rows: 3}},
 		},
 		Data: ImportData{Students: []ImportStudent{
-			{StudentNo: "001", Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
-			{StudentNo: "002", Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
-			{StudentNo: "003", Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
+			{StudentNo: "001", Name: "甲", ClassName: "1班", Track: "physics", TotalScore: floatPointer(140), Scores: map[string]float64{"chinese": 100}, Flags: map[string]string{}},
+			{StudentNo: "002", Name: "乙", ClassName: "1班", Track: "physics", TotalScore: floatPointer(120), Scores: map[string]float64{"chinese": 90}, Flags: map[string]string{}},
+			{StudentNo: "003", Name: "丙", ClassName: "2班", Track: "physics", TotalScore: floatPointer(100), Scores: map[string]float64{"chinese": 80}, Flags: map[string]string{}},
 		}},
 	}); err != nil {
 		t.Fatal(err)
@@ -176,9 +162,6 @@ func openAssessmentFixture(t *testing.T) assessmentFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := opened.EnsureAssessmentStatGroups(ctx, assessment.ID); err != nil {
-		t.Fatal(err)
-	}
 	return assessmentFixture{
 		Store: opened, ExamID: exam.ID, CohortID: cohort.ID,
 		AssessmentID: assessment.ID, VersionID: version.ID,
@@ -202,8 +185,8 @@ func TestLoadAssessmentDataBuildsCalcInput(t *testing.T) {
 	if len(data.SubjectCutoffs) != 1 || len(data.TierCutoffs) != 6 {
 		t.Fatalf("cutoffs = %d/%d", len(data.SubjectCutoffs), len(data.TierCutoffs))
 	}
-	if len(data.ClassTargets) != 2 || len(data.StatGroups) != 2 {
-		t.Fatalf("targets=%d groups=%d", len(data.ClassTargets), len(data.StatGroups))
+	if len(data.ClassTargets) != 2 || len(data.TeachingGroups) != 2 {
+		t.Fatalf("targets=%d groups=%d", len(data.ClassTargets), len(data.TeachingGroups))
 	}
 	if data.GradeBaselines["chinese"] < 88 || data.GradeBaselines["chinese"] > 90 {
 		t.Fatalf("grade baseline = %v", data.GradeBaselines["chinese"])
@@ -218,8 +201,8 @@ func TestSaveAssessmentRunAndLatest(t *testing.T) {
 	ctx := context.Background()
 	result := calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "1班", Subject: "chinese", LeadClassID: "1",
-			LeadClassName: "1班", ClassCount: 2, ClassAverage: 95, Total: 88, Rank: 1,
+			TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese", ClassID: "1",
+			ClassName: "1班", ClassCount: 2, ClassAverage: 95, Total: 88, Rank: 1,
 			ImprovementRaw: 7, ImprovementScore: 5, PassCount: 9, PassTarget: 10,
 			CompletionActual: 0.8, CompletionBase: 0.9, CompletionParticipating: true,
 			Participants: []calc.Participant{
@@ -298,7 +281,7 @@ func TestInputSummaryAndChangedItems(t *testing.T) {
 	data := BatchData{
 		Classes:        []Class{{ID: 1, Name: "1班"}},
 		Students:       []Student{{ID: 1, StudentNo: "001", Name: "甲", ClassID: 1, Status: "active"}},
-		StatGroups:     []StatGroup{{ID: 1, Subject: "chinese", Name: "1班", LeadClassID: 1, Target: 10}},
+		TeachingGroups: []TeachingGroup{{ID: 1, Subject: "chinese", Name: "1班", ClassID: 1, Target: 10}},
 		GradeBaselines: map[string]float64{"chinese": 90},
 	}
 	data.Students[0].Scores = map[string]float64{"chinese": 100}
@@ -306,7 +289,7 @@ func TestInputSummaryAndChangedItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(summary) != 11 {
+	if len(summary) != 10 {
 		t.Fatalf("summary = %+v", summary)
 	}
 	encoded, err := json.Marshal(summary)
@@ -373,22 +356,22 @@ func TestAssessmentTargetAdjustmentAndExclusion(t *testing.T) {
 	}
 }
 
-func TestEnsureAssessmentStatGroupsFromTeachingGroups(t *testing.T) {
+func TestLoadAssessmentDataPopulatesTeachingGroupTargetsAndBaselines(t *testing.T) {
 	fixture := openAssessmentFixture(t)
 	ctx := context.Background()
-	groups, err := fixture.Store.ListExamStatGroups(ctx, fixture.AssessmentID)
+	data, err := fixture.Store.LoadAssessmentData(ctx, fixture.AssessmentID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(groups) != 2 {
-		t.Fatalf("groups = %d", len(groups))
+	if len(data.TeachingGroups) != 2 {
+		t.Fatalf("teaching groups = %d", len(data.TeachingGroups))
 	}
-	for _, group := range groups {
-		if len(group.Members) != 1 {
-			t.Fatalf("members = %+v", group.Members)
-		}
-		if group.Target == nil {
+	for _, group := range data.TeachingGroups {
+		if group.Target <= 0 {
 			t.Fatalf("missing target for %s", group.Name)
+		}
+		if group.BaselineAverage <= 0 {
+			t.Fatalf("missing baseline for %s", group.Name)
 		}
 	}
 }
@@ -399,8 +382,8 @@ func TestSaveAssessmentRunOfficialOverwriteAndAtomicity(t *testing.T) {
 
 	result1 := calc.Result{
 		Rows: []calc.Row{{
-			StatGroupID: "1", StatGroupName: "1班", Subject: "chinese", LeadClassID: "1",
-			LeadClassName: "1班", ClassCount: 2, ClassAverage: 95, Total: 88, Rank: 1,
+			TeachingGroupID: "1", TeachingGroupName: "1班", Subject: "chinese", ClassID: "1",
+			ClassName: "1班", ClassCount: 2, ClassAverage: 95, Total: 88, Rank: 1,
 		}},
 		Personal: []calc.PersonalScore{{
 			TeacherID: "1", TeacherName: "张老师", Grade: "g1", Subject: "chinese", Score: 70,

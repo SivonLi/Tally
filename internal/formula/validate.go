@@ -38,9 +38,6 @@ func (t valueType) String() string {
 var plainVariables = map[string]valueType{
 	"class.totalAverage":        typeNumber,
 	"grade.totalAverage":        typeNumber,
-	"statGroup.passCount":       typeNumber,
-	"statGroup.target":          typeNumber,
-	"statGroup.memberCount":     typeNumber,
 	"tier.actual":               typeNumber,
 	"tier.base":                 typeNumber,
 	"program.targetCompletion":  typeNumber,
@@ -50,6 +47,8 @@ var plainVariables = map[string]valueType{
 var indexedVariables = map[string]valueType{
 	"class.average":    typeNumber,
 	"class.count":      typeNumber,
+	"class.passCount":  typeNumber,
+	"class.target":     typeNumber,
 	"grade.average":    typeNumber,
 	"baseline.average": typeNumber,
 	"baseline.ratio":   typeNumber,

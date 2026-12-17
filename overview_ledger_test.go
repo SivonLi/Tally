@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
-	"tally/internal/store"
 	"tally/locales"
 )
 
@@ -20,64 +18,48 @@ func TestOverviewLiveLedgerPopulatedAndNavigation(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 验证总览驾驶舱显示在读年级态势卡、教师占用统计、近期考试与待办提醒。
+	// 验证总览仅展示精简后的在读年级列表与近期考试，不再堆砌教师占用进度条、KPI 卡片与提醒墙。
 	for _, want := range []string{
 		locales.OverviewActiveCohortsTitle(),
-		locales.OverviewOccupancyTitle(),
-		locales.OverviewOccupancySingle(),
 		locales.OverviewRecentExamsTitle(),
-		locales.OverviewRemindersTitle(),
-		locales.OverviewEnterCohort(),
 	} {
 		if !tt.HasText(want) {
-			t.Fatalf("overview ledger missing %q in %q", want, tt.Texts())
+			t.Fatalf("overview missing %q in %q", want, tt.Texts())
 		}
 	}
-	if tt.HasText("Continue setup") {
-		t.Fatalf("legacy onboarding button should not appear on overview: %q", tt.Texts())
+	for _, removed := range []string{
+		locales.OverviewOccupancyTitle(),
+		locales.OverviewRemindersTitle(),
+	} {
+		if tt.HasText(removed) {
+			t.Fatalf("removed slop section %q still present on overview: %q", removed, tt.Texts())
+		}
 	}
 
-	// 点击「单届在任」占用 KPI 卡片跳转到教师档案并预选筛选状态。
-	if err := tt.Click(locales.OverviewOccupancySingle()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.page != pageFaculty || a.teacherOccupancyFilter != store.TeacherStatusActiveSingle {
-		t.Fatalf("clicking Single cohort KPI -> page=%q filter=%q", a.page, a.teacherOccupancyFilter)
-	}
-
-	// 回到总览，点击年级态势卡「进入年级档案」跳转到年级详情页。
-	a.navigateTo(pageOverview)
-	settleTester(tt)
-	if err := tt.Click(locales.OverviewEnterCohort()); err != nil {
+	// 点击在读年级行直接进入年级详情。
+	cohortLabel := a.sidebarCohortLabel(a.cohorts[0])
+	if err := tt.Click(cohortLabel); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
 	if a.page != pageCohorts || !a.cohortDetailOpen {
-		t.Fatalf("clicking Enter cohort -> page=%q detailOpen=%v", a.page, a.cohortDetailOpen)
+		t.Fatalf("clicking cohort row -> page=%q detailOpen=%v", a.page, a.cohortDetailOpen)
 	}
 }
 
-func TestOverviewMissingDataAlertsJumpToImportWithReturn(t *testing.T) {
+func TestOverviewEmptyStateQuickInit(t *testing.T) {
 	a := newTestApp(t)
-	addCohort(t, a, 2026)
 	a.page = pageOverview
 	a.reloadSchoolOverview(context.Background())
 
-	tt := ui.NewTester(a.view, 1280, 800)
+	tt := ui.NewTester(a.view, 960, 720)
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	wantReminder := fmt.Sprintf(locales.OverviewReminderCohortSetup(), a.cohortName(2026), locales.CohortTabStudents())
-	if !tt.HasText(wantReminder) {
-		t.Fatalf("expected missing students reminder %q in %q", wantReminder, tt.Texts())
+	if !tt.HasText(locales.OverviewFirstGuideStep1()) || !tt.HasText(locales.OverviewQuickInitBtn()) {
+		t.Fatalf("empty overview missing quick init controls in %q", tt.Texts())
 	}
-	if err := tt.Click(wantReminder); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.page != pageCohorts || !a.cohortDetailOpen || a.cohortDetailTab != 2 {
-		t.Fatalf("clicking missing students reminder -> page=%q detail=%v tab=%d",
-			a.page, a.cohortDetailOpen, a.cohortDetailTab)
+	if tt.HasText(locales.OverviewOccupancyTitle()) || tt.HasText(locales.OverviewRemindersClear()) {
+		t.Fatalf("empty overview should not show occupancy/reminders: %q", tt.Texts())
 	}
 }

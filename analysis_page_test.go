@@ -74,95 +74,89 @@ func TestAnalysisPageTabs(t *testing.T) {
 	}
 }
 
-func TestAnalysisSavedViewFlow(t *testing.T) {
+func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
 	ctx := context.Background()
 	a := newTestApp(t)
+	addCohort(t, a, 2025)
 	addCohort(t, a, 2026)
+	c2026 := a.selectedCohort()
+	cls, err := a.store.CreateClass(ctx, c2026.ID, store.PhaseG1, "1班", "physics", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 创建 210 名学生以验证学生跟踪不受 200 人分页截断
+	for i := 1; i <= 210; i++ {
+		if _, err := a.store.CreateStudent(ctx, c2026.ID, store.ImportStudent{
+			StudentNo: fmt.Sprintf("2026%04d", i),
+			Name:      fmt.Sprintf("学生%03d", i),
+			ClassName: cls.Name,
+			Track:     "physics",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.reloadSelectedCohort(ctx)
+	if len(a.students) != 210 {
+		t.Fatalf("expected full unpaged a.students == 210, got %d", len(a.students))
+	}
+
 	a.page = pageAnalysis
-	a.language = "zh-Hans"
-
-	tt := ui.NewTester(a.view, 1280, 800)
-	tt.SetLocale("zh-Hans")
-	tt.Frame()
-
-	// 保存视图
-	a.analysisTabIndex = 2
-	a.analysisSubject = "chinese"
-	a.saveCurrentView(ctx, "语文学科分析")
-
-	if a.analysisSelectedViewID <= 0 {
-		t.Fatalf("expected saved view ID > 0, got %d", a.analysisSelectedViewID)
-	}
-	if len(a.analysisSavedViews) != 1 {
-		t.Fatalf("expected 1 saved view, got %d", len(a.analysisSavedViews))
+	a.analysisTabIndex = 3
+	a.reloadAnalysis(ctx)
+	if len(a.analysisState().allStudents) != 210 {
+		t.Fatalf("expected full student list 210, got %d", len(a.analysisState().allStudents))
 	}
 
-	// 切换回 tab 0 后恢复
+	// 验证教师趋势档位使用 levelLabel(TierIndex)（1-based），而非裸 0 索引
 	a.analysisTabIndex = 0
-	a.applySavedView(ctx, a.analysisSavedViews[0])
-	if a.analysisTabIndex != 2 || a.analysisSubject != "chinese" {
-		t.Fatalf("saved view restoration failed: tab=%d, subject=%s", a.analysisTabIndex, a.analysisSubject)
+	a.analysisTeacherResult = store.TeacherTrendResult{
+		TeacherName:          "张老师",
+		Subject:              "chinese",
+		LatestPersonalScore:  85,
+		AveragePersonalScore: 85,
+		Points: []store.TeacherTrendPoint{{
+			ExamName:      "期中考试",
+			ExamDate:      "2026-11-10",
+			PersonalScore: 85,
+			Rows: []store.TeacherTrendRow{{
+				ClassName: "1班",
+				Subject:   "chinese",
+				Rank:      1,
+				TierIndex: 0,
+				Total:     160,
+			}},
+		}},
 	}
-
-	// 删除视图
-	savedID := a.analysisSelectedViewID
-	a.deleteSavedView(ctx, savedID)
-	if len(a.analysisSavedViews) != 0 {
-		t.Fatalf("expected 0 saved views after deletion, got %d", len(a.analysisSavedViews))
-	}
-}
-
-func TestAnalysisDeleteViewRequiresConfirmation(t *testing.T) {
-	ctx := context.Background()
-	a := newTestApp(t)
-	addCohort(t, a, 2026)
-	a.page = pageAnalysis
-	a.language = "zh-Hans"
-
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("zh-Hans")
-	a.saveCurrentView(ctx, "语文学科分析")
 	tt.Frame()
-	if a.analysisSelectedViewID <= 0 || len(a.analysisSavedViews) != 1 {
-		t.Fatalf("saved view setup: id=%d views=%d", a.analysisSelectedViewID, len(a.analysisSavedViews))
+	if !tt.HasText(locales.AnalysisCohortLabel()) {
+		t.Fatalf("expected cohort selector label %q in %q", locales.AnalysisCohortLabel(), tt.Texts())
+	}
+	if !tt.HasText(locales.AnalysisTier() + " " + levelLabel(0)) {
+		t.Fatalf("expected 1-based tier label %q in %q", levelLabel(0), tt.Texts())
 	}
 
-	if err := tt.Click(locales.AnalysisDeleteView()); err != nil {
-		t.Fatal(err)
+	// 验证学科对比使用 AnalysisAvgPassScore 而非 AnalysisPassTotal
+	a.analysisTabIndex = 2
+	a.analysisSubjectResult = store.SubjectComparisonResult{
+		ExamName:           "期中考试",
+		Subject:            "chinese",
+		GroupCount:         1,
+		AverageScore:       160,
+		AverageImprovement: 50,
+		AveragePassRate:    45,
+		TierIndexCounts:    map[int]int{0: 1},
+		Groups: []store.SubjectComparisonGroup{{
+			ClassName: "1班",
+			Rank:      1,
+			Total:     160,
+		}},
 	}
+	a.bump()
 	tt.Frame()
-	if !a.analysisDeleteViewOpen {
-		t.Fatal("delete confirmation did not open")
-	}
-	title := fmt.Sprintf(locales.AnalysisDeleteViewTitle(), "语文学科分析")
-	if !tt.HasText(title) {
-		t.Fatalf("missing %q in %q", title, tt.Texts())
-	}
-	if len(a.analysisSavedViews) != 1 {
-		t.Fatalf("view deleted before confirmation: %d", len(a.analysisSavedViews))
-	}
-
-	if err := tt.Click(locales.AnalysisCancelBtn()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.analysisDeleteViewOpen || len(a.analysisSavedViews) != 1 {
-		t.Fatalf("cancel changed the saved view: open=%v views=%d",
-			a.analysisDeleteViewOpen, len(a.analysisSavedViews))
-	}
-
-	if err := tt.Click(locales.AnalysisDeleteView()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	confirm := fmt.Sprintf(locales.AnalysisDeleteViewConfirm(), "语文学科分析")
-	if err := tt.Click(confirm); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.analysisDeleteViewOpen || len(a.analysisSavedViews) != 0 {
-		t.Fatalf("confirmed delete did not run: open=%v views=%d",
-			a.analysisDeleteViewOpen, len(a.analysisSavedViews))
+	if !tt.HasText(locales.AnalysisAvgPassScore()) {
+		t.Fatalf("expected %q in %q", locales.AnalysisAvgPassScore(), tt.Texts())
 	}
 }
 
@@ -210,8 +204,8 @@ func TestAnalysisExportExecution(t *testing.T) {
 		Subject: "chinese",
 		Groups: []store.SubjectComparisonGroup{
 			{
-				LeadClassName: "高一(1)班",
-				Total:         85.0,
+				ClassName: "高一(1)班",
+				Total:     85.0,
 			},
 		},
 	}
@@ -278,15 +272,15 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 				PersonalScore: 89.8,
 				Rows: []store.TeacherTrendRow{
 					{
-						StatGroupName:    "高一(1)班语文",
-						Subject:          "chinese",
-						ClassAverage:     92.0,
-						GradeAverage:     88.0,
-						ImprovementScore: 104.5,
-						PassRateScore:    95.0,
-						CompletionScore:  90.0,
-						Total:            96.5,
-						Rank:             1,
+						TeachingGroupName: "高一(1)班语文",
+						Subject:           "chinese",
+						ClassAverage:      92.0,
+						GradeAverage:      88.0,
+						ImprovementScore:  104.5,
+						PassRateScore:     95.0,
+						CompletionScore:   90.0,
+						Total:             96.5,
+						Rank:              1,
 					},
 				},
 			},
@@ -333,7 +327,7 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 		AveragePassRate:    95.0,
 		Groups: []store.SubjectComparisonGroup{
 			{
-				LeadClassName:   "高一(1)班",
+				ClassName:       "高一(1)班",
 				ClassAverage:    92.0,
 				PassRateScore:   96.0,
 				CompletionScore: 94.0,
@@ -342,7 +336,7 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 				TeacherNames:    []string{"张老师"},
 			},
 			{
-				LeadClassName:   "高一(2)班",
+				ClassName:       "高一(2)班",
 				ClassAverage:    88.0,
 				PassRateScore:   92.0,
 				CompletionScore: 88.0,
@@ -417,5 +411,52 @@ func TestAnalysisTabsRenderWithData(t *testing.T) {
 	for tab := 0; tab < 5; tab++ {
 		a.analysisTabIndex = tab
 		a.reloadAnalysis(ctx)
+	}
+}
+
+func TestAnalysisEmptyOrUnselectedFilterNeverBlankAndUsesTabBar(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	a.page = pageAnalysis
+	a.analysisTabIndex = 0
+	a.analysisTeacherName = ""
+	a.teachers = nil
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 5 维度切换应使用 tabBar (RoleTab)，避免两层 segmentedField 堆叠。
+	for _, tab := range []string{
+		locales.AnalysisTabTeacherTrend(),
+		locales.AnalysisTabClassTrend(),
+		locales.AnalysisTabSubjectComparison(),
+		locales.AnalysisTabStudentTrack(),
+		locales.AnalysisTabAssessmentComparison(),
+	} {
+		if _, ok := tt.AccessByRole(ui.RoleTab, tab); !ok {
+			t.Fatalf("expected RoleTab %q in analysis tabBar, texts=%q", tab, tt.Texts())
+		}
+	}
+
+	// 教师趋势第二个下拉框无数据时显示明确占位提示，绝不为空白框。
+	teacherSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.AnalysisFilterTeacher())
+	if !ok {
+		t.Fatalf("missing teacher filter select %q", locales.AnalysisFilterTeacher())
+	}
+	if teacherSel.Value != locales.AnalysisFilterTeacher() {
+		t.Fatalf("expected placeholder %q when teacher list empty, got %q", locales.AnalysisFilterTeacher(), teacherSel.Value)
+	}
+
+	// 切到班级趋势且未选中班级时同样显示占位提示而非空白框。
+	if err := tt.Click(locales.AnalysisTabClassTrend()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	classSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.AnalysisFilterClass())
+	if !ok {
+		t.Fatalf("missing class filter select %q", locales.AnalysisFilterClass())
+	}
+	if classSel.Value != locales.AnalysisFilterClass() {
+		t.Fatalf("expected placeholder %q when class list empty, got %q", locales.AnalysisFilterClass(), classSel.Value)
 	}
 }

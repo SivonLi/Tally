@@ -26,21 +26,21 @@ var ErrAssessmentArchived = errors.New("该考核以结果归档方式导入，�
 
 // ImportArchivedResultRow 是从结果归档工作簿读出的一条量化结果。
 type ImportArchivedResultRow struct {
-	ClassName        string
-	Subject          string
-	StatGroupName    string
-	TeacherNames     []string
-	ClassCount       int
-	ClassAverage     float64
-	GradeAverage     float64
-	BaselineAverage  float64
-	BaselineRatio    float64
-	ImprovementRaw   float64
-	ImprovementScore float64
-	PassCount        int
-	PassTarget       float64
-	PassRaw          float64
-	PassScore        float64
+	ClassName         string
+	Subject           string
+	TeachingGroupName string
+	TeacherNames      []string
+	ClassCount        int
+	ClassAverage      float64
+	GradeAverage      float64
+	BaselineAverage   float64
+	BaselineRatio     float64
+	ImprovementRaw    float64
+	ImprovementScore  float64
+	PassCount         int
+	PassTarget        float64
+	PassRaw           float64
+	PassScore         float64
 	// CompletionParticipate 表示工作簿给出了班级完成率，班级总分需要计入这一项。
 	CompletionParticipate bool
 	CompletionScore       float64
@@ -174,11 +174,11 @@ func (s *Store) validateArchivedResultImportWithScope(ctx context.Context, cohor
 				Args: []string{row.ClassName, row.Subject},
 			})
 		}
-		key := strings.Join([]string{className, row.Subject, normalizeClassName(row.StatGroupName)}, "\x00")
+		key := strings.Join([]string{className, row.Subject, normalizeClassName(row.TeachingGroupName)}, "\x00")
 		if seenRows[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
-				Severity: "blocking", Row: row.SourceRow, Column: "stat_group",
-				Code: "archive_stat_group_duplicate", Args: []string{row.ClassName, row.Subject},
+				Severity: "blocking", Row: row.SourceRow, Column: "teaching_group",
+				Code: "archive_teaching_group_duplicate", Args: []string{row.ClassName, row.Subject},
 			})
 			continue
 		}
@@ -508,17 +508,17 @@ func archivedTeacherSubquery() string {
 // archivedResultRowStatement 生成一条归档结果行语句，关联刚写入的核算记录。
 func archivedResultRowStatement(scope archivedAssessmentScope, row ImportArchivedResultRow) sqlite.Statement {
 	className := normalizeClassName(row.ClassName)
-	groupName := normalizeClassName(row.StatGroupName)
+	groupName := normalizeClassName(row.TeachingGroupName)
 	if groupName == "" {
 		groupName = className
 	}
-	tierIndex := 0
+	tierIndex := -1
 	if row.TierIndex != nil {
 		tierIndex = *row.TierIndex
 	}
 	return sqlite.Statement{
 		SQL: `INSERT INTO result_rows(
-			run_id, stat_group_id, stat_group_name, subject, lead_class_id, lead_class_name,
+			run_id, teaching_group_id, teaching_group_name, subject, class_id, class_name,
 			class_count, class_average, grade_average, baseline_average, baseline_ratio,
 			improvement_raw, improvement_score, pass_count, pass_target, pass_raw, pass_score,
 			completion_actual, completion_base, completion_raw, completion_participate, completion_score,

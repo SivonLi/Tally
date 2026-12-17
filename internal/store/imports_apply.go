@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -58,18 +59,19 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 		return ImportSummary{}, err
 	}
 
+	var statements []sqlite.Statement
 	var changes []importChange
 	switch req.Kind {
 	case "classes":
-		changes, err = s.applyClassImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyClassImport(ctx, cohort.ID, phase, req, runID)
 	case "students":
-		changes, err = s.applyStudentImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyStudentImport(ctx, cohort.ID, phase, req, runID)
 	case "teachers":
-		changes, err = s.applyTeacherImport(ctx, req, runID)
+		statements, changes, err = s.applyTeacherImport(ctx, req, runID)
 	case "assignments":
-		changes, err = s.applyAssignmentImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyAssignmentImport(ctx, cohort.ID, phase, req, runID)
 	case "baselines":
-		changes, err = s.applyBaselineImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyBaselineImport(ctx, cohort.ID, phase, req, runID)
 	default:
 		err = fmt.Errorf("未知的数据项 %q", req.Kind)
 	}
@@ -81,7 +83,6 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 	}
 
 	now := s.now().Format(time.RFC3339Nano)
-	var statements []sqlite.Statement
 	if recordChanges {
 		statements = append(statements, s.importChangeStatements(runID, changes)...)
 	}
@@ -94,6 +95,12 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 		}, now),
 	)
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
+		if !reused {
+			_ = s.deleteImportRun(ctx, runID)
+		}
+		return ImportSummary{}, err
+	}
+	if err := s.SyncCohortWalkingGroups(ctx, cohort.ID, phase); err != nil {
 		return ImportSummary{}, err
 	}
 
@@ -120,336 +127,611 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 	return summary, nil
 }
 
-func (s *Store) ensurePhaseClassWithChange(ctx context.Context, cohortID int64, phase, rawName string, runID int64, sheet string, row int, changes *[]importChange) (int64, error) {
+type tableIDAllocator struct {
+	store *Store
+	next  map[string]int64
+}
+
+func newTableIDAllocator(s *Store) *tableIDAllocator {
+	return &tableIDAllocator{
+		store: s,
+		next:  map[string]int64{},
+	}
+}
+
+// Next 为同一事务内的多表插入预分配不冲突的主键 ID。
+func (a *tableIDAllocator) Next(ctx context.Context, table string) (int64, error) {
+	if cur, ok := a.next[table]; ok {
+		a.next[table] = cur + 1
+		return cur, nil
+	}
+	rows, err := a.store.db.Query(ctx, fmt.Sprintf(`SELECT COALESCE(MAX(id), 0) FROM %s`, table))
+	if err != nil {
+		return 0, err
+	}
+	maxID := int64(0)
+	if len(rows.Values) > 0 {
+		maxID = intValue(rows.Values[0][0])
+	}
+	seqRows, err := a.store.db.Query(ctx, `SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = ?`, table)
+	if err == nil && len(seqRows.Values) > 0 {
+		if seq := intValue(seqRows.Values[0][0]); seq > maxID {
+			maxID = seq
+		}
+	}
+	id := maxID + 1
+	a.next[table] = id + 1
+	return id, nil
+}
+
+func (s *Store) ensurePhaseClassWithChange(
+	ctx context.Context,
+	cohortID int64,
+	phase, rawName string,
+	runID int64,
+	sheet string,
+	row int,
+	pendingClasses map[string]int64,
+	alloc *tableIDAllocator,
+	statements *[]sqlite.Statement,
+	changes *[]importChange,
+) (int64, error) {
 	name := normalizeClassName(rawName)
 	if name == "" {
 		return 0, nil
 	}
-	cRows, err := s.db.Query(ctx, `SELECT id FROM classes WHERE cohort_id = ? AND phase = ? AND name = ?`, cohortID, phase, name)
+	matchKey := ClassNameMatchKey(name)
+	if id, ok := pendingClasses[name]; ok {
+		return id, nil
+	}
+	if matchKey != "" {
+		if id, ok := pendingClasses[matchKey]; ok {
+			pendingClasses[name] = id
+			return id, nil
+		}
+	}
+	existing, err := s.phaseClassIDMap(ctx, cohortID, phase)
 	if err != nil {
 		return 0, err
 	}
-	if len(cRows.Values) > 0 {
-		return intValue(cRows.Values[0][0]), nil
+	if id := lookupClassID(existing, name); id > 0 {
+		pendingClasses[name] = id
+		if matchKey != "" {
+			pendingClasses[matchKey] = id
+		}
+		return id, nil
+	}
+	id, err := alloc.Next(ctx, "classes")
+	if err != nil {
+		return 0, err
 	}
 	now := s.now().Format(time.RFC3339Nano)
-	res, err := s.db.Execute(ctx, `INSERT INTO classes(
-		cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
-		VALUES (?, ?, ?, 'active', ?, ?, ?, ?)`,
-		cohortID, phase, name, runID, sheet, row, now)
-	if err != nil {
-		return 0, err
-	}
+	*statements = append(*statements, sqlite.Statement{
+		SQL: `INSERT INTO classes(
+			id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
+			VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+		Args: []any{id, cohortID, phase, name, runID, sheet, row, now},
+	})
 	*changes = append(*changes, importChange{
 		TableName: "classes",
-		RowID:     res.LastInsertID,
+		RowID:     id,
 		Action:    "insert",
 		Before:    map[string]any{"cohort_id": cohortID, "phase": phase, "name": name},
 	})
-	return res.LastInsertID, nil
+	pendingClasses[name] = id
+	if matchKey != "" {
+		pendingClasses[matchKey] = id
+	}
+	return id, nil
 }
 
-func (s *Store) applyClassImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]importChange, error) {
+func (s *Store) applyClassImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+	var statements []sqlite.Statement
 	var changes []importChange
+	pendingClasses := map[string]int64{}
+	alloc := newTableIDAllocator(s)
 	seen := map[string]bool{}
 	for idx, raw := range req.Data.Classes {
 		name := normalizeClassName(raw)
-		if name == "" || seen[name] {
+		matchKey := ClassNameMatchKey(name)
+		if name == "" || seen[matchKey] {
 			continue
 		}
-		seen[name] = true
-		if _, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, name, runID, "", idx+2, &changes); err != nil {
-			return nil, err
+		seen[matchKey] = true
+		if _, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, name, runID, "", idx+2, pendingClasses, alloc, &statements, &changes); err != nil {
+			return nil, nil, err
 		}
 	}
-	return changes, nil
+	return statements, changes, nil
 }
 
-func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]importChange, error) {
+func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+	var statements []sqlite.Statement
 	var changes []importChange
+	pendingClasses := map[string]int64{}
+	alloc := newTableIDAllocator(s)
 	now := s.now().Format(time.RFC3339Nano)
+
+	type entryScoreSnap struct {
+		score       float64
+		importRunID int64
+		sourceSheet string
+		sourceRow   int
+	}
+	existingEntryScores := map[int64]map[string]entryScoreSnap{}
+	esRows, err := s.db.Query(ctx, `SELECT es.student_id, es.subject, es.score, COALESCE(es.import_run_id, 0), es.source_sheet, es.source_row
+		FROM student_entry_scores es
+		JOIN students st ON st.id = es.student_id
+		WHERE st.cohort_id = ?`, cohortID)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range esRows.Values {
+		sid := intValue(r[0])
+		if existingEntryScores[sid] == nil {
+			existingEntryScores[sid] = map[string]entryScoreSnap{}
+		}
+		existingEntryScores[sid][stringValue(r[1])] = entryScoreSnap{
+			score:       floatValue(r[2]),
+			importRunID: intValue(r[3]),
+			sourceSheet: stringValue(r[4]),
+			sourceRow:   int(intValue(r[5])),
+		}
+	}
+
 	seen := map[string]bool{}
-	for _, st := range req.Data.Students {
+	matchedExistingIDs := map[int64]bool{}
+	for idx, st := range req.Data.Students {
 		sno := strings.TrimSpace(st.StudentNo)
 		cand := strings.TrimSpace(st.CandidateCode)
-		name := strings.TrimSpace(st.Name)
+		name := NormalizePersonName(st.Name)
 		cname := normalizeClassName(st.ClassName)
 		if name == "" || cname == "" {
 			continue
 		}
-		key := sno
-		if key == "" {
-			key = cand + "\x00" + name + "\x00" + cname
+		var key string
+		switch {
+		case sno != "":
+			key = "no:" + sno
+		case cand != "":
+			key = "cand:" + cand
+		default:
+			key = fmt.Sprintf("row:%d", idx)
 		}
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
 
-		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, st.SourceSheet, st.SourceRow, &changes)
+		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, st.SourceSheet, st.SourceRow, pendingClasses, alloc, &statements, &changes)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		track := normalizeTrackValue(st.Track)
 		if track == "" {
 			track = trackFromElective(st.Elective)
 		}
+		note := strings.TrimSpace(st.Note)
 		fl := "english"
-		if st.Japanese {
+		if st.Japanese || strings.Contains(note, "日语") {
 			fl = "japanese"
 		}
 		status := normalizeStudentStatus(st.Status)
 
 		existingID, _, matchErr := s.MatchStudent(ctx, cohortID, phase, sno, cand, name, cname)
+		if sno == "" && cand == "" {
+			if (matchErr == nil && existingID > 0 && matchedExistingIDs[existingID]) || errors.Is(matchErr, ErrAmbiguousStudentMatch) {
+				existingID = 0
+				matchErr = ErrNotFound
+			}
+		}
+
 		var studentID int64
 		if matchErr == nil && existingID > 0 {
+			matchedExistingIDs[existingID] = true
 			studentID = existingID
-			prevRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, status
+			prevRows, err := s.db.Query(ctx, `SELECT COALESCE(current_class_id, 0), current_track, elective_combo, status, note
 				FROM students WHERE id = ?`, existingID)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			var oldClassID int64
-			var oldTrack, oldElective, oldStatus string
+			var oldTrack, oldElective, oldStatus, oldNote string
 			if len(prevRows.Values) > 0 {
 				oldClassID = intValue(prevRows.Values[0][0])
 				oldTrack = stringValue(prevRows.Values[0][1])
 				oldElective = stringValue(prevRows.Values[0][2])
 				oldStatus = stringValue(prevRows.Values[0][3])
+				oldNote = stringValue(prevRows.Values[0][4])
 			}
 			changes = append(changes, importChange{
 				TableName: "students",
 				RowID:     existingID,
 				Action:    "update",
 				Before: map[string]any{
-					"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus,
+					"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus, "note": oldNote,
 				},
 			})
-			if _, err := s.db.Execute(ctx, `UPDATE students SET
-				candidate_code = CASE WHEN ? <> '' THEN ? ELSE candidate_code END,
-				name = ?,
-				gender = CASE WHEN ? <> '' THEN ? ELSE gender END,
-				current_class_id = ?,
-				current_track = CASE WHEN ? <> '' THEN ? ELSE current_track END,
-				elective_combo = CASE WHEN ? <> '' THEN ? ELSE elective_combo END,
-				foreign_lang = ?,
-				status = ?,
-				entry_total_score = COALESCE(?, entry_total_score),
-				previous_student_id = COALESCE(?, previous_student_id),
-				import_run_id = ?,
-				source_sheet = ?,
-				source_row = ?,
-				updated_at = ?
-				WHERE id = ?`,
-				cand, cand, name, st.Gender, st.Gender, classID, track, track,
-				strings.TrimSpace(st.Elective), strings.TrimSpace(st.Elective), fl, status,
-				optionalFloat(st.TotalScore), nullableID(idPtrVal(st.PreviousStudentID)),
-				runID, st.SourceSheet, st.SourceRow, now, existingID); err != nil {
-				return nil, err
-			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `UPDATE students SET
+					candidate_code = CASE WHEN ? <> '' THEN ? ELSE candidate_code END,
+					name = ?,
+					gender = CASE WHEN ? <> '' THEN ? ELSE gender END,
+					current_class_id = ?,
+					current_track = CASE WHEN ? <> '' THEN ? ELSE current_track END,
+					elective_combo = CASE WHEN ? <> '' THEN ? ELSE elective_combo END,
+					foreign_lang = ?,
+					status = ?,
+					entry_total_score = COALESCE(?, entry_total_score),
+					note = CASE WHEN ? <> '' THEN ? ELSE note END,
+					previous_student_id = COALESCE(?, previous_student_id),
+					import_run_id = ?,
+					source_sheet = ?,
+					source_row = ?,
+					updated_at = ?
+					WHERE id = ?`,
+				Args: []any{
+					cand, cand, name, st.Gender, st.Gender, classID, track, track,
+					strings.TrimSpace(st.Elective), strings.TrimSpace(st.Elective), fl, status,
+					optionalFloat(st.TotalScore), note, note, nullableID(idPtrVal(st.PreviousStudentID)),
+					runID, st.SourceSheet, st.SourceRow, now, existingID,
+				},
+			})
 			// 记录关键属性变动事件。
 			if oldClassID != classID {
-				if _, err := s.db.Execute(ctx, `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, 'class_changed', ?, ?, '名单更新调班', ?)`,
-					studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": oldClassID}),
-					mustJSONString(map[string]any{"class_id": classID, "class_name": cname}), now); err != nil {
-					return nil, err
-				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, 'class_changed', ?, ?, '名单更新调班', ?)`,
+					Args: []any{
+						studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": oldClassID}),
+						mustJSONString(map[string]any{"class_id": classID, "class_name": cname}), now,
+					},
+				})
 			}
 			if oldTrack != "" && track != "" && oldTrack != track {
-				if _, err := s.db.Execute(ctx, `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, 'track_changed', ?, ?, '选科类别变更', ?)`,
-					studentID, cohortID, phase, mustJSONString(map[string]any{"track": oldTrack}),
-					mustJSONString(map[string]any{"track": track}), now); err != nil {
-					return nil, err
-				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, 'track_changed', ?, ?, '选科类别变更', ?)`,
+					Args: []any{
+						studentID, cohortID, phase, mustJSONString(map[string]any{"track": oldTrack}),
+						mustJSONString(map[string]any{"track": track}), now,
+					},
+				})
 			}
 			if oldStatus != "" && oldStatus != status {
-				if _, err := s.db.Execute(ctx, `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-					VALUES (?, ?, ?, 'status_changed', ?, ?, '学籍状态变更', ?)`,
-					studentID, cohortID, phase, mustJSONString(map[string]any{"status": oldStatus}),
-					mustJSONString(map[string]any{"status": status}), now); err != nil {
-					return nil, err
+				evNote := "学籍状态变更"
+				if note != "" {
+					evNote = note
 				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, 'status_changed', ?, ?, ?, ?)`,
+					Args: []any{
+						studentID, cohortID, phase, mustJSONString(map[string]any{"status": oldStatus}),
+						mustJSONString(map[string]any{"status": status}), evNote, now,
+					},
+				})
+			} else if isTransferOrStatusNote(note) && note != oldNote {
+				evType := "status_changed"
+				if strings.Contains(note, "转入") {
+					evType = "enrolled"
+				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, ?, '{}', ?, ?, ?)`,
+					Args: []any{
+						studentID, cohortID, phase, evType,
+						mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "status": status}),
+						note, now,
+					},
+				})
 			}
 		} else if errors.Is(matchErr, ErrNotFound) {
-			res, err := s.db.Execute(ctx, `INSERT INTO students(
-				cohort_id, student_no, candidate_code, name, gender, current_class_id,
-				current_track, elective_combo, foreign_lang, status, entry_total_score, previous_student_id,
-				import_run_id, source_sheet, source_row, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				cohortID, sno, cand, name, strings.TrimSpace(st.Gender), classID,
-				track, strings.TrimSpace(st.Elective), fl, status, optionalFloat(st.TotalScore),
-				nullableID(idPtrVal(st.PreviousStudentID)), runID, st.SourceSheet, st.SourceRow, now, now)
+			studentID, err = alloc.Next(ctx, "students")
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			studentID = res.LastInsertID
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO students(
+					id, cohort_id, student_no, candidate_code, name, gender, current_class_id,
+					current_track, elective_combo, foreign_lang, status, entry_total_score, note, previous_student_id,
+					import_run_id, source_sheet, source_row, created_at, updated_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				Args: []any{
+					studentID, cohortID, sno, cand, name, strings.TrimSpace(st.Gender), classID,
+					track, strings.TrimSpace(st.Elective), fl, status, optionalFloat(st.TotalScore),
+					note, nullableID(idPtrVal(st.PreviousStudentID)), runID, st.SourceSheet, st.SourceRow, now, now,
+				},
+			})
 			changes = append(changes, importChange{
 				TableName: "students",
 				RowID:     studentID,
 				Action:    "insert",
 				Before:    map[string]any{"student_no": sno, "name": name},
 			})
-			if _, err := s.db.Execute(ctx, `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
-				VALUES (?, ?, ?, 'enrolled', '{}', ?, '名册建档入籍', ?)`,
-				studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "track": track}), now); err != nil {
-				return nil, err
+			enrollNote := "名册建档入籍"
+			if isTransferOrStatusNote(note) && strings.Contains(note, "转入") {
+				enrollNote = note
+			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+					VALUES (?, ?, ?, 'enrolled', '{}', ?, ?, ?)`,
+				Args: []any{
+					studentID, cohortID, phase, mustJSONString(map[string]any{"class_id": classID, "class_name": cname, "track": track}), enrollNote, now,
+				},
+			})
+			if isTransferOrStatusNote(note) && !strings.Contains(note, "转入") {
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+						VALUES (?, ?, ?, 'status_changed', '{}', ?, ?, ?)`,
+					Args: []any{
+						studentID, cohortID, phase, mustJSONString(map[string]any{"status": status}), note, now,
+					},
+				})
 			}
 		} else if matchErr != nil {
-			return nil, matchErr
+			return nil, nil, matchErr
 		}
 
 		// 若名单中随附了单科入学/中考基数成绩，同步落入 student_entry_scores。
 		if studentID > 0 && len(st.Scores) > 0 {
+			prevScores := existingEntryScores[studentID]
 			for subj, sc := range st.Scores {
-				if _, err := s.db.Execute(ctx, `INSERT INTO student_entry_scores(
-					student_id, subject, score, import_run_id, source_sheet, source_row)
-					VALUES (?, ?, ?, ?, ?, ?)
-					ON CONFLICT(student_id, subject) DO UPDATE SET
-						score = excluded.score, import_run_id = excluded.import_run_id`,
-					studentID, subj, sc, runID, st.SourceSheet, st.SourceRow); err != nil {
-					return nil, err
+				if math.IsNaN(sc) || math.IsInf(sc, 0) || sc < 0 {
+					continue
+				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO student_entry_scores(
+						student_id, subject, score, import_run_id, source_sheet, source_row)
+						VALUES (?, ?, ?, ?, ?, ?)
+						ON CONFLICT(student_id, subject) DO UPDATE SET
+							score = excluded.score, import_run_id = excluded.import_run_id,
+							source_sheet = excluded.source_sheet, source_row = excluded.source_row`,
+					Args: []any{studentID, subj, sc, runID, st.SourceSheet, st.SourceRow},
+				})
+				if prev, existed := prevScores[subj]; existed {
+					changes = append(changes, importChange{
+						TableName: "student_entry_scores",
+						RowID:     studentID,
+						Action:    "update",
+						Before: map[string]any{
+							"student_id":    studentID,
+							"subject":       subj,
+							"score":         prev.score,
+							"import_run_id": prev.importRunID,
+							"source_sheet":  prev.sourceSheet,
+							"source_row":    prev.sourceRow,
+						},
+					})
+				} else {
+					changes = append(changes, importChange{
+						TableName: "student_entry_scores",
+						RowID:     studentID,
+						Action:    "insert",
+						Before:    map[string]any{"student_id": studentID, "subject": subj},
+					})
 				}
 			}
-			changes = append(changes, importChange{
-				TableName: "student_entry_scores", Action: "insert", Before: map[string]any{"student_id": studentID},
-			})
 		}
 	}
-	return changes, nil
+	return statements, changes, nil
 }
 
-func (s *Store) applyTeacherImport(ctx context.Context, req StageImportRequest, runID int64) ([]importChange, error) {
+func (s *Store) applyTeacherImport(ctx context.Context, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+	var statements []sqlite.Statement
 	var changes []importChange
+	pendingTeachers := map[string]int64{}
+	alloc := newTableIDAllocator(s)
 	for _, t := range req.Data.TeacherList {
-		if _, err := s.ensureTeacherWithChange(ctx, t.TeacherNo, t.Name, t.Subject, t.Note, runID, t.SourceSheet, t.SourceRow, &changes); err != nil {
-			return nil, err
+		if _, err := s.ensureTeacherWithAliases(ctx, t.TeacherNo, t.Name, t.Subject, t.Aliases, t.Note, runID, t.SourceSheet, t.SourceRow, pendingTeachers, alloc, &statements, &changes); err != nil {
+			return nil, nil, err
 		}
 	}
-	return changes, nil
+	return statements, changes, nil
 }
 
-func (s *Store) ensureTeacherWithChange(ctx context.Context, teacherNo, name, subject, note string, runID int64, sheet string, row int, changes *[]importChange) (int64, error) {
+func (s *Store) ensureTeacherWithChange(
+	ctx context.Context,
+	teacherNo, name, subject, note string,
+	runID int64,
+	sheet string,
+	row int,
+	pendingTeachers map[string]int64,
+	alloc *tableIDAllocator,
+	statements *[]sqlite.Statement,
+	changes *[]importChange,
+) (int64, error) {
+	return s.ensureTeacherWithAliases(ctx, teacherNo, name, subject, nil, note, runID, sheet, row, pendingTeachers, alloc, statements, changes)
+}
+
+func (s *Store) ensureTeacherWithAliases(
+	ctx context.Context,
+	teacherNo, name, subject string,
+	aliases []string,
+	note string,
+	runID int64,
+	sheet string,
+	row int,
+	pendingTeachers map[string]int64,
+	alloc *tableIDAllocator,
+	statements *[]sqlite.Statement,
+	changes *[]importChange,
+) (int64, error) {
 	teacherNo = strings.TrimSpace(teacherNo)
-	name = strings.TrimSpace(name)
+	name = NormalizeTeacherName(name)
 	subject = strings.TrimSpace(subject)
+	aliases = cleanAliases(aliases)
 	if name == "" {
 		return 0, fmt.Errorf("教师姓名不能为空")
+	}
+	teacherKey := teacherNo
+	if teacherKey == "" {
+		teacherKey = name + "\x00" + subject
+	}
+	if tid, ok := pendingTeachers[teacherKey]; ok {
+		return tid, nil
 	}
 	now := s.now().Format(time.RFC3339Nano)
 	tid := s.lookupTeacherID(ctx, teacherNo, name, subject)
 	if tid > 0 {
-		if subject != "" {
-			if _, err := s.db.Execute(ctx, `UPDATE teachers SET
-				primary_subject = CASE WHEN primary_subject = '' THEN ? ELSE primary_subject END,
-				updated_at = ? WHERE id = ?`, subject, now, tid); err != nil {
-				return 0, err
+		prevRows, err := s.db.Query(ctx, `SELECT primary_subject, aliases_json FROM teachers WHERE id = ?`, tid)
+		if err != nil {
+			return 0, err
+		}
+		if len(prevRows.Values) > 0 {
+			oldSubj := stringValue(prevRows.Values[0][0])
+			oldAliasesJSON := stringValue(prevRows.Values[0][1])
+			newSubj := oldSubj
+			if newSubj == "" && subject != "" {
+				newSubj = subject
+			}
+			merged := mergeAliases(parseAliasesJSON(oldAliasesJSON), aliases)
+			newAliasesJSON := encodeAliasesJSON(merged)
+			if newSubj != oldSubj || newAliasesJSON != oldAliasesJSON {
+				*changes = append(*changes, importChange{
+					TableName: "teachers", RowID: tid, Action: "update",
+					Before: map[string]any{"primary_subject": oldSubj, "aliases_json": oldAliasesJSON},
+				})
+				*statements = append(*statements, sqlite.Statement{
+					SQL: `UPDATE teachers SET
+						primary_subject = ?,
+						aliases_json = ?,
+						updated_at = ? WHERE id = ?`,
+					Args: []any{newSubj, newAliasesJSON, now, tid},
+				})
 			}
 		}
+		pendingTeachers[teacherKey] = tid
 		return tid, nil
 	}
-	res, err := s.db.Execute(ctx, `INSERT INTO teachers(
-		teacher_no, name, primary_subject, status, note, import_run_id, source_sheet, source_row, created_at, updated_at)
-		VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
-		teacherNo, name, subject, strings.TrimSpace(note), runID, sheet, row, now, now)
+	tid, err := alloc.Next(ctx, "teachers")
 	if err != nil {
 		return 0, err
 	}
-	*changes = append(*changes, importChange{
-		TableName: "teachers", RowID: res.LastInsertID, Action: "insert",
-		Before: map[string]any{"name": name, "teacher_no": teacherNo},
+	*statements = append(*statements, sqlite.Statement{
+		SQL: `INSERT INTO teachers(
+			id, teacher_no, name, primary_subject, aliases_json, status, note, import_run_id, source_sheet, source_row, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
+		Args: []any{tid, teacherNo, name, subject, encodeAliasesJSON(aliases), strings.TrimSpace(note), runID, sheet, row, now, now},
 	})
-	return res.LastInsertID, nil
+	*changes = append(*changes, importChange{
+		TableName: "teachers", RowID: tid, Action: "insert",
+		Before: map[string]any{"name": name, "teacher_no": teacherNo, "primary_subject": subject},
+	})
+	pendingTeachers[teacherKey] = tid
+	return tid, nil
 }
 
-func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]importChange, error) {
+func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+	var statements []sqlite.Statement
 	var changes []importChange
+	pendingClasses := map[string]int64{}
+	pendingTeachers := map[string]int64{}
+	pendingGroups := map[string]int64{}
+	pendingAssignments := map[string]bool{}
+	alloc := newTableIDAllocator(s)
 	now := s.now().Format(time.RFC3339Nano)
 	seen := map[string]bool{}
 	for _, a := range req.Data.Assignments {
 		cname := normalizeClassName(a.ClassName)
-		tname := strings.TrimSpace(a.TeacherName)
+		tname := NormalizeTeacherName(a.TeacherName)
 		if cname == "" || a.Subject == "" || tname == "" {
 			continue
 		}
-		key := a.Subject + "\x00" + cname + "\x00" + tname
+		key := a.Subject + "\x00" + ClassNameMatchKey(cname) + "\x00" + tname
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
 
-		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, a.SourceSheet, a.SourceRow, &changes)
+		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, a.SourceSheet, a.SourceRow, pendingClasses, alloc, &statements, &changes)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		teacherID, err := s.ensureTeacherWithChange(ctx, a.TeacherNo, tname, a.Subject, "", runID, a.SourceSheet, a.SourceRow, &changes)
+		teacherID, err := s.ensureTeacherWithChange(ctx, a.TeacherNo, tname, a.Subject, "", runID, a.SourceSheet, a.SourceRow, pendingTeachers, alloc, &statements, &changes)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		// 查找或创建对应的学科教学班。
-		tgID := int64(0)
-		tgRows, err := s.db.Query(ctx, `SELECT id FROM teaching_groups
-			WHERE cohort_id = ? AND phase = ? AND subject = ? AND name = ?`, cohortID, phase, a.Subject, cname)
-		if err != nil {
-			return nil, err
-		}
-		if len(tgRows.Values) > 0 {
-			tgID = intValue(tgRows.Values[0][0])
-		} else {
-			tgRes, err := s.db.Execute(ctx, `INSERT INTO teaching_groups(
-				cohort_id, phase, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
-				VALUES (?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
-				cohortID, phase, a.Subject, cname, classID, runID, a.SourceSheet, a.SourceRow, now)
+		tgKey := fmt.Sprintf("%s\x00%d", a.Subject, classID)
+		tgID, ok := pendingGroups[tgKey]
+		if !ok {
+			tgRows, err := s.db.Query(ctx, `SELECT id FROM teaching_groups
+				WHERE cohort_id = ? AND phase = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
+				cohortID, phase, a.Subject, classID, cname)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			tgID = tgRes.LastInsertID
-			changes = append(changes, importChange{
-				TableName: "teaching_groups", RowID: tgID, Action: "insert",
-				Before: map[string]any{"cohort_id": cohortID, "phase": phase, "subject": a.Subject, "name": cname},
-			})
+			if len(tgRows.Values) > 0 {
+				tgID = intValue(tgRows.Values[0][0])
+			} else {
+				tgID, err = alloc.Next(ctx, "teaching_groups")
+				if err != nil {
+					return nil, nil, err
+				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO teaching_groups(
+						id, cohort_id, phase, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
+						VALUES (?, ?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
+					Args: []any{tgID, cohortID, phase, a.Subject, cname, classID, runID, a.SourceSheet, a.SourceRow, now},
+				})
+				changes = append(changes, importChange{
+					TableName: "teaching_groups", RowID: tgID, Action: "insert",
+					Before: map[string]any{"cohort_id": cohortID, "phase": phase, "subject": a.Subject, "name": cname},
+				})
+			}
+			pendingGroups[tgKey] = tgID
 		}
 
 		role := a.Role
 		if role == "" {
 			role = "primary"
 		}
+		assignKey := fmt.Sprintf("%d\x00%d\x00%s", teacherID, tgID, role)
+		if pendingAssignments[assignKey] {
+			continue
+		}
 		exAssign, err := s.db.Query(ctx, `SELECT id FROM teaching_assignments
 			WHERE teacher_id = ? AND teaching_group_id = ? AND role = ? AND status = 'active'`,
 			teacherID, tgID, role)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(exAssign.Values) == 0 {
-			taRes, err := s.db.Execute(ctx, `INSERT INTO teaching_assignments(
-				teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at,
-				import_run_id, source_sheet, source_row)
-				VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-				teacherID, cohortID, phase, tgID, role, now, runID, a.SourceSheet, a.SourceRow)
+			taID, err := alloc.Next(ctx, "teaching_assignments")
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO teaching_assignments(
+					id, teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at,
+					import_run_id, source_sheet, source_row)
+					VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+				Args: []any{taID, teacherID, cohortID, phase, tgID, role, now, runID, a.SourceSheet, a.SourceRow},
+			})
 			changes = append(changes, importChange{
-				TableName: "teaching_assignments", RowID: taRes.LastInsertID, Action: "insert",
+				TableName: "teaching_assignments", RowID: taID, Action: "insert",
 				Before: map[string]any{"teacher_id": teacherID, "teaching_group_id": tgID},
 			})
 		}
+		pendingAssignments[assignKey] = true
 	}
-	return changes, nil
+	return statements, changes, nil
 }
 
-func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]importChange, error) {
+func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+	var statements []sqlite.Statement
 	var changes []importChange
+	alloc := newTableIDAllocator(s)
 	classes, err := s.phaseClassIDMap(ctx, cohortID, phase)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	seen := map[string]bool{}
 	for _, b := range req.Data.ClassBaselines {
 		cname := normalizeClassName(b.ClassName)
-		cid := classes[cname]
+		cid := lookupClassID(classes, cname)
 		if cid == 0 {
 			continue
 		}
@@ -463,7 +745,7 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 			WHERE cohort_id = ? AND phase = ? AND scope_type = 'class' AND scope_id = ? AND subject = ?`,
 			cohortID, phase, cid, b.Subject)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(exRows.Values) > 0 {
 			ovID := intValue(exRows.Values[0][0])
@@ -472,22 +754,25 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "update",
 				Before: map[string]any{"average": floatValue(exRows.Values[0][1]), "ratio": oldRatio},
 			})
-			if _, err := s.db.Execute(ctx, `UPDATE cohort_baseline_overrides
-				SET average = ?, ratio = ?, import_run_id = ?, source_sheet = ?, source_row = ?
-				WHERE id = ?`,
-				b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow, ovID); err != nil {
-				return nil, err
-			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `UPDATE cohort_baseline_overrides
+					SET average = ?, ratio = ?, import_run_id = ?, source_sheet = ?, source_row = ?
+					WHERE id = ?`,
+				Args: []any{b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow, ovID},
+			})
 		} else {
-			res, err := s.db.Execute(ctx, `INSERT INTO cohort_baseline_overrides(
-				cohort_id, phase, scope_type, scope_id, subject, average, ratio, import_run_id, source_sheet, source_row)
-				VALUES (?, ?, 'class', ?, ?, ?, ?, ?, ?, ?)`,
-				cohortID, phase, cid, b.Subject, b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow)
+			ovID, err := alloc.Next(ctx, "cohort_baseline_overrides")
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO cohort_baseline_overrides(
+					id, cohort_id, phase, scope_type, scope_id, subject, average, ratio, import_run_id, source_sheet, source_row)
+					VALUES (?, ?, ?, 'class', ?, ?, ?, ?, ?, ?, ?)`,
+				Args: []any{ovID, cohortID, phase, cid, b.Subject, b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow},
+			})
 			changes = append(changes, importChange{
-				TableName: "cohort_baseline_overrides", RowID: res.LastInsertID, Action: "insert",
+				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "insert",
 				Before: map[string]any{"cohort_id": cohortID, "phase": phase, "scope_id": cid, "subject": b.Subject},
 			})
 		}
@@ -496,7 +781,7 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 		exRows, err := s.db.Query(ctx, `SELECT id, average, ratio FROM cohort_baseline_overrides
 			WHERE cohort_id = ? AND phase = ? AND scope_type = 'grade' AND scope_id = 0 AND subject = ?`, cohortID, phase, subj)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if len(exRows.Values) > 0 {
 			ovID := intValue(exRows.Values[0][0])
@@ -504,24 +789,28 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "update",
 				Before: map[string]any{"average": floatValue(exRows.Values[0][1]), "ratio": nil},
 			})
-			if _, err := s.db.Execute(ctx, `UPDATE cohort_baseline_overrides SET average = ?, import_run_id = ? WHERE id = ?`,
-				avg, runID, ovID); err != nil {
-				return nil, err
-			}
+			statements = append(statements, sqlite.Statement{
+				SQL:  `UPDATE cohort_baseline_overrides SET average = ?, import_run_id = ? WHERE id = ?`,
+				Args: []any{avg, runID, ovID},
+			})
 		} else {
-			res, err := s.db.Execute(ctx, `INSERT INTO cohort_baseline_overrides(
-				cohort_id, phase, scope_type, scope_id, subject, average, import_run_id)
-				VALUES (?, ?, 'grade', 0, ?, ?, ?)`, cohortID, phase, subj, avg, runID)
+			ovID, err := alloc.Next(ctx, "cohort_baseline_overrides")
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO cohort_baseline_overrides(
+					id, cohort_id, phase, scope_type, scope_id, subject, average, import_run_id)
+					VALUES (?, ?, ?, 'grade', 0, ?, ?, ?)`,
+				Args: []any{ovID, cohortID, phase, subj, avg, runID},
+			})
 			changes = append(changes, importChange{
-				TableName: "cohort_baseline_overrides", RowID: res.LastInsertID, Action: "insert",
+				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "insert",
 				Before: map[string]any{"cohort_id": cohortID, "scope_type": "grade", "subject": subj},
 			})
 		}
 	}
-	return changes, nil
+	return statements, changes, nil
 }
 
 func idPtrVal(ptr *int64) int64 {

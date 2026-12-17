@@ -52,6 +52,10 @@ func ReadTableFromWorkbook(workbook *excelize.File, sheet string) (Table, error)
 	if err != nil {
 		return Table{}, err
 	}
+	return buildTableFromRows(sheet, rows)
+}
+
+func buildTableFromRows(sheet string, rows [][]string) (Table, error) {
 	headerIndex := findHeaderRow(rows)
 	if headerIndex < 0 {
 		return Table{}, fmt.Errorf("工作表 %s 的前十五行没有找到表头", sheet)

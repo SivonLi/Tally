@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -50,13 +51,12 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	a.openCohortDetail(cohortID)
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 验证年级详情 6 个页签与快照。
+	// 验证年级详情 5 个直达数据页签（移除无用概览与周期页签后）与快照。
 	for _, tab := range []string{
-		locales.CohortTabOverview(),
-		locales.CohortTabClasses(),
+		locales.CohortClassViewList(),
+		locales.CohortClassViewMatrix(),
 		locales.CohortTabStudents(),
-		locales.CohortTabAssignments(),
-		locales.CohortTabBaselines(),
+		locales.CohortClassViewBaselines(),
 		locales.CohortTabExams(),
 	} {
 		if !tt.HasText(tab) {
@@ -83,28 +83,40 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 		t.Fatalf("promote failed: open=%v cohort=%+v err=%q", a.promoteOpen, a.selectedCohort(), a.promoteError)
 	}
 
-	// 切换到「班级与教学班」页签，查看班级继承链走势弹窗。
-	if err := tt.Click(locales.CohortTabClasses()); err != nil {
-		t.Fatal(err)
+	// 默认就在「班级列表」页签，点击班级行打开右侧详情抽屉并核验班级继承链历史走势。
+	clickedClass := false
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == a.classes[0].Name && info.Bounds.X > sidebarWidth {
+			tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
+			clickedClass = true
+			break
+		}
+	}
+	if !clickedClass {
+		t.Fatalf("class row button %q not found in main pane", a.classes[0].Name)
 	}
 	settleTester(tt)
-	if err := tt.Click(locales.CohortClassTrendBtn()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if !a.classTrendOpen || len(a.classTrendNodes) < 2 {
-		t.Fatalf("class trend chain did not open with 2 nodes: open=%v nodes=%+v", a.classTrendOpen, a.classTrendNodes)
+	if !a.cohortDangerState().classDrawerOpen || len(a.classTrendNodes) < 2 {
+		t.Fatalf("class detail drawer did not open with 2 trend nodes: open=%v nodes=%+v", a.cohortDangerState().classDrawerOpen, a.classTrendNodes)
 	}
 	if err := tt.Click(locales.Close()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
 
-	// 回到「概览与周期」执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
-	if err := tt.Click(locales.CohortTabOverview()); err != nil {
+	// 顶栏直接升级到高三，再执行毕业封存预览并确认：李老师释放回空闲，张老师因兼任 2025 级仍保持跨届/在任。
+	if err := tt.Click(locales.CohortPromoteAction()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
+	if err := tt.Click(locales.CohortPromoteConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.promoteOpen || a.selectedCohort() == nil || a.selectedCohort().CurrentPhase != store.PhaseG3 {
+		t.Fatalf("promote to G3 failed: open=%v cohort=%+v err=%q", a.promoteOpen, a.selectedCohort(), a.promoteError)
+	}
+
 	if err := tt.Click(locales.CohortGraduateAction()); err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +134,10 @@ func TestStage2ACohortLifecyclePromoteAndGraduate(t *testing.T) {
 	}
 	captureDualSnapshot(t, tt, "modal_graduate_cohort")
 
+	if err := tt.Click(locales.CohortGraduateIrreversibleCheck()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
 	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
 		t.Fatal(err)
 	}
@@ -173,17 +189,18 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 	a.newTeacherNo = "T99"
 	a.newTeacherName = "王老师"
 	a.newTeacherSubject = "english"
-	if err := tt.Click(locales.Save()); err != nil {
-		t.Fatal(err)
-	}
+	clickLastModalButton(t, tt, locales.TeachersNewTeacher())
 	settleTester(tt)
 	if a.newTeacherOpen || !tt.HasText("王老师") {
 		t.Fatalf("created teacher missing: open=%v err=%q texts=%q", a.newTeacherOpen, a.newTeacherError, tt.Texts())
 	}
 
-	// 点击「空闲」筛选胶囊仅展示王老师。
-	idlePill := fmt.Sprintf("%s (%s)", locales.TeachersFilterIdle(), formatInt(1))
-	if err := tt.Click(idlePill); err != nil {
+	// 通过占用状态下拉框筛选「空闲」仅展示王老师。
+	if err := tt.Click(locales.TeachersOccupancyCol()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.TeachersFilterIdle()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
@@ -191,12 +208,12 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 		t.Fatalf("idle filter unexpected: %q", tt.Texts())
 	}
 
-	// 点击王老师打开教师执教档案详情页，并切换停用状态。
+	// 点击王老师打开教师执教档案详情页，空闲教师停用直接执行，无需二次弹窗。
 	if err := tt.Click("王老师"); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileOccupancyTitle()) {
+	if !a.teacherProfileOpen || !tt.HasText(locales.TeacherProfileActiveDutiesTitle()) {
 		t.Fatalf("teacher profile did not open: open=%v texts=%q", a.teacherProfileOpen, tt.Texts())
 	}
 	if err := tt.Click(locales.TeachersToggleInactive()); err != nil {
@@ -205,6 +222,14 @@ func TestStage2ATeachersDirectoryFiltersProfileAndSnapshots(t *testing.T) {
 	settleTester(tt)
 	if a.teacherProfile.Occupancy.Status != store.TeacherStatusInactive {
 		t.Fatalf("status after deactivate = %q", a.teacherProfile.Occupancy.Status)
+	}
+	// 恢复在职同样直接执行，无需二次弹窗。
+	if err := tt.Click(locales.TeachersToggleActive()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.teacherProfile.Occupancy.Status != store.TeacherStatusIdle {
+		t.Fatalf("status after reactivate = %q", a.teacherProfile.Occupancy.Status)
 	}
 }
 
@@ -216,20 +241,11 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if err := tt.Click(locales.ExamHubTabWorkbench()); err != nil {
-		t.Fatal(err)
+	// 左侧栏「考试与考核」分区直达全部考试、跨考分析、考核方案，不再渲染多余顶栏三段切换条。
+	if _, hasQuality := tt.AccessByRole(ui.RoleRadio, locales.ExamHubTabQuality()); hasQuality {
+		t.Fatalf("unexpected duplicated %q tab in examHubSubnav", locales.ExamHubTabQuality())
 	}
-	settleTester(tt)
-	if a.page != pageAssessments {
-		t.Fatalf("expected pageAssessments, got %q", a.page)
-	}
-	if err := tt.Click(locales.ExamHubTabQuality()); err != nil {
-		t.Fatal(err)
-	}
-	settleTester(tt)
-	if a.page != pageQuality {
-		t.Fatalf("expected pageQuality, got %q", a.page)
-	}
+
 	if err := tt.Click(locales.ExamHubTabAnalysis()); err != nil {
 		t.Fatal(err)
 	}
@@ -237,12 +253,19 @@ func TestStage2AExamHubSubnavSwitching(t *testing.T) {
 	if a.page != pageAnalysis {
 		t.Fatalf("expected pageAnalysis, got %q", a.page)
 	}
-	if err := tt.Click(locales.ExamHubTabExams()); err != nil {
+	if err := tt.Click(locales.NavPlans()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageExams {
-		t.Fatalf("expected pageExams, got %q", a.page)
+	if a.page != pagePlans {
+		t.Fatalf("expected pagePlans, got %q", a.page)
+	}
+	if err := tt.Click(locales.SidebarExamsAll()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.page != pageExams || a.selectedExamID != 0 {
+		t.Fatalf("expected pageExams list, got page=%q exam=%d", a.page, a.selectedExamID)
 	}
 }
 
@@ -280,5 +303,174 @@ func TestStage2AWalkingStudentsModalFullCandidates(t *testing.T) {
 	})
 	if len(a.walkingCandidateStudents) != total {
 		t.Fatalf("walkingCandidateStudents = %d, want full %d active students", len(a.walkingCandidateStudents), total)
+	}
+}
+
+func TestCohortGraduateAckGuardAndNewClassAssignable(t *testing.T) {
+	useChineseUI(t)
+	a := newChinesePopulatedTestApp(t)
+	ctx := context.Background()
+	cohortID := a.cohorts[0].ID
+
+	// 把年级推进到高三阶段以验证「毕业封存」仅高三可见及勾选保护。
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG2,
+		ToAcademicYearStart: a.academicYearStart + 1,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG3,
+		ToAcademicYearStart: a.academicYearStart + 2,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.selectedStageID = 0
+	a.reloadCohorts(ctx)
+	a.page = pageCohorts
+	a.openCohortDetail(cohortID)
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 默认就在班级列表页签，新建班级并验证自动生成常规教学班且立即可用于任课分配。
+	if err := tt.Click(locales.CohortNewClass()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	a.newClassName = "高三(99)班"
+	clickLastModalButton(t, tt, locales.CohortNewClass())
+	settleTester(tt)
+	if a.newClassOpen || !tt.HasText("高三(99)班") {
+		t.Fatalf("new class failed: open=%v err=%q texts=%q", a.newClassOpen, a.newClassError, tt.Texts())
+	}
+	hasGroup := false
+	for _, g := range a.teachingGroups {
+		if strings.Contains(g.ClassNames, "高三(99)班") {
+			hasGroup = true
+			break
+		}
+	}
+	if !hasGroup {
+		t.Fatalf("expected auto-created admin teaching group for 高三(99)班, got %+v", a.teachingGroups)
+	}
+
+	// 顶栏直接打开毕业封存弹窗：未勾选确认不可提交，勾选后可提交。
+	if err := tt.Click(locales.CohortGraduateAction()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !a.graduateOpen || !tt.HasText(locales.CohortGraduateIrreversibleCheck()) {
+		t.Fatalf("graduate modal missing irreversible check: open=%v texts=%q", a.graduateOpen, tt.Texts())
+	}
+	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !a.graduateOpen {
+		t.Fatal("graduate modal should remain open when ack checkbox is unchecked")
+	}
+	if err := tt.Click(locales.CohortGraduateIrreversibleCheck()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if err := tt.Click(locales.CohortGraduateConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if a.graduateOpen || a.selectedCohort().CurrentPhase != store.PhaseGraduated {
+		t.Fatalf("expected graduated after ack, open=%v phase=%q", a.graduateOpen, a.selectedCohort().CurrentPhase)
+	}
+}
+
+func clickLastModalButton(t *testing.T, tt *ui.Tester, label string) {
+	t.Helper()
+	var target *ui.AccessInfo
+	for _, info := range tt.AccessAll() {
+		if info.Role == ui.RoleButton && info.Name == label {
+			cp := info
+			target = &cp
+		}
+	}
+	if target == nil {
+		t.Fatalf("button %q not found in %q", label, tt.Texts())
+	}
+	cx := target.Bounds.X + target.Bounds.W/2
+	cy := target.Bounds.Y + target.Bounds.H/2
+	tt.ClickAt(ui.Point{X: cx, Y: cy})
+}
+
+func TestCohortDetailPhaseSwitcherLimitKPIsAndFourTabs(t *testing.T) {
+	useChineseUI(t)
+	a := newChinesePopulatedTestApp(t)
+	ctx := context.Background()
+	cohortID := a.cohorts[0].ID
+
+	if _, err := a.store.PromoteCohort(ctx, cohortID, store.PromoteInput{
+		ToPhase:             store.PhaseG2,
+		ToAcademicYearStart: a.academicYearStart + 1,
+		Mode:                store.PromoteDirect,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.reloadCohorts(ctx)
+	a.page = pageCohorts
+	a.openCohortDetail(cohortID)
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 1. 年级阶段切换下拉框不得横跨整行，宽度限制在 260px 以内。
+	phaseSel, ok := tt.AccessByRole(ui.RolePopUpButton, locales.CohortPhaseSwitcher())
+	if !ok {
+		t.Fatalf("missing cohort phase switcher %q", locales.CohortPhaseSwitcher())
+	}
+	if phaseSel.Bounds.W > 261 {
+		t.Fatalf("cohort phase switcher too wide: %.1f > 260", phaseSel.Bounds.W)
+	}
+
+	// 2. 5 个直达数据页签全部完整展示，不再渲染「概览与周期」KPI 卡片。
+	for _, want := range []string{
+		locales.CohortClassViewList(),
+		locales.CohortClassViewMatrix(),
+		locales.CohortTabStudents(),
+		locales.CohortClassViewBaselines(),
+		locales.CohortTabExams(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing cohort tab %q in %q", want, tt.Texts())
+		}
+	}
+
+	// 3. 切到「历次考试」Tab：无重复的 sectionHeading，主按钮为「新建考试」。
+	if err := tt.Click(locales.CohortTabExams()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	tabCount := 0
+	for _, txt := range tt.Texts() {
+		if txt == locales.CohortTabExams() {
+			tabCount++
+		}
+	}
+	if tabCount != 1 {
+		t.Fatalf("expected %q to appear once (only in tabBar), got %d in %q", locales.CohortTabExams(), tabCount, tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.ExamNew()); !ok {
+		t.Fatalf("missing ExamNew button in cohort exams tab")
+	}
+
+	// 4. 教师档案列表页：记录条数位于表格正下方的统一底部信息栏中。
+	a.page = pageFaculty
+	ttFac := newChineseTester(t, a.view, 1280, 800)
+	tblNode, ok := ttFac.AccessByRole(ui.RoleTable, locales.TeachersDirectoryTitle())
+	if !ok {
+		t.Fatalf("missing faculty table")
+	}
+	countLabel := fmt.Sprintf(locales.DataRecordCount(), formatInt(len(a.teacherOccupancy)))
+	countNode, ok := ttFac.AccessByRole(ui.RoleText, countLabel)
+	if !ok {
+		t.Fatalf("missing faculty count label %q in %q", countLabel, ttFac.Texts())
+	}
+	if countNode.Bounds.Y < tblNode.Bounds.Y+tblNode.Bounds.H-1 {
+		t.Fatalf("faculty count should be in bottom footer below table: countY=%.1f tableBottom=%.1f", countNode.Bounds.Y, tblNode.Bounds.Y+tblNode.Bounds.H)
 	}
 }

@@ -41,7 +41,7 @@ func TestL4CCopyPreviousExamTargets(t *testing.T) {
 	}
 	f.App.reloadExams(ctx)
 	f.App.selectExam(exam2.ID)
-	f.App.examTab = 3
+	f.App.examTab = examTabTargets
 	f.App.page = pageExams
 
 	tt := ui.NewTester(f.App.view, 1280, 800)
@@ -64,7 +64,8 @@ func TestL4CRunCompareAndDrilldownDrawer(t *testing.T) {
 	if len(a.assessmentRuns) < 2 {
 		t.Fatalf("expected >=2 runs after trial, got %d", len(a.assessmentRuns))
 	}
-	a.page = pageAssessments
+	a.openExamForCohort(a.exams[0].ID, 0)
+	a.examTab = examTabResults
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
@@ -112,28 +113,23 @@ func TestL4CRunCompareAndDrilldownDrawer(t *testing.T) {
 
 func TestL4CQualityInlineFixDrawer(t *testing.T) {
 	f := newExamPageFixture(t)
-	ctx := context.Background()
-	f.App.page = pageQuality
-	f.App.qualityLoaded = false
-	f.App.reloadQuality(ctx)
+	f.App.openExamForCohort(f.ExamID, f.CohortID)
+	f.App.examTab = examTabOps
 
 	tt := ui.NewTester(f.App.view, 1280, 800)
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	// 丙 (003) 有一条 missing_scores 提醒，原地修正抽屉可为其补录语文成绩并自动复检。
-	fixLabel := locales.QualityFixInline() + " 003"
-	if err := tt.Click(fixLabel); err != nil {
+	// 丁 (004) 有一条 missing_track 阻断项，原地修正抽屉可为其补录选科并自动复检。
+	if err := tt.Click(locales.ExamListActionFix()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if !f.App.qualityFixOpen || f.App.qualityFixStudentNo != "003" {
-		t.Fatalf("qualityFixDrawer did not open for 003: open=%v no=%q",
+	if !f.App.qualityFixOpen || f.App.qualityFixStudentNo != "004" {
+		t.Fatalf("qualityFixDrawer did not open for 004: open=%v no=%q",
 			f.App.qualityFixOpen, f.App.qualityFixStudentNo)
 	}
-	f.App.qualityFixSubject = "chinese"
-	f.App.qualityFixScore = 108
-	f.App.qualityFixFlag = ""
+	f.App.qualityFixTrack = "physics"
 	if err := tt.Click(locales.Save()); err != nil {
 		t.Fatal(err)
 	}
@@ -141,12 +137,9 @@ func TestL4CQualityInlineFixDrawer(t *testing.T) {
 	if f.App.qualityFixOpen || f.App.qualityFixError != "" {
 		t.Fatalf("saveQualityFix failed: open=%v err=%q", f.App.qualityFixOpen, f.App.qualityFixError)
 	}
-	// 验证 003 的 missing_scores 提醒已消除
-	for _, ov := range f.App.qualityExams {
-		for _, iss := range ov.Issues {
-			if iss.StudentNo == "003" && iss.Code == "missing_scores" {
-				t.Fatalf("expected 003 missing_scores resolved after inline score fix, still found: %+v", iss)
-			}
+	for _, iss := range f.App.examQuality {
+		if iss.StudentNo == "004" && iss.Code == "missing_track" {
+			t.Fatalf("expected 004 missing_track resolved after inline track fix, still found: %+v", iss)
 		}
 	}
 }
