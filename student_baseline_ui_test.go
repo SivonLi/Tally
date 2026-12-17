@@ -347,18 +347,21 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	a.bump()
 	settleTester(tt)
 
-	// B. 班级管理 → 「基数总览」：横向班级×学科对照表（无 raw total）、缺分提示、选科偏离提示、走班面板
+	// B. 年级详情 → 「基数总览」：满高行政班矩阵表（无 raw total）、工具栏「基数提醒」弹窗入口与「独立走班」分段切换
 	for _, txt := range tt.Texts() {
 		if txt == "total" || txt == "Total" {
 			t.Fatalf("baselines view must not display raw %q in %q", txt, tt.Texts())
 		}
 	}
+	alertsBtnLbl := fmt.Sprintf(locales.CohortBaselineAlertsTitle(), "2")
+	walkingSegLbl := fmt.Sprintf(locales.CohortBaselineScopeWalking(), "2")
 	for _, want := range []string{
 		locales.CohortClassViewBaselines(),
 		locales.CohortClassEntryTotalLabel(),
 		fmt.Sprintf(locales.CohortBaselineAutoSourceCaption(), "8"),
-		locales.CohortBaselineWalkingPanelTitle(),
-		locales.CohortWalkingMergeAddBtn(),
+		locales.CohortBaselineScopeClasses(),
+		walkingSegLbl,
+		alertsBtnLbl,
 		locales.BaselineStatusAuto(),
 		fmt.Sprintf(locales.BaselineStatusMergedFrom(), "3班"),
 	} {
@@ -366,8 +369,9 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 			t.Fatalf("baselines view missing %q in %q", want, tt.Texts())
 		}
 	}
-	if !tt.HasText("预设选科（物化地）与实际学生主流选科（物化生）不一致") {
-		t.Fatalf("missing elective mismatch warning in %q", tt.Texts())
+	// 警告提示已收敛进弹窗，主视图不再平铺选科偏离长文本
+	if tt.HasText("预设选科（物化地）与实际学生主流选科（物化生）不一致") {
+		t.Fatalf("elective mismatch warning should not render inline on main baseline view")
 	}
 	if a.cohortBaselineSummary.ValidStudents == 0 || len(a.baselines) == 0 {
 		t.Fatal("expected computed baseline summary")
@@ -379,6 +383,28 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	}
 	captureDualSnapshot(t, tt, "cohort_students_baselines")
 	saveReviewPair(t, tt, "review_cohort_class_baselines")
+
+	// B1. 点击「基数提醒（2）」打开弹窗，核验预设选科偏离提示与缺中考分学生名单并生成双色快照
+	if err := tt.Click(alertsBtnLbl); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !a.cohortBaselineAlertsOpen {
+		t.Fatal("baseline alerts modal did not open")
+	}
+	for _, want := range []string{
+		"预设选科（物化地）与实际学生主流选科（物化生）不一致",
+		"甲二",
+		"市外转入",
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("alerts modal missing %q in %q", want, tt.Texts())
+		}
+	}
+	captureDualSnapshot(t, tt, "modal_cohort_baseline_alerts")
+	a.cohortBaselineAlertsOpen = false
+	a.bump()
+	settleTester(tt)
 
 	// B2. 打开 1班 班级详情抽屉：验证「入口总分」概要与「任课与入口基数」集成展示
 	a.openCohortClassDrawer(a.classes[0].ID)
@@ -395,7 +421,23 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	a.bump()
 	settleTester(tt)
 
-	// C. 删除已有的走班合并规则，再通过弹窗重新添加
+	// C. 切换至「独立走班（2）」分段：验证自动识别独立走班展示，并测试删除与重新添加历史合并基数规则
+	if err := tt.Click(walkingSegLbl); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	for _, want := range []string{
+		locales.CohortBaselineWalkingAutoTitle(),
+		locales.CohortBaselineWalkingStandaloneBadge(),
+		locales.CohortBaselineWalkingLegacyMergeTitle(),
+		locales.CohortWalkingMergeAddBtn(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("walking baselines view missing %q in %q", want, tt.Texts())
+		}
+	}
+	captureDualSnapshot(t, tt, "cohort_baselines_walking")
+
 	merges, err := a.store.ListCohortWalkingMerges(context.Background(), cohort.ID, phase)
 	if err != nil || len(merges) != 1 {
 		t.Fatalf("merges = %+v, err=%v", merges, err)
@@ -428,6 +470,12 @@ func TestStudentRosterAndAutoBaselinesSubTabsUI(t *testing.T) {
 	if !tt.HasText(fmt.Sprintf(locales.CohortWalkingMergeRuleLabel(), "3班", "2班")) {
 		t.Fatalf("re-added walking merge missing in %q", tt.Texts())
 	}
+
+	// 切回「各班基数」再继续手工覆盖基数验证
+	if err := tt.Click(locales.CohortBaselineScopeClasses()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
 
 	// D. 手工覆盖某条基数 -> 验证「已覆盖」状态 + 单行「恢复」 + 「恢复自动计算」全部清空
 	a.openBaselineEditModal()
@@ -557,5 +605,150 @@ func TestKindBaselinesOverrideImportStillWorks(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("missing 1班 chinese baseline after override import")
+	}
+}
+
+func TestBaselineAlertsModalAndWalkingScrollRegression(t *testing.T) {
+	useChineseUI(t)
+	a := newTestApp(t)
+	ctx := context.Background()
+
+	cohort, err := a.store.CreateCohort(ctx, 2025, 2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 创建 6 个行政班：前 5 个主选科物化生并各带政史地走班（共产生 18 个独立走班），第 6 个预设物化地但主流为物化生（触发选科偏离警告）。
+	var rosterClasses []store.SchoolRosterClass
+	var stuRows []store.ImportStudent
+	rowNo := 2
+	for cIdx := 1; cIdx <= 6; cIdx++ {
+		clsName := fmt.Sprintf("54%d", cIdx)
+		hint := "物化生"
+		if cIdx == 6 {
+			hint = "物化地"
+		}
+		if _, err := a.store.CreateClass(ctx, cohort.ID, store.PhaseG1, clsName, "physics", "", nil); err != nil {
+			t.Fatal(err)
+		}
+		rosterClasses = append(rosterClasses, store.SchoolRosterClass{
+			Grade: store.PhaseG1, ClassName: clsName, ClassType: "平行", TrackHint: "physics", ElectiveHint: hint, SourceRow: cIdx + 1,
+		})
+		// 主流物化生学生（含缺中考分学生）
+		for j := 1; j <= 4; j++ {
+			scores := map[string]float64{"chinese": 100, "math": 110, "english": 105, "physics": 80, "chemistry": 82, "biology": 84}
+			var tot *float64
+			v := 650.0
+			tot = &v
+			if j == 1 {
+				scores = nil
+				tot = nil
+			}
+			stuRows = append(stuRows, store.ImportStudent{
+				Name:       fmt.Sprintf("%s主%d", clsName, j),
+				ClassName:  clsName,
+				Track:      "physics",
+				Elective:   "物化生",
+				TotalScore: tot,
+				Scores:     scores,
+				SourceRow:  rowNo,
+			})
+			rowNo++
+		}
+		// 政史地走班学生（每班产生历史/地理/政治 3 个独立走班）
+		for j := 1; j <= 2; j++ {
+			v := 620.0
+			stuRows = append(stuRows, store.ImportStudent{
+				Name:       fmt.Sprintf("%s走%d", clsName, j),
+				ClassName:  clsName,
+				Track:      "history",
+				Elective:   "政史地",
+				TotalScore: &v,
+				Scores:     map[string]float64{"chinese": 98, "math": 95, "english": 100, "history": 76, "geography": 78, "politics": 74},
+				SourceRow:  rowNo,
+			})
+			rowNo++
+		}
+	}
+	if _, err := a.store.ApplySchoolRosterImport(ctx, 2025, store.SchoolRosterImportRequest{
+		Data:   store.SchoolRosterData{Classes: rosterClasses},
+		Report: store.ImportReport{FileHash: "walking-scroll-roster-hints", Path: "roster.xlsx", RowCount: len(rosterClasses)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stageID := store.EncodeStageID(cohort.ID, store.PhaseG1)
+	if _, err := a.store.ApplyStageImport(ctx, cohort.ID, stageID, store.StageImportRequest{
+		Kind:   "students",
+		Data:   store.ImportData{Students: stuRows},
+		Report: store.ImportReport{Path: "walking_scroll_regression.xlsx", FileHash: "walking-scroll-reg-hash"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.reloadCohorts(ctx)
+	a.openSidebarCohort(cohort.ID)
+	a.cohortDetailTab = 3
+	a.mainToast = ""
+
+	tt := newChineseTester(t, a.view, 1280, 800)
+
+	// 1. 主界面顶部不应平铺长段警告提示（应收纳进「基数提醒」弹窗）
+	if tt.HasText("预设选科（物化地）与实际学生主流选科（物化生）不一致") {
+		t.Fatalf("elective mismatch warning should be inside modal, not inline on baseline tab")
+	}
+	// 2. 不应出现诱导手动并入其他班的「一键归属」/「一键应用全部建议」按钮
+	if tt.HasText(locales.CohortWalkingMatchApply()) {
+		t.Fatalf("independent walking classes should not show misleading merge button %q", locales.CohortWalkingMatchApply())
+	}
+	// 3. 应提供「基数提醒」弹窗入口，点击后可查看全部警告与缺中考分名单
+	alertBtnLabel := fmt.Sprintf(locales.CohortBaselineAlertsTitle(), "7")
+	if !tt.HasText(alertBtnLabel) {
+		t.Fatalf("missing alerts modal trigger %q in %q", alertBtnLabel, tt.Texts())
+	}
+	if err := tt.Click(alertBtnLabel); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !tt.HasText("预设选科（物化地）与实际学生主流选科（物化生）不一致") || !tt.HasText("541主1") {
+		t.Fatalf("alerts modal missing expected warning details: %q", tt.Texts())
+	}
+	a.cohortBaselineAlertsOpen = false
+	a.bump()
+	settleTester(tt)
+
+	// 4. 切换至「独立走班（18）」分段，验证自动识别的 18 个独立走班展示、无诱导合并按钮，且可流畅纵向滚动到底部
+	walkingTabLabel := fmt.Sprintf(locales.CohortBaselineScopeWalking(), "18")
+	if err := tt.Click(walkingTabLabel); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if !tt.HasText("541走班历史") || !tt.HasText(locales.CohortBaselineWalkingStandaloneBadge()) {
+		t.Fatalf("walking scope missing auto-detected walking class or standalone badge: %q", tt.Texts())
+	}
+	if tt.HasText(locales.CohortWalkingMatchApply()) {
+		t.Fatalf("walking scope should not render merge apply button %q", locales.CohortWalkingMatchApply())
+	}
+	scrollPos := a.scrollState("cohort-tab-baselines-walking")
+	if scrollPos.Y() != 0 {
+		t.Fatalf("initial walking scroll Y = %v, want 0", scrollPos.Y())
+	}
+	// 在内容区执行多次向下滚动，验证滚动位置真实推进且视图稳定收敛
+	for i := 0; i < 6; i++ {
+		tt.Scroll(ui.Point{X: 700, Y: 520}, 0, 240)
+		settleTester(tt)
+	}
+	if scrollPos.Y() <= 0 {
+		t.Fatalf("expected walking view to scroll vertically, got Y=%v", scrollPos.Y())
+	}
+	if tt.Animating() || tt.FrameRequested() {
+		t.Fatalf("expected settled frame after scrolling, animating=%v frameReq=%v", tt.Animating(), tt.FrameRequested())
+	}
+
+	// 5. 最小窗口尺寸（1024×640）下同样无残留动画且可正常滚动
+	ttMin := newChineseTester(t, a.view, 1024, 640)
+	if ttMin.Animating() || ttMin.FrameRequested() {
+		t.Fatalf("1024x640 view did not settle")
+	}
+	if !ttMin.HasText(walkingTabLabel) || !ttMin.HasText(alertBtnLabel) {
+		t.Fatalf("1024x640 missing toolbar controls: %q", ttMin.Texts())
 	}
 }

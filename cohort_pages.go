@@ -31,7 +31,6 @@ type cohortDangerConfirmState struct {
 	classDrawerOpen     bool
 	classDrawerID       int64
 	classDrawerOthers   bool
-	walkingTargetPicks  map[string]string
 	newStudentEntryText string
 	baselineRatioText   string
 }
@@ -433,8 +432,44 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 		}
 	}
 
+	alertCount := 0
+	hasWalkingSection := len(walkingGroups) > 0
+	walkingScopeCount := len(walkingGroups)
+	if a.cohortBaselineSummaryLoaded {
+		alertCount = len(a.cohortBaselineSummary.MissingStudents) + len(a.cohortBaselineSummary.ElectiveWarnings)
+		if len(a.cohortBaselineSummary.WalkingBuckets) > 0 || len(a.cohortBaselineSummary.ActiveMerges) > 0 {
+			hasWalkingSection = true
+		}
+		if walkingScopeCount == 0 {
+			walkingScopeCount = len(a.cohortBaselineSummary.WalkingBuckets)
+		}
+		if walkingScopeCount == 0 {
+			walkingScopeCount = len(a.cohortBaselineSummary.ActiveMerges)
+		}
+	}
+	if !hasWalkingSection || a.cohortBaselineScope < 0 || a.cohortBaselineScope > 1 {
+		a.cohortBaselineScope = 0
+	}
+
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			if mode == 2 {
+				if hasWalkingSection {
+					segmentedField(&a.cohortBaselineScope, []string{
+						locales.CohortBaselineScopeClasses(),
+						fmt.Sprintf(locales.CohortBaselineScopeWalking(), formatInt(walkingScopeCount)),
+					}, locales.NavBaseline(), a.bump).Key("cohort-baseline-scope")
+				}
+				if alertCount > 0 {
+					alertBtn := labelledButton(fmt.Sprintf(locales.CohortBaselineAlertsTitle(), formatInt(alertCount)), iconAlert, false).
+						Key("cohort-baseline-alerts-btn").
+						Style(style.BorderColor(p.warning), style.TextColor(p.warning))
+					alertBtn.OnClick(func() {
+						a.cohortBaselineAlertsOpen = true
+						a.bump()
+					})
+				}
+			}
 			ui.Spacer()
 			if mode == 2 {
 				if hasOverride {
@@ -484,7 +519,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 		})
 
 		if mode == 2 {
-			a.cohortBaselinesTab(p, cohort)
+			a.cohortBaselinesTab(p, cohort, walkingGroups, classBaselineByID, hasWalkingSection)
 			return
 		}
 
@@ -568,7 +603,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 					}
 				})
 
-				// 仅当历史库中确实存在旧版走班教学班数据时按需展示，平时为 0 时彻底不露面。
+				// 自动识别或手动维护的走班教学班（独立成班，支持查看与微调走班名单）。
 				if len(walkingGroups) > 0 {
 					rule()
 					sectionHeading(p, locales.CohortWalkingGroupsTitle(), len(walkingGroups))
@@ -1298,263 +1333,14 @@ func compactTableActionButton(p uiPalette, key, label string) ui.Element {
 	})
 }
 
-func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
+func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroups []store.DataTeachingGroup, classBaselineByID map[int64]store.BaselineClassSummary, hasWalkingSection bool) {
 	t := p.theme
 	editable := a.stageEditable()
+	if hasWalkingSection && a.cohortBaselineScope == 1 {
+		a.cohortBaselineWalkingView(p, cohort, walkingGroups, classBaselineByID)
+		return
+	}
 	ui.Column().Key("cohort-tab-baselines").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(spaceSM(t))).Children(func() {
-		if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded {
-			if len(sum.MissingStudents) > 0 || len(sum.ElectiveWarnings) > 0 {
-				panel(p).Style(style.Width(style.Fill), style.Radius(uiRadiusLG), style.Padding(spaceSM(t), spaceMD(t)), style.Gap(spaceXS(t))).Children(func() {
-					if len(sum.MissingStudents) > 0 {
-						limit := len(sum.MissingStudents)
-						if !a.cohortBaselineMissingExpanded && limit > 5 {
-							limit = 5
-						}
-						names := make([]string, 0, limit)
-						for i := 0; i < limit; i++ {
-							ms := sum.MissingStudents[i]
-							names = append(names, strings.TrimSpace(ms.ClassName+" "+ms.Name))
-						}
-						msg := fmt.Sprintf(locales.CohortBaselineMissingNotice(), formatInt(len(sum.MissingStudents)), strings.Join(names, locales.ListSeparator()))
-						ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-							ui.Icon(iconAlert).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.warning), style.NoShrink(true))
-							ui.Text(msg).Style(style.FontSize(captionSize(t)), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
-							if len(sum.MissingStudents) > 5 {
-								toggleLabel := fmt.Sprintf(locales.CohortBaselineMissingExpand(), formatInt(len(sum.MissingStudents)))
-								if a.cohortBaselineMissingExpanded {
-									toggleLabel = locales.CohortBaselineMissingCollapse()
-								}
-								textButton(toggleLabel).Key("bl-missing-toggle").OnClick(func() {
-									a.cohortBaselineMissingExpanded = !a.cohortBaselineMissingExpanded
-									a.bump()
-								})
-							}
-						})
-					}
-					if len(sum.MissingStudents) > 0 && len(sum.ElectiveWarnings) > 0 {
-						rule()
-					}
-					if len(sum.ElectiveWarnings) > 0 {
-						parts := make([]string, 0, len(sum.ElectiveWarnings))
-						for _, w := range sum.ElectiveWarnings {
-							parts = append(parts, fmt.Sprintf(locales.CohortBaselineElectiveMismatch(),
-								w.ClassName, w.ClassElectiveHint, w.DominantStudentElective,
-								formatInt(w.MismatchCount), formatInt(w.TotalCount)))
-						}
-						ui.Row().Style(style.Width(style.Fill), style.Align(style.Start), style.Gap(t.Space(2))).Children(func() {
-							ui.Icon(iconAlert).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.warning), style.NoShrink(true))
-							ui.Text(strings.Join(parts, "\n")).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
-						})
-					}
-				})
-			}
-			if len(sum.WalkingBuckets) > 0 || len(sum.ActiveMerges) > 0 {
-				type walkingAutoMatch struct {
-					Bucket      store.DetectedWalkingBucket
-					Subject     string
-					MergedTo    string
-					Suggested   *store.SchoolClass
-					TargetNames []string
-					TargetByLbl map[string]int64
-				}
-				mergedMap := map[string]string{}
-				for _, m := range sum.ActiveMerges {
-					mergedMap[fmt.Sprintf("%d:%s", m.MemberClassID, m.Subject)] = m.LeadClassName
-				}
-				var matches []walkingAutoMatch
-				pendingSuggestions := 0
-				for _, b := range sum.WalkingBuckets {
-					diffSubjs := electiveDiffSubjects(b.StudentElective, b.MainElective)
-					for _, subj := range diffSubjs {
-						key := fmt.Sprintf("%d:%s", b.ClassID, subj)
-						item := walkingAutoMatch{
-							Bucket:      b,
-							Subject:     subj,
-							MergedTo:    mergedMap[key],
-							TargetByLbl: map[string]int64{},
-						}
-						if item.MergedTo == "" {
-							if sug, ok := a.suggestWalkingTargetClass(b.ClassID, subj); ok {
-								cp := sug
-								item.Suggested = &cp
-								pendingSuggestions++
-							}
-							for _, cls := range a.classes {
-								if cls.ID == b.ClassID {
-									continue
-								}
-								if electiveIncludesSubject(cls.ElectiveHint, subj) {
-									item.TargetNames = append(item.TargetNames, cls.Name)
-									item.TargetByLbl[cls.Name] = cls.ID
-								}
-							}
-							if len(item.TargetNames) == 0 {
-								for _, cls := range a.classes {
-									if cls.ID == b.ClassID {
-										continue
-									}
-									item.TargetNames = append(item.TargetNames, cls.Name)
-									item.TargetByLbl[cls.Name] = cls.ID
-								}
-							}
-						}
-						matches = append(matches, item)
-					}
-				}
-
-				walkCard := panel(p).Key("cohort-walk-panel").Style(style.Width(style.Fill), style.Padding(spaceSM(t), spaceMD(t)), style.Gap(spaceSM(t)))
-				walkOpen := ui.NewSignal(len(sum.WalkingBuckets) <= 4)
-				applySingleMerge := func(item walkingAutoMatch, targetID int64) {
-					if targetID <= 0 || cohort == nil || a.store == nil {
-						return
-					}
-					phase := cohort.CurrentPhase
-					if stg := a.selectedStage(); stg != nil && stg.GradeLevel != "" {
-						phase = stg.GradeLevel
-					}
-					if _, err := a.store.UpsertCohortWalkingMerge(context.Background(), cohort.ID, phase,
-						item.Subject, targetID, item.Bucket.ClassID, locales.CohortWalkingAutoMatchTitle()); err != nil {
-						a.dataError = err.Error()
-					} else {
-						a.reloadSelectedCohort(context.Background())
-						a.notifyMain(locales.CohortWalkingMergeSavedToast())
-					}
-					a.bump()
-				}
-				walkCard.Children(func() {
-					ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-						ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {
-							sectionHeading(p, locales.CohortBaselineWalkingPanelTitle(), len(matches)+len(sum.ActiveMerges))
-						})
-						if pendingSuggestions > 0 && editable {
-							plainButton(fmt.Sprintf(locales.CohortWalkingMatchAll(), formatInt(pendingSuggestions))).Key("walk-match-all").OnClick(func() {
-								if cohort == nil || a.store == nil {
-									return
-								}
-								phase := cohort.CurrentPhase
-								if stg := a.selectedStage(); stg != nil && stg.GradeLevel != "" {
-									phase = stg.GradeLevel
-								}
-								applied := 0
-								for _, item := range matches {
-									if item.MergedTo == "" && item.Suggested != nil {
-										if _, err := a.store.UpsertCohortWalkingMerge(context.Background(), cohort.ID, phase,
-											item.Subject, item.Suggested.ID, item.Bucket.ClassID, locales.CohortWalkingAutoMatchTitle()); err == nil {
-											applied++
-										}
-									}
-								}
-								if applied > 0 {
-									a.reloadSelectedCohort(context.Background())
-									a.notifyMain(locales.CohortWalkingMergeSavedToast())
-									a.bump()
-								}
-							})
-						}
-						ui.Dynamic(func() {
-							toggleLbl := locales.CohortBaselineMissingCollapse()
-							if !walkOpen.Get() {
-								toggleLbl = fmt.Sprintf(locales.CohortBaselineMissingExpand(), formatInt(len(matches)+len(sum.ActiveMerges)))
-							}
-							textButton(toggleLbl).Key("walk-toggle").OnClick(func() {
-								walkOpen.Set(!walkOpen.Peek())
-							})
-						})
-						addMergeBtn := labelledButton(locales.CohortWalkingMergeAddBtn(), iconPlus, false).Key("walk-merge-add")
-						addMergeBtn.Disabled(!editable || len(a.classes) < 2)
-						addMergeBtn.OnClick(func() {
-							a.openWalkingMergeModal()
-							a.bump()
-						})
-					})
-					ui.Show(walkOpen, func() {
-						if len(matches) > 0 {
-							st := a.cohortDangerState()
-							if st.walkingTargetPicks == nil {
-								st.walkingTargetPicks = map[string]string{}
-							}
-							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-								for idx, item := range matches {
-									item := item
-									if idx > 0 {
-										rule()
-									}
-									pickKey := fmt.Sprintf("%d:%s", item.Bucket.ClassID, item.Subject)
-									ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0)).Children(func() {
-										badge(p, a.subjectName(item.Subject, item.Subject), toneAccent)
-										lbl := fmt.Sprintf(locales.CohortBaselineWalkingBucketItem(),
-											item.Bucket.ClassName, item.Bucket.StudentElective, formatInt(item.Bucket.TotalCount), item.Bucket.MainElective)
-										ui.Text(lbl).Style(style.FontSize(captionSize(t)), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0))
-										if item.MergedTo != "" {
-											badge(p, fmt.Sprintf(locales.CohortWalkingMatchedBadge(), item.MergedTo), toneSuccess)
-										} else if editable {
-											if item.Suggested != nil {
-												badge(p, fmt.Sprintf(locales.CohortWalkingSuggestedTarget(), item.Suggested.Name), toneAccent)
-												targetID := item.Suggested.ID
-												compactTableActionButton(p, "walk-sug-"+pickKey, locales.CohortWalkingMatchApply()).OnClick(func() {
-													applySingleMerge(item, targetID)
-												})
-											} else if len(item.TargetNames) > 0 {
-												chosen := st.walkingTargetPicks[pickKey]
-												if chosen == "" {
-													chosen = item.TargetNames[0]
-													st.walkingTargetPicks[pickKey] = chosen
-												}
-												next := chosen
-												selectField("walk-pick-"+pickKey, &next, item.TargetNames, locales.CohortWalkingNoSuggestion(), func() {
-													st.walkingTargetPicks[pickKey] = next
-												}).Style(style.Width(t.Space(28)))
-												compactTableActionButton(p, "walk-man-"+pickKey, locales.CohortWalkingMatchApply()).OnClick(func() {
-													if tid := item.TargetByLbl[st.walkingTargetPicks[pickKey]]; tid > 0 {
-														applySingleMerge(item, tid)
-													}
-												})
-											}
-										}
-									})
-								}
-							})
-						} else if len(sum.WalkingBuckets) > 0 {
-							ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
-								for _, b := range sum.WalkingBuckets {
-									lbl := fmt.Sprintf(locales.CohortBaselineWalkingBucketItem(),
-										b.ClassName, b.StudentElective, formatInt(b.TotalCount), b.MainElective)
-									badge(p, lbl, toneNeutral)
-								}
-							})
-						}
-						if len(sum.ActiveMerges) > 0 {
-							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-								for idx, m := range sum.ActiveMerges {
-									m := m
-									if idx > 0 {
-										rule()
-									}
-									ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1), 0)).Children(func() {
-										badge(p, a.subjectName(m.Subject, m.Subject), toneAccent)
-										ui.Textf(locales.CohortWalkingMergeRuleLabel(), m.MemberClassName, m.LeadClassName).
-											Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.ink))
-										if strings.TrimSpace(m.Note) != "" {
-											ui.Text(m.Note).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
-										} else {
-											ui.Spacer()
-										}
-										rmBtn := dangerIconButton(iconTrash,
-											fmt.Sprintf("%s %s %s", locales.CohortWalkingMergeDeleteBtn(), m.MemberClassName, a.subjectName(m.Subject, m.Subject))).
-											Key("walk-merge-rm-" + strconv.FormatInt(m.ID, 10))
-										rmBtn.Disabled(!editable)
-										rmBtn.OnClick(func() {
-											a.deleteCohortWalkingMerge(m.ID)
-											a.bump()
-										})
-									})
-								}
-							})
-						}
-					})
-				})
-			}
-		}
 		// 班级 × 学科入口基数横向对照矩阵（不再把 total 当成学科混入，点击班级行打开班级详情抽屉）
 		allClasses := a.cohortBaselineSummary.Classes
 		hasAnyMetric := false
@@ -1782,6 +1568,277 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 					})
 				})
 			})
+		})
+	})
+}
+
+// cohortBaselineWalkingView 在「基数总览」的「独立走班」分段中可滚动展示自动识别的独立走班教学班及其独立入口基数，
+// 并将旧口径历史合并基数收至次要区块，避免诱导用户将独立走班并入其他行政班。
+func (a *app) cohortBaselineWalkingView(p uiPalette, cohort *store.Cohort, walkingGroups []store.DataTeachingGroup, classBaselineByID map[int64]store.BaselineClassSummary) {
+	t := p.theme
+	editable := a.stageEditable()
+	sum := a.cohortBaselineSummary
+
+	mergedMap := map[string]string{}
+	for _, m := range sum.ActiveMerges {
+		mergedMap[fmt.Sprintf("%d:%s", m.MemberClassID, m.Subject)] = m.LeadClassName
+	}
+
+	classRankByID := make(map[int64]int, len(a.classes))
+	for idx, cls := range a.classes {
+		classRankByID[cls.ID] = idx
+	}
+	subjOrder := map[string]int{
+		"chinese": 1, "math": 2, "english": 3, "physics": 4, "chemistry": 5,
+		"biology": 6, "history": 7, "geography": 8, "politics": 9, "japanese": 10,
+	}
+	sortedGroups := append([]store.DataTeachingGroup(nil), walkingGroups...)
+	sort.SliceStable(sortedGroups, func(i, j int) bool {
+		ri, oki := classRankByID[sortedGroups[i].AdminClassID]
+		rj, okj := classRankByID[sortedGroups[j].AdminClassID]
+		if oki && okj && ri != rj {
+			return ri < rj
+		}
+		if oki != okj {
+			return oki
+		}
+		si, sj := subjOrder[sortedGroups[i].Subject], subjOrder[sortedGroups[j].Subject]
+		if si != sj {
+			if si == 0 {
+				return false
+			}
+			if sj == 0 {
+				return true
+			}
+			return si < sj
+		}
+		return sortedGroups[i].Name < sortedGroups[j].Name
+	})
+
+	pageScroll(p, "cohort-tab-baselines-walking", a.scrollState("cohort-tab-baselines-walking"), func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(spaceMD(t)), style.Padding(0, 0, spaceSM(t), 0)).Children(func() {
+			if len(sortedGroups) > 0 || len(sum.WalkingBuckets) > 0 {
+				count := len(sortedGroups)
+				if count == 0 {
+					count = len(sum.WalkingBuckets)
+				}
+				panel(p).Key("cohort-walk-panel").Style(style.Width(style.Fill), style.Padding(spaceLG(t)), style.Gap(spaceMD(t))).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(spaceXS(t))).Children(func() {
+						sectionHeading(p, locales.CohortBaselineWalkingAutoTitle(), count)
+						ui.Text(locales.CohortBaselineWalkingAutoDesc()).Style(
+							style.FontSize(captionSize(t)),
+							style.TextColor(p.muted),
+							style.Pretty(true),
+						)
+					})
+					if len(sortedGroups) > 0 {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+							for _, g := range sortedGroups {
+								g := g
+								mergedTo := mergedMap[fmt.Sprintf("%d:%s", g.AdminClassID, g.Subject)]
+								metaParts := []string{
+									fmt.Sprintf("%s %s", locales.GroupTeachers(), dashOr(g.Teachers)),
+								}
+								hasMetric := false
+								if bCls, ok := classBaselineByID[g.AdminClassID]; ok {
+									if m, hasM := bCls.Metrics[g.Subject]; hasM && (m.ValidCount > 0 || m.IsOverridden) {
+										hasMetric = true
+										if g.Students != m.ValidCount {
+											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(g.Students)))
+										}
+										metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineMetric(),
+											formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
+									}
+								}
+								if !hasMetric {
+									metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(g.Students)))
+								}
+								ui.Row().Key("walk-bl-row-"+strconv.FormatInt(g.ID, 10)).Style(
+									style.Width(style.Fill),
+									style.Wrap(true),
+									style.Align(style.Center),
+									style.Gap(spaceSM(t)),
+									style.Padding(spaceMD(t), 0),
+								).Children(func() {
+									badge(p, a.subjectName(g.Subject, g.Subject), toneAccent)
+									ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(spaceXS(t))).Children(func() {
+										ui.Text(g.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
+										ui.Text(strings.Join(metaParts, " · ")).Style(
+											style.FontSize(captionSize(t)),
+											style.TextColor(p.muted),
+											style.FontFeatures("tnum"),
+											style.SingleLine(true),
+										)
+									})
+									if mergedTo != "" {
+										badge(p, fmt.Sprintf(locales.CohortWalkingMatchedBadge(), mergedTo), toneAccent)
+									} else {
+										badge(p, locales.CohortBaselineWalkingStandaloneBadge(), toneSuccess)
+									}
+									plainButton(locales.CohortWalkingManageStudents()).Key("walk-bl-mgr-" + strconv.FormatInt(g.ID, 10)).OnClick(func() {
+										a.openWalkingStudentsModal(g)
+										a.bump()
+									})
+								})
+							}
+						})
+					} else {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+							for idx, b := range sum.WalkingBuckets {
+								lbl := fmt.Sprintf(locales.CohortBaselineWalkingBucketItem(),
+									b.ClassName, b.StudentElective, formatInt(b.TotalCount), b.MainElective)
+								ui.Row().Key("walk-bucket-"+strconv.Itoa(idx)).Style(
+									style.Width(style.Fill),
+									style.Wrap(true),
+									style.Align(style.Center),
+									style.Gap(spaceSM(t)),
+									style.Padding(spaceSM(t), 0),
+								).Children(func() {
+									ui.Text(lbl).Style(style.FontSize(bodySize(t)), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+									badge(p, locales.CohortBaselineWalkingStandaloneBadge(), toneSuccess)
+								})
+							}
+						})
+					}
+				})
+			}
+
+			panel(p).Key("cohort-walk-legacy-merges").Style(style.Width(style.Fill), style.Padding(spaceLG(t)), style.Gap(spaceMD(t))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
+					ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(spaceXS(t))).Children(func() {
+						sectionHeading(p, locales.CohortBaselineWalkingLegacyMergeTitle(), len(sum.ActiveMerges))
+						ui.Text(locales.CohortBaselineWalkingLegacyMergeHint()).Style(
+							style.FontSize(captionSize(t)),
+							style.TextColor(p.muted),
+							style.Pretty(true),
+						)
+					})
+					addMergeBtn := labelledButton(locales.CohortWalkingMergeAddBtn(), iconPlus, false).Key("walk-merge-add")
+					addMergeBtn.Disabled(!editable || len(a.classes) < 2)
+					addMergeBtn.OnClick(func() {
+						a.openWalkingMergeModal()
+						a.bump()
+					})
+				})
+				if len(sum.ActiveMerges) > 0 {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+						for _, m := range sum.ActiveMerges {
+							m := m
+							ui.Row().Key("walk-merge-row-"+strconv.FormatInt(m.ID, 10)).Style(
+								style.Width(style.Fill),
+								style.Wrap(true),
+								style.Align(style.Center),
+								style.Gap(spaceSM(t)),
+								style.Padding(spaceSM(t), 0),
+							).Children(func() {
+								badge(p, a.subjectName(m.Subject, m.Subject), toneAccent)
+								ui.Textf(locales.CohortWalkingMergeRuleLabel(), m.MemberClassName, m.LeadClassName).
+									Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.ink))
+								if strings.TrimSpace(m.Note) != "" {
+									ui.Text(m.Note).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
+								} else {
+									ui.Spacer()
+								}
+								rmBtn := dangerIconButton(iconTrash,
+									fmt.Sprintf("%s %s %s", locales.CohortWalkingMergeDeleteBtn(), m.MemberClassName, a.subjectName(m.Subject, m.Subject))).
+									Key("walk-merge-rm-" + strconv.FormatInt(m.ID, 10))
+								rmBtn.Disabled(!editable)
+								rmBtn.OnClick(func() {
+									a.deleteCohortWalkingMerge(m.ID)
+									a.bump()
+								})
+							})
+						}
+					})
+				}
+			})
+		})
+	})
+}
+
+// cohortBaselineAlertsModal 在可滚动弹窗中展示缺中考成绩学生名单与预设选科偏离提示，释放基数总览主视口空间。
+func (a *app) cohortBaselineAlertsModal(p uiPalette) {
+	t := p.theme
+	sum := a.cohortBaselineSummary
+	totalAlerts := len(sum.MissingStudents) + len(sum.ElectiveWarnings)
+	modal(&a.cohortBaselineAlertsOpen, modalProps{
+		Key:         "cohort-baseline-alerts",
+		Title:       fmt.Sprintf(locales.CohortBaselineAlertsTitle(), formatInt(totalAlerts)),
+		Width:       modalWidthWide,
+		NoFooter:    true,
+		ScrollState: a.scrollState("cohort-baseline-alerts"),
+		OnClose:     a.bump,
+	}, func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(spaceLG(t))).Children(func() {
+			if len(sum.ElectiveWarnings) > 0 {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(spaceSM(t))).Children(func() {
+					ui.Text(fmt.Sprintf(locales.CohortBaselineAlertsElectiveTitle(), formatInt(len(sum.ElectiveWarnings)))).Style(
+						style.FontSize(bodySize(t)),
+						style.FontWeight(600),
+						style.TextColor(p.ink),
+					)
+					ui.Text(locales.CohortBaselineAlertsElectiveDesc()).Style(
+						style.FontSize(captionSize(t)),
+						style.TextColor(p.muted),
+						style.Pretty(true),
+					)
+					panel(p).Style(style.Width(style.Fill), style.Padding(spaceMD(t)), style.Gap(spaceSM(t))).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+							for idx, w := range sum.ElectiveWarnings {
+								msg := fmt.Sprintf(locales.CohortBaselineElectiveMismatch(),
+									w.ClassName, w.ClassElectiveHint, w.DominantStudentElective,
+									formatInt(w.MismatchCount), formatInt(w.TotalCount))
+								ui.Row().Key("bl-alert-elec-"+strconv.Itoa(idx)).Style(
+									style.Width(style.Fill),
+									style.Align(style.Start),
+									style.Gap(spaceSM(t)),
+									style.Padding(spaceSM(t), 0),
+								).Children(func() {
+									ui.Icon(iconAlert).Style(style.Width(iconSizeSM), style.Height(iconSizeSM), style.TextColor(p.warning), style.NoShrink(true))
+									ui.Text(msg).Style(style.FontSize(bodySize(t)), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
+								})
+							}
+						})
+					})
+				})
+			}
+
+			if len(sum.MissingStudents) > 0 {
+				ui.Column().Style(style.Width(style.Fill), style.Gap(spaceSM(t))).Children(func() {
+					ui.Text(fmt.Sprintf(locales.CohortBaselineAlertsMissingTitle(), formatInt(len(sum.MissingStudents)))).Style(
+						style.FontSize(bodySize(t)),
+						style.FontWeight(600),
+						style.TextColor(p.ink),
+					)
+					ui.Text(locales.CohortBaselineAlertsMissingDesc()).Style(
+						style.FontSize(captionSize(t)),
+						style.TextColor(p.muted),
+						style.Pretty(true),
+					)
+					panel(p).Style(style.Width(style.Fill), style.Padding(spaceMD(t)), style.Gap(0)).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+							for idx, ms := range sum.MissingStudents {
+								ui.Row().Key("bl-alert-miss-"+strconv.Itoa(idx)).Style(
+									style.Width(style.Fill),
+									style.Wrap(true),
+									style.Align(style.Center),
+									style.Gap(spaceSM(t)),
+									style.Padding(spaceSM(t), 0),
+								).Children(func() {
+									badge(p, ms.ClassName, toneNeutral)
+									ui.Text(ms.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.ink), style.NoShrink(true))
+									if strings.TrimSpace(ms.Elective) != "" {
+										ui.Text(ms.Elective).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
+									}
+									if strings.TrimSpace(ms.Note) != "" {
+										ui.Text(ms.Note).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
+									}
+								})
+							}
+						})
+					})
+				})
+			}
 		})
 	})
 }
@@ -3692,137 +3749,4 @@ func (a *app) teacherDutiesSummary(occ store.TeacherOccupancy) string {
 		return fmt.Sprintf("%s %s", a.cohortName(occ.LastRelease.EnrollmentYear), occ.LastRelease.ClassName)
 	}
 	return "-"
-}
-
-// electiveSubjects 解析选科组合字符串（如「物化地」「史政生」）为标准学科键集合。
-func electiveSubjects(combo string) map[string]bool {
-	out := map[string]bool{}
-	if strings.Contains(combo, "物") {
-		out["physics"] = true
-	}
-	if strings.Contains(combo, "化") {
-		out["chemistry"] = true
-	}
-	if strings.Contains(combo, "生") {
-		out["biology"] = true
-	}
-	if strings.Contains(combo, "历") || strings.Contains(combo, "史") {
-		out["history"] = true
-	}
-	if strings.Contains(combo, "政") {
-		out["politics"] = true
-	}
-	if strings.Contains(combo, "地") {
-		out["geography"] = true
-	}
-	return out
-}
-
-func electiveIncludesSubject(combo, subject string) bool {
-	return electiveSubjects(combo)[subject]
-}
-
-// electiveDiffSubjects 返回学生选科中有、但所在行政班主选科中没有的走班学科列表。
-func electiveDiffSubjects(studentElective, mainElective string) []string {
-	stuSet := electiveSubjects(studentElective)
-	mainSet := electiveSubjects(mainElective)
-	order := []string{"physics", "chemistry", "biology", "history", "geography", "politics"}
-	var diff []string
-	for _, k := range order {
-		if stuSet[k] && !mainSet[k] {
-			diff = append(diff, k)
-		}
-	}
-	return diff
-}
-
-// suggestWalkingTargetClass 依据任课教师相同或同班型唯一选科班，为走班学生自动推荐归属目标班。
-func (a *app) suggestWalkingTargetClass(memberClassID int64, subject string) (store.SchoolClass, bool) {
-	var memberClass *store.SchoolClass
-	classByID := make(map[int64]store.SchoolClass, len(a.classes))
-	for i := range a.classes {
-		cls := a.classes[i]
-		classByID[cls.ID] = cls
-		if cls.ID == memberClassID {
-			cp := cls
-			memberClass = &cp
-		}
-	}
-	if memberClass == nil {
-		return store.SchoolClass{}, false
-	}
-
-	// 1. 优先按同科任课教师一致匹配（如卓越班地理老师与鹭宁班地理老师为同一人）。
-	groupClassByID := map[int64]int64{}
-	groupSubjByID := map[int64]string{}
-	for _, g := range a.teachingGroups {
-		if g.Kind != "walking" && g.AdminClassID > 0 {
-			groupClassByID[g.ID] = g.AdminClassID
-			groupSubjByID[g.ID] = g.Subject
-		}
-	}
-	memberTeachers := map[int64]bool{}
-	classTeachers := map[int64]map[int64]bool{}
-	for _, asg := range a.cohortAssignments {
-		if groupSubjByID[asg.TeachingGroupID] != subject {
-			continue
-		}
-		cid := groupClassByID[asg.TeachingGroupID]
-		if cid == memberClassID {
-			memberTeachers[asg.TeacherID] = true
-		} else if cid > 0 {
-			if classTeachers[cid] == nil {
-				classTeachers[cid] = map[int64]bool{}
-			}
-			classTeachers[cid][asg.TeacherID] = true
-		}
-	}
-	if len(memberTeachers) > 0 {
-		var sameTeacherCandidates []store.SchoolClass
-		for _, cls := range a.classes {
-			if cls.ID == memberClassID || !electiveIncludesSubject(cls.ElectiveHint, subject) {
-				continue
-			}
-			for tid := range memberTeachers {
-				if classTeachers[cls.ID][tid] {
-					sameTeacherCandidates = append(sameTeacherCandidates, cls)
-					break
-				}
-			}
-		}
-		if len(sameTeacherCandidates) == 1 {
-			return sameTeacherCandidates[0], true
-		}
-		// 多个同师班时优先同班型
-		if memberClass.ClassType != "" {
-			var filtered []store.SchoolClass
-			for _, cls := range sameTeacherCandidates {
-				if cls.ClassType == memberClass.ClassType {
-					filtered = append(filtered, cls)
-				}
-			}
-			if len(filtered) == 1 {
-				return filtered[0], true
-			}
-		}
-	}
-
-	// 2. 兜底：若同班型下只有唯一开设该走班学科的行政班，则直接推荐。
-	var sameType, anyMatch []store.SchoolClass
-	for _, cls := range a.classes {
-		if cls.ID == memberClassID || !electiveIncludesSubject(cls.ElectiveHint, subject) {
-			continue
-		}
-		anyMatch = append(anyMatch, cls)
-		if memberClass.ClassType != "" && cls.ClassType == memberClass.ClassType {
-			sameType = append(sameType, cls)
-		}
-	}
-	if len(sameType) == 1 {
-		return sameType[0], true
-	}
-	if len(anyMatch) == 1 {
-		return anyMatch[0], true
-	}
-	return store.SchoolClass{}, false
 }

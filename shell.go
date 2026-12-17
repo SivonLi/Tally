@@ -544,6 +544,7 @@ func (a *app) mountMainModals() {
 	mountModalSlot(func() bool { return a.studentEventModalOpen }, a.rev, a.studentEventModal)
 	mountModalSlot(func() bool { return a.editTeacherOpen }, a.rev, a.editTeacherModal)
 	mountModalSlot(func() bool { return a.baselineEditOpen }, a.rev, a.baselineEditModal)
+	mountModalSlot(func() bool { return a.cohortBaselineAlertsOpen }, a.rev, a.cohortBaselineAlertsModal)
 	mountModalSlot(func() bool { return a.walkingMergeOpen }, a.rev, a.walkingMergeModal)
 	mountModalSlot(func() bool { return a.newTeacherOpen }, a.rev, a.newTeacherModal)
 	mountModalSlot(func() bool { return a.newExamOpen }, a.rev, a.newExamModal)

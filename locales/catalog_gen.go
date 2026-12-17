@@ -17314,6 +17314,138 @@ func (msgs Messages) CohortBaselineAlertsTitle() string {
 	return Catalog.Format(msgs.locale, "cohortBaselineAlertsTitle", nil)
 }
 
+// CohortBaselineAlertsMissingTitle says "Students missing Zhongkao scores (%s)"
+// in the language the app shows.
+func CohortBaselineAlertsMissingTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAlertsMissingTitle() })
+}
+
+// CohortBaselineAlertsMissingTitle says "Students missing Zhongkao scores (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAlertsMissingTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAlertsMissingTitle", nil)
+}
+
+// CohortBaselineAlertsMissingDesc says "These students have no Zhongkao scores and are automatically excluded from baseline denominators."
+// in the language the app shows.
+func CohortBaselineAlertsMissingDesc() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAlertsMissingDesc() })
+}
+
+// CohortBaselineAlertsMissingDesc says "These students have no Zhongkao scores and are automatically excluded from baseline denominators."
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAlertsMissingDesc() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAlertsMissingDesc", nil)
+}
+
+// CohortBaselineAlertsElectiveTitle says "Class elective hint mismatches (%s)"
+// in the language the app shows.
+func CohortBaselineAlertsElectiveTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAlertsElectiveTitle() })
+}
+
+// CohortBaselineAlertsElectiveTitle says "Class elective hint mismatches (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAlertsElectiveTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAlertsElectiveTitle", nil)
+}
+
+// CohortBaselineAlertsElectiveDesc says "Baselines and walking classes are computed from each student's actual electives. Update class hints in Class Details …"
+// in the language the app shows.
+func CohortBaselineAlertsElectiveDesc() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineAlertsElectiveDesc() })
+}
+
+// CohortBaselineAlertsElectiveDesc says "Baselines and walking classes are computed from each student's actual electives. Update class hints in Class Details …"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineAlertsElectiveDesc() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineAlertsElectiveDesc", nil)
+}
+
+// CohortBaselineScopeClasses says "Class baselines"
+// in the language the app shows.
+func CohortBaselineScopeClasses() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineScopeClasses() })
+}
+
+// CohortBaselineScopeClasses says "Class baselines"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineScopeClasses() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineScopeClasses", nil)
+}
+
+// CohortBaselineScopeWalking says "Walking classes (%s)"
+// in the language the app shows.
+func CohortBaselineScopeWalking() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineScopeWalking() })
+}
+
+// CohortBaselineScopeWalking says "Walking classes (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineScopeWalking() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineScopeWalking", nil)
+}
+
+// CohortBaselineWalkingAutoTitle says "Auto-detected independent walking classes"
+// in the language the app shows.
+func CohortBaselineWalkingAutoTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingAutoTitle() })
+}
+
+// CohortBaselineWalkingAutoTitle says "Auto-detected independent walking classes"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingAutoTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingAutoTitle", nil)
+}
+
+// CohortBaselineWalkingAutoDesc says "Walking students are automatically grouped into independent teaching classes with their own baselines and assessment …"
+// in the language the app shows.
+func CohortBaselineWalkingAutoDesc() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingAutoDesc() })
+}
+
+// CohortBaselineWalkingAutoDesc says "Walking students are automatically grouped into independent teaching classes with their own baselines and assessment …"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingAutoDesc() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingAutoDesc", nil)
+}
+
+// CohortBaselineWalkingStandaloneBadge says "Independent"
+// in the language the app shows.
+func CohortBaselineWalkingStandaloneBadge() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingStandaloneBadge() })
+}
+
+// CohortBaselineWalkingStandaloneBadge says "Independent"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingStandaloneBadge() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingStandaloneBadge", nil)
+}
+
+// CohortBaselineWalkingLegacyMergeTitle says "Legacy baseline merges (historical batches only)"
+// in the language the app shows.
+func CohortBaselineWalkingLegacyMergeTitle() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingLegacyMergeTitle() })
+}
+
+// CohortBaselineWalkingLegacyMergeTitle says "Legacy baseline merges (historical batches only)"
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingLegacyMergeTitle() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingLegacyMergeTitle", nil)
+}
+
+// CohortBaselineWalkingLegacyMergeHint says "Only needed when reproducing legacy historical workbooks that merged walking baselines into another admin class."
+// in the language the app shows.
+func CohortBaselineWalkingLegacyMergeHint() string {
+	return i18n.Say(func(l string) string { return In(l).CohortBaselineWalkingLegacyMergeHint() })
+}
+
+// CohortBaselineWalkingLegacyMergeHint says "Only needed when reproducing legacy historical workbooks that merged walking baselines into another admin class."
+// in the language of msgs.
+func (msgs Messages) CohortBaselineWalkingLegacyMergeHint() string {
+	return Catalog.Format(msgs.locale, "cohortBaselineWalkingLegacyMergeHint", nil)
+}
+
 // CohortClassViewList says "Classes"
 // in the language the app shows.
 func CohortClassViewList() string {

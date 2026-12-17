@@ -324,7 +324,8 @@ type app struct {
 	cohortBaselineSummary          store.CohortBaselineSummary
 	cohortBaselineSummaryLoaded    bool
 	cohortBaselineClearConfirmOpen bool
-	cohortBaselineMissingExpanded  bool
+	cohortBaselineAlertsOpen       bool
+	cohortBaselineScope            int
 	walkingMergeOpen               bool
 	walkingMergeSubject            string
 	walkingMergeLeadChoice         string
