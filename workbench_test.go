@@ -399,7 +399,7 @@ func TestAssessmentRunSelectorSwitchesRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	trialLabel := a.runOptionLabelForID(a.assessmentRuns[1].ID)
+	trialLabel := a.runCompactLabel(a.assessmentRuns[1])
 	if err := tt.Click(trialLabel); err != nil {
 		t.Fatal(err)
 	}
@@ -517,23 +517,22 @@ func TestWorkbenchSingleH1AndPopoverMenuButtonStyle(t *testing.T) {
 	fixture := newAssessmentPageFixture(t, false)
 	tt := newChineseTester(t, fixture.App.view, 1280, 800)
 
-	var jumpBtn ui.AccessInfo
-	foundJump := false
-	for _, info := range tt.AccessAll() {
-		if info.Name == "期中考试" && info.Bounds.Y > topNavBarHeight {
-			jumpBtn = info
-			foundJump = true
-			break
-		}
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "期中考试"); ok {
+		t.Fatal("exam detail should not show exam switcher PopoverMenuButton")
 	}
-	if !foundJump {
-		t.Fatalf("missing exam jump bar PopoverMenuButton in %q", tt.Texts())
+	heading, ok := tt.AccessByRole(ui.RoleHeading, "期中考试")
+	if !ok || heading.Bounds.Y <= topNavBarHeight {
+		t.Fatalf("missing static exam heading in %q", tt.Texts())
 	}
 	trialBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentTrial())
 	if !ok {
 		t.Fatalf("missing Trial button %q", locales.AssessmentTrial())
 	}
-	if jumpBtn.Bounds.H != trialBtn.Bounds.H {
-		t.Fatalf("PopoverMenuButton height %.1f != Trial button height %.1f", jumpBtn.Bounds.H, trialBtn.Bounds.H)
+	calcBtn, ok := tt.AccessByRole(ui.RoleButton, locales.AssessmentCalculate())
+	if !ok {
+		t.Fatalf("missing Calculate button %q", locales.AssessmentCalculate())
+	}
+	if trialBtn.Bounds.H != calcBtn.Bounds.H {
+		t.Fatalf("Trial button height %.1f != Calculate button height %.1f", trialBtn.Bounds.H, calcBtn.Bounds.H)
 	}
 }

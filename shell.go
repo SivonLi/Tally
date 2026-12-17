@@ -734,13 +734,23 @@ type topBreadcrumbItem struct {
 	Action func()
 }
 
+func (a *app) cohortHasParentList(co *store.Cohort) bool {
+	if co == nil {
+		return false
+	}
+	if co.CurrentPhase == store.PhaseGraduated {
+		return true
+	}
+	return len(a.sidebarActiveCohorts()) > maxSidebarActiveCohorts
+}
+
 func (a *app) canNavigateBack() bool {
 	if a.importWizardActive() {
 		return true
 	}
 	switch a.normalizedPage() {
 	case pageCohorts:
-		return a.studentProfileOpen || a.cohortDetailOpen
+		return a.studentProfileOpen || (a.cohortDetailOpen && a.cohortHasParentList(a.selectedCohort()))
 	case pageFaculty:
 		return a.teacherProfileOpen
 	case pageExams:
@@ -766,7 +776,12 @@ func (a *app) navigateBack() {
 			a.bump()
 			return
 		}
-		if a.cohortDetailOpen {
+		if a.cohortDetailOpen && a.cohortHasParentList(a.selectedCohort()) {
+			if co := a.selectedCohort(); co != nil && co.CurrentPhase == store.PhaseGraduated {
+				a.cohortArchiveFilter = 1
+			} else {
+				a.cohortArchiveFilter = 0
+			}
 			a.cohortDetailOpen = false
 			a.dataError = ""
 			a.dataMessage = ""
@@ -823,21 +838,28 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 		if a.studentProfileOpen && a.studentProfile.Student.ID > 0 {
 			cohortName := a.cohortName(a.studentProfile.Cohort.EnrollmentYear)
 			items := make([]topBreadcrumbItem, 0, 3+len(a.studentProfileStack))
-			items = append(items,
-				topBreadcrumbItem{Label: locales.CohortDetailBackToList(), Action: func() {
+			if a.cohortHasParentList(&a.studentProfile.Cohort) {
+				parentLabel := locales.CohortDetailBackToList()
+				targetFilter := 0
+				if a.studentProfile.Cohort.CurrentPhase == store.PhaseGraduated {
+					parentLabel = locales.SidebarGraduatedArchive()
+					targetFilter = 1
+				}
+				items = append(items, topBreadcrumbItem{Label: parentLabel, Action: func() {
 					a.studentProfileStack = nil
 					a.studentProfileOpen = false
 					a.selectedStudentID = 0
+					a.cohortArchiveFilter = targetFilter
 					a.cohortDetailOpen = false
 					a.bump()
-				}},
-				topBreadcrumbItem{Label: cohortName, Action: func() {
-					a.studentProfileStack = nil
-					a.studentProfileOpen = false
-					a.selectedStudentID = 0
-					a.bump()
-				}},
-			)
+				}})
+			}
+			items = append(items, topBreadcrumbItem{Label: cohortName, Action: func() {
+				a.studentProfileStack = nil
+				a.studentProfileOpen = false
+				a.selectedStudentID = 0
+				a.bump()
+			}})
 			for idx, entry := range a.studentProfileStack {
 				target := idx
 				items = append(items, topBreadcrumbItem{
@@ -853,15 +875,25 @@ func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
 		}
 		if a.cohortDetailOpen {
 			if cohort := a.selectedCohort(); cohort != nil {
-				return []topBreadcrumbItem{
-					{Label: locales.CohortDetailBackToList(), Action: func() {
-						a.cohortDetailOpen = false
-						a.dataError = ""
-						a.dataMessage = ""
-						a.bump()
-					}},
-					{Label: a.cohortName(cohort.EnrollmentYear)},
+				if a.cohortHasParentList(cohort) {
+					parentLabel := locales.CohortDetailBackToList()
+					targetFilter := 0
+					if cohort.CurrentPhase == store.PhaseGraduated {
+						parentLabel = locales.SidebarGraduatedArchive()
+						targetFilter = 1
+					}
+					return []topBreadcrumbItem{
+						{Label: parentLabel, Action: func() {
+							a.cohortArchiveFilter = targetFilter
+							a.cohortDetailOpen = false
+							a.dataError = ""
+							a.dataMessage = ""
+							a.bump()
+						}},
+						{Label: a.cohortName(cohort.EnrollmentYear)},
+					}
 				}
+				return []topBreadcrumbItem{{Label: a.cohortName(cohort.EnrollmentYear)}}
 			}
 		}
 		return []topBreadcrumbItem{{Label: locales.NavCohorts()}}

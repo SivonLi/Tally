@@ -451,6 +451,22 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 		a.cohortBaselineScope = 0
 	}
 
+	hasBaselineData := len(a.baselines) > 0
+	if !hasBaselineData {
+		for _, bc := range a.cohortBaselineSummary.Classes {
+			for subj, m := range bc.Metrics {
+				if subj != "total" && (m.ValidCount > 0 || m.IsOverridden) {
+					hasBaselineData = true
+					break
+				}
+			}
+			if hasBaselineData {
+				break
+			}
+		}
+	}
+	baselineQuerySig := ui.NewSignal(a.baselineQuery)
+
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			if mode == 2 {
@@ -459,6 +475,13 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 						locales.CohortBaselineScopeClasses(),
 						fmt.Sprintf(locales.CohortBaselineScopeWalking(), formatInt(walkingScopeCount)),
 					}, locales.NavBaseline(), a.bump).Key("cohort-baseline-scope")
+				}
+				if a.cohortBaselineScope == 0 && hasBaselineData {
+					ui.Column().Style(style.MinWidth(180), style.MaxWidth(260), style.Grow(1), style.Gap(0)).Children(func() {
+						searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
+							baselineQuerySig.Set(a.baselineQuery)
+						})
+					})
 				}
 				if alertCount > 0 {
 					alertBtn := labelledButton(fmt.Sprintf(locales.CohortBaselineAlertsTitle(), formatInt(alertCount)), iconAlert, false).
@@ -480,7 +503,8 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 						a.bump()
 					})
 				}
-				impBaseBtn := plainButton(locales.ImportBaselinesOverrideBtn())
+				impBaseBtn := plainButton(locales.ImportBaselinesShortBtn())
+				impBaseBtn.Tooltip(locales.ImportBaselinesOverrideTooltip())
 				impBaseBtn.Disabled(a.dataBusy || !editable)
 				impBaseBtn.OnClick(func() {
 					a.openDataImport(importer.KindBaselines, 0, cohort.ID)
@@ -519,7 +543,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 		})
 
 		if mode == 2 {
-			a.cohortBaselinesTab(p, cohort, walkingGroups, classBaselineByID, hasWalkingSection)
+			a.cohortBaselinesTab(p, cohort, walkingGroups, classBaselineByID, hasWalkingSection, baselineQuerySig)
 			return
 		}
 
@@ -1082,7 +1106,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 	filterRev := ui.NewSignal[uint64](0)
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			ui.Column().Style(style.MinWidth(180), style.MaxWidth(260), style.Grow(1), style.Gap(0)).Children(func() {
+			ui.Column().Style(style.MinWidth(164), style.MaxWidth(240), style.Grow(1), style.Gap(0)).Children(func() {
 				searchField(&a.dataQuery, locales.DataSearchStudents(), locales.SearchStudentsPlaceholder(), func() {
 					a.studentPage = 0
 					a.selectedStudentID = 0
@@ -1111,7 +1135,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(26)))
+			}).Style(style.Width(t.Space(32)))
 			trackLabels := a.trackLabels()
 			chosenTrack := trackLabels[0]
 			for index, track := range a.tracks {
@@ -1133,7 +1157,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(25)))
+			}).Style(style.Width(t.Space(32)))
 			statusLabels := a.statusLabels()
 			statusCodes := []string{"", "active", "transferred", "suspended", "borrowed", "left_school"}
 			chosenStatus := statusLabels[0]
@@ -1155,7 +1179,7 @@ func (a *app) cohortStudentsTab(p uiPalette, cohort *store.Cohort) {
 				a.selectedStudentID = 0
 				a.reloadStudents(context.Background())
 				a.bump()
-			}).Style(style.Width(t.Space(26)))
+			}).Style(style.Width(t.Space(32)))
 			ui.Spacer()
 			impBtn := plainButton(locales.ImportStudents())
 			impBtn.Disabled(a.dataBusy || !editable)
@@ -1333,7 +1357,7 @@ func compactTableActionButton(p uiPalette, key, label string) ui.Element {
 	})
 }
 
-func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroups []store.DataTeachingGroup, classBaselineByID map[int64]store.BaselineClassSummary, hasWalkingSection bool) {
+func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroups []store.DataTeachingGroup, classBaselineByID map[int64]store.BaselineClassSummary, hasWalkingSection bool, querySig *ui.Signal[string]) {
 	t := p.theme
 	editable := a.stageEditable()
 	if hasWalkingSection && a.cohortBaselineScope == 1 {
@@ -1375,7 +1399,6 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 			return
 		}
 
-		querySig := ui.NewSignal(a.baselineQuery)
 		filterBaselines := func(q string) []store.BaselineClassSummary {
 			queryLower := strings.ToLower(strings.TrimSpace(q))
 			out := make([]store.BaselineClassSummary, 0, len(allClasses))
@@ -1393,22 +1416,6 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 			}
 			return out
 		}
-
-		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
-			ui.Column().Style(style.MinWidth(200), style.MaxWidth(280), style.Grow(1)).Children(func() {
-				searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
-					querySig.Set(a.baselineQuery)
-				})
-			})
-			ui.Spacer()
-			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
-				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
-					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
-			}
-			ui.Text(func() string {
-				return fmt.Sprintf(locales.DataRecordCount(), formatInt(len(filterBaselines(querySig.Get()))))
-			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
-		})
 
 		ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(t.Space(44))).Children(func() {
 			ui.Dynamic(func() {
@@ -1568,6 +1575,17 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 					})
 				})
 			})
+		})
+
+		ui.Row().Key("cohort-baselines-footer").Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(spaceSM(t)), style.NoShrink(true)).Children(func() {
+			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
+				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			}
+			ui.Spacer()
+			ui.Text(func() string {
+				return pluralCount(len(filterBaselines(querySig.Get())), locales.DataRecordCountOne(), locales.DataRecordCount())
+			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 		})
 	})
 }

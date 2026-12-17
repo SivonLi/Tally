@@ -18118,6 +18118,18 @@ func (msgs Messages) SidebarExamSubScores() string {
 	return Catalog.Format(msgs.locale, "sidebarExamSubScores", nil)
 }
 
+// SidebarExamSubDistribution says "Distribution"
+// in the language the app shows.
+func SidebarExamSubDistribution() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarExamSubDistribution() })
+}
+
+// SidebarExamSubDistribution says "Distribution"
+// in the language of msgs.
+func (msgs Messages) SidebarExamSubDistribution() string {
+	return Catalog.Format(msgs.locale, "sidebarExamSubDistribution", nil)
+}
+
 // SidebarExamSubCutoffs says "Cutoffs"
 // in the language the app shows.
 func SidebarExamSubCutoffs() string {
@@ -18932,4 +18944,124 @@ func ExamJumpBarTooltip() string {
 // in the language of msgs.
 func (msgs Messages) ExamJumpBarTooltip() string {
 	return Catalog.Format(msgs.locale, "examJumpBarTooltip", nil)
+}
+
+// ExamAutoNamePattern says "%d-%d %s %s Exam"
+// in the language the app shows.
+func ExamAutoNamePattern() string {
+	return i18n.Say(func(l string) string { return In(l).ExamAutoNamePattern() })
+}
+
+// ExamAutoNamePattern says "%d-%d %s %s Exam"
+// in the language of msgs.
+func (msgs Messages) ExamAutoNamePattern() string {
+	return Catalog.Format(msgs.locale, "examAutoNamePattern", nil)
+}
+
+// ExamAutoNameGaokao says "%d-%d Gaokao"
+// in the language the app shows.
+func ExamAutoNameGaokao() string {
+	return i18n.Say(func(l string) string { return In(l).ExamAutoNameGaokao() })
+}
+
+// ExamAutoNameGaokao says "%d-%d Gaokao"
+// in the language of msgs.
+func (msgs Messages) ExamAutoNameGaokao() string {
+	return Catalog.Format(msgs.locale, "examAutoNameGaokao", nil)
+}
+
+// ExamAutoNameHint says "Auto-generated from academic year, term, and exam type."
+// in the language the app shows.
+func ExamAutoNameHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamAutoNameHint() })
+}
+
+// ExamAutoNameHint says "Auto-generated from academic year, term, and exam type."
+// in the language of msgs.
+func (msgs Messages) ExamAutoNameHint() string {
+	return Catalog.Format(msgs.locale, "examAutoNameHint", nil)
+}
+
+// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → School & Academic Year)."
+// in the language the app shows.
+func ExamFullMarksSettingsHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamFullMarksSettingsHint() })
+}
+
+// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → School & Academic Year)."
+// in the language of msgs.
+func (msgs Messages) ExamFullMarksSettingsHint() string {
+	return Catalog.Format(msgs.locale, "examFullMarksSettingsHint", nil)
+}
+
+// ExamDistributionEmpty says "No score distribution data yet"
+// in the language the app shows.
+func ExamDistributionEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDistributionEmpty() })
+}
+
+// ExamDistributionEmpty says "No score distribution data yet"
+// in the language of msgs.
+func (msgs Messages) ExamDistributionEmpty() string {
+	return Catalog.Format(msgs.locale, "examDistributionEmpty", nil)
+}
+
+// ExamDistributionEmptyHint says "Import exam scores in Data & Calc to view subject distributions and class averages."
+// in the language the app shows.
+func ExamDistributionEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ExamDistributionEmptyHint() })
+}
+
+// ExamDistributionEmptyHint says "Import exam scores in Data & Calc to view subject distributions and class averages."
+// in the language of msgs.
+func (msgs Messages) ExamDistributionEmptyHint() string {
+	return Catalog.Format(msgs.locale, "examDistributionEmptyHint", nil)
+}
+
+// ExamClassAvgCol says "Average"
+// in the language the app shows.
+func ExamClassAvgCol() string {
+	return i18n.Say(func(l string) string { return In(l).ExamClassAvgCol() })
+}
+
+// ExamClassAvgCol says "Average"
+// in the language of msgs.
+func (msgs Messages) ExamClassAvgCol() string {
+	return Catalog.Format(msgs.locale, "examClassAvgCol", nil)
+}
+
+// ExamClassCountCol says "Students"
+// in the language the app shows.
+func ExamClassCountCol() string {
+	return i18n.Say(func(l string) string { return In(l).ExamClassCountCol() })
+}
+
+// ExamClassCountCol says "Students"
+// in the language of msgs.
+func (msgs Messages) ExamClassCountCol() string {
+	return Catalog.Format(msgs.locale, "examClassCountCol", nil)
+}
+
+// ImportBaselinesShortBtn says "Import baselines"
+// in the language the app shows.
+func ImportBaselinesShortBtn() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselinesShortBtn() })
+}
+
+// ImportBaselinesShortBtn says "Import baselines"
+// in the language of msgs.
+func (msgs Messages) ImportBaselinesShortBtn() string {
+	return Catalog.Format(msgs.locale, "importBaselinesShortBtn", nil)
+}
+
+// ImportBaselinesOverrideTooltip says "Import an existing baseline table to override auto-computed values"
+// in the language the app shows.
+func ImportBaselinesOverrideTooltip() string {
+	return i18n.Say(func(l string) string { return In(l).ImportBaselinesOverrideTooltip() })
+}
+
+// ImportBaselinesOverrideTooltip says "Import an existing baseline table to override auto-computed values"
+// in the language of msgs.
+func (msgs Messages) ImportBaselinesOverrideTooltip() string {
+	return Catalog.Format(msgs.locale, "importBaselinesOverrideTooltip", nil)
 }

@@ -1507,6 +1507,7 @@
   "sidebarExamsAll": "All exams",
   "sidebarExamSubOps": "Data & Calc",
   "sidebarExamSubScores": "Score Sheet",
+  "sidebarExamSubDistribution": "Distribution",
   "sidebarExamSubCutoffs": "Cutoffs",
   "sidebarExamSubTargets": "Class Targets",
   "sidebarExamSubResults": "Results",
@@ -1574,5 +1575,15 @@
   "examWalkingTargetsHint": "Defaults to placement walking headcount (not exam-sitting count). You may override any group below.",
   "examWalkingTargetRoster": "Roster: %s",
   "examWalkingTargetReset": "Reset default",
-  "examJumpBarTooltip": "Switch exam"
+  "examJumpBarTooltip": "Switch exam",
+  "examAutoNamePattern": "%d-%d %s %s Exam",
+  "examAutoNameGaokao": "%d-%d Gaokao",
+  "examAutoNameHint": "Auto-generated from academic year, term, and exam type.",
+  "examFullMarksSettingsHint": "Subject full marks follow school-wide settings (Settings → School & Academic Year).",
+  "examDistributionEmpty": "No score distribution data yet",
+  "examDistributionEmptyHint": "Import exam scores in Data & Calc to view subject distributions and class averages.",
+  "examClassAvgCol": "Average",
+  "examClassCountCol": "Students",
+  "importBaselinesShortBtn": "Import baselines",
+  "importBaselinesOverrideTooltip": "Import an existing baseline table to override auto-computed values"
 }

@@ -1507,6 +1507,7 @@
   "sidebarExamsAll": "全部考试",
   "sidebarExamSubOps": "数据与核算",
   "sidebarExamSubScores": "成绩单",
+  "sidebarExamSubDistribution": "分数分布",
   "sidebarExamSubCutoffs": "分数线",
   "sidebarExamSubTargets": "班级目标",
   "sidebarExamSubResults": "考核结果",
@@ -1574,5 +1575,15 @@
   "examWalkingTargetsHint": "默认采用分班时该科目走班在册总人数（非当次实考人数），支持按需手动微调覆盖。",
   "examWalkingTargetRoster": "分班在册 %s 人",
   "examWalkingTargetReset": "恢复默认",
-  "examJumpBarTooltip": "切换考试"
+  "examJumpBarTooltip": "切换考试",
+  "examAutoNamePattern": "%d-%d学年%s%s考试",
+  "examAutoNameGaokao": "%d-%d学年高考",
+  "examAutoNameHint": "根据学年、学期与考试类型自动生成，无需手动填写。",
+  "examFullMarksSettingsHint": "各科满分沿用全校学科配置，如需统一调整请前往「设置 → 学校与学年」。",
+  "examDistributionEmpty": "暂无分数分布数据",
+  "examDistributionEmptyHint": "在「数据与核算」导入实考成绩后，即可查看各科分数段分布与班级均分对比。",
+  "examClassAvgCol": "平均分",
+  "examClassCountCol": "实考人数",
+  "importBaselinesShortBtn": "导入基数表",
+  "importBaselinesOverrideTooltip": "导入现成基数表并覆盖当前自动计算结果"
 }

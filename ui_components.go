@@ -648,6 +648,7 @@ func selectField(key string, value *string, labels []string, label string, onCha
 		Style(
 			fieldSurfaceStyle(p, controlHeight(t)),
 			s.Width(s.Fill),
+			s.MinWidth(t.Space(32)),
 			s.Padding(0, spaceMD(t)),
 			s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(spaceSM(t)),
 			s.Cursor(s.CursorPointer),

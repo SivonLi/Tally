@@ -327,9 +327,10 @@ func TestRuntimeTwoLineListItemsFitTheirContent(t *testing.T) {
 			t.Fatal("没有考试数据")
 		}
 		exam := a.exams[0]
+		batchTitle := a.autoExamName(exam.AcademicYearStart, exam.Term, exam.ExamType)
 		rowLabel := exam.Name
 		if len(exam.Cohorts) > 0 {
-			rowLabel = exam.Name + " " + a.examCohortPillLabel(exam.Cohorts[0])
+			rowLabel = batchTitle + " " + a.examCohortPillLabel(exam.Cohorts[0])
 		}
 		row, ok := findNode(tt, ui.RoleButton, rowLabel)
 		if !ok {
@@ -339,8 +340,8 @@ func TestRuntimeTwoLineListItemsFitTheirContent(t *testing.T) {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf(
 				"考试记录行高 %.1f，低于下限 36", row.Bounds.H))
 		}
-		if !tt.HasText(exam.Name) {
-			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少主标题 %q", exam.Name))
+		if !tt.HasText(batchTitle) {
+			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少批次分组标题 %q", batchTitle))
 		}
 		if exam.ExamDate != "" && !tt.HasText(exam.ExamDate) {
 			failGeometry(t, tt, "考试记录双行高度", fmt.Sprintf("缺少副标题日期 %q", exam.ExamDate))
@@ -375,48 +376,19 @@ func TestRuntimeNumberStepperWidth(t *testing.T) {
 		a.openNewExam()
 		tt := newChineseTester(t, a.view, 1280, 800)
 
-		checkedSubjects := 0
-		for _, subject := range a.subjects {
-			if !subject.Enabled || !subject.HasExam {
-				continue
-			}
-			name := a.subjectName(subject.Key, subject.Name)
-			field, ok := findNode(tt, ui.RoleTextField, name)
-			if !ok {
-				t.Fatalf("找不到学科满分步进框：%q", name)
-			}
-			var label ui.AccessInfo
-			found := false
-			for _, info := range tt.AccessAll() {
-				if info.Role != ui.RoleText || info.Name != name {
-					continue
-				}
-				if rectBottom(info.Bounds) > field.Bounds.Y+2 || field.Bounds.Y-rectBottom(info.Bounds) > 40 {
-					continue
-				}
-				if !found || info.Bounds.Y > label.Bounds.Y {
-					label = info
-					found = true
-				}
-			}
-			if !found {
-				t.Fatalf("找不到学科标签：%q", name)
-			}
-			// 学科标签与步进框同处一个固定宽度列，标签宽度就是步进框可用的列宽。
-			if label.Bounds.W < 112 {
-				failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
-					"学科 %q 的步进框列宽 %.1f，低于 112", name, label.Bounds.W))
-			}
-			value := strconv.FormatFloat(subject.FullMark, 'f', -1, 64)
-			valueWidth := measureTextWidth(t, value, 16)
-			if field.Bounds.W < valueWidth {
-				failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
-					"学科 %q 的数字区域宽 %.1f，容纳不下 %q 所需的 %.1f", name, field.Bounds.W, value, valueWidth))
-			}
-			checkedSubjects++
+		// 新建考试不再展示各科固定满分，验证学年数字步进框宽度充足且无学科满分步进框。
+		field, ok := findNode(tt, ui.RoleTextField, locales.SettingsAcademicYear())
+		if !ok {
+			t.Fatalf("找不到新建考试学年步进框：%q", locales.SettingsAcademicYear())
 		}
-		if checkedSubjects == 0 {
-			t.Fatal("没有启用的学科")
+		yearText := strconv.Itoa(int(a.newExamYear))
+		valueWidth := measureTextWidth(t, yearText, 16)
+		if field.Bounds.W < valueWidth {
+			failGeometry(t, tt, "新建考试步进框宽度", fmt.Sprintf(
+				"学年数字区域宽 %.1f，容纳不下 %q 所需的 %.1f", field.Bounds.W, yearText, valueWidth))
+		}
+		if _, hasSubjField := findNode(tt, ui.RoleTextField, a.subjectName("chinese", "语文")); hasSubjField {
+			t.Fatal("新建考试弹窗不应再展示单科满分步进框")
 		}
 	})
 
@@ -610,9 +582,9 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 			if !ok {
 				t.Fatalf("找不到学生名册下拉框：%q", name)
 			}
-			if box.Bounds.W < 96 {
+			if box.Bounds.W < 128 {
 				failGeometry(t, tt, "学生名册下拉框宽度", fmt.Sprintf(
-					"下拉框 %q 宽 %.1f，低于 96", name, box.Bounds.W))
+					"下拉框 %q 宽 %.1f，低于 128", name, box.Bounds.W))
 			}
 		}
 

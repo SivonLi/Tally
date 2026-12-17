@@ -260,35 +260,23 @@ func TestExamDetailMultiCohortPillSwitcherAndDirtyGuard(t *testing.T) {
 	if err != nil || len(exam.Cohorts) != 2 {
 		t.Fatalf("exam cohorts = %+v err=%v", exam.Cohorts, err)
 	}
+	// 考试详情不展示跨考试下拉框与跨年级切换胶囊，仅展示当前选中的单个年级详情。
 	p0Label := f.App.examCohortPillLabel(exam.Cohorts[0])
 	p1Label := f.App.examCohortPillLabel(exam.Cohorts[1])
-	p0, ok0 := tt.AccessByRole(ui.RoleRadio, p0Label)
-	p1, ok1 := tt.AccessByRole(ui.RoleRadio, p1Label)
-	if !ok0 || !ok1 {
-		t.Fatalf("expected radio cohort pills %q & %q, texts=%q", p0Label, p1Label, tt.Texts())
+	if !tt.HasText(p0Label) {
+		t.Fatalf("expected active cohort badge %q, texts=%q", p0Label, tt.Texts())
 	}
-	if diff := p0.Bounds.W - p1.Bounds.W; diff < -1 || diff > 1 {
-		t.Fatalf("cohort pills should be equal width: p0=%.1f p1=%.1f", p0.Bounds.W, p1.Bounds.W)
+	if _, ok := tt.AccessByRole(ui.RoleRadio, p1Label); ok {
+		t.Fatalf("unexpected cohort switcher pill %q in exam detail", p1Label)
 	}
-
-	clickPill := func(label string) {
-		t.Helper()
-		node, ok := tt.AccessByRole(ui.RoleRadio, label)
-		if !ok {
-			t.Fatalf("missing radio cohort pill %q in %q", label, tt.Texts())
-		}
-		tt.ClickAt(ui.Point{X: node.Bounds.X + node.Bounds.W/2, Y: node.Bounds.Y + node.Bounds.H/2})
-		settleTester(tt)
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, multi.Name); ok {
+		t.Fatalf("unexpected exam switcher button %q in exam detail", multi.Name)
 	}
 
-	// 切到第二个年级胶囊。
-	clickPill(p1Label)
-	if f.App.examCohortID != exam.Cohorts[1].CohortID {
-		t.Fatalf("examCohortID = %d, want %d", f.App.examCohortID, exam.Cohorts[1].CohortID)
-	}
-
-	// 在有目标草稿未保存时切换年级胶囊，应触发未保存保护框，点「放弃修改」后才完成切换。
-	clickPill(p0Label)
+	// 在有目标草稿未保存时切换子页签，应触发未保存保护框，点「放弃修改」后才完成切换。
+	f.App.examTab = examTabTargets
+	f.App.bump()
+	settleTester(tt)
 	for k, ptr := range f.App.examTargetDrafts {
 		*ptr += 3
 		if !f.App.examTargetsDirty() {
@@ -297,16 +285,19 @@ func TestExamDetailMultiCohortPillSwitcherAndDirtyGuard(t *testing.T) {
 		break
 	}
 	settleTester(tt)
-	clickPill(p1Label)
-	if f.App.examCohortID != exam.Cohorts[0].CohortID || !tt.HasText(locales.UnsavedGuardDiscard()) {
-		t.Fatalf("expected unsaved guard modal before switching cohort, cohortID=%d texts=%q", f.App.examCohortID, tt.Texts())
+	if err := tt.Click(locales.SidebarExamSubScores()); err != nil {
+		t.Fatal(err)
+	}
+	settleTester(tt)
+	if f.App.examTab != examTabTargets || !tt.HasText(locales.UnsavedGuardDiscard()) {
+		t.Fatalf("expected unsaved guard modal before switching tab, tab=%d texts=%q", f.App.examTab, tt.Texts())
 	}
 	if err := tt.Click(locales.UnsavedGuardDiscard()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if f.App.examCohortID != exam.Cohorts[1].CohortID {
-		t.Fatalf("expected cohort switch after discard, got %d want %d", f.App.examCohortID, exam.Cohorts[1].CohortID)
+	if f.App.examTab != examTabScores {
+		t.Fatalf("expected tab switch after discard, got %d want %d", f.App.examTab, examTabScores)
 	}
 }
 

@@ -438,6 +438,7 @@ func (a *app) assessmentResults(p uiPalette) {
 		default:
 			a.assessmentSubjectResults(p)
 		}
+		a.assessmentResultsFooter(p)
 	})
 }
 
@@ -886,87 +887,147 @@ func formatPoints(value string) string {
 	return strings.Join(parts, locales.ListSeparator())
 }
 
+func (a *app) runCompactLabel(run store.AssessmentRunSummary) string {
+	kind := locales.AssessmentRunTrial()
+	if run.IsOfficial {
+		kind = locales.AssessmentRunOfficial()
+	}
+	return fmt.Sprintf("%s · %s", kind, formatTime(run.CreatedAt))
+}
+
+func (a *app) runCompactOptions() ([]string, []int64) {
+	counts := map[string]int{}
+	base := make([]string, len(a.assessmentRuns))
+	for i, run := range a.assessmentRuns {
+		lbl := a.runCompactLabel(run)
+		base[i] = lbl
+		counts[lbl]++
+	}
+	seen := map[string]int{}
+	labels := make([]string, len(a.assessmentRuns))
+	ids := make([]int64, len(a.assessmentRuns))
+	for i, run := range a.assessmentRuns {
+		lbl := base[i]
+		if counts[lbl] > 1 {
+			seen[lbl]++
+			lbl = fmt.Sprintf("%s (#%d)", lbl, seen[lbl])
+		}
+		labels[i] = lbl
+		ids[i] = run.ID
+	}
+	return labels, ids
+}
+
 func (a *app) assessmentResultsHeader(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Gap(spaceSM(t))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
-			segmentedField(&a.assessmentResultTab, []string{
-				locales.AssessmentViewBySubject(),
-				locales.AssessmentViewByClass(),
-				locales.AssessmentViewByTeacher(),
-			}, locales.AssessmentViewMode(), a.bump)
-			if a.assessmentResultTab == 0 {
-				subjects := a.distinctAssessmentSubjects()
-				if len(subjects) > 1 {
-					options := []string{locales.AssessmentFilterAllSubjects()}
-					for _, s := range subjects {
-						options = append(options, subjectLabel(s))
-					}
-					chosen := locales.AssessmentFilterAllSubjects()
-					if a.assessmentSubjectFilter != "" && a.assessmentSubjectFilter != "all" {
-						chosen = subjectLabel(a.assessmentSubjectFilter)
-					}
-					next := chosen
-					selectField("workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects(), func() {
-						if next != chosen {
-							if next == locales.AssessmentFilterAllSubjects() {
-								a.assessmentSubjectFilter = "all"
-							} else {
-								for _, s := range subjects {
-									if subjectLabel(s) == next {
-										a.assessmentSubjectFilter = s
-										break
-									}
+	ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
+		segmentedField(&a.assessmentResultTab, []string{
+			locales.AssessmentViewBySubject(),
+			locales.AssessmentViewByClass(),
+			locales.AssessmentViewByTeacher(),
+		}, locales.AssessmentViewMode(), a.bump)
+		if a.assessmentResultTab == 0 {
+			subjects := a.distinctAssessmentSubjects()
+			if len(subjects) > 1 {
+				options := []string{locales.AssessmentFilterAllSubjects()}
+				for _, s := range subjects {
+					options = append(options, subjectLabel(s))
+				}
+				chosen := locales.AssessmentFilterAllSubjects()
+				if a.assessmentSubjectFilter != "" && a.assessmentSubjectFilter != "all" {
+					chosen = subjectLabel(a.assessmentSubjectFilter)
+				}
+				next := chosen
+				selectField("workbench-subject-filter", &next, options, locales.AssessmentFilterAllSubjects(), func() {
+					if next != chosen {
+						if next == locales.AssessmentFilterAllSubjects() {
+							a.assessmentSubjectFilter = "all"
+						} else {
+							for _, s := range subjects {
+								if subjectLabel(s) == next {
+									a.assessmentSubjectFilter = s
+									break
 								}
 							}
-							a.bump()
 						}
-					}).Style(style.Width(t.Space(30))).Label(locales.ColumnSubject())
+						a.bump()
+					}
+				}).Style(style.Width(t.Space(32))).Label(locales.ColumnSubject())
+			}
+		}
+		if len(a.assessmentRuns) > 1 {
+			runLabels, runIDs := a.runCompactOptions()
+			chosen := ""
+			for i, id := range runIDs {
+				if id == a.assessmentRunID {
+					chosen = runLabels[i]
+					break
 				}
 			}
-			if len(a.assessmentRuns) > 1 {
-				chosen := a.runOptionLabelForID(a.assessmentRunID)
-				next := chosen
-				selectField("workbench-runs", &next, a.runOptions(), locales.AssessmentRunSelect(), func() {
-					if next != chosen {
-						if id, ok := a.runIDForLabel(next); ok {
-							a.selectAssessmentRun(id)
+			if chosen == "" && len(runLabels) > 0 {
+				chosen = runLabels[0]
+			}
+			next := chosen
+			selectField("workbench-runs", &next, runLabels, locales.AssessmentRunSelect(), func() {
+				if next != chosen {
+					for i, lbl := range runLabels {
+						if lbl == next {
+							a.selectAssessmentRun(runIDs[i])
 							a.bump()
+							break
 						}
 					}
-				}).Style(style.MinWidth(156), style.MaxWidth(220), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
-				labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
-					a.openRunCompare()
-				})
-			}
-			ui.Spacer()
-			if a.normalizedPage() == pageExams {
-				exportDisabled := a.assessmentBusy || !a.officialExportReady()
-				exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
-				exportBtn.Key("exam-results-export").Disabled(exportDisabled)
-				if exportDisabled {
-					exportBtn.Tooltip(locales.WorkbenchTrialExportTooltip())
 				}
-				exportBtn.OnClick(func() {
-					a.chooseAssessmentExport()
-				})
+			}).Style(style.Width(t.Space(56)), style.MinWidth(t.Space(50))).Label(locales.AssessmentRunSelect()).Tooltip(a.runOptionLabelForID(a.assessmentRunID))
+			labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
+				a.openRunCompare()
+			})
+		}
+		ui.Spacer()
+		if a.normalizedPage() == pageExams {
+			exportDisabled := a.assessmentBusy || !a.officialExportReady()
+			exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
+			exportBtn.Key("exam-results-export").Disabled(exportDisabled)
+			if exportDisabled {
+				exportBtn.Tooltip(locales.WorkbenchTrialExportTooltip())
 			}
-		})
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
-			ui.Text(locales.AssessmentResults()+" "+formatInt(len(a.assessmentRows))).
+			exportBtn.OnClick(func() {
+				a.chooseAssessmentExport()
+			})
+		}
+	})
+}
+
+func (a *app) assessmentResultsFooter(p uiPalette) {
+	t := p.theme
+	rowCount := len(a.filteredAssessmentRows())
+	switch a.assessmentResultTab {
+	case 1:
+		_, items := a.classSummaryData()
+		rowCount = len(items)
+	case 2:
+		rowCount = len(a.assessmentPersonal)
+	}
+	ui.Row().Key("assessment-results-footer").Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t)), style.NoShrink(true)).Children(func() {
+		ui.Text(pluralCount(rowCount, locales.DataRecordCountOne(), locales.DataRecordCount())).
+			Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+		ui.Spacer()
+		if a.assessmentRun.ID != 0 {
+			kind := locales.AssessmentTrialResults()
+			tone := toneNeutral
+			if a.assessmentRun.IsOfficial {
+				kind = locales.AssessmentOfficialResults()
+				tone = toneAccent
+			}
+			badge(p, kind, tone)
+			metaParts := []string{}
+			if ver := a.labelForVersionID(a.assessmentRun.PlanVersionID); ver != "" {
+				metaParts = append(metaParts, ver)
+			}
+			metaParts = append(metaParts, fmt.Sprintf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)))
+			ui.Text(strings.Join(metaParts, " · ")).
 				Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-			if a.assessmentRun.ID != 0 {
-				kind := locales.AssessmentTrialResults()
-				tone := toneNeutral
-				if a.assessmentRun.IsOfficial {
-					kind = locales.AssessmentOfficialResults()
-					tone = toneAccent
-				}
-				badge(p, kind, tone)
-				ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
-					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-			}
-		})
+		}
 	})
 }
 

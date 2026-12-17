@@ -50,17 +50,18 @@ func (a *app) selectedExam() *store.Exam {
 }
 
 const (
-	examTabOps     = 0 // 数据与核算（操作中心：导入/质量修正/方案/边界/计算/版本）
-	examTabScores  = 1 // 成绩单（一人一行宽表）
-	examTabCutoffs = 2 // 分数线（高密度矩阵 + 手动录入弹窗）
-	examTabTargets = 3 // 班级目标（行政班目标矩阵 + 走班单科目标微调）
-	examTabResults = 4 // 考核结果（纯只读结果展示）
+	examTabOps          = 0 // 数据与核算（操作中心：导入/质量修正/方案/边界/计算/版本）
+	examTabScores       = 1 // 成绩单（一人一行宽表）
+	examTabDistribution = 2 // 分数分布（各科分数段直方图与班级均分对比）
+	examTabCutoffs      = 3 // 分数线（高密度矩阵 + 手动录入弹窗）
+	examTabTargets      = 4 // 班级目标（行政班目标矩阵 + 走班单科目标微调）
+	examTabResults      = 5 // 考核结果（纯只读结果展示）
 )
 
 func (a *app) setExamSelectionState(id, cohortID int64) {
 	if a.selectedExamID != id || a.examCohortID != cohortID {
 		a.examTargetsScope = 0
-		a.resetScrollState("exam-ops", "exam-cutoffs", "exam-targets-walking", "exam-prep")
+		a.resetScrollState("exam-ops", "exam-distribution", "exam-cutoffs", "exam-targets-walking", "exam-prep")
 	}
 	a.selectedExamID = id
 	a.examCohortID = cohortID
@@ -376,6 +377,17 @@ func (a *app) resetExamTargetDrafts() {
 	}
 }
 
+func (a *app) autoExamName(academicYearStart int, termCode, examType string) string {
+	if examType == store.ExamGaokao {
+		return fmt.Sprintf(locales.ExamAutoNameGaokao(), academicYearStart, academicYearStart+1)
+	}
+	return fmt.Sprintf(locales.ExamAutoNamePattern(), academicYearStart, academicYearStart+1, a.examTermName(termCode), a.examTypeName(examType))
+}
+
+func (a *app) newExamAutoName() string {
+	return a.autoExamName(int(a.newExamYear), examTermCode(a.newExamTerm), examTypeCode(a.newExamType))
+}
+
 func (a *app) openNewExam() {
 	a.newExamOpen = true
 	a.newExamYear = float64(a.academicYearStart)
@@ -385,16 +397,7 @@ func (a *app) openNewExam() {
 	now := a.nowValue()
 	a.newExamDate = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	a.newExamCohorts = map[int64]bool{}
-	a.newExamMarks = map[int64]map[string]float64{}
-	for _, cohort := range a.cohorts {
-		marks := map[string]float64{}
-		for _, subject := range a.subjects {
-			if subject.Enabled && subject.HasExam {
-				marks[subject.Key] = subject.FullMark
-			}
-		}
-		a.newExamMarks[cohort.ID] = marks
-	}
+	a.newExamMarks = nil
 	if cohort := a.selectedCohort(); cohort != nil {
 		a.newExamCohorts[cohort.ID] = true
 	}
@@ -404,10 +407,11 @@ func (a *app) createExam() {
 	if a.store == nil {
 		return
 	}
+	termCode := examTermCode(a.newExamTerm)
+	typeCode := examTypeCode(a.newExamType)
 	name := strings.TrimSpace(a.newExamName)
 	if name == "" {
-		a.examError = locales.ExamNameRequired()
-		return
+		name = a.autoExamName(int(a.newExamYear), termCode, typeCode)
 	}
 	if msg := validateRuneLength(name, locales.ExamName(), maxNameRunes); msg != "" {
 		a.examError = msg
@@ -427,15 +431,39 @@ func (a *app) createExam() {
 		a.examError = locales.ExamCohortRequired()
 		return
 	}
-	exam, err := a.store.CreateExam(context.Background(), store.CreateExamInput{
+	ctx := context.Background()
+	var (
+		exam           store.Exam
+		err            error
+		targetCohortID int64
+	)
+	// 若同批次（学年 + 学期 + 类型 + 名称）已存在，则直接向该考试追加尚未参试的新年级。
+	for _, ex := range a.exams {
+		if ex.AcademicYearStart == int(a.newExamYear) && ex.Term == termCode && ex.ExamType == typeCode && strings.TrimSpace(ex.Name) == name {
+			existing := make(map[int64]bool, len(ex.Cohorts))
+			for _, ec := range ex.Cohorts {
+				existing[ec.CohortID] = true
+			}
+			for _, cid := range cohortIDs {
+				if !existing[cid] {
+					targetCohortID = cid
+					break
+				}
+			}
+			exam, err = a.store.AddExamCohorts(ctx, ex.ID, cohortIDs, nil)
+			goto created
+		}
+	}
+	exam, err = a.store.CreateExam(ctx, store.CreateExamInput{
 		AcademicYearStart: int(a.newExamYear),
-		Term:              examTermCode(a.newExamTerm),
-		ExamType:          examTypeCode(a.newExamType),
+		Term:              termCode,
+		ExamType:          typeCode,
 		Name:              name,
 		ExamDate:          a.newExamDate.Format("2006-01-02"),
 		CohortIDs:         cohortIDs,
-		SubjectMarks:      a.newExamMarks,
+		SubjectMarks:      nil,
 	})
+created:
 	if err != nil {
 		a.examError = err.Error()
 		return
@@ -444,8 +472,12 @@ func (a *app) createExam() {
 	a.examError = ""
 	a.examMessage = ""
 	a.notifyMain(locales.ExamCreated())
-	a.reloadExams(context.Background())
-	a.selectExam(exam.ID)
+	a.reloadExams(ctx)
+	if targetCohortID != 0 {
+		a.selectExamForCohortWithTab(exam.ID, targetCohortID, -1)
+	} else {
+		a.selectExam(exam.ID)
+	}
 }
 
 // saveExamCutoffsManual 校验并保存手工录入的单科与总分各档分数线。

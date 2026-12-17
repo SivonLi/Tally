@@ -146,6 +146,94 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 	return s.GetExam(ctx, examID)
 }
 
+// AddExamCohorts 向已存在的考试批次追加尚未参试的级，并按全校启用学科满分自动预建考试学科与考核记录。
+func (s *Store) AddExamCohorts(ctx context.Context, examID int64, cohortIDs []int64, subjectMarks map[int64]map[string]float64) (Exam, error) {
+	exam, err := s.GetExam(ctx, examID)
+	if err != nil {
+		return Exam{}, err
+	}
+	existing := make(map[int64]bool, len(exam.Cohorts))
+	for _, ec := range exam.Cohorts {
+		existing[ec.CohortID] = true
+	}
+	subjects, err := s.ListSubjects(ctx)
+	if err != nil {
+		return Exam{}, err
+	}
+	defaultPlan, err := s.EnsureDefaultPlan(ctx)
+	if err != nil {
+		return Exam{}, err
+	}
+
+	now := s.now().Format(time.RFC3339Nano)
+	seen := map[int64]bool{}
+	var statements []sqlite.Statement
+	for _, cid := range cohortIDs {
+		if seen[cid] || existing[cid] {
+			continue
+		}
+		seen[cid] = true
+		cohort, err := s.GetCohort(ctx, cid)
+		if err != nil {
+			return Exam{}, err
+		}
+		phase := cohort.CurrentPhase
+		if idx := school.StageIndex(cohort.EnrollmentYear, exam.AcademicYearStart); idx >= 1 && idx <= 3 {
+			phase = school.StageKey(idx)
+		} else if phase == PhaseGraduated {
+			if exam.ExamType == ExamGaokao {
+				phase = ExamGaokao
+			} else {
+				phase = PhaseG3
+			}
+		}
+		var list []ExamSubject
+		marks := subjectMarks[cid]
+		for _, subj := range subjects {
+			if !subj.HasExam {
+				continue
+			}
+			if !subj.Enabled && marks == nil {
+				continue
+			}
+			fullMark := subj.FullMark
+			if override, ok := marks[subj.Key]; ok && override > 0 {
+				fullMark = override
+			} else if marks != nil {
+				continue
+			}
+			list = append(list, ExamSubject{
+				Subject:  subj.Key,
+				FullMark: fullMark,
+				Enabled:  true,
+			})
+		}
+		rawSubs, err := json.Marshal(list)
+		if err != nil {
+			return Exam{}, err
+		}
+		statements = append(statements, sqlite.Statement{
+			SQL:  `INSERT INTO exam_cohorts(exam_id, cohort_id, phase_at_exam, subjects_json) VALUES (?, ?, ?, ?)`,
+			Args: []any{exam.ID, cid, phase, string(rawSubs)},
+		})
+		if exam.ExamType != ExamMonthly {
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO assessments(exam_cohort_id, plan_version_id, status, revision, created_at)
+					SELECT id, ?, 'draft', 1, ? FROM exam_cohorts WHERE exam_id = ? AND cohort_id = ?`,
+				Args: []any{defaultPlan.ID, now, exam.ID, cid},
+			})
+		}
+	}
+	if len(statements) == 0 {
+		return Exam{}, ErrExamExists
+	}
+	statements = append(statements, bumpRevisionStatement(fmt.Sprintf("exam:%d", exam.ID), now))
+	if _, err := s.db.Transaction(ctx, statements); err != nil {
+		return Exam{}, err
+	}
+	return s.GetExam(ctx, exam.ID)
+}
+
 // GetExam 读取单场考试及其覆盖的全部级详情。
 func (s *Store) GetExam(ctx context.Context, examID int64) (Exam, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, academic_year_start, term, exam_type, name, exam_date, sequence, status, created_at

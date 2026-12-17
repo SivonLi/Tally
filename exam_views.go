@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/chart"
 
 	"tally/internal/importer"
 	"tally/internal/store"
@@ -387,7 +388,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 						}
 					}
 				}
-			}).Style(s.Width(t.Space(30)))
+			}).Style(s.Width(t.Space(32)))
 
 			statusLabels := []string{locales.ExamScoreSheetStatusAll(), locales.ExamScoreSheetStatusAbnormal()}
 			chosenStatus := statusLabels[0]
@@ -406,7 +407,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 					a.reloadExamData(context.Background())
 					a.bump()
 				}
-			}).Style(s.Width(t.Space(30)))
+			}).Style(s.Width(t.Space(32)))
 
 			ui.Column().Style(s.MinWidth(180), s.MaxWidth(260), s.Grow(1)).Children(func() {
 				searchField(&a.examScoreQuery, locales.ExamSearchScores(), locales.ExamSearchScores(), func() {
@@ -444,7 +445,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 						}
 					}
 				}
-			}).Style(s.Width(t.Space(30)))
+			}).Style(s.Width(t.Space(36)))
 
 			ui.Spacer()
 			if a.examScoreSheetTotal > 0 {
@@ -456,61 +457,6 @@ func (a *app) examScoresWideTab(p uiPalette) {
 
 		ui.Dynamic(func() {
 			queryRev.Get()
-			if len(a.examScoreSummaries) > 0 || len(a.examScoreBands) > 0 {
-				collapsibleSection(p, "exam-score-stats", &a.examScoresStatsOpen, locales.ExamScoreStatsToggle(), func() {
-					sortedSummaries := append([]store.ExamScoreSummary(nil), a.examScoreSummaries...)
-					sort.SliceStable(sortedSummaries, func(i, j int) bool {
-						ri, rj := subjectSortRank(sortedSummaries[i].Subject), subjectSortRank(sortedSummaries[j].Subject)
-						if ri != rj {
-							return ri < rj
-						}
-						return sortedSummaries[i].Subject < sortedSummaries[j].Subject
-					})
-					panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(3))).Children(func() {
-						if len(sortedSummaries) > 0 {
-							ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
-								for _, summary := range sortedSummaries {
-									summary := summary
-									subj := a.subjectName(summary.Subject, summary.Subject)
-									active := a.examScoreSubject == summary.Subject
-									cardBg := p.canvas
-									cardBorder := p.border
-									if active {
-										cardBg = p.accentSoft
-										cardBorder = p.accent
-									}
-									btn := ui.ButtonBase().Key("score-summary-"+summary.Subject).Label(subj).Style(
-										s.MinWidth(156), s.Padding(t.Space(2), t.Space(3)), s.Radius(uiRadiusLG),
-										s.Background(cardBg), s.BorderWidth(1), s.BorderColor(cardBorder),
-										s.Hover(s.Background(p.hover)), s.Cursor(s.CursorPointer),
-										s.Justify(s.Start), s.Align(s.Stretch),
-									).FocusRing(false)
-									btn.Children(func() {
-										ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-											ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1))).Children(func() {
-												ui.Text(subj).Style(s.FontSize(captionSize(t)), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
-												ui.Textf(locales.ExamAverage(), summary.Average).Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
-											})
-											ui.Textf(locales.ExamScoreMeta(), formatInt(summary.Count), formatInt(summary.Missing)).
-												Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
-										})
-									})
-									btn.OnClick(func() {
-										if a.examScoreSubject == summary.Subject {
-											a.examScoreSubject = ""
-										} else {
-											a.examScoreSubject = summary.Subject
-										}
-										a.bump()
-									})
-								}
-							})
-						}
-						a.examScoreStatistics(p, sortedSummaries)
-					})
-				})
-			}
-
 			if len(a.examScoreSheet) == 0 {
 				if strings.TrimSpace(a.examScoreQuery) != "" || a.examScoreTrack != "" || a.examScoreClass != 0 || a.examScoreStatus != "" {
 					emptyState(p, iconExams, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
@@ -536,9 +482,6 @@ func (a *app) examScoresWideTab(p uiPalette) {
 				})
 				return
 			}
-
-			ui.Text(pluralCount(a.examScoreSheetTotal, locales.DataRecordCountOne(), locales.DataRecordCount())).
-				Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
 
 			subjects := a.examScoreSheetSubjects(a.examScoreTrack)
 			hasStudentNo := false
@@ -660,6 +603,209 @@ func (a *app) examScoresWideTab(p uiPalette) {
 				a.reloadExamData(context.Background())
 				queryRev.Update(func(n uint64) uint64 { return n + 1 })
 			})
+		})
+	})
+}
+
+// examDistributionTab 是单场考试独立的「分数分布」页签：独立滚动展示各科摘要切换卡片、
+// 分数段分布柱状图与班级均分对比网格，彻底避免与成绩单表格抢占高度或无法滚动。
+func (a *app) examDistributionTab(p uiPalette) {
+	t := p.theme
+	if len(a.examScoreSummaries) == 0 && len(a.examScoreBands) == 0 {
+		emptyState(p, iconAnalysis, locales.ExamDistributionEmpty(), locales.ExamDistributionEmptyHint(), func() {
+			if !a.examAssessment.Archived {
+				labelledButton(locales.ExamScoreSheetGoImport(), iconArrowRight, true).Key("exam-dist-go-ops").OnClick(func() {
+					a.examTab = examTabOps
+					a.bump()
+				})
+			}
+		})
+		return
+	}
+
+	sortedSummaries := append([]store.ExamScoreSummary(nil), a.examScoreSummaries...)
+	sort.SliceStable(sortedSummaries, func(i, j int) bool {
+		ri, rj := subjectSortRank(sortedSummaries[i].Subject), subjectSortRank(sortedSummaries[j].Subject)
+		if ri != rj {
+			return ri < rj
+		}
+		return sortedSummaries[i].Subject < sortedSummaries[j].Subject
+	})
+
+	activeSubject := a.examScoreSubject
+	validSubject := false
+	for _, sm := range sortedSummaries {
+		if sm.Subject == activeSubject {
+			validSubject = true
+			break
+		}
+	}
+	if !validSubject && len(sortedSummaries) > 0 {
+		for _, sm := range sortedSummaries {
+			if sm.Count == 0 {
+				continue
+			}
+			for _, band := range a.examScoreBands {
+				if band.Subject == sm.Subject {
+					activeSubject = sm.Subject
+					break
+				}
+			}
+			if activeSubject != "" {
+				break
+			}
+		}
+		if activeSubject == "" {
+			activeSubject = sortedSummaries[0].Subject
+		}
+	}
+
+	var activeSummary *store.ExamScoreSummary
+	for i := range sortedSummaries {
+		if sortedSummaries[i].Subject == activeSubject {
+			activeSummary = &sortedSummaries[i]
+			break
+		}
+	}
+
+	bands := make([]store.ExamScoreBand, 0, 10)
+	for _, band := range a.examScoreBands {
+		if band.Subject == activeSubject {
+			bands = append(bands, band)
+		}
+	}
+	averages := make([]store.ExamClassAverage, 0, len(a.examClasses))
+	for _, avg := range a.examClassAverages {
+		if avg.Subject == activeSubject {
+			averages = append(averages, avg)
+		}
+	}
+	sort.SliceStable(averages, func(i, j int) bool {
+		if averages[i].Average != averages[j].Average {
+			return averages[i].Average > averages[j].Average
+		}
+		return averages[i].ClassName < averages[j].ClassName
+	})
+
+	classCols := 4
+	if c := ui.Current(); c != nil {
+		w := c.Size().Peek().Width
+		if !a.isSidebarCompact() {
+			w -= sidebarWidth
+		}
+		if w > 0 && w < 880 {
+			classCols = 3
+		}
+	}
+
+	pageScroll(p, "exam-distribution-scroll", a.scrollState("exam-distribution"), func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(4), 0)).Children(func() {
+			// 区块 1：各科均分与录入摘要卡片（点击切换当前分析学科）
+			if len(sortedSummaries) > 0 {
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+					for _, summary := range sortedSummaries {
+						summary := summary
+						subj := a.subjectName(summary.Subject, summary.Subject)
+						active := activeSubject == summary.Subject
+						cardBg := p.panel
+						cardBorder := p.border
+						if active {
+							cardBg = p.accentSoft
+							cardBorder = p.accent
+						}
+						btn := ui.ButtonBase().Key("dist-summary-"+summary.Subject).Label(subj).Style(
+							s.MinWidth(164), s.Padding(t.Space(2), t.Space(3)), s.Radius(uiRadiusLG),
+							s.Background(cardBg), s.BorderWidth(1), s.BorderColor(cardBorder),
+							s.Hover(s.Background(p.hover)), s.Cursor(s.CursorPointer),
+							s.Justify(s.Start), s.Align(s.Stretch),
+						).FocusRing(false)
+						btn.Children(func() {
+							ui.Column().Style(s.Width(s.Fill), s.Gap(spaceXS(t))).Children(func() {
+								ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+									titleColor := p.ink
+									if active {
+										titleColor = p.accent
+									}
+									ui.Text(subj).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(titleColor), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+									ui.Textf(locales.ExamAverage(), summary.Average).Style(s.FontSize(captionSize(t)), s.FontWeight(500), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
+								})
+								ui.Textf(locales.ExamScoreMeta(), formatInt(summary.Count), formatInt(summary.Missing)).
+									Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+							})
+						})
+						btn.OnClick(func() {
+							a.examScoreSubject = summary.Subject
+							a.bump()
+						})
+					}
+				})
+			}
+
+			// 区块 2：分数段分布柱状图
+			if len(bands) > 0 {
+				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4)), s.Gap(t.Space(3))).Children(func() {
+					subjName := a.subjectName(activeSubject, activeSubject)
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
+						ui.Textf(locales.ExamScoreDistribution(), subjName).
+							Style(s.FontSize(sectionSize(t)), s.FontWeight(600), s.TextColor(p.ink))
+						ui.Spacer()
+						if activeSummary != nil {
+							ui.Textf(locales.ExamAverage(), activeSummary.Average).
+								Style(s.FontSize(captionSize(t)), s.FontWeight(500), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"))
+							ui.Text("·").Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
+							ui.Textf(locales.ExamScoreMeta(), formatInt(activeSummary.Count), formatInt(activeSummary.Missing)).
+								Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+						}
+					})
+					labels := make([]string, 0, len(bands))
+					values := make([]float64, 0, len(bands))
+					for _, band := range bands {
+						labels = append(labels, fmt.Sprintf("%.0f–%.0f", band.Lower, band.Upper))
+						values = append(values, float64(band.Count))
+					}
+					x := chart.NewBand(labels...).Padding(0.25, 0.1)
+					_, high := chart.Extent(values...)
+					if high < 1 {
+						high = 1
+					}
+					y := chart.NewLinear(0, high).Nice(4)
+					chart.Plot(chart.Axes{Left: y.Ticks(4), Bottom: x.Ticks(), Gap: t.Space(2)},
+						func(area ui.Element) {
+							for index, band := range bands {
+								bar := chart.Rect(x.Band(index), y.Span(0, float64(band.Count))).
+									Style(s.Background(p.accent), s.Radius(t.Space(1)))
+								bar.Label(labels[index] + " " + formatInt(band.Count))
+								bar.Tooltip(labels[index] + " " + formatInt(band.Count))
+							}
+						}).Label(fmt.Sprintf(locales.ExamScoreDistribution(), subjName)).Style(s.Height(t.Space(56)), s.FontFeatures("tnum"))
+				})
+			}
+
+			// 区块 3：班级均分对比（按均分降序排列的整齐多列网格，避免嵌套表格滚动冲突）
+			if len(averages) > 0 {
+				panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4)), s.Gap(t.Space(3))).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+						ui.Text(locales.ExamClassComparison()).Style(s.FontSize(sectionSize(t)), s.FontWeight(600), s.TextColor(p.ink))
+						ui.Spacer()
+						ui.Text(pluralCount(len(averages), locales.DataRecordCountOne(), locales.DataRecordCount())).
+							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+					})
+					cols := min(len(averages), classCols)
+					ui.Box().Style(s.Width(s.Fill), s.Columns(s.Repeat(cols, s.Fr(1))), s.Gap(t.Space(2))).Children(func() {
+						for _, avg := range averages {
+							ui.Row().Key("dist-cls-"+avg.ClassName).Style(
+								s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2)),
+								s.Padding(t.Space(2), t.Space(3)), s.Radius(uiRadiusMD),
+								s.Background(p.canvas), s.BorderWidth(1), s.BorderColor(p.border),
+							).Children(func() {
+								ui.Text(avg.ClassName).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+								ui.Text(formatDecimal(avg.Average, 1)).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.FontFeatures("tnum"), s.NoShrink(true))
+								ui.Textf("(%s)", formatInt(avg.Count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.NoShrink(true))
+							})
+						}
+					})
+				})
+			}
 		})
 	})
 }
