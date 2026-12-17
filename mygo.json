@@ -9,6 +9,7 @@
   },
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
+  "macos": { "icon": "AppIcon.icon" },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }
