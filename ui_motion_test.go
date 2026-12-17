@@ -74,7 +74,7 @@ func TestMotionSidebarCollapseAndExpand(t *testing.T) {
 		t.Fatalf("click sidebar toggle to expand: %v", err)
 	}
 	drainAnimationFrames(t, tt, 120)
-	navBox, ok := tt.Find(locales.NavDataImport())
+	navBox, ok := tt.Find(locales.NavTeachers())
 	if !ok || navBox.W <= 64 {
 		t.Fatalf("expanded sidebar nav item missing or collapsed: ok=%v box=%+v", ok, navBox)
 	}

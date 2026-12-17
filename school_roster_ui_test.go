@@ -264,8 +264,8 @@ func TestOpenBaseDataTabForKindTeachersVsAssignmentsAndDirectoryEntry(t *testing
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageImports || a.importWizard == nil || a.importWizard.Kind != importer.KindSchoolRoster {
-		t.Fatalf("expected KindSchoolRoster wizard from teacher directory, got page=%q wizard=%+v", a.page, a.importWizard)
+	if a.page != pageFaculty || !a.importModalOpen() || a.importWizard == nil || a.importWizard.Kind != importer.KindSchoolRoster {
+		t.Fatalf("expected KindSchoolRoster modal from teacher directory, got page=%q modal=%v wizard=%+v", a.page, a.importModalOpen(), a.importWizard)
 	}
 }
 

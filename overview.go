@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/importer"
 	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
@@ -135,7 +136,7 @@ func (a *app) overviewActiveCohortsSection(p uiPalette) {
 					}
 				})
 				plainButton(locales.OverviewGoImportBtn()).OnClick(func() {
-					a.navigateTo(pageImports)
+					a.openDataImport(importer.KindSchoolRoster, 0, 0)
 				})
 			})
 		})

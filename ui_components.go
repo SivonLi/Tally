@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -1413,81 +1412,29 @@ func modalCloseButton() ui.Element {
 	})
 }
 
-var pageSizeOptions = []int{50, 100, 200, 500}
-
-// normalizePageSize 返回合法的每页条数，未设置时默认 200。
-func normalizePageSize(size int) int {
-	for _, option := range pageSizeOptions {
-		if size == option {
-			return size
-		}
-	}
-	return 200
-}
-
-// paginationBar 渲染带每页条数切换、范围统计与上一页/下一页的通用翻页栏。
-func paginationBar(p uiPalette, keyPrefix string, page, pageSize *int, total int, onChange func()) {
-	if total <= 0 {
-		return
-	}
+// tableFooterBar 渲染全应用数据表与列表页统一的底部状态栏（固定 28px 高度），
+// 确保不同页面之间底部信息条高度、文字基准线与左右对齐节奏完全一致。
+func tableFooterBar(p uiPalette, key string, left, right func()) {
 	t := p.theme
-	size := normalizePageSize(*pageSize)
-	*pageSize = size
-	totalPages := (total + size - 1) / size
-	if totalPages < 1 {
-		totalPages = 1
+	row := ui.Row().Style(
+		s.Width(s.Fill),
+		s.MinHeight(t.Space(7)),
+		s.Align(s.Center),
+		s.Wrap(true),
+		s.Gap(spaceSM(t)),
+		s.NoShrink(true),
+	)
+	if key != "" {
+		row.Key(key)
 	}
-	if *page >= totalPages {
-		*page = totalPages - 1
-	}
-	if *page < 0 {
-		*page = 0
-	}
-	start := *page*size + 1
-	end := min((*page+1)*size, total)
-
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2)), s.Padding(t.Space(1), 0, 0, 0)).Children(func() {
-		ui.Text(fmt.Sprintf(locales.PaginationSummary(), formatInt(start), formatInt(end), formatInt(total))).
-			Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
-		ui.Spacer()
-		labels := make([]string, 0, len(pageSizeOptions))
-		chosen := ""
-		for _, opt := range pageSizeOptions {
-			lbl := fmt.Sprintf(locales.PaginationPerPageOption(), formatInt(opt))
-			labels = append(labels, lbl)
-			if opt == size {
-				chosen = lbl
-			}
+	row.Children(func() {
+		if left != nil {
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(spaceSM(t))).Children(left)
 		}
-		nextSizeLabel := chosen
-		selectField(keyPrefix+"-page-size", &nextSizeLabel, labels, locales.PaginationPageSize(), func() {
-			for idx, lbl := range labels {
-				if lbl == nextSizeLabel {
-					*pageSize = pageSizeOptions[idx]
-					*page = 0
-					if onChange != nil {
-						onChange()
-					}
-					break
-				}
-			}
-		}).Style(s.Width(t.Space(40)))
-		prev := plainButton(locales.PaginationPrev()).Disabled(*page <= 0)
-		prev.OnClick(func() {
-			*page--
-			if onChange != nil {
-				onChange()
-			}
-		})
-		ui.Text(formatInt(*page+1)+" / "+formatInt(totalPages)).
-			Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary), s.FontFeatures("tnum"), s.NoShrink(true))
-		next := plainButton(locales.PaginationNext()).Disabled(*page >= totalPages-1)
-		next.OnClick(func() {
-			*page++
-			if onChange != nil {
-				onChange()
-			}
-		})
+		ui.Spacer()
+		if right != nil {
+			ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(spaceSM(t))).Children(right)
+		}
 	})
 }
 

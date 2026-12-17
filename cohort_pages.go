@@ -28,6 +28,7 @@ type cohortDangerConfirmState struct {
 	pendingEnterCohort     bool
 
 	classView           int
+	classScope          int // 0=行政班 1=独立走班
 	classDrawerOpen     bool
 	classDrawerID       int64
 	classDrawerOthers   bool
@@ -467,8 +468,20 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 	}
 	baselineQuerySig := ui.NewSignal(a.baselineQuery)
 
+	st := a.cohortDangerState()
+	if len(walkingGroups) == 0 || st.classScope < 0 || st.classScope > 1 {
+		st.classScope = 0
+	}
+
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
+		// 统一 5 段式工具栏顺序：[① 视图/范围分段] [② 搜索框] [③ 筛选下拉] ── Spacer ── [④ 提醒/次操作] [⑤ 主操作]
 		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			if mode == 0 && len(walkingGroups) > 0 {
+				segmentedField(&st.classScope, []string{
+					fmt.Sprintf(locales.CohortClassAdminScope(), formatInt(len(a.classes))),
+					fmt.Sprintf(locales.CohortClassWalkingScope(), formatInt(len(walkingGroups))),
+				}, locales.CohortTabClasses(), a.bump).Key("cohort-class-scope")
+			}
 			if mode == 2 {
 				if hasWalkingSection {
 					segmentedField(&a.cohortBaselineScope, []string{
@@ -483,6 +496,9 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 						})
 					})
 				}
+			}
+			ui.Spacer()
+			if mode == 2 {
 				if alertCount > 0 {
 					alertBtn := labelledButton(fmt.Sprintf(locales.CohortBaselineAlertsTitle(), formatInt(alertCount)), iconAlert, false).
 						Key("cohort-baseline-alerts-btn").
@@ -492,9 +508,6 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 						a.bump()
 					})
 				}
-			}
-			ui.Spacer()
-			if mode == 2 {
 				if hasOverride {
 					clearBtn := plainButton(locales.CohortBaselineClearOverridesBtn())
 					clearBtn.Disabled(!editable)
@@ -547,7 +560,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 			return
 		}
 
-		if len(a.classes) == 0 {
+		if len(a.classes) == 0 && len(walkingGroups) == 0 {
 			smallEmptyState(p, locales.CohortNoClasses())
 			return
 		}
@@ -557,84 +570,14 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 			return
 		}
 
-		pageScroll(p, "cohort-tab-classes", a.scrollState("cohort-tab-classes"), func() {
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(0, 0, t.Space(2), 0)).Children(func() {
-				prevPhase := prevStagePhase(a.selectedStage())
-				listCard(p, func() {
-					for idx, cls := range a.classes {
-						cls := cls
-						if idx > 0 {
-							rule()
-						}
-						contLabel := ""
-						if cls.ContinuedFromClassID != nil {
-							if name, ok := a.prevPhaseClasses[*cls.ContinuedFromClassID]; ok {
-								if prevPhase != "" {
-									contLabel = a.stageName(prevPhase) + " " + name
-								} else {
-									contLabel = name
-								}
-							} else {
-								contLabel = locales.CohortUnknownOriginClass()
-							}
-						}
-						row := linkRow(p, cls.Name, func() {
-							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
-								ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-									ui.Text(cls.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
-									metaTags := make([]string, 0, 3)
-									if strings.TrimSpace(cls.ClassType) != "" {
-										metaTags = append(metaTags, cls.ClassType)
-									}
-									if cls.TrackHint != "" {
-										metaTags = append(metaTags, a.trackName(cls.TrackHint, cls.TrackHint))
-									}
-									if strings.TrimSpace(cls.ElectiveHint) != "" {
-										metaTags = append(metaTags, cls.ElectiveHint)
-									}
-									if len(metaTags) > 0 {
-										ui.Text(strings.Join(metaTags, " · ")).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
-									}
-									if cls.WalkingHint {
-										badge(p, locales.ClassWalkingBadge(), toneAccent)
-									}
-									if contLabel != "" {
-										badge(p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
-									}
-								})
-								subParts := []string{
-									fmt.Sprintf("%s %s", locales.ClassHeadTeacher(), dashOr(cls.HeadTeacher)),
-									fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(cls.Students)),
-								}
-								if cnt := classAssignedCount[cls.ID]; cnt > 0 {
-									subParts = append(subParts, fmt.Sprintf(locales.CohortClassAssignedCount(), formatInt(cnt)))
-								}
-								if bCls, ok := classBaselineByID[cls.ID]; ok {
-									if tot, hasTot := bCls.Metrics["total"]; hasTot && (tot.ValidCount > 0 || tot.IsOverridden) {
-										subParts = append(subParts, fmt.Sprintf(locales.CohortClassEntryTotalShort(), formatScore(tot.EffectiveAvg)))
-									}
-								}
-								ui.Text(strings.Join(subParts, " · ")).
-									Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-							})
-							ui.Icon(iconArrowRight).Style(style.Width(15), style.Height(15), style.TextColor(p.muted), style.NoShrink(true))
-						})
-						row.Style(style.Radius(0), style.Padding(t.Space(3), t.Space(4)))
-						row.Key("cohort-cls-" + strconv.FormatInt(cls.ID, 10)).OnClick(func() {
-							a.openCohortClassDrawer(cls.ID)
-							a.bump()
-						})
-					}
-				})
-
-				// 自动识别或手动维护的走班教学班（独立成班，支持查看与微调走班名单）。
-				if len(walkingGroups) > 0 {
-					rule()
-					sectionHeading(p, locales.CohortWalkingGroupsTitle(), len(walkingGroups))
-					for _, g := range walkingGroups {
-						g := g
-						panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4))).Children(func() {
-							ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
+		// 独立走班视图（卡片内滚动 + 统一底部信息栏）
+		if st.classScope == 1 && len(walkingGroups) > 0 {
+			tableSurface(p, func() {
+				panelScroll(p, "cohort-tab-walking-groups", a.scrollState("cohort-tab-walking-groups"), func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(0), style.Padding(0, t.Space(3), 0, 0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+						for _, g := range walkingGroups {
+							g := g
+							ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3)), style.Padding(t.Space(3), t.Space(4))).Children(func() {
 								ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
 									ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 										ui.Text(g.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true))
@@ -650,11 +593,199 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 									a.bump()
 								})
 							})
-						})
-					}
-				}
+						}
+					})
+				})
 			})
-		})
+			tableFooterBar(p, "cohort-walking-footer", func() {
+				ui.Text(pluralCount(len(walkingGroups), locales.DataRecordCountOne(), locales.DataRecordCount())).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			}, nil)
+			return
+		}
+
+		// 行政班按物理类 / 历史类分组；内容区 ≥ 820px 且两类皆有数据时双栏并排卡片内滚动，否则自适应单栏卡片内滚动。
+		var physicsClasses, historyClasses, otherClasses []store.SchoolClass
+		for _, cls := range a.classes {
+			switch strings.ToLower(strings.TrimSpace(cls.TrackHint)) {
+			case "physics":
+				physicsClasses = append(physicsClasses, cls)
+			case "history":
+				historyClasses = append(historyClasses, cls)
+			default:
+				otherClasses = append(otherClasses, cls)
+			}
+		}
+
+		prevPhase := prevStagePhase(a.selectedStage())
+		renderClassRow := func(cls store.SchoolClass) {
+			contLabel := ""
+			if cls.ContinuedFromClassID != nil {
+				if name, ok := a.prevPhaseClasses[*cls.ContinuedFromClassID]; ok {
+					if prevPhase != "" {
+						contLabel = a.stageName(prevPhase) + " " + name
+					} else {
+						contLabel = name
+					}
+				} else {
+					contLabel = locales.CohortUnknownOriginClass()
+				}
+			}
+			row := linkRow(p, cls.Name, func() {
+				ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
+					ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						ui.Text(cls.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
+						metaTags := make([]string, 0, 2)
+						if strings.TrimSpace(cls.ClassType) != "" {
+							metaTags = append(metaTags, cls.ClassType)
+						}
+						if strings.TrimSpace(cls.ElectiveHint) != "" {
+							metaTags = append(metaTags, cls.ElectiveHint)
+						}
+						if len(metaTags) > 0 {
+							ui.Text(strings.Join(metaTags, " · ")).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
+						}
+						if cls.WalkingHint {
+							badge(p, locales.ClassWalkingBadge(), toneAccent)
+						}
+						if contLabel != "" {
+							badge(p, fmt.Sprintf(locales.LabelQualifier(), locales.CohortClassContinuedFrom(), contLabel), toneAccent)
+						}
+					})
+					subParts := []string{
+						fmt.Sprintf("%s %s", locales.ClassHeadTeacher(), dashOr(cls.HeadTeacher)),
+						fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(cls.Students)),
+					}
+					if cnt := classAssignedCount[cls.ID]; cnt > 0 {
+						subParts = append(subParts, fmt.Sprintf(locales.CohortClassAssignedCount(), formatInt(cnt)))
+					}
+					if bCls, ok := classBaselineByID[cls.ID]; ok {
+						if tot, hasTot := bCls.Metrics["total"]; hasTot && (tot.ValidCount > 0 || tot.IsOverridden) {
+							subParts = append(subParts, fmt.Sprintf(locales.CohortClassEntryTotalShort(), formatScore(tot.EffectiveAvg)))
+						}
+					}
+					ui.Text(strings.Join(subParts, " · ")).
+						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+				})
+				ui.Icon(iconArrowRight).Style(style.Width(15), style.Height(15), style.TextColor(p.muted), style.NoShrink(true))
+			})
+			row.Style(style.Radius(0), style.Padding(t.Space(3), t.Space(4)))
+			row.Key("cohort-cls-" + strconv.FormatInt(cls.ID, 10)).OnClick(func() {
+				a.openCohortClassDrawer(cls.ID)
+				a.bump()
+			})
+		}
+
+		renderTrackCard := func(scrollKey, title string, items []store.SchoolClass) {
+			tableSurface(p, func() {
+				ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(0)).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(3), t.Space(4)), style.NoShrink(true)).Children(func() {
+						ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
+						ui.Spacer()
+						ui.Text(fmt.Sprintf(locales.CohortClassCountSummary(), formatInt(len(items)))).
+							Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
+					})
+					rule()
+					panelScroll(p, scrollKey, a.scrollState(scrollKey), func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(0), style.Padding(0, t.Space(3), 0, 0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+							for _, cls := range items {
+								renderClassRow(cls)
+							}
+						})
+					})
+				})
+			})
+		}
+
+		contentW := float32(0)
+		if c := ui.Current(); c != nil {
+			contentW = c.Size().Peek().Width - a.effectiveSidebarWidth(t) - pagePadding*2
+		}
+		useTwoCols := contentW >= 820 && len(physicsClasses) > 0 && len(historyClasses) > 0
+
+		if useTwoCols {
+			rightItems := historyClasses
+			rightTitle := a.trackName("history", "历史类")
+			if len(otherClasses) > 0 {
+				rightItems = append(append([]store.SchoolClass(nil), historyClasses...), otherClasses...)
+			}
+			ui.Row().Key("cohort-classes-two-col").Style(
+				style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0),
+				style.Align(style.Stretch), style.Gap(t.Space(4)),
+			).Children(func() {
+				ui.Column().Style(
+					style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0),
+					style.Height(style.Fill), style.MinHeight(0),
+				).Children(func() {
+					renderTrackCard("cohort-tab-classes-physics", a.trackName("physics", "物理类"), physicsClasses)
+				})
+				ui.Column().Style(
+					style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0),
+					style.Height(style.Fill), style.MinHeight(0),
+				).Children(func() {
+					renderTrackCard("cohort-tab-classes-history", rightTitle, rightItems)
+				})
+			})
+		} else {
+			type classGroup struct {
+				title string
+				items []store.SchoolClass
+			}
+			var groups []classGroup
+			if len(physicsClasses) > 0 {
+				groups = append(groups, classGroup{title: a.trackName("physics", "物理类"), items: physicsClasses})
+			}
+			if len(historyClasses) > 0 {
+				groups = append(groups, classGroup{title: a.trackName("history", "历史类"), items: historyClasses})
+			}
+			if len(otherClasses) > 0 {
+				title := locales.CohortClassOtherTrack()
+				if len(groups) == 0 {
+					title = ""
+				}
+				groups = append(groups, classGroup{title: title, items: otherClasses})
+			}
+			tableSurface(p, func() {
+				panelScroll(p, "cohort-tab-classes", a.scrollState("cohort-tab-classes"), func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(0), style.Padding(0, t.Space(3), 0, 0)).Children(func() {
+						for gi, grp := range groups {
+							if gi > 0 {
+								rule()
+							}
+							if grp.title != "" {
+								ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2), t.Space(4)), style.Background(p.canvas)).Children(func() {
+									ui.Text(grp.title).Style(style.FontSize(captionSize(t)), style.FontWeight(600), style.TextColor(p.muted), style.SingleLine(true))
+									ui.Spacer()
+									ui.Text(fmt.Sprintf(locales.CohortClassCountSummary(), formatInt(len(grp.items)))).
+										Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
+								})
+								rule()
+							}
+							ui.Column().Style(style.Width(style.Fill), style.Gap(0)).Dividers(style.Rule{Width: 1, Color: p.border}).Children(func() {
+								for _, cls := range grp.items {
+									renderClassRow(cls)
+								}
+							})
+						}
+					})
+				})
+			})
+		}
+
+		tableFooterBar(p, "cohort-classes-footer", func() {
+			summary := fmt.Sprintf(locales.CohortClassCountSummary(), formatInt(len(a.classes)))
+			var parts []string
+			if len(physicsClasses) > 0 {
+				parts = append(parts, fmt.Sprintf("%s %s", a.trackName("physics", "物理类"), formatInt(len(physicsClasses))))
+			}
+			if len(historyClasses) > 0 {
+				parts = append(parts, fmt.Sprintf("%s %s", a.trackName("history", "历史类"), formatInt(len(historyClasses))))
+			}
+			if len(parts) > 0 {
+				summary = summary + " · " + strings.Join(parts, " · ")
+			}
+			ui.Text(summary).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+		}, nil)
 	})
 }
 
@@ -724,6 +855,10 @@ func (a *app) cohortClassAssignmentMatrix(p uiPalette, classSubjectTeachers map[
 			}
 		})
 	})
+	tableFooterBar(p, "cohort-assignments-footer", func() {
+		ui.Text(fmt.Sprintf(locales.CohortClassCountSummary(), formatInt(len(a.classes)))).
+			Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+	}, nil)
 }
 
 func (a *app) openCohortClassDrawer(classID int64) {
@@ -1322,11 +1457,10 @@ func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort, filt
 				}
 			})
 		})
-		paginationBar(p, "cohort-students", &a.studentPage, &a.studentPageSize, a.studentsTotal, func() {
-			a.selectedStudentID = 0
-			a.reloadStudents(context.Background())
-			a.bump()
-		})
+		tableFooterBar(p, "cohort-students-footer", func() {
+			ui.Text(pluralCount(a.studentsTotal, locales.DataStudentCountOne(), locales.DataStudentCount())).
+				Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+		}, nil)
 	})
 }
 
@@ -1577,12 +1711,12 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 			})
 		})
 
-		ui.Row().Key("cohort-baselines-footer").Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(spaceSM(t)), style.NoShrink(true)).Children(func() {
+		tableFooterBar(p, "cohort-baselines-footer", func() {
 			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
 				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			}
-			ui.Spacer()
+		}, func() {
 			ui.Text(func() string {
 				return pluralCount(len(filterBaselines(querySig.Get())), locales.DataRecordCountOne(), locales.DataRecordCount())
 			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -3553,11 +3687,6 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 					}
 				}
 			}).Style(style.Width(t.Space(40)))
-			ui.Spacer()
-			ui.Text(func() string {
-				querySig.Get()
-				return pluralCount(len(a.filteredTeacherOccupancy()), locales.DataRecordCountOne(), locales.DataRecordCount())
-			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
 		})
 
 		ui.Dynamic(func() {
@@ -3666,6 +3795,10 @@ func (a *app) teachersDirectoryPage(p uiPalette) {
 					}
 				})
 			})
+			tableFooterBar(p, "teachers-dir-footer", func() {
+				ui.Text(pluralCount(len(filtered), locales.DataRecordCountOne(), locales.DataRecordCount())).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			}, nil)
 		})
 	})
 }

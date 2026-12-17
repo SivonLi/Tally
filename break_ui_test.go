@@ -109,11 +109,9 @@ func TestBreakUI_PaginationSwitchPageAndPageSize(t *testing.T) {
 		t.Fatalf("import students: %v", err)
 	}
 
-	a.studentPage = 0
-	a.studentPageSize = 50
 	a.reloadStudents(context.Background())
-	if a.studentsTotal != 65 || len(a.students) != 50 {
-		t.Fatalf("page 0: total=%d len=%d", a.studentsTotal, len(a.students))
+	if a.studentsTotal != 65 || len(a.students) != 65 {
+		t.Fatalf("unpaged students: total=%d len=%d", a.studentsTotal, len(a.students))
 	}
 
 	a.openCohortDetail(cohort.ID)
@@ -123,18 +121,11 @@ func TestBreakUI_PaginationSwitchPageAndPageSize(t *testing.T) {
 	tt.SetLocale("en")
 	settleTester(tt)
 
-	if !tt.HasText("Showing 1–50 of 65") {
-		t.Fatalf("missing page 1 summary in %q", tt.Texts())
+	if !tt.HasText("65 students") {
+		t.Fatalf("missing unified footer student count in %q", tt.Texts())
 	}
-	if err := tt.Click("Next"); err != nil {
-		t.Fatalf("click Next: %v", err)
-	}
-	settleTester(tt)
-	if a.studentPage != 1 || len(a.students) != 15 {
-		t.Fatalf("after Next: page=%d len=%d", a.studentPage, len(a.students))
-	}
-	if !tt.HasText("Showing 51–65 of 65") {
-		t.Fatalf("missing page 2 summary in %q", tt.Texts())
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Next"); ok {
+		t.Fatal("pagination Next button should be removed")
 	}
 }
 

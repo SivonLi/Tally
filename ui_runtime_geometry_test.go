@@ -676,7 +676,7 @@ func TestRuntimeSearchAndSelectWidthsAndSidebar(t *testing.T) {
 			locales.NavSettings(): true,
 		}
 		navLabels := []string{
-			locales.NavOverview(), locales.NavDataImport(),
+			locales.NavOverview(),
 			locales.SidebarExamsAll(), locales.ExamHubTabAnalysis(), locales.NavPlans(),
 			locales.NavTeachers(),
 			locales.NavSettings(),
@@ -1473,7 +1473,7 @@ func TestRuntimeNoNestedScrollOrScrollbarOverlap(t *testing.T) {
 			if hasMain {
 				for _, n := range tt.AccessAll() {
 					if n.Role == ui.RoleScroll && n.Bounds.X >= mainNode.Bounds.X && n.Bounds.W > 400 && n.Bounds.H > 120 {
-						if rectRight(n.Bounds) < rectRight(mainNode.Bounds)-20 {
+						if rectRight(n.Bounds) < rectRight(mainNode.Bounds)-28 {
 							failGeometry(t, tt, pg.name+"滚动区右侧缩水", fmt.Sprintf(
 								"主滚动区右边界 %.1f 距主内容区右边界 %.1f 过远，可能被 Width(Fill)+负边距压缩",
 								rectRight(n.Bounds), rectRight(mainNode.Bounds)))

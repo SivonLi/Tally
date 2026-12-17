@@ -1585,5 +1585,13 @@
   "examClassAvgCol": "Average",
   "examClassCountCol": "Students",
   "importBaselinesShortBtn": "Import baselines",
-  "importBaselinesOverrideTooltip": "Import an existing baseline table to override auto-computed values"
+  "importBaselinesOverrideTooltip": "Import an existing baseline table to override auto-computed values",
+  "examScoreSheetColExamOrStudentNo": "Exam / Student No.",
+  "cohortClassAdminScope": "Admin classes (%s)",
+  "cohortClassWalkingScope": "Walking groups (%s)",
+  "cohortClassOtherTrack": "Other / Unassigned",
+  "cohortClassCountSummary": "%s classes",
+  "importModalTabQuality": "Data quality",
+  "importModalQualityClean": "No data quality issues detected for this item.",
+  "importModalHistoryEmpty": "No import records for this item yet."
 }

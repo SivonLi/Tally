@@ -70,6 +70,8 @@ func (a *app) reloadDataPages(ctx context.Context) {
 	a.baselines = baselines
 }
 
+const fullTablePageSize = 50000
+
 func (a *app) reloadStudents(ctx context.Context) {
 	stage := a.selectedStage()
 	if stage == nil || a.store == nil {
@@ -77,43 +79,21 @@ func (a *app) reloadStudents(ctx context.Context) {
 		a.studentsTotal = 0
 		return
 	}
-	pageSize := normalizePageSize(a.studentPageSize)
-	a.studentPageSize = pageSize
-	if a.studentPage < 0 {
-		a.studentPage = 0
-	}
+	a.studentPage = 0
 	students, total, err := a.store.ListStudents(ctx, store.StudentFilter{
 		StageID:  stage.ID,
 		ClassID:  a.dataClassFilter,
 		Track:    a.dataTrackFilter,
 		Status:   a.dataStatusFilter,
 		Query:    a.dataQuery,
-		Page:     a.studentPage,
-		PageSize: pageSize,
+		Page:     0,
+		PageSize: fullTablePageSize,
 	})
 	if err != nil {
 		a.dataError = err.Error()
 		a.students = nil
 		a.studentsTotal = 0
 		return
-	}
-	if total > 0 && len(students) == 0 && a.studentPage > 0 {
-		a.studentPage = (total - 1) / pageSize
-		students, total, err = a.store.ListStudents(ctx, store.StudentFilter{
-			StageID:  stage.ID,
-			ClassID:  a.dataClassFilter,
-			Track:    a.dataTrackFilter,
-			Status:   a.dataStatusFilter,
-			Query:    a.dataQuery,
-			Page:     a.studentPage,
-			PageSize: pageSize,
-		})
-		if err != nil {
-			a.dataError = err.Error()
-			a.students = nil
-			a.studentsTotal = 0
-			return
-		}
 	}
 	a.students = students
 	a.studentsTotal = total

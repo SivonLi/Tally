@@ -1585,5 +1585,13 @@
   "examClassAvgCol": "平均分",
   "examClassCountCol": "实考人数",
   "importBaselinesShortBtn": "导入基数表",
-  "importBaselinesOverrideTooltip": "导入现成基数表并覆盖当前自动计算结果"
+  "importBaselinesOverrideTooltip": "导入现成基数表并覆盖当前自动计算结果",
+  "examScoreSheetColExamOrStudentNo": "考号/学号",
+  "cohortClassAdminScope": "行政班 (%s)",
+  "cohortClassWalkingScope": "独立走班 (%s)",
+  "cohortClassOtherTrack": "未分科 / 其他",
+  "cohortClassCountSummary": "%s 个班",
+  "importModalTabQuality": "数据质量",
+  "importModalQualityClean": "当前功能暂无数据质量异常。",
+  "importModalHistoryEmpty": "当前功能暂无导入记录。"
 }

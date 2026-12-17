@@ -353,7 +353,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 	}
 
 	ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(2))).Children(func() {
-		// 工具栏：选科分段 + 班级 + 状态 + 搜索 + 排序 + 统计概览 + 导出
+		// 统一 5 段式工具栏：[① 选科分段] [② 搜索框] [③ 班级/状态/排序下拉] ── Spacer ── [④ 导出成绩单]
 		ui.Row().Style(s.Width(s.Fill), s.MinHeight(controlHeight(t)), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 			if len(trackLabels) > 2 {
 				nextTrackIdx := chosenTrackIdx
@@ -366,6 +366,14 @@ func (a *app) examScoresWideTab(p uiPalette) {
 					}
 				}).Key("exam-score-track-filter")
 			}
+
+			ui.Column().Style(s.MinWidth(164), s.MaxWidth(240), s.Grow(1)).Children(func() {
+				searchField(&a.examScoreQuery, locales.ExamSearchScores(), locales.ExamSearchScores(), func() {
+					a.examScorePage = 0
+					a.reloadExamData(context.Background())
+					queryRev.Update(func(n uint64) uint64 { return n + 1 })
+				})
+			})
 
 			classLabels, classIDs := a.examClassLabels()
 			chosenClass := classLabels[0]
@@ -408,14 +416,6 @@ func (a *app) examScoresWideTab(p uiPalette) {
 					a.bump()
 				}
 			}).Style(s.Width(t.Space(32)))
-
-			ui.Column().Style(s.MinWidth(180), s.MaxWidth(260), s.Grow(1)).Children(func() {
-				searchField(&a.examScoreQuery, locales.ExamSearchScores(), locales.ExamSearchScores(), func() {
-					a.examScorePage = 0
-					a.reloadExamData(context.Background())
-					queryRev.Update(func(n uint64) uint64 { return n + 1 })
-				})
-			})
 
 			subjects := a.examScoreSheetSubjects(a.examScoreTrack)
 			sortLabels := []string{locales.ExamScoreSheetSortTotal(), locales.ExamScoreSheetSortStudentNo()}
@@ -504,7 +504,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 			columns := make([]ui.TableColumn, 0, 8+len(subjects))
 			if hasStudentNo {
 				colDefs = append(colDefs, sheetColKind{kind: "student_no"})
-				columns = append(columns, ui.TableColumn{Title: locales.ColumnStudentNo(), Width: tableColWidth(t.Space(22), locales.ColumnStudentNo(), "20260001", 0), Fixed: true, Frozen: true})
+				columns = append(columns, ui.TableColumn{Title: locales.ExamScoreSheetColExamOrStudentNo(), Width: tableColWidth(t.Space(28), locales.ExamScoreSheetColExamOrStudentNo(), "5429080001", 0), Fixed: true, Frozen: true})
 			}
 			colDefs = append(colDefs, sheetColKind{kind: "name"})
 			columns = append(columns, ui.TableColumn{Title: locales.ColumnName(), Width: tableColWidth(t.Space(18), locales.ColumnName(), "欧阳长风", 0), Fixed: true, Frozen: true})
@@ -512,7 +512,7 @@ func (a *app) examScoresWideTab(p uiPalette) {
 			columns = append(columns, ui.TableColumn{Title: locales.ColumnClass(), Width: tableColWidth(t.Space(18), locales.ColumnClass(), "高一10班", 0)})
 			if showTrackCols {
 				colDefs = append(colDefs, sheetColKind{kind: "track"})
-				columns = append(columns, ui.TableColumn{Title: locales.ColumnTrack(), Width: tableColWidth(t.Space(14), locales.ColumnTrack(), "物理类", 0)})
+				columns = append(columns, ui.TableColumn{Title: locales.ColumnTrack(), Width: tableColWidth(t.Space(20), locales.ColumnTrack(), "物理类", 0)})
 			}
 			colDefs = append(colDefs, sheetColKind{kind: "total"})
 			columns = append(columns, ui.TableColumn{Title: locales.ExamScoreSheetColTotal(), Width: tableColWidth(t.Space(14), locales.ExamScoreSheetColTotal(), "668.5", 0), Align: s.End})
@@ -599,10 +599,10 @@ func (a *app) examScoresWideTab(p uiPalette) {
 					}
 				}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
-			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoreSheetTotal, func() {
-				a.reloadExamData(context.Background())
-				queryRev.Update(func(n uint64) uint64 { return n + 1 })
-			})
+			tableFooterBar(p, "exam-scores-footer", func() {
+				ui.Text(pluralCount(a.examScoreSheetTotal, locales.DataRecordCountOne(), locales.DataRecordCount())).
+					Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+			}, nil)
 		})
 	})
 }
@@ -957,6 +957,10 @@ func (a *app) examCutoffsMatrixTab(p uiPalette) {
 				})
 			}).RowHeight(rowH).Label(locales.SidebarExamSubCutoffs()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 		})
+		tableFooterBar(p, "exam-cutoffs-footer", func() {
+			ui.Text(pluralCount(len(rows), locales.DataRecordCountOne(), locales.DataRecordCount())).
+				Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+		}, nil)
 	})
 }
 

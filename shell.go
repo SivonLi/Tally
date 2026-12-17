@@ -134,6 +134,13 @@ type modalRenderKey struct {
 	highContrast bool
 }
 
+type modalStableKey struct {
+	open         bool
+	locale       string
+	textScale    float32
+	highContrast bool
+}
+
 func mountModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPalette)) {
 	c := ui.Current()
 	ui.DynamicOn(func() modalRenderKey {
@@ -151,6 +158,32 @@ func mountModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPa
 			highContrast: prefs.HighContrast,
 		}
 	}, func(k modalRenderKey) {
+		if !k.open {
+			return
+		}
+		render(uiPaletteFor())
+	})
+}
+
+// mountStableModalSlot 保持外层 DialogBase 在弹窗打开期间持续挂载，
+// 弹窗内部状态切换（页签、向导步骤、行内展开）通过内层 ui.Dynamic 响应 rev 变化，
+// 避免每次 a.bump() 重建弹窗导致入场/退场透明度重播与残影叠加。
+func mountStableModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPalette)) {
+	c := ui.Current()
+	ui.DynamicOn(func() modalStableKey {
+		rev.Get()
+		loc := c.Locale()
+		prefs := c.Preferences()
+		if !isOpen() {
+			return modalStableKey{}
+		}
+		return modalStableKey{
+			open:         true,
+			locale:       loc,
+			textScale:    prefs.TextScale,
+			highContrast: prefs.HighContrast,
+		}
+	}, func(k modalStableKey) {
 		if !k.open {
 			return
 		}
@@ -206,6 +239,7 @@ func (a *app) navigateTo(page pageID) {
 		if page != pageImports {
 			a.importWizard = nil
 			a.importReturn = nil
+			a.importCenterState().modalOpen = false
 		}
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
@@ -242,35 +276,23 @@ func (a *app) openDataImport(kind string, examID, cohortID int64) {
 		return
 	}
 	a.guardNavigation(func() {
-		origin := a.normalizedPage()
-		if origin != pageImports {
-			a.importReturn = &importReturnContext{
-				Page:        origin,
-				BaseDataTab: a.cohortDetailTab,
-				ExamID:      a.selectedExamID,
-				ExamTab:     a.examTab,
-				Label:       a.pageDisplayLabel(origin),
-			}
+		ctx := context.Background()
+		st := a.importCenterState()
+		if kind == "" {
+			kind = importer.KindSchoolRoster
 		}
-		a.page = pageImports
-		a.importCenterTab = 0
 		if examID != 0 {
 			a.importCenterScope = importScopeExam
 			a.importCenterExamID = examID
-			a.importWizard = nil
-			a.openExamImportWizard(kind, examID, cohortID)
-			a.bump()
-			return
-		}
-		if kind == importer.KindSchoolRoster || kind == "" {
+		} else if kind == importer.KindSchoolRoster {
 			a.importCenterScope = importScopeSchool
 		} else {
 			a.importCenterScope = importScopeStage
 		}
 		if cohortID != 0 {
 			a.selectedCohortID = strconv.FormatInt(cohortID, 10)
-			a.reloadSelectedCohort(context.Background())
-		} else if a.selectedCohort() == nil && len(a.cohorts) > 0 {
+			a.reloadSelectedCohort(ctx)
+		} else if examID == 0 && kind != importer.KindSchoolRoster && a.selectedCohort() == nil && len(a.cohorts) > 0 {
 			for _, co := range a.cohorts {
 				if co.CurrentPhase != store.PhaseGraduated {
 					a.selectedCohortID = strconv.FormatInt(co.ID, 10)
@@ -280,36 +302,35 @@ func (a *app) openDataImport(kind string, examID, cohortID int64) {
 			if a.selectedCohortID == "" {
 				a.selectedCohortID = strconv.FormatInt(a.cohorts[0].ID, 10)
 			}
-			a.reloadSelectedCohort(context.Background())
+			a.reloadSelectedCohort(ctx)
 		}
-		if kind != "" {
+		a.importWizard = nil
+		a.importDetail = nil
+		a.importRunID = 0
+		a.importReturn = &importReturnContext{
+			Page:        a.normalizedPage(),
+			BaseDataTab: a.cohortDetailTab,
+			ExamID:      a.selectedExamID,
+			ExamTab:     a.examTab,
+			Label:       a.pageDisplayLabel(a.normalizedPage()),
+		}
+		st.modalOpen = true
+		st.modalTab = 0
+		st.modalKind = kind
+		st.modalExamID = examID
+		st.modalCohortID = cohortID
+		if examID != 0 {
+			a.openExamImportWizard(kind, examID, cohortID)
+		} else {
 			a.openImportWizard(kind)
 		}
+		a.reloadImportModalContext(ctx)
 		a.bump()
 	})
 }
 
 func (a *app) returnFromImport() {
-	ret := a.importReturn
-	a.importWizard = nil
-	a.importReturn = nil
-	ctx := context.Background()
-	a.reloadSchoolOverview(ctx)
-	if a.selectedCohort() != nil {
-		a.reloadSelectedCohort(ctx)
-	}
-	if ret == nil {
-		a.bump()
-		return
-	}
-	a.page = ret.Page
-	a.cohortDetailTab = ret.BaseDataTab
-	if ret.ExamID != 0 {
-		a.selectedExamID = ret.ExamID
-		a.examTab = ret.ExamTab
-		a.reloadExamData(ctx)
-	}
-	a.bump()
+	a.closeImportModal()
 }
 
 func topStrip() float32 {
@@ -325,7 +346,7 @@ func (a *app) currentRouteKey() mainRouteKey {
 	if a.loadError != "" {
 		return mainRouteKey{loadError: true}
 	}
-	if a.importWizardActive() {
+	if a.importWizardActive() && !a.importModalOpen() {
 		return mainRouteKey{
 			importWizard: true,
 			importReturn: a.importReturn != nil,
@@ -554,6 +575,7 @@ func (a *app) mountMainModals() {
 	mountModalSlot(func() bool { return a.runCompareOpen }, a.rev, a.runCompareDrawer)
 	mountModalSlot(func() bool { return a.qualityFixOpen }, a.rev, a.qualityFixDrawer)
 	mountModalSlot(func() bool { return a.planSaveChoice == planSaveAsking }, a.rev, a.planSaveDialog)
+	mountStableModalSlot(func() bool { return a.importModalOpen() }, a.rev, a.importModal)
 	mountModalSlot(func() bool { return a.importUndoConfirmOpen }, a.rev, a.importUndoConfirmModal)
 	mountModalSlot(func() bool { return a.unsavedGuardOpen }, a.rev, a.renderUnsavedGuard)
 }
@@ -700,6 +722,7 @@ func (a *app) openSidebarCohort(cohortID int64) {
 	a.guardNavigation(func() {
 		a.importWizard = nil
 		a.importReturn = nil
+		a.importCenterState().modalOpen = false
 		a.studentProfileOpen = false
 		a.studentProfileStack = nil
 		a.selectedStudentID = 0
@@ -717,6 +740,7 @@ func (a *app) openCohortsArchiveList(filter int) {
 	a.guardNavigation(func() {
 		a.importWizard = nil
 		a.importReturn = nil
+		a.importCenterState().modalOpen = false
 		a.cohortArchiveFilter = filter
 		a.cohortDetailOpen = false
 		a.studentProfileOpen = false
@@ -745,7 +769,7 @@ func (a *app) cohortHasParentList(co *store.Cohort) bool {
 }
 
 func (a *app) canNavigateBack() bool {
-	if a.importWizardActive() {
+	if a.importWizardActive() && !a.importModalOpen() {
 		return true
 	}
 	switch a.normalizedPage() {
@@ -761,7 +785,7 @@ func (a *app) canNavigateBack() bool {
 }
 
 func (a *app) navigateBack() {
-	if a.importWizardActive() {
+	if a.importWizardActive() && !a.importModalOpen() {
 		if a.importReturn != nil {
 			a.returnFromImport()
 		} else {
@@ -819,7 +843,7 @@ func (a *app) navigateBack() {
 }
 
 func (a *app) topNavBreadcrumbs() []topBreadcrumbItem {
-	if a.importWizardActive() {
+	if a.importWizardActive() && !a.importModalOpen() {
 		return []topBreadcrumbItem{
 			{Label: locales.NavDataImport(), Action: func() {
 				if a.importReturn != nil {
@@ -1090,7 +1114,6 @@ func (a *app) sidebarPersistent(
 			s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Margin(0, -padX), s.Padding(0, padX), s.Gap(t.Space(1)),
 		).Children(func() {
 			a.navItem(p, navStateSig, pageOverview, iconHome, locales.NavOverview())
-			a.navItem(p, navStateSig, pageImports, iconImports, locales.NavDataImport())
 
 			a.navSection(p, locales.NavGroupActiveGrades())
 			ui.DynamicOn(cohortsSig.Get, func(sk sidebarCohortsKey) {
@@ -1394,7 +1417,7 @@ func (a *app) sidebarAction(p uiPalette, key string, icon *ui.SVG, label string,
 
 func (a *app) pageContent(p uiPalette) {
 	page := a.normalizedPage()
-	if a.importWizardActive() {
+	if a.importWizardActive() && !a.importModalOpen() {
 		a.importWizardPage(p)
 		return
 	}

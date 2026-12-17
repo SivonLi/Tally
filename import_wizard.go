@@ -95,6 +95,10 @@ func (a *app) openExamImportWizard(kind string, examID, cohortID int64) {
 
 func (a *app) closeImportWizard() {
 	a.importWizard = nil
+	if st := a.importCenterState(); st.modalOpen {
+		a.closeImportModal()
+		return
+	}
 	a.bump()
 }
 
@@ -1130,37 +1134,42 @@ func (a *app) importWizardPage(p uiPalette) {
 			title = importKindName(wizard.Kind)
 		}
 		pageHeading(p, title, "", nil)
-		a.wizardSteps(p, wizard.Step)
-		if wizard.Error != "" {
-			notice(p, noticeDanger, wizard.Error)
-		}
-		delayedBusy(wizard.Reading, func() {
-			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-				ui.Spinner().Label(locales.ImportWizardReadingFile())
-				ui.Text(locales.ImportWizardReadingFile()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
-			})
-		})
-		delayedBusy(wizard.Busy, func() {
-			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-				ui.Spinner().Label(locales.ImportBusy())
-				ui.Text(locales.ImportBusy()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
-			})
-		})
-		switch wizard.Step {
-		case wizardStepItem:
-			a.wizardItemStep(p)
-		case wizardStepFile:
-			a.wizardFileStep(p, wizard)
-		case wizardStepSheet:
-			a.wizardSheetStep(p, wizard)
-		case wizardStepMapping:
-			a.wizardMappingStep(p, wizard)
-		case wizardStepValidate:
-			a.wizardValidateStep(p, wizard)
-		default:
-			a.wizardResultStep(p, wizard)
-		}
+		a.importWizardContent(p, wizard)
 	})
+}
+
+func (a *app) importWizardContent(p uiPalette, wizard *importWizardState) {
+	t := p.theme
+	a.wizardSteps(p, wizard.Step)
+	if wizard.Error != "" {
+		notice(p, noticeDanger, wizard.Error)
+	}
+	delayedBusy(wizard.Reading, func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Spinner().Label(locales.ImportWizardReadingFile())
+			ui.Text(locales.ImportWizardReadingFile()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
+		})
+	})
+	delayedBusy(wizard.Busy, func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+			ui.Spinner().Label(locales.ImportBusy())
+			ui.Text(locales.ImportBusy()).Style(style.FontSize(bodySize(t)), style.TextColor(p.muted))
+		})
+	})
+	switch wizard.Step {
+	case wizardStepItem:
+		a.wizardItemStep(p)
+	case wizardStepFile:
+		a.wizardFileStep(p, wizard)
+	case wizardStepSheet:
+		a.wizardSheetStep(p, wizard)
+	case wizardStepMapping:
+		a.wizardMappingStep(p, wizard)
+	case wizardStepValidate:
+		a.wizardValidateStep(p, wizard)
+	default:
+		a.wizardResultStep(p, wizard)
+	}
 }
 
 func (a *app) wizardSteps(p uiPalette, step int) {

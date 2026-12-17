@@ -979,11 +979,13 @@ func (a *app) assessmentResultsHeader(p uiPalette) {
 					}
 				}
 			}).Style(style.Width(t.Space(56)), style.MinWidth(t.Space(50))).Label(locales.AssessmentRunSelect()).Tooltip(a.runOptionLabelForID(a.assessmentRunID))
+		}
+		ui.Spacer()
+		if len(a.assessmentRuns) > 1 {
 			labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
 				a.openRunCompare()
 			})
 		}
-		ui.Spacer()
 		if a.normalizedPage() == pageExams {
 			exportDisabled := a.assessmentBusy || !a.officialExportReady()
 			exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
@@ -1008,10 +1010,10 @@ func (a *app) assessmentResultsFooter(p uiPalette) {
 	case 2:
 		rowCount = len(a.assessmentPersonal)
 	}
-	ui.Row().Key("assessment-results-footer").Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t)), style.NoShrink(true)).Children(func() {
+	tableFooterBar(p, "assessment-results-footer", func() {
 		ui.Text(pluralCount(rowCount, locales.DataRecordCountOne(), locales.DataRecordCount())).
 			Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-		ui.Spacer()
+	}, func() {
 		if a.assessmentRun.ID != 0 {
 			kind := locales.AssessmentTrialResults()
 			tone := toneNeutral

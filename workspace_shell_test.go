@@ -104,20 +104,20 @@ func TestBaseDataTabsAndImportReturnContext(t *testing.T) {
 		t.Fatalf("cohortDetailTab = %d, want 2", a.cohortDetailTab)
 	}
 
-	// 从年级详情跳转至数据导入页并携带返回上下文，点击顶栏返回回到原页面与原页签。
+	// 从年级详情原地打开公共数据导入弹窗，关闭后仍保留在原页面与原页签。
 	a.openDataImport("students", 0, cID)
 	settleTester(tt)
-	if a.page != pageImports || !a.importWizardActive() || a.importReturn == nil {
-		t.Fatalf("import return not initialized: page=%q active=%v ret=%+v",
-			a.page, a.importWizardActive(), a.importReturn)
+	if a.page != pageCohorts || !a.importModalOpen() || !a.importWizardActive() || a.importReturn == nil {
+		t.Fatalf("import modal not initialized in-place: page=%q modal=%v active=%v ret=%+v",
+			a.page, a.importModalOpen(), a.importWizardActive(), a.importReturn)
 	}
-	if err := tt.Click(locales.Back()); err != nil {
+	if err := tt.Click(locales.Close()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageCohorts || a.cohortDetailTab != 2 || a.importWizardActive() || a.importReturn != nil {
-		t.Fatalf("returnFromImport state = page:%q tab:%d active:%v ret:%+v",
-			a.page, a.cohortDetailTab, a.importWizardActive(), a.importReturn)
+	if a.page != pageCohorts || a.cohortDetailTab != 2 || a.importModalOpen() || a.importWizardActive() || a.importReturn != nil {
+		t.Fatalf("close import modal state = page:%q tab:%d modal:%v active:%v ret:%+v",
+			a.page, a.cohortDetailTab, a.importModalOpen(), a.importWizardActive(), a.importReturn)
 	}
 }
 

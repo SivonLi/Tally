@@ -288,14 +288,14 @@ func TestClampWindowSizeAndResponsiveSidebar(t *testing.T) {
 	tt := ui.NewTester(a.view, 880, 540)
 	tt.SetLocale("en")
 	tt.Frame()
-	if tt.HasText(locales.NavDataImport()) {
+	if tt.HasText(locales.NavTeachers()) {
 		t.Fatalf("compact sidebar should hide nav items on <1040 window, texts=%q", tt.Texts())
 	}
 	if err := tt.Click(locales.SidebarToggle()); err != nil {
 		t.Fatalf("clicking sidebar toggle failed: %v", err)
 	}
 	tt.Frame()
-	expandedBox, ok := tt.Find(locales.NavDataImport())
+	expandedBox, ok := tt.Find(locales.NavTeachers())
 	if !ok || expandedBox.W <= 64 {
 		t.Fatalf("expanded sidebar nav item box = %+v (ok=%v), want width > 64", expandedBox, ok)
 	}
@@ -343,13 +343,6 @@ func TestSidebarNavigationToDataPages(t *testing.T) {
 	a.page = pageOverview
 	tt := ui.NewTester(a.view, 1280, 800)
 	tt.SetLocale("en")
-	tt.Frame()
-	if err := tt.Click(locales.NavDataImport()); err != nil {
-		t.Fatal(err)
-	}
-	if a.page != pageImports {
-		t.Fatalf("page = %q, want %q", a.page, pageImports)
-	}
 	tt.Frame()
 	if err := tt.Click(locales.NavTeachers()); err != nil {
 		t.Fatal(err)
@@ -556,7 +549,6 @@ func TestSidebarItemsHaveVerticalSpacing(t *testing.T) {
 		}
 	}
 
-	assertGap(tt, locales.NavOverview(), locales.NavDataImport())
 	assertGap(tt, locales.SidebarExamsAll(), locales.ExamHubTabAnalysis())
 	assertGap(tt, locales.ExamHubTabAnalysis(), locales.NavPlans())
 	assertGap(tt, locales.NavTeachers(), locales.NavSettings())

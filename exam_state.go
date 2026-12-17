@@ -192,15 +192,11 @@ func (a *app) reloadExamData(ctx context.Context) {
 		return
 	}
 	a.examTeachingGroups = groups
-	scorePageSize := normalizePageSize(a.examScorePageSize)
-	a.examScorePageSize = scorePageSize
-	if a.examScorePage < 0 {
-		a.examScorePage = 0
-	}
+	a.examScorePage = 0
 	a.examScores, a.examScoresTotal, err = a.store.ListExamScores(ctx, store.ExamScoreFilter{
 		ExamID: a.exam.ID, CohortID: a.examCohort.CohortID, Query: a.examScoreQuery,
 		Subject: a.examScoreSubject, ClassID: a.examScoreClass,
-		Page: a.examScorePage, PageSize: scorePageSize,
+		Page: 0, PageSize: fullTablePageSize,
 	})
 	if err != nil {
 		a.clearExamLoadedData()
@@ -216,33 +212,13 @@ func (a *app) reloadExamData(ctx context.Context) {
 		Status:   a.examScoreStatus,
 		SortBy:   a.examScoreSortBy,
 		SortAsc:  a.examScoreSortAsc,
-		Page:     a.examScorePage,
-		PageSize: scorePageSize,
+		Page:     0,
+		PageSize: fullTablePageSize,
 	})
 	if err != nil {
 		a.clearExamLoadedData()
 		a.examError = err.Error()
 		return
-	}
-	if a.examScoreSheetTotal > 0 && len(a.examScoreSheet) == 0 && a.examScorePage > 0 {
-		a.examScorePage = (a.examScoreSheetTotal - 1) / scorePageSize
-		a.examScoreSheet, a.examScoreSheetTotal, err = a.store.ListExamScoreSheet(ctx, store.ExamScoreSheetFilter{
-			ExamID:   a.exam.ID,
-			CohortID: a.examCohort.CohortID,
-			Query:    a.examScoreQuery,
-			Track:    a.examScoreTrack,
-			ClassID:  a.examScoreClass,
-			Status:   a.examScoreStatus,
-			SortBy:   a.examScoreSortBy,
-			SortAsc:  a.examScoreSortAsc,
-			Page:     a.examScorePage,
-			PageSize: scorePageSize,
-		})
-		if err != nil {
-			a.clearExamLoadedData()
-			a.examError = err.Error()
-			return
-		}
 	}
 	a.examScoreSummaries, err = a.store.ExamScoreSummaries(ctx, a.exam.ID, a.examCohort.CohortID)
 	if err != nil {

@@ -19065,3 +19065,99 @@ func ImportBaselinesOverrideTooltip() string {
 func (msgs Messages) ImportBaselinesOverrideTooltip() string {
 	return Catalog.Format(msgs.locale, "importBaselinesOverrideTooltip", nil)
 }
+
+// ExamScoreSheetColExamOrStudentNo says "Exam / Student No."
+// in the language the app shows.
+func ExamScoreSheetColExamOrStudentNo() string {
+	return i18n.Say(func(l string) string { return In(l).ExamScoreSheetColExamOrStudentNo() })
+}
+
+// ExamScoreSheetColExamOrStudentNo says "Exam / Student No."
+// in the language of msgs.
+func (msgs Messages) ExamScoreSheetColExamOrStudentNo() string {
+	return Catalog.Format(msgs.locale, "examScoreSheetColExamOrStudentNo", nil)
+}
+
+// CohortClassAdminScope says "Admin classes (%s)"
+// in the language the app shows.
+func CohortClassAdminScope() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassAdminScope() })
+}
+
+// CohortClassAdminScope says "Admin classes (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortClassAdminScope() string {
+	return Catalog.Format(msgs.locale, "cohortClassAdminScope", nil)
+}
+
+// CohortClassWalkingScope says "Walking groups (%s)"
+// in the language the app shows.
+func CohortClassWalkingScope() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassWalkingScope() })
+}
+
+// CohortClassWalkingScope says "Walking groups (%s)"
+// in the language of msgs.
+func (msgs Messages) CohortClassWalkingScope() string {
+	return Catalog.Format(msgs.locale, "cohortClassWalkingScope", nil)
+}
+
+// CohortClassOtherTrack says "Other / Unassigned"
+// in the language the app shows.
+func CohortClassOtherTrack() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassOtherTrack() })
+}
+
+// CohortClassOtherTrack says "Other / Unassigned"
+// in the language of msgs.
+func (msgs Messages) CohortClassOtherTrack() string {
+	return Catalog.Format(msgs.locale, "cohortClassOtherTrack", nil)
+}
+
+// CohortClassCountSummary says "%s classes"
+// in the language the app shows.
+func CohortClassCountSummary() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassCountSummary() })
+}
+
+// CohortClassCountSummary says "%s classes"
+// in the language of msgs.
+func (msgs Messages) CohortClassCountSummary() string {
+	return Catalog.Format(msgs.locale, "cohortClassCountSummary", nil)
+}
+
+// ImportModalTabQuality says "Data quality"
+// in the language the app shows.
+func ImportModalTabQuality() string {
+	return i18n.Say(func(l string) string { return In(l).ImportModalTabQuality() })
+}
+
+// ImportModalTabQuality says "Data quality"
+// in the language of msgs.
+func (msgs Messages) ImportModalTabQuality() string {
+	return Catalog.Format(msgs.locale, "importModalTabQuality", nil)
+}
+
+// ImportModalQualityClean says "No data quality issues detected for this item."
+// in the language the app shows.
+func ImportModalQualityClean() string {
+	return i18n.Say(func(l string) string { return In(l).ImportModalQualityClean() })
+}
+
+// ImportModalQualityClean says "No data quality issues detected for this item."
+// in the language of msgs.
+func (msgs Messages) ImportModalQualityClean() string {
+	return Catalog.Format(msgs.locale, "importModalQualityClean", nil)
+}
+
+// ImportModalHistoryEmpty says "No import records for this item yet."
+// in the language the app shows.
+func ImportModalHistoryEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ImportModalHistoryEmpty() })
+}
+
+// ImportModalHistoryEmpty says "No import records for this item yet."
+// in the language of msgs.
+func (msgs Messages) ImportModalHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "importModalHistoryEmpty", nil)
+}

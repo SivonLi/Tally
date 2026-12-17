@@ -474,9 +474,9 @@ func (s *Store) ListExamScoreSheet(ctx context.Context, filter ExamScoreSheetFil
 		args = append(args, filter.ClassID)
 	}
 	if text := strings.TrimSpace(filter.Query); text != "" {
-		where = append(where, "(st.student_no LIKE ? OR st.name LIKE ? OR ep.exam_no LIKE ? OR ep.class_name_snapshot LIKE ?)")
+		where = append(where, "(st.student_no LIKE ? OR st.name LIKE ? OR ep.exam_no LIKE ? OR ep.candidate_no LIKE ? OR ep.class_name_snapshot LIKE ?)")
 		like := "%" + text + "%"
-		args = append(args, like, like, like, like)
+		args = append(args, like, like, like, like, like)
 	}
 	if filter.Status == "abnormal" {
 		where = append(where, `EXISTS (
@@ -500,25 +500,26 @@ func (s *Store) ListExamScoreSheet(ctx context.Context, filter ExamScoreSheetFil
 	if filter.SortAsc {
 		sortDir = "ASC"
 	}
+	const displayNoExpr = `COALESCE(NULLIF(TRIM(ep.exam_no), ''), NULLIF(TRIM(ep.candidate_no), ''), NULLIF(TRIM(st.student_no), ''), '')`
 	var orderExpr string
 	var orderArgs []any
 	sortBy := strings.TrimSpace(filter.SortBy)
 	switch sortBy {
 	case "", "total":
-		orderExpr = fmt.Sprintf(`CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score %s, COALESCE(ep.grade_rank, 999999) ASC, st.student_no ASC, st.id ASC`, sortDir)
+		orderExpr = fmt.Sprintf(`CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score %s, COALESCE(ep.grade_rank, 999999) ASC, %s ASC, st.id ASC`, sortDir, displayNoExpr)
 	case "student_no":
-		orderExpr = fmt.Sprintf(`st.student_no %s, ep.class_name_snapshot ASC, st.name ASC`, sortDir)
+		orderExpr = fmt.Sprintf(`CASE WHEN %s = '' THEN 1 ELSE 0 END ASC, %s %s, ep.class_name_snapshot ASC, st.name ASC`, displayNoExpr, displayNoExpr, sortDir)
 	case "class":
-		orderExpr = fmt.Sprintf(`ep.class_name_snapshot %s, COALESCE(ep.class_rank, 999999) ASC, st.student_no ASC`, sortDir)
+		orderExpr = fmt.Sprintf(`ep.class_name_snapshot %s, COALESCE(ep.class_rank, 999999) ASC, %s ASC`, sortDir, displayNoExpr)
 	default:
 		orderExpr = fmt.Sprintf(`CASE WHEN (SELECT es.score FROM exam_scores es WHERE es.exam_participant_id = ep.id AND es.subject = ?) IS NULL THEN 1 ELSE 0 END ASC,
 			(SELECT es.score FROM exam_scores es WHERE es.exam_participant_id = ep.id AND es.subject = ?) %s,
-			CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score DESC, st.student_no ASC`, sortDir)
+			CASE WHEN ep.total_score IS NULL THEN 1 ELSE 0 END ASC, ep.total_score DESC, %s ASC`, sortDir, displayNoExpr)
 		orderArgs = append(orderArgs, sortBy, sortBy)
 	}
 	qArgs := append(append([]any{}, args...), orderArgs...)
 	qArgs = append(qArgs, filter.PageSize, filter.Page*filter.PageSize)
-	rows, err := s.db.Query(ctx, `SELECT ep.id, ep.student_id, st.student_no, st.name,
+	rows, err := s.db.Query(ctx, `SELECT ep.id, ep.student_id, `+displayNoExpr+`, st.name,
 		COALESCE(ep.class_id, 0), ep.class_name_snapshot, ep.track_snapshot,
 		ep.total_score, COALESCE(ep.grade_rank, 0), COALESCE(ep.grade_total_count, 0),
 		COALESCE(ep.track_rank, 0), COALESCE(ep.track_total_count, 0),

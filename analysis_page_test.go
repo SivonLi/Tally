@@ -96,8 +96,8 @@ func TestAnalysisSemanticFixesAndFullStudentSearch(t *testing.T) {
 		}
 	}
 	a.reloadSelectedCohort(ctx)
-	if len(a.students) > 200 {
-		t.Fatalf("expected paged a.students <= 200, got %d", len(a.students))
+	if len(a.students) != 210 {
+		t.Fatalf("expected full unpaged a.students == 210, got %d", len(a.students))
 	}
 
 	a.page = pageAnalysis

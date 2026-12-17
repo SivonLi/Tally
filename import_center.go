@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"weak"
@@ -25,7 +27,14 @@ const (
 )
 
 type importCenterUIState struct {
-	examCohortID int64
+	examCohortID     int64
+	modalOpen        bool
+	modalTab         int // 0=新建导入 1=导入记录 2=数据质量
+	modalKind        string
+	modalExamID      int64
+	modalCohortID    int64
+	modalRuns        []store.ImportRun
+	modalLatestIssue []store.ImportIssue
 }
 
 var (
@@ -653,8 +662,436 @@ func (a *app) importDetailUsesDrawer(t ui.Theme) bool {
 	return contentW > 0 && contentW < 900
 }
 
+func (a *app) importModalOpen() bool {
+	return a.importCenterState().modalOpen
+}
+
+func (a *app) closeImportModal() {
+	st := a.importCenterState()
+	st.modalOpen = false
+	st.modalTab = 0
+	ret := a.importReturn
+	a.importWizard = nil
+	a.importReturn = nil
+	a.importDetail = nil
+	a.importRunID = 0
+	ctx := context.Background()
+	a.reloadSchoolOverview(ctx)
+	if a.selectedCohort() != nil {
+		a.reloadSelectedCohort(ctx)
+	}
+	if a.normalizedPage() == pageFaculty {
+		a.reloadTeacherDirectory(ctx)
+	}
+	if a.selectedExamID != 0 {
+		a.reloadExamData(ctx)
+	} else if ret != nil && ret.ExamID != 0 {
+		a.selectedExamID = ret.ExamID
+		a.examTab = ret.ExamTab
+		a.reloadExamData(ctx)
+	}
+	a.bump()
+}
+
+func (a *app) reloadImportModalContext(ctx context.Context) {
+	st := a.importCenterState()
+	st.modalRuns = nil
+	st.modalLatestIssue = nil
+	if a.store == nil {
+		return
+	}
+	var (
+		allRuns []store.ImportRun
+		err     error
+	)
+	switch {
+	case st.modalExamID != 0:
+		ecID := a.examCohort.ID
+		if ecID == 0 && st.modalCohortID != 0 {
+			if ec, e := a.store.GetExamCohort(ctx, st.modalExamID, st.modalCohortID); e == nil {
+				ecID = ec.ID
+			}
+		}
+		if ecID != 0 {
+			allRuns, err = a.store.ListExamImportRuns(ctx, ecID)
+		}
+	case st.modalKind == importer.KindSchoolRoster || st.modalKind == importer.KindArchivedResults:
+		allRuns, err = a.store.ListAllImportRuns(ctx)
+	default:
+		if stage := a.selectedStage(); stage != nil {
+			allRuns, err = a.store.ListImportRuns(ctx, stage.ID)
+		} else {
+			allRuns, err = a.store.ListAllImportRuns(ctx)
+		}
+	}
+	if err != nil {
+		return
+	}
+	filtered := make([]store.ImportRun, 0, len(allRuns))
+	for _, r := range allRuns {
+		if st.modalKind != "" && r.DataKind != st.modalKind {
+			continue
+		}
+		filtered = append(filtered, r)
+	}
+	st.modalRuns = filtered
+	a.importRuns = filtered
+	a.refreshImportUndoStates(ctx)
+	for _, r := range filtered {
+		if r.Status != "undone" {
+			if detail, e := a.store.GetImportRun(ctx, r.ID); e == nil {
+				st.modalLatestIssue = detail.Issues
+			}
+			break
+		}
+	}
+}
+
+func (a *app) importModalTitle() string {
+	st := a.importCenterState()
+	base := locales.ImportCenterTitle()
+	if st.modalKind != "" {
+		base = importKindName(st.modalKind)
+	}
+	if st.modalExamID != 0 && a.exam.ID == st.modalExamID {
+		return fmt.Sprintf("%s · %s", base, a.exam.Name)
+	}
+	if st.modalKind != importer.KindSchoolRoster && st.modalKind != importer.KindArchivedResults {
+		if co := a.selectedCohort(); co != nil {
+			return fmt.Sprintf("%s · %s", base, a.sidebarCohortLabel(*co))
+		}
+	}
+	return base
+}
+
+type importModalQualityItem struct {
+	severity string // blocking | warning | info
+	title    string
+	detail   string
+	action   string
+	onAction func()
+}
+
+func (a *app) importModalQualityItems() []importModalQualityItem {
+	st := a.importCenterState()
+	var items []importModalQualityItem
+	appendRunIssues := func() {
+		seen := map[string]bool{}
+		for _, issue := range st.modalLatestIssue {
+			msg := a.importIssueText(issue)
+			colName := a.importColumnName(issue.Column)
+			key := fmt.Sprintf("%d|%s|%s", issue.Row, colName, msg)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			loc := colName
+			if issue.Row > 0 {
+				loc = fmt.Sprintf(locales.ImportIssueLocation(), issue.Row, colName)
+			}
+			sev := "warning"
+			if issue.Severity == "blocking" {
+				sev = "blocking"
+			}
+			items = append(items, importModalQualityItem{
+				severity: sev,
+				title:    msg,
+				detail:   loc,
+			})
+		}
+	}
+
+	switch st.modalKind {
+	case importer.KindScores:
+		for _, issue := range a.examQuality {
+			if issue.Code != "missing_track" && issue.Code != "missing_scores" && issue.Code != "score_out_of_range" {
+				continue
+			}
+			issue := issue
+			it := importModalQualityItem{
+				severity: issue.Severity,
+				title:    a.examQualityText(issue),
+			}
+			if (issue.Code == "missing_track" || issue.Code == "score_out_of_range") && !a.examAssessment.Archived {
+				it.action = locales.ExamListActionFix()
+				it.onAction = func() {
+					a.closeImportModal()
+					a.openQualityFix(qualityExamOverview{
+						ExamID:     a.exam.ID,
+						ExamLabel:  a.exam.Name,
+						CohortID:   a.examCohort.CohortID,
+						CohortName: a.examCohort.CohortName,
+						GradeLevel: a.examCohort.GradeLevelAtExam,
+					}, issue)
+					a.bump()
+				}
+			}
+			items = append(items, it)
+		}
+	case importer.KindCutoffs:
+		for _, issue := range a.examQuality {
+			if issue.Code != "missing_cutoff" {
+				continue
+			}
+			it := importModalQualityItem{
+				severity: issue.Severity,
+				title:    a.examQualityText(issue),
+			}
+			if !a.examAssessment.Archived {
+				it.action = locales.ExamCutoffManualBtn()
+				it.onAction = func() {
+					a.closeImportModal()
+					a.openCutoffModal()
+					a.bump()
+				}
+			}
+			items = append(items, it)
+		}
+	case importer.KindTargets:
+		for _, issue := range a.examQuality {
+			if issue.Code != "zero_class_target" {
+				continue
+			}
+			items = append(items, importModalQualityItem{
+				severity: issue.Severity,
+				title:    a.examQualityText(issue),
+			})
+		}
+	case importer.KindStudents, importer.KindBaselines:
+		if a.cohortBaselineSummaryLoaded {
+			if cnt := len(a.cohortBaselineSummary.MissingStudents); cnt > 0 {
+				items = append(items, importModalQualityItem{
+					severity: "warning",
+					title:    fmt.Sprintf(locales.CohortBaselineAlertsMissingTitle(), formatInt(cnt)),
+					detail:   locales.CohortBaselineAlertsMissingDesc(),
+				})
+			}
+			for _, w := range a.cohortBaselineSummary.ElectiveWarnings {
+				msg := fmt.Sprintf(locales.CohortBaselineElectiveMismatch(),
+					w.ClassName, w.ClassElectiveHint, w.DominantStudentElective,
+					formatInt(w.MismatchCount), formatInt(w.TotalCount))
+				items = append(items, importModalQualityItem{
+					severity: "warning",
+					title:    msg,
+				})
+			}
+		}
+		appendRunIssues()
+	case importer.KindClasses, importer.KindAssignments:
+		for _, cls := range a.classes {
+			if strings.TrimSpace(cls.HeadTeacher) == "" {
+				items = append(items, importModalQualityItem{
+					severity: "warning",
+					title:    fmt.Sprintf("%s · %s", cls.Name, locales.ClassHeadTeacher()),
+					detail:   "-",
+				})
+			}
+		}
+		appendRunIssues()
+	default:
+		appendRunIssues()
+	}
+	return items
+}
+
+// importModal 是全应用统一的公共数据导入弹窗，按当前功能上下文自动锁定数据类型与范围，
+// 内置「新建导入」「导入记录（含详情与安全撤销）」「数据质量」三个页签。
+func (a *app) importModal(p uiPalette) {
+	st := a.importCenterState()
+	if !st.modalOpen {
+		return
+	}
+	openFlag := true
+
+	modal(&openFlag, modalProps{
+		Key:       "import-center-modal",
+		Title:     a.importModalTitle(),
+		Width:     860,
+		FixedBody: true,
+		NoFooter:  true,
+		OnClose: func() {
+			a.closeImportModal()
+		},
+	}, func() {
+		ui.Dynamic(func() {
+			a.rev.Get()
+			p := uiPaletteFor()
+			t := p.theme
+			st := a.importCenterState()
+			runs := st.modalRuns
+			qualityItems := a.importModalQualityItems()
+
+			histLabel := locales.ImportCenterTabHistory()
+			if len(runs) > 0 {
+				histLabel = fmt.Sprintf("%s (%s)", histLabel, formatInt(len(runs)))
+			}
+			qualLabel := locales.ImportModalTabQuality()
+			if len(qualityItems) > 0 {
+				qualLabel = fmt.Sprintf("%s (%s)", qualLabel, formatInt(len(qualityItems)))
+			}
+			tabs := []string{
+				locales.ImportCenterTabNew(),
+				histLabel,
+				qualLabel,
+			}
+			if st.modalTab < 0 || st.modalTab >= len(tabs) {
+				st.modalTab = 0
+			}
+
+			bodyH := float32(520)
+			if c := ui.Current(); c != nil {
+				if h := c.Size().Get().Height - 200; h > 360 {
+					bodyH = min(h, 580)
+				}
+			}
+
+			ui.Column().Style(s.Width(s.Fill), s.Height(bodyH), s.MinHeight(0), s.Gap(t.Space(3))).Children(func() {
+				nextTab := st.modalTab
+				tabBar(p, "import-modal-tabs", &nextTab, tabs, locales.ImportCenterTitle(), func() {
+					if nextTab != st.modalTab {
+						st.modalTab = nextTab
+						if nextTab == 1 || nextTab == 2 {
+							a.reloadImportModalContext(context.Background())
+						}
+						a.bump()
+					}
+				})
+				ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0)).Children(func() {
+					switch st.modalTab {
+					case 1:
+						a.importModalHistoryTab(p, runs)
+					case 2:
+						a.importModalQualityTab(p, qualityItems)
+					default:
+						if a.importWizard == nil {
+							if st.modalExamID != 0 {
+								a.openExamImportWizard(st.modalKind, st.modalExamID, st.modalCohortID)
+							} else {
+								a.openImportWizard(st.modalKind)
+							}
+						}
+						if a.importWizard != nil {
+							ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(t.Space(3))).Children(func() {
+								a.importWizardContent(p, a.importWizard)
+							})
+						}
+					}
+				})
+			})
+		})
+	})
+}
+
+func (a *app) importModalHistoryTab(p uiPalette, runs []store.ImportRun) {
+	t := p.theme
+	if len(runs) == 0 {
+		emptyState(p, iconImports, locales.ImportsEmpty(), locales.ImportModalHistoryEmpty(), func() {
+			labelledButton(locales.ImportCenterTabNew(), iconImport, true).OnClick(func() {
+				a.importCenterState().modalTab = 0
+				a.bump()
+			})
+		})
+		return
+	}
+	tableSurface(p, func() {
+		panelScroll(p, "import-modal-history-scroll", a.scrollState("import-modal-history"), func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(0, t.Space(3), 0, 0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
+				for _, run := range runs {
+					run := run
+					fileLabel := importFileLabel(run)
+					expanded := a.importDetail != nil && a.importDetail.Run.ID == run.ID
+					ui.Column().Key("modal-imp-run-"+strconv.FormatInt(run.ID, 10)).Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), t.Space(4))).Children(func() {
+							ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
+								ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+									ui.Text(fileLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TruncateMiddle().Tooltip(fileLabel)
+									if run.Status == "undone" {
+										badge(p, locales.ImportStatusUndone(), toneNeutral)
+									}
+									if run.Warnings > 0 {
+										badge(p, pluralCount(run.Warnings, locales.ImportWarningCountOne(), locales.ImportWarningCount()), toneWarning)
+									}
+								})
+								ui.Textf(locales.ImportRunMeta(), formatTime(run.CreatedAt), formatInt(run.RowCount)).
+									Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+							})
+							btnLabel := locales.ImportViewDetail()
+							if expanded {
+								btnLabel = locales.Close()
+							}
+							plainButton(btnLabel).Key("modal-imp-detail-" + strconv.FormatInt(run.ID, 10)).OnClick(func() {
+								if expanded {
+									a.importRunID = 0
+									a.importDetail = nil
+								} else {
+									a.selectImportRun(run.ID)
+								}
+								a.bump()
+							})
+						})
+						if expanded {
+							ui.Column().Style(
+								s.Width(s.Fill), s.Padding(t.Space(3), t.Space(4)), s.Gap(t.Space(3)),
+								s.Background(p.canvas),
+							).Children(func() {
+								a.importDetailBody(p)
+								canUndo := a.importCanUndo[run.ID]
+								ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(t.Space(2))).Children(func() {
+									undoBtn := labelledButton(locales.ImportUndo(), iconUndo, false)
+									undoBtn.Disabled(!canUndo)
+									undoBtn.OnClick(func() {
+										a.importUndoConfirmOpen = true
+										a.bump()
+									})
+								})
+							})
+						}
+					})
+				}
+			})
+		})
+	})
+}
+
+func (a *app) importModalQualityTab(p uiPalette, items []importModalQualityItem) {
+	t := p.theme
+	if len(items) == 0 {
+		panel(p).Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(t.Space(6)), s.Gap(t.Space(2))).Children(func() {
+			ui.Icon(iconCheck).Style(s.Width(24), s.Height(24), s.TextColor(p.success))
+			ui.Text(locales.ImportModalQualityClean()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
+		})
+		return
+	}
+	tableSurface(p, func() {
+		panelScroll(p, "import-modal-quality-scroll", a.scrollState("import-modal-quality"), func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(0), s.Padding(0, t.Space(3), 0, 0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
+				shown := min(len(items), 100)
+				for i := 0; i < shown; i++ {
+					it := items[i]
+					ui.Row().Key("modal-qual-"+strconv.Itoa(i)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(3)), s.Padding(t.Space(3), t.Space(4))).Children(func() {
+						if it.severity == "blocking" {
+							badge(p, locales.ExamQualityBlocking(), toneDanger)
+						} else {
+							badge(p, locales.ExamQualityWarnings(), toneWarning)
+						}
+						ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
+							ui.Text(it.title).Style(s.FontSize(bodySize(t)), s.TextColor(p.ink), s.Pretty(true))
+							if it.detail != "" {
+								ui.Text(it.detail).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
+							}
+						})
+						if it.action != "" && it.onAction != nil {
+							plainButton(it.action).OnClick(it.onAction)
+						}
+					})
+				}
+			})
+		})
+	})
+}
+
 func (a *app) importDetailDrawerOpen() bool {
-	if a.normalizedPage() != pageImports || a.importCenterTab != 1 || a.importWizardActive() || a.importDetail == nil {
+	if a.importModalOpen() || a.normalizedPage() != pageImports || a.importCenterTab != 1 || a.importWizardActive() || a.importDetail == nil {
 		return false
 	}
 	return a.importDetailUsesDrawer(uiPaletteFor().theme)
@@ -889,6 +1326,9 @@ func (a *app) importUndoConfirmModal(p uiPalette) {
 		locales.PlanCancel(), locales.ImportCenterUndoConfirmAction(),
 		func() {
 			a.undoSelectedImport()
+			if a.importModalOpen() {
+				a.reloadImportModalContext(context.Background())
+			}
 			a.bump()
 		}, a.bump)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
+	"tally/internal/importer"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -70,7 +71,6 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 	g3Label := fmt.Sprintf(locales.SidebarCohortLabel(), a.stageName(store.PhaseG3), 2024)
 	for _, want := range []string{
 		locales.NavOverview(),
-		locales.NavDataImport(),
 		locales.NavGroupActiveGrades(),
 		g1Label,
 		g2Label,
@@ -84,6 +84,9 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 		if !tt.HasText(want) {
 			t.Fatalf("sidebar missing %q in %q", want, tt.Texts())
 		}
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.NavDataImport()); ok {
+		t.Fatalf("sidebar should no longer show standalone %q entry", locales.NavDataImport())
 	}
 	b1, ok1 := tt.AccessByRole(ui.RoleButton, g1Label)
 	b2, ok2 := tt.AccessByRole(ui.RoleButton, g2Label)
@@ -122,13 +125,16 @@ func TestPlan1SidebarDirectGradesTabMemoryCompactAndDeterministicNav(t *testing.
 		t.Fatalf("graduated archive state: page=%q detail=%v filter=%d", a.page, a.cohortDetailOpen, a.cohortArchiveFilter)
 	}
 
-	// 5. 验证提升到顶部的「数据导入」导航。
-	if err := tt.Click(locales.NavDataImport()); err != nil {
+	// 5. 验证侧栏已精简移除独立「数据导入」，点击「总览」可直达总览页。
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.NavDataImport()); ok {
+		t.Fatalf("sidebar should not show standalone %q button", locales.NavDataImport())
+	}
+	if err := tt.Click(locales.NavOverview()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageImports {
-		t.Fatalf("page = %q, want %q", a.page, pageImports)
+	if a.page != pageOverview {
+		t.Fatalf("page = %q, want %q", a.page, pageOverview)
 	}
 
 	// 6. 验证存在待核算考试且已打开考试详情时，点击侧栏「全部考试」确定性回到考试列表（selectedExamID == 0）。
@@ -221,13 +227,16 @@ func TestOverviewQuickInitThreeGradesAndNextStepBanner(t *testing.T) {
 		t.Fatalf("missing active cohorts section in %q", tt.Texts())
 	}
 
-	// 3. 点击侧栏「数据导入」直达数据导入页。
-	if err := tt.Click(locales.NavDataImport()); err != nil {
+	// 3. 侧栏不再显示独立「数据导入」，可通过在读年级或教师档案原地打开公共导入弹窗。
+	if _, ok := tt.AccessByRole(ui.RoleButton, locales.NavDataImport()); ok {
+		t.Fatalf("sidebar should not show standalone %q button", locales.NavDataImport())
+	}
+	if err := tt.Click(locales.NavTeachers()); err != nil {
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageImports {
-		t.Fatalf("page = %q, want %q", a.page, pageImports)
+	if a.page != pageFaculty {
+		t.Fatalf("page = %q, want %q", a.page, pageFaculty)
 	}
 }
 
@@ -308,7 +317,7 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 	a.page = pageFaculty
 	tt := newChineseTester(t, a.view, 1280, 800)
 
-	// 1. 空态主按钮应为「导入任课一览表」，点击跳转到数据导入页。
+	// 1. 空态主按钮应为「导入任课一览表」，点击原地打开公共导入弹窗（留在教师档案页）。
 	if !tt.HasText(locales.TeachersEmptyImportBtn()) {
 		t.Fatalf("empty teacher directory missing %q in %q", locales.TeachersEmptyImportBtn(), tt.Texts())
 	}
@@ -316,9 +325,11 @@ func TestTeacherDirectoryOmitsEmptyTeacherNoAndDisambiguatesDuplicates(t *testin
 		t.Fatal(err)
 	}
 	settleTester(tt)
-	if a.page != pageImports {
-		t.Fatalf("clicking empty import button -> page=%q, want %q", a.page, pageImports)
+	if a.page != pageFaculty || !a.importModalOpen() || a.importWizard == nil || a.importWizard.Kind != importer.KindSchoolRoster {
+		t.Fatalf("clicking empty import button -> page=%q modal=%v wizard=%+v", a.page, a.importModalOpen(), a.importWizard)
 	}
+	a.closeImportModal()
+	settleTester(tt)
 
 	// 2. 创建 3 名无工号教师（其中两名同名「周明」分别任教英语、物理），验证工号列省略与重名学科后缀。
 	if _, err := a.store.CreateTeacher(ctx, store.ImportTeacher{Name: "周明", Subject: "english"}); err != nil {

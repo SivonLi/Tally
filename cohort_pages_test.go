@@ -458,21 +458,19 @@ func TestCohortDetailPhaseSwitcherLimitKPIsAndFourTabs(t *testing.T) {
 		t.Fatalf("missing ExamNew button in cohort exams tab")
 	}
 
-	// 4. 教师档案列表页：搜索框与右侧「N 条」计数垂直居中对齐。
+	// 4. 教师档案列表页：记录条数位于表格正下方的统一底部信息栏中。
 	a.page = pageFaculty
 	ttFac := newChineseTester(t, a.view, 1280, 800)
-	searchNode, ok := ttFac.AccessByRole(ui.RoleTextField, locales.DataSearchFaculty())
+	tblNode, ok := ttFac.AccessByRole(ui.RoleTable, locales.TeachersDirectoryTitle())
 	if !ok {
-		t.Fatalf("missing faculty search field")
+		t.Fatalf("missing faculty table")
 	}
 	countLabel := fmt.Sprintf(locales.DataRecordCount(), formatInt(len(a.teacherOccupancy)))
 	countNode, ok := ttFac.AccessByRole(ui.RoleText, countLabel)
 	if !ok {
 		t.Fatalf("missing faculty count label %q in %q", countLabel, ttFac.Texts())
 	}
-	searchMidY := searchNode.Bounds.Y + searchNode.Bounds.H/2
-	countMidY := countNode.Bounds.Y + countNode.Bounds.H/2
-	if diff := searchMidY - countMidY; diff < -4 || diff > 4 {
-		t.Fatalf("faculty count not vertically centered with search field: searchMidY=%.1f countMidY=%.1f", searchMidY, countMidY)
+	if countNode.Bounds.Y < tblNode.Bounds.Y+tblNode.Bounds.H-1 {
+		t.Fatalf("faculty count should be in bottom footer below table: countY=%.1f tableBottom=%.1f", countNode.Bounds.Y, tblNode.Bounds.Y+tblNode.Bounds.H)
 	}
 }

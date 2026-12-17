@@ -795,10 +795,10 @@ func (a *app) examScoresTab(p uiPalette) {
 					}
 				}).RowHeight(tableRowHeight(t)).Label(locales.ExamTabScores()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(t.Space(40)), s.Width(s.Fill), s.Height(s.Fill))
 			})
-			paginationBar(p, "exam-scores", &a.examScorePage, &a.examScorePageSize, a.examScoresTotal, func() {
-				a.reloadExamData(context.Background())
-				queryRev.Update(func(n uint64) uint64 { return n + 1 })
-			})
+			tableFooterBar(p, "exam-scores-legacy-footer", func() {
+				ui.Text(pluralCount(a.examScoresTotal, locales.DataRecordCountOne(), locales.DataRecordCount())).
+					Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+			}, nil)
 		})
 	})
 }
@@ -1235,6 +1235,10 @@ func (a *app) examTargetsTab(p uiPalette) {
 				})
 			}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
+		tableFooterBar(p, "exam-targets-footer", func() {
+			ui.Text(fmt.Sprintf(locales.CohortClassCountSummary(), formatInt(len(classes)))).
+				Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+		}, nil)
 	})
 }
 
