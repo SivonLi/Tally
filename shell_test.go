@@ -221,7 +221,7 @@ func TestSettingsWindowUsesBlackAndMaterial(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	tt.Frame()
 	img := tt.Image()
-	dark := ui.DarkTheme()
+	dark := tallyDarkTheme()
 	wantBg := color.RGBA{R: dark.Background.R, G: dark.Background.G, B: dark.Background.B, A: dark.Background.A}
 	wantSidebar := color.RGBA{R: dark.Surface.R, G: dark.Surface.G, B: dark.Surface.B, A: dark.Surface.A}
 	if got := img.RGBAAt(600, 400); got != wantBg {

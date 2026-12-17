@@ -430,7 +430,7 @@ func (a *app) importCenterDetectedSheets(p uiPalette, targetExamCohortID int64) 
 	panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4)), s.Gap(t.Space(3))).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 			ui.Icon(iconSpreadsheet).Style(s.Width(20), s.Height(20), s.TextColor(p.ink), s.NoShrink(true))
-			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
 				ui.Textf(locales.ImportCenterSheetsDetected(), formatInt(len(a.importCenterSheets))).
 					Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true))
 				ui.Text(a.importCenterFileName).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.SingleLine(true)).TruncateMiddle().Tooltip(a.importCenterFilePath)
@@ -449,7 +449,7 @@ func (a *app) importCenterDetectedSheets(p uiPalette, targetExamCohortID int64) 
 			if idx > 0 {
 				rule()
 			}
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(1.5), 0)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
 				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(50)), s.Gap(t.Space(1))).Children(func() {
 					ui.Row().Style(s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2))).Children(func() {
 						ui.Text(sheet.Sheet).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true))
@@ -603,7 +603,7 @@ func (a *app) importCenterKindGrid(p uiPalette, scope string, targetExamCohortID
 				rule()
 			}
 			count := a.importKindCount(kind)
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(1.5), 0)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
 				ui.Text(importKindName(kind)).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(t.Space(40)))
 				if count > 0 {
 					ui.Text(formatInt(count)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"))
@@ -705,7 +705,7 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 			query := querySig.Get()
 			runs := a.visibleImportRuns()
 			if len(runs) == 0 {
-				panel(p).Style(s.Width(s.Fill), s.Grow(1), s.Padding(t.Space(5))).Children(func() {
+				panel(p).Style(s.Width(s.Fill), s.Grow(1), s.Padding(t.Space(4))).Children(func() {
 					if strings.TrimSpace(query) != "" {
 						emptyState(p, iconImports, locales.FilterEmptyTitle(), locales.FilterEmptyHint(), func() {
 							plainButton(locales.ClearFilters()).OnClick(func() {
@@ -728,7 +728,7 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 			ui.Row().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Align(s.Stretch), s.Gap(t.Space(3))).Children(func() {
 				historyStyle := []s.Attr{s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MinWidth(0), s.Height(s.Fill)}
 				if a.importDetail != nil && !useDrawer {
-					historyStyle = append(historyStyle, s.Padding(0, t.Space(3.5), 0, 0))
+					historyStyle = append(historyStyle, s.Padding(0, t.Space(4), 0, 0))
 				} else {
 					historyStyle = append(historyStyle, s.Margin(0, -t.Space(4)), s.Padding(0, t.Space(4)))
 				}
@@ -737,8 +737,8 @@ func (a *app) importCenterHistoryTab(p uiPalette) {
 						for _, run := range runs {
 							run := run
 							fileLabel := importFileLabel(run)
-							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2.5), t.Space(4))).Children(func() {
-								ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
+							ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), t.Space(4))).Children(func() {
+								ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
 									ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
 										ui.Text(fileLabel).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TruncateMiddle().
 											Tooltip(fileLabel)

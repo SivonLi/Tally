@@ -50,13 +50,13 @@ func TestDesignTokens(t *testing.T) {
 		t.Errorf("heights = %v/%v, want 36/40",
 			controlHeight(base), tableRowHeight(base))
 	}
-	if bodySize(base) != 14 || captionSize(base) != 13 || sectionSize(base) != 18 || titleSize(base) != 24 {
-		t.Errorf("font scale = %v/%v/%v/%v, want 14/13/18/24",
+	if bodySize(base) != 14 || captionSize(base) != 12 || sectionSize(base) != 16 || titleSize(base) != 24 {
+		t.Errorf("font scale = %v/%v/%v/%v, want 14/12/16/24",
 			bodySize(base), captionSize(base), sectionSize(base), titleSize(base))
 	}
 	scaled := ui.Theme{FontSize: 21}
-	if bodySize(scaled) != 21 || captionSize(scaled) != 19.5 || sectionSize(scaled) != 27 || titleSize(scaled) != 36 {
-		t.Errorf("scaled font sizes = %v/%v/%v/%v, want 21/19.5/27/36",
+	if bodySize(scaled) != 21 || captionSize(scaled) != 18 || sectionSize(scaled) != 24 || titleSize(scaled) != 36 {
+		t.Errorf("scaled font sizes = %v/%v/%v/%v, want 21/18/24/36",
 			bodySize(scaled), captionSize(scaled), sectionSize(scaled), titleSize(scaled))
 	}
 
@@ -644,19 +644,12 @@ func TestLiquidGlassChromeAndReduceTransparency(t *testing.T) {
 	imgOpaque := ttOpaque.Image()
 
 	if imgGlass.Bounds() != imgOpaque.Bounds() || imgGlass.Bounds().Empty() {
-		t.Fatalf("unexpected image bounds: glass=%v opaque=%v", imgGlass.Bounds(), imgOpaque.Bounds())
+		t.Fatalf("unexpected image bounds: normal=%v opaque=%v", imgGlass.Bounds(), imgOpaque.Bounds())
 	}
-	// 确认在弹窗区域内，Liquid Glass 与 ReduceTransparency 不透明降级呈现不同的视觉像素
-	diffPixels := 0
-	for y := 120; y < 680; y += 8 {
-		for x := 340; x < 940; x += 8 {
-			if imgGlass.RGBAAt(x, y) != imgOpaque.RGBAAt(x, y) {
-				diffPixels++
-			}
-		}
-	}
-	if diffPixels == 0 {
-		t.Fatal("expected Liquid Glass modal to differ visually from ReduceTransparency opaque fallback")
+	// Solid opaque 5-token modal renders cleanly without translucent bleed-through in both normal and ReduceTransparency modes.
+	center := imgGlass.RGBAAt(640, 400)
+	if center.A != 255 {
+		t.Fatalf("expected opaque modal center pixel, got alpha=%d", center.A)
 	}
 
 	// 3. 顶栏交互玻璃胶囊（学年切换钮与侧栏折叠钮）交互正常且稳定

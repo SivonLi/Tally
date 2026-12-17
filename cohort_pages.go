@@ -137,7 +137,7 @@ func (a *app) cohortsListPage(p uiPalette) {
 						})
 					}
 				}
-				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(5))).Children(func() {
+				panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4))).Children(func() {
 					emptyState(p, iconCohort, title, hint, action)
 				})
 				return
@@ -173,7 +173,7 @@ func (a *app) cohortArchiveCard(p uiPalette, cohort store.Cohort) {
 		Role(ui.RoleButton).Label(title).Focusable().
 		Style(
 			style.Width(style.Fill),
-			style.Padding(t.Space(5)),
+			style.Padding(t.Space(4)),
 			style.Gap(t.Space(3)),
 			style.Cursor(style.CursorPointer),
 			style.TextColor(p.ink),
@@ -520,7 +520,7 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 							}
 						}
 						row := linkRow(p, cls.Name, func() {
-							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
+							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
 								ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 									ui.Text(cls.Name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
 									metaTags := make([]string, 0, 3)
@@ -788,13 +788,13 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 		if g != nil {
 			rows = assignByGroup[g.ID]
 		}
-		ui.Column().Key(rowKey).Style(style.Width(style.Fill), style.Gap(t.Space(0.75)), style.Padding(t.Space(1.5), 0)).Children(func() {
+		ui.Column().Key(rowKey).Style(style.Width(style.Fill), style.Gap(t.Space(1)), style.Padding(t.Space(2), 0)).Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 				ui.Text(a.subjectName(subj, subj)).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.Width(t.Space(14)), style.NoShrink(true), style.SingleLine(true))
 				if len(rows) == 0 {
 					ui.Text(locales.ReadinessMissing()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 				} else {
-					ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+					ui.Row().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 						for idx, row := range rows {
 							row := row
 							if idx > 0 {
@@ -802,7 +802,7 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 							}
 							tBtn := ui.ButtonBase().Key("drw-tch-"+strconv.FormatInt(row.ID, 10)).
 								Label(row.TeacherName).Style(
-								style.Padding(t.Space(0.5), t.Space(1.5)),
+								style.Padding(t.Space(1), t.Space(2)),
 								style.Radius(uiRadiusMD),
 								style.Cursor(style.CursorPointer),
 								style.Hover(style.Background(p.hover)),
@@ -819,7 +819,7 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 						}
 					})
 				}
-				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					if editable && len(rows) > 0 {
 						firstRow := rows[0]
 						rmBtn := textButton(locales.CohortUnassignBtn()).Key("drw-unassign-" + strconv.FormatInt(firstRow.ID, 10))
@@ -859,7 +859,7 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 				if cnt == 0 && m.IsOverridden {
 					cnt = cls.Students
 				}
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(1.5)), style.Padding(0, 0, 0, t.Space(16))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(0, 0, 0, t.Space(16))).Children(func() {
 					ui.Textf(locales.CohortClassBaselineMetric(),
 						formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(cnt)).
 						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
@@ -893,12 +893,12 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(4)), style.Padding(0, 0, t.Space(4), 0)).Children(func() {
 			// 1. 班主任与入口总分概要
 			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2.5), t.Space(3.5)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(3), t.Space(4)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
 					ui.Text(locales.ClassHeadTeacher()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
 					if cls.HeadTeacherID > 0 && strings.TrimSpace(cls.HeadTeacher) != "" {
 						htLink := ui.ButtonBase().Key("drw-ht-link-"+strconv.FormatInt(cls.HeadTeacherID, 10)).
 							Label(cls.HeadTeacher).Style(
-							style.Padding(t.Space(0.5), t.Space(1.5)),
+							style.Padding(t.Space(1), t.Space(2)),
 							style.Radius(uiRadiusMD),
 							style.Cursor(style.CursorPointer),
 							style.Hover(style.Background(p.hover)),
@@ -929,7 +929,7 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 						if cnt == 0 {
 							cnt = cls.Students
 						}
-						ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2), t.Space(3.5)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
+						ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2), t.Space(4)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
 							ui.Textf(locales.CohortClassEntryTotalSummary(),
 								formatScore(tot.EffectiveAvg), formatBaselineRatio(tot.EffectiveRatio), formatInt(cnt)).
 								Style(style.FontSize(captionSize(t)), style.FontWeight(500), style.TextColor(p.inkSecondary), style.FontFeatures("tnum"))
@@ -977,7 +977,7 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 				sectionHeading(p, locales.CohortClassTrendBtn(), len(a.classTrendResult.Points))
 				rule()
 				if len(a.classTrendNodes) > 1 {
-					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 						for i, n := range a.classTrendNodes {
 							if i > 0 {
 								ui.Icon(iconArrowRight).Style(style.Width(12), style.Height(12), style.TextColor(p.muted), style.NoShrink(true))
@@ -993,8 +993,8 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 						if idx > 0 {
 							rule()
 						}
-						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(1.5), 0)).Children(func() {
-							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(0.5))).Children(func() {
+						ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2), 0)).Children(func() {
+							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
 								ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.SingleLine(true))
 								ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 							})
@@ -1240,7 +1240,7 @@ func (a *app) cohortStudentsRosterSubTab(p uiPalette, cohort *store.Cohort, filt
 					noteText := strings.TrimSpace(student.Note)
 					switch {
 					case noEntry && noteText != "":
-						ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5)), style.Padding(0, 0, 0, t.Space(2))).Children(func() {
+						ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(0, 0, 0, t.Space(2))).Children(func() {
 							badge(p, locales.StudentNoEntryScoreBadge(), toneWarning)
 							cellText(p, noteText)
 						})
@@ -1275,7 +1275,7 @@ func compactTableActionButton(p uiPalette, key, label string) ui.Element {
 	t := p.theme
 	return ui.ButtonBase().Key(key).Label(label).Tooltip(label).DimDisabled(false).Style(
 		style.Height(t.Space(7)),
-		style.Padding(0, t.Space(2.5)),
+		style.Padding(0, t.Space(3)),
 		style.Radius(uiRadiusFull),
 		style.Align(style.Center),
 		style.Justify(style.Center),
@@ -1301,16 +1301,10 @@ func compactTableActionButton(p uiPalette, key, label string) ui.Element {
 func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 	t := p.theme
 	editable := a.stageEditable()
-	ui.Column().Key("cohort-tab-baselines").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
+	ui.Column().Key("cohort-tab-baselines").Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(spaceSM(t))).Children(func() {
 		if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded {
-			if sum.ValidStudents > 0 {
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-					ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
-						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
-				})
-			}
 			if len(sum.MissingStudents) > 0 || len(sum.ElectiveWarnings) > 0 {
-				panel(p).Style(style.Width(style.Fill), style.Radius(uiRadiusXL), style.Padding(t.Space(2.5), t.Space(3.5)), style.Gap(t.Space(1.5))).Children(func() {
+				panel(p).Style(style.Width(style.Fill), style.Radius(uiRadiusLG), style.Padding(spaceSM(t), spaceMD(t)), style.Gap(spaceXS(t))).Children(func() {
 					if len(sum.MissingStudents) > 0 {
 						limit := len(sum.MissingStudents)
 						if !a.cohortBaselineMissingExpanded && limit > 5 {
@@ -1408,7 +1402,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 					}
 				}
 
-				walkCard := panel(p).Key("cohort-walk-panel").Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(2.5)))
+				walkCard := panel(p).Key("cohort-walk-panel").Style(style.Width(style.Fill), style.Padding(spaceSM(t), spaceMD(t)), style.Gap(spaceSM(t)))
 				walkOpen := ui.NewSignal(len(sum.WalkingBuckets) <= 4)
 				applySingleMerge := func(item walkingAutoMatch, targetID int64) {
 					if targetID <= 0 || cohort == nil || a.store == nil {
@@ -1479,7 +1473,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 							if st.walkingTargetPicks == nil {
 								st.walkingTargetPicks = map[string]string{}
 							}
-							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 								for idx, item := range matches {
 									item := item
 									if idx > 0 {
@@ -1530,7 +1524,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 							})
 						}
 						if len(sum.ActiveMerges) > 0 {
-							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+							ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 								for idx, m := range sum.ActiveMerges {
 									m := m
 									if idx > 0 {
@@ -1614,13 +1608,17 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 			return out
 		}
 
-		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
-			ui.Column().Style(style.MinWidth(220), style.MaxWidth(300), style.Grow(1)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.MinHeight(controlHeight(t)), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
+			ui.Column().Style(style.MinWidth(200), style.MaxWidth(280), style.Grow(1)).Children(func() {
 				searchField(&a.baselineQuery, locales.DataSearchBaseline(), locales.SearchBaselinesPlaceholder(), func() {
 					querySig.Set(a.baselineQuery)
 				})
 			})
 			ui.Spacer()
+			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
+				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
+					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
+			}
 			ui.Text(func() string {
 				return fmt.Sprintf(locales.DataRecordCount(), formatInt(len(filterBaselines(querySig.Get()))))
 			}).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -1744,7 +1742,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort) {
 								}
 							}
 							sort.Strings(mergedList)
-							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+							ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 								if hasOv {
 									badge(p, locales.BaselineStatusOverridden(), toneWarning)
 								}
@@ -1830,7 +1828,7 @@ func (a *app) cohortExamsTab(p uiPalette, cohort *store.Cohort) {
 						ov, hasOv := assessByExam[exam.ID]
 						title := a.examBatchLabel(exam)
 						row := linkRow(p, title, func() {
-							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+							ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(t.Space(1))).Children(func() {
 								ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 									ui.Text(title).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.SingleLine(true)).Tooltip(title)
 									if phaseAtExam != "" {
@@ -3378,7 +3376,7 @@ func (a *app) assignmentTeacherLink(p uiPalette, key, name, occStatus string) ui
 	).Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1))).Children(func() {
 			if isMulti {
-				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(p.warning), style.NoShrink(true))
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(uiRadiusFull), style.Background(p.warning), style.NoShrink(true))
 			}
 			ui.Text(name).Style(style.FontSize(captionSize(t)), style.FontWeight(500), style.SingleLine(true))
 			if isMulti {

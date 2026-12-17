@@ -421,7 +421,7 @@ func (a *app) assessmentResults(p uiPalette) {
 			a.consumeResultRowSelection()
 		}
 	})
-	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 		a.assessmentResultsHeader(p)
 		if len(a.assessmentRows) == 0 {
 			smallEmptyState(p, locales.AssessmentNoResults())
@@ -562,7 +562,7 @@ func (a *app) assessmentSubjectResults(p uiPalette) {
 				}
 				badge(p, levelLabel(item.TierIndex), tierTone)
 			case 6:
-				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"), style.Padding(0, t.Space(2.5), 0, 0))
+				ui.Text(formatScore(item.Points)).Style(style.FontFeatures("tnum"), style.Padding(0, t.Space(3), 0, 0))
 			}
 		}).RowHeight(tableRowHeight(t)).
 			Sort(sortSig).
@@ -722,7 +722,7 @@ func (a *app) assessmentClassResults(p uiPalette) {
 						ui.Text("-").Style(style.FontSize(bodySize(t)), style.LineHeight(1.15), style.TextColor(p.muted), style.SingleLine(true))
 					}
 					if teacher != "" {
-						ui.Text(teacher).Style(style.FontSize(max(10, captionSize(t)-1)), style.LineHeight(1.1), style.TextColor(p.muted), style.SingleLine(true)).Tooltip(teacher)
+						ui.Text(teacher).Style(style.FontSize(captionSize(t)), style.LineHeight(1.1), style.TextColor(p.muted), style.SingleLine(true)).Tooltip(teacher)
 					}
 				})
 			}
@@ -842,7 +842,7 @@ func (a *app) assessmentTeacherResults(p uiPalette) {
 					cellText(p, formatPoints(item.GroupPoints))
 				}
 			case 4:
-				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"), style.Padding(0, t.Space(2.5), 0, 0))
+				ui.Text(formatScore(item.Score)).Style(style.FontWeight(600), style.FontFeatures("tnum"), style.Padding(0, t.Space(3), 0, 0))
 			}
 		}).RowHeight(tableRowHeight(t)).
 			Sort(sortSig).
@@ -888,8 +888,8 @@ func formatPoints(value string) string {
 
 func (a *app) assessmentResultsHeader(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Gap(spaceSM(t))).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
 			segmentedField(&a.assessmentResultTab, []string{
 				locales.AssessmentViewBySubject(),
 				locales.AssessmentViewByClass(),
@@ -921,7 +921,7 @@ func (a *app) assessmentResultsHeader(p uiPalette) {
 							}
 							a.bump()
 						}
-					}).Style(style.Width(t.Space(34))).Label(locales.ColumnSubject())
+					}).Style(style.Width(t.Space(30))).Label(locales.ColumnSubject())
 				}
 			}
 			if len(a.assessmentRuns) > 1 {
@@ -934,38 +934,38 @@ func (a *app) assessmentResultsHeader(p uiPalette) {
 							a.bump()
 						}
 					}
-				}).Style(style.MinWidth(200), style.MaxWidth(320), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
+				}).Style(style.MinWidth(156), style.MaxWidth(220), style.Grow(1)).Label(locales.AssessmentRunSelect()).Tooltip(chosen)
 				labelledButton(locales.WorkbenchCompareRuns(), iconDiff, false).OnClick(func() {
 					a.openRunCompare()
 				})
 			}
 			ui.Spacer()
-			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.NoShrink(true)).Children(func() {
-				ui.Text(locales.AssessmentResults()+" "+formatInt(len(a.assessmentRows))).
+			if a.normalizedPage() == pageExams {
+				exportDisabled := a.assessmentBusy || !a.officialExportReady()
+				exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
+				exportBtn.Key("exam-results-export").Disabled(exportDisabled)
+				if exportDisabled {
+					exportBtn.Tooltip(locales.WorkbenchTrialExportTooltip())
+				}
+				exportBtn.OnClick(func() {
+					a.chooseAssessmentExport()
+				})
+			}
+		})
+		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(spaceSM(t))).Children(func() {
+			ui.Text(locales.AssessmentResults()+" "+formatInt(len(a.assessmentRows))).
+				Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
+			if a.assessmentRun.ID != 0 {
+				kind := locales.AssessmentTrialResults()
+				tone := toneNeutral
+				if a.assessmentRun.IsOfficial {
+					kind = locales.AssessmentOfficialResults()
+					tone = toneAccent
+				}
+				badge(p, kind, tone)
+				ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-				if a.assessmentRun.ID != 0 {
-					kind := locales.AssessmentTrialResults()
-					tone := toneNeutral
-					if a.assessmentRun.IsOfficial {
-						kind = locales.AssessmentOfficialResults()
-						tone = toneAccent
-					}
-					badge(p, kind, tone)
-					ui.Textf(locales.AssessmentRunMeta(), formatTime(a.assessmentRun.CreatedAt)).
-						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
-				}
-				if a.normalizedPage() == pageExams {
-					exportDisabled := a.assessmentBusy || !a.officialExportReady()
-					exportBtn := labelledButton(locales.AssessmentExport(), iconExport, !exportDisabled)
-					exportBtn.Key("exam-results-export").Disabled(exportDisabled)
-					if exportDisabled {
-						exportBtn.Tooltip(locales.WorkbenchTrialExportTooltip())
-					}
-					exportBtn.OnClick(func() {
-						a.chooseAssessmentExport()
-					})
-				}
-			})
+			}
 		})
 	})
 }
@@ -1537,7 +1537,7 @@ func (a *app) resultDetailModal(p uiPalette) {
 								Label(tc.Name+" "+locales.ProfileOpenTeacherLink()).
 								Tooltip(locales.ProfileOpenTeacherLink()).
 								Style(
-									style.Padding(t.Space(0.5), t.Space(2)),
+									style.Padding(t.Space(1), t.Space(2)),
 									style.Radius(uiRadiusMD),
 									style.Cursor(style.CursorPointer),
 									style.Hover(style.Background(p.hover)),
@@ -1617,7 +1617,7 @@ func (a *app) resultDetailModal(p uiPalette) {
 func (a *app) detailIndicator(p uiPalette, name, formulaText string,
 	operands []detailOperand, raw, score string) {
 	t := p.theme
-	ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(1.5))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2), 0), style.Gap(t.Space(2))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 			ui.Text(name).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(name)
 			ui.Text(locales.AssessmentDetailUncapped()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.NoShrink(true))
@@ -2109,13 +2109,13 @@ func (a *app) boundaryRowCard(p uiPalette, row *boundaryModalRow, onReset func(s
 		}
 		if row.GroupCount > 0 {
 			ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					ui.Text(locales.BoundaryFirstRank()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 					intField(&row.First, 1, row.GroupCount,
 						subjectLabel(row.Subject)+" "+locales.BoundaryFirstRank(), a.bumpDirty).
 						Key("boundary-first-" + row.Subject)
 				})
-				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					ui.Text(locales.BoundarySecondRank()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
 					intField(&row.Second, 1, row.GroupCount,
 						subjectLabel(row.Subject)+" "+locales.BoundarySecondRank(), a.bumpDirty).

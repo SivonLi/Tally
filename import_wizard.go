@@ -1431,7 +1431,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					if len(wizard.Issues) == 0 {
 						a.wizardNoIssuesPreview(p, wizard)
 					} else {
-						ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+						ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 							for _, issue := range wizard.Issues {
 								tone := p.warning
 								if issue.Severity == "blocking" {
@@ -1469,7 +1469,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 				} else if !listGrow {
 					// 位于外层 ScrollView 内时直接顺序渲染问题项，避免嵌套 ui.List 形成双滚动条。
 					limit := min(len(wizard.Issues), 50)
-					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 						for i := 0; i < limit; i++ {
 							issue := wizard.Issues[i]
 							tone := p.warning
@@ -1592,7 +1592,7 @@ func (a *app) wizardPreviewCountBadges(p uiPalette, wizard *importWizardState) {
 func (a *app) wizardNoIssuesPreview(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	ui.Column().Style(style.Width(style.Fill), style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Gap(t.Space(3))).Children(func() {
-		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(2.5), t.Space(3.5)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2)), style.Padding(t.Space(3), t.Space(4)), style.Radius(uiRadiusLG), style.Background(p.fill)).Children(func() {
 			ui.Icon(iconCheck).Style(style.Width(16), style.Height(16), style.TextColor(p.success), style.NoShrink(true))
 			ui.Text(locales.ImportWizardNoIssues()).Style(style.FontSize(bodySize(t)), style.FontWeight(500), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
@@ -1757,7 +1757,7 @@ func (a *app) schoolRosterPreviewPanel(p uiPalette, wizard *importWizardState, r
 		// 2. 分年级明细与缺失年级自动建届勾选
 		hasMissingCohort := false
 		if len(rp.Grades) > 0 {
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 				for _, g := range rp.Grades {
 					gradeLabel := a.stageName(g.Grade)
 					cohortLabel := g.CohortName
@@ -1793,12 +1793,12 @@ func (a *app) schoolRosterPreviewPanel(p uiPalette, wizard *importWizardState, r
 		// 3. 别名识别说明
 		if len(rp.AliasNotes) > 0 {
 			rule()
-			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(1.5))).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 				ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 					ui.Text(locales.SchoolRosterAliasesTitle()).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink))
 					badge(p, formatInt(len(rp.AliasNotes)), toneNeutral)
 				})
-				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
 					for _, note := range rp.AliasNotes {
 						subjLabel := a.subjectName(note.Subject, note.SubjectName)
 						itemText := fmt.Sprintf(locales.SchoolRosterAliasItem(), note.Original, note.BaseName, subjLabel, note.Alias)
@@ -1928,7 +1928,7 @@ func (a *app) archivePreviewPanel(p uiPalette, inspect *importer.ArchiveInspectR
 					tierIdx = *r.TierIndex
 				}
 				tierText := levelLabel(tierIdx)
-				ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(t.Space(0.5), 0)).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(t.Space(1), 0)).Children(func() {
 					ui.Text(r.ClassName).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.SingleLine(true), style.Width(t.Space(22)))
 					ui.Text(a.subjectName(r.Subject, r.Subject)).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.SingleLine(true), style.Width(t.Space(20)))
 					ui.Text(formatScore(r.Total)).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.FontFeatures("tnum"), style.Width(t.Space(18)), style.TextAlign(style.End))
@@ -1948,7 +1948,7 @@ func (a *app) archivePreviewPanel(p uiPalette, inspect *importer.ArchiveInspectR
 			limit := min(len(inspect.Data.Personal), 4)
 			for i := 0; i < limit; i++ {
 				ps := inspect.Data.Personal[i]
-				ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(t.Space(0.5), 0)).Children(func() {
+				ui.Row().Style(style.Width(style.Fill), style.Gap(t.Space(3)), style.Padding(t.Space(1), 0)).Children(func() {
 					ui.Text(ps.TeacherName).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.SingleLine(true), style.Width(t.Space(24)))
 					ui.Text(a.subjectName(ps.Subject, ps.Subject)).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.SingleLine(true), style.Width(t.Space(20)))
 					ui.Text(formatScore(ps.Score)).Style(style.FontSize(captionSize(t)), style.TextColor(p.inkSecondary), style.FontFeatures("tnum"), style.Width(t.Space(18)), style.TextAlign(style.End))
@@ -1962,7 +1962,7 @@ func (a *app) wizardResultStep(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	summary := wizard.Summary
 	pageScroll(p, "wizard-result-scroll", a.scrollState("wizard-result"), func() {
-		panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(5)), style.Gap(t.Space(3))).Children(func() {
+		panel(p).Style(style.Width(style.Fill), style.Padding(t.Space(4)), style.Gap(t.Space(3))).Children(func() {
 			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
 				ui.Box().Key("wizard-result-icon").Style(
 					style.Enter(style.Scale(0.9), style.Opacity(0)),

@@ -299,7 +299,7 @@ func (a *app) examsPage(p uiPalette) {
 									}
 									ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 										// 考试标题行
-										ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2)), s.Padding(t.Space(2.5), t.Space(4), t.Space(1.5), t.Space(4))).Children(func() {
+										ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2)), s.Padding(t.Space(3), t.Space(4), t.Space(2), t.Space(4))).Children(func() {
 											ui.Text(displayTitle).Style(s.FontSize(bodySize(t)), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.MinWidth(0), s.Shrink(1)).Tooltip(displayTitle)
 											metaParts := []string{a.examTypeName(exam.ExamType)}
 											if exam.ExamDate != "" {
@@ -463,7 +463,7 @@ func (a *app) examDetailPage(p uiPalette) {
 			if !a.examAssessment.Archived {
 				if blocking > 0 {
 					bBtn := ui.ButtonBase().Key("exam-header-blocking").Label(locales.ExamQualityBlocking()).Style(
-						s.Height(26), s.Padding(0, 10), s.Radius(uiRadiusFull),
+						s.Height(26), s.Padding(0, t.Space(3)), s.Radius(uiRadiusFull),
 						s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 						s.Background(p.dangerSoft), s.BorderWidth(1), s.BorderColor(p.danger),
 					).FocusRing(false)
@@ -604,7 +604,7 @@ func (a *app) examCohortPillSwitcher(p uiPalette, guardExamNav func(func())) {
 func (a *app) examSummary(p uiPalette) {
 	t := p.theme
 	blocking, warnings := examIssueCounts(a.examQuality)
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(5))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(4))).Children(func() {
 		metricInline(p, uint64(a.examCohort.ScoreCount), locales.ExamTabScores())
 		metricInline(p, uint64(len(a.examSubjectCutoffs)+len(a.examTierCutoffs)), locales.ExamTabCutoffs())
 		metricInline(p, uint64(a.examCohort.ClassTargetCount), locales.ExamTabTargets())
@@ -1205,7 +1205,7 @@ func (a *app) examTargetsTab(p uiPalette) {
 								ptr = &v
 								a.examWalkingTargetDrafts[wt.TeachingGroupID] = ptr
 							}
-							ui.Row().Key("walk-target-"+strconv.FormatInt(wt.TeachingGroupID, 10)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2)), s.Padding(t.Space(1.5), 0)).Children(func() {
+							ui.Row().Key("walk-target-"+strconv.FormatInt(wt.TeachingGroupID, 10)).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(2)), s.Padding(t.Space(2), 0)).Children(func() {
 								ui.Text(wt.TeachingGroupName).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.Width(140))
 								badge(p, a.subjectName(wt.Subject, wt.Subject), toneAccent)
 								if wt.Teachers != "" {
@@ -1273,7 +1273,11 @@ func (a *app) examTargetsTab(p uiPalette) {
 					empty := 0.0
 					value = &empty
 				}
-				compactTargetNumberInput(p, value, 0, 10000, class.Name+" "+a.tierName(tier), a.examAssessment.Archived, a.bumpDirty)
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+					ui.Box().Style(s.Width(t.Space(22)), s.MaxWidth(s.Percent(100))).Children(func() {
+						compactTargetNumberInput(p, value, 0, 10000, class.Name+" "+a.tierName(tier), a.examAssessment.Archived, a.bumpDirty)
+					})
+				})
 			}).RowHeight(tableRowHeight(t)).Label(locales.SidebarExamSubTargets()).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill))
 		})
 	})
@@ -1400,7 +1404,7 @@ func (a *app) examQualityTab(p uiPalette) {
 					if it.index > 0 {
 						rule()
 					}
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2.5), t.Space(3))).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(3), t.Space(3))).Children(func() {
 						badge(p, a.examSeverityName(issue.Severity), tone)
 						ui.Text(a.examQualityText(issue)).Style(s.FontSize(bodySize(t)), s.LineHeight(1.45), s.TextColor(p.ink), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Pretty(true))
 					})

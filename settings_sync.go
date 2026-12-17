@@ -738,7 +738,7 @@ func syncStatusDisplay(status *syncpkg.RemoteStatus) (noticeTone, string) {
 func (a *app) settingsSyncSection(p uiPalette) {
 	t := p.theme
 	insecureHTTP := ui.NewSignal(strings.HasPrefix(strings.ToLower(strings.TrimSpace(a.syncSettings.WebDAVURL)), "http://"))
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(4))).Children(func() {
 		formGroup(p, "", "", nil, func() {
 			// 1. WebDAV 服务器地址
 			formFieldItem(p, locales.SettingsWebDAVURL(), "", false, func() {

@@ -358,10 +358,10 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(p.canvas)).Children(func() {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Height(topStrip()), s.NoShrink(true),
-				s.Background(p.canvas), s.Padding(0, t.Space(5)), s.Align(s.Center),
+				s.Background(p.panel), s.Padding(0, spaceLG(t)), s.Align(s.Center),
 			).DragWindow().Children(func() {
 				ui.Text(titleSig).Style(
-					s.FontSize(bodySize(t)), s.FontWeight(s.Semibold),
+					s.FontSize(sectionSize(t)), s.FontWeight(s.Semibold),
 					s.SingleLine(true), s.MinWidth(0), s.Shrink(1),
 				).Tooltip(titleSig)
 			})
@@ -369,7 +369,7 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 			for i, item := range pages {
 				labels[i] = item.navTitle
 			}
-			ui.Row().Style(s.Width(s.Fill), s.Padding(t.Space(1), t.Space(5), t.Space(2), t.Space(5))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(spaceSM(t), spaceLG(t))).Children(func() {
 				ui.Dynamic(func() {
 					curID := activeID.Get()
 					nextIdx := 0
@@ -387,14 +387,14 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 				})
 			})
 			rule()
-			renderContentPane(s.Padding(t.Space(4), t.Space(5), t.Space(6), t.Space(5)))
+			renderContentPane(s.Padding(spaceLG(t), spaceLG(t), spaceXL(t), spaceLG(t)))
 		})
 		return
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch), s.Background(p.canvas)).Children(func() {
 		ui.Column().Style(
 			s.Width(settingsSidebarWidth), s.NoShrink(true), s.Height(s.Fill),
-			s.Padding(top, t.Space(3), t.Space(4), t.Space(3)), s.Gap(t.Space(1)),
+			s.Padding(top, spaceMD(t), spaceLG(t), spaceMD(t)), s.Gap(spaceXS(t)),
 			s.Background(p.panel),
 		).DragWindow().Children(func() {
 			for _, item := range pages {
@@ -406,15 +406,15 @@ func (a *app) renderSettingsChrome(lk settingsLayoutKey, activeID *ui.Memo[strin
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(p.canvas)).Children(func() {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Height(topStrip()), s.NoShrink(true),
-				s.Background(p.canvas), s.Padding(0, t.Space(7)), s.Align(s.Center),
+				s.Background(p.panel), s.Padding(0, spaceXL(t)), s.Align(s.Center),
 			).DragWindow().Children(func() {
 				ui.Text(titleSig).Style(
-					s.FontSize(bodySize(t)), s.FontWeight(s.Semibold),
+					s.FontSize(sectionSize(t)), s.FontWeight(s.Semibold),
 					s.SingleLine(true), s.MinWidth(0), s.Shrink(1),
 				).Tooltip(titleSig)
 			})
 			rule()
-			renderContentPane(s.Padding(t.Space(4), t.Space(7), t.Space(8), t.Space(7)))
+			renderContentPane(s.Padding(spaceLG(t), spaceXL(t), space2XL(t), spaceXL(t)))
 		})
 	})
 }
@@ -443,7 +443,7 @@ func (a *app) settingsNavItem(p uiPalette, item settingsPage, activeID *ui.Memo[
 		return activeID.Get() == item.id
 	}
 	ui.ButtonBase().Key(item.id).Label(item.navTitle).Tooltip(item.navTitle).Style(
-		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start)), isSelected),
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start)), isSelected),
 	).FocusRing(false).OnClick(func() {
 		a.switchSettingsTab(item.id)
 	}).Children(func() {
@@ -466,9 +466,9 @@ func (a *app) settingsNavItem(p uiPalette, item settingsPage, activeID *ui.Memo[
 			}),
 			s.TextColor(func() s.Color {
 				if isSelected() {
-					return p.ink
+					return p.accent
 				}
-				return p.inkSecondary
+				return p.ink
 			}),
 			s.SingleLine(true), s.MinWidth(0), s.Shrink(1),
 		).Tooltip(item.navTitle)
@@ -477,7 +477,7 @@ func (a *app) settingsNavItem(p uiPalette, item settingsPage, activeID *ui.Memo[
 
 func (a *app) settingsSchoolSection(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(spaceLG(t))).Children(func() {
 		formGroup(p, "", "", nil, func() {
 			formFieldItem(p, locales.SettingsAcademicYear(), "", false, func() {
 				a.academicYearSelect(p)
@@ -491,10 +491,10 @@ func (a *app) settingsSchoolSection(p uiPalette) {
 
 func (a *app) settingsSubjectsSection(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(spaceLG(t))).Children(func() {
 		formGroup(p, "", "", nil, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(0, 0, t.Space(2), 0)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t)), s.Padding(0, 0, spaceSM(t), 0)).Children(func() {
 					ui.Text(locales.ColumnSubject()).Style(s.Width(t.Space(34)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
 					ui.Text(locales.SubjectName()).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
 					ui.Text(locales.SubjectFullMark()).Style(s.Width(t.Space(32)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
@@ -503,8 +503,8 @@ func (a *app) settingsSubjectsSection(p uiPalette) {
 				for index := range a.subjectDrafts {
 					index := index
 					subject := &a.subjectDrafts[index]
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
-						ui.Row().Style(s.Width(t.Space(34)), s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t)), s.Padding(spaceSM(t), 0)).Children(func() {
+						ui.Row().Style(s.Width(t.Space(34)), s.NoShrink(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
 							ui.Text(a.subjectName(subject.Key, subject.Name)).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true))
 							if !subject.HasExam {
 								badge(p, locales.SubjectNonExamBadge(), toneNeutral)
@@ -528,7 +528,7 @@ func (a *app) settingsSubjectsSection(p uiPalette) {
 		})
 		formGroup(p, locales.SettingsTracks(), "", nil, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Dividers(s.Rule{Width: 1, Color: p.border}).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(0, 0, t.Space(2), 0)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t)), s.Padding(0, 0, spaceSM(t), 0)).Children(func() {
 					ui.Text(locales.ColumnTrack()).Style(s.Width(t.Space(34)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
 					ui.Text(locales.TrackName()).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.SingleLine(true))
 					ui.Text(locales.TrackEnabled()).Style(s.Width(t.Space(11)), s.NoShrink(true), s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(p.muted), s.TextAlign(s.End), s.SingleLine(true))
@@ -536,7 +536,7 @@ func (a *app) settingsSubjectsSection(p uiPalette) {
 				for index := range a.trackDrafts {
 					index := index
 					track := &a.trackDrafts[index]
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3)), s.Padding(t.Space(2), 0)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t)), s.Padding(spaceSM(t), 0)).Children(func() {
 						ui.Text(a.trackName(track.Key, track.Name)).Style(
 							s.Width(t.Space(34)), s.NoShrink(true),
 							s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.SingleLine(true),
@@ -563,25 +563,19 @@ func (a *app) settingsSubjectsSection(p uiPalette) {
 
 func (a *app) settingsDataSection(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(3))).Children(func() {
-		panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5)), s.Gap(t.Space(2))).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
-				ui.Text(locales.SettingsDataDir()).Style(
-					s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink),
-					s.Grow(1), s.Shrink(1), s.MinWidth(0),
-				)
-				if a.dataDir != "" {
-					plainButton(locales.SettingsOpenFolderBtn()).OnClick(func() {
-						if err := mygo.Shell.OpenPath(a.dataDir); err != nil {
-							a.settingsError = err.Error()
-							a.invalidateSettings()
-						}
-					})
-				}
-			})
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(spaceLG(t))).Children(func() {
+		formGroup(p, locales.SettingsDataDir(), "", func() {
+			if a.dataDir != "" {
+				plainButton(locales.SettingsOpenFolderBtn()).OnClick(func() {
+					if err := mygo.Shell.OpenPath(a.dataDir); err != nil {
+						a.settingsError = err.Error()
+						a.invalidateSettings()
+					}
+				})
+			}
+		}, func() {
 			a.settingsDataDirText(p)
-			rule()
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
 				labelledButton(locales.SettingsExportDB(), iconExport, false).Key("settings-export-db").OnClick(func() {
 					a.exportDatabaseDialog()
 				})
@@ -692,7 +686,7 @@ func (a *app) sofficeStatusText() string {
 
 func (a *app) settingsAppearanceSection(p uiPalette) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(t.Space(5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.MaxWidth(t.Space(170)), s.Gap(spaceLG(t))).Children(func() {
 		formGroup(p, "", "", nil, func() {
 			formFieldItem(p, locales.LanguageLabel(), "", true, func() {
 				a.languageSwitch()

@@ -307,7 +307,7 @@ func (a *app) analysisTeacherTrendTab(p uiPalette) {
 		listCard(p, func() {
 			for _, pt := range res.Points {
 				pt := pt
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(2))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -409,7 +409,7 @@ func (a *app) analysisClassTrendTab(p uiPalette) {
 					}
 					return rows[i].Subject < rows[j].Subject
 				})
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1.5))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(2))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -535,7 +535,7 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 			for _, g := range groups {
 				g := g
 				teachers := strings.Join(g.TeacherNames, locales.ListSeparator())
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(2.5), t.Space(3.5)), style.Gap(t.Space(1))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(1))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text("#"+formatRank(g.Rank)).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.FontFeatures("tnum"), style.MinWidth(t.Space(10)), style.NoShrink(true))
 						if res.Subject == "" && g.Subject != "" {
@@ -632,7 +632,7 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 		listCard(p, func() {
 			for _, pt := range res.Points {
 				pt := pt
-				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(3.5)), style.Gap(t.Space(1))).Children(func() {
+				ui.Column().Style(style.Width(style.Fill), style.Padding(t.Space(3), t.Space(4)), style.Gap(t.Space(1))).Children(func() {
 					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
 						ui.Text(pt.ExamName).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).Tooltip(pt.ExamName)
 						ui.Text(pt.ExamDate).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.NoShrink(true))
@@ -650,7 +650,7 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 					ui.Row().Style(style.Wrap(true), style.Gap(t.Space(2))).Children(func() {
 						for _, k := range subjKeys {
 							sc := pt.Scores[k]
-							ui.Box().Style(style.Padding(t.Space(0.5), t.Space(2)), style.Radius(t.Space(1)), style.Background(p.fill)).Children(func() {
+							ui.Box().Style(style.Padding(t.Space(1), t.Space(2)), style.Radius(t.Space(1)), style.Background(p.fill)).Children(func() {
 								ui.Textf("%s %s", a.subjectName(k, k), formatScore(sc)).Style(style.FontSize(captionSize(t)), style.FontFeatures("tnum"))
 							})
 						}
@@ -813,7 +813,7 @@ func (a *app) analysisAssessmentSelect(p uiPalette) {
 
 func (a *app) analysisMetric(p uiPalette, label, value string) {
 	t := p.theme
-	ui.Column().Style(style.Gap(t.Space(0.5)), style.MinWidth(t.Space(24))).Children(func() {
+	ui.Column().Style(style.Gap(t.Space(1)), style.MinWidth(t.Space(24))).Children(func() {
 		ui.Text(label).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true))
 		ui.Text(value).Style(style.FontSize(sectionSize(t)), style.FontWeight(600), style.FontFeatures("tnum"))
 	})

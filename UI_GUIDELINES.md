@@ -6,60 +6,45 @@
 
 ### 1.1 间距档位
 
-所有 `Padding`、`Margin`、`Gap` 从下表取值。`t.Space(n)` 的 1 个单位等于 4px。
+所有 `Padding`、`Margin`、`Gap` 严格从以下 6 步 4px 间距梯度取值（以及 `0` 贴边和 `1` 细分割线）。`t.Space(n)` 的 1 个单位等于 4px。
 
-| Token | 像素 | 使用位置 |
-|---|---:|---|
-| `t.Space(0.5)` | 2 | 图标内部留白、紧密两行之间 |
-| `t.Space(1)` | 4 | 标签内边距、紧凑堆叠 |
-| `t.Space(1.5)` | 6 | 图标与文字之间、徽标内边距 |
-| `t.Space(2)` | 8 | 控件之间的默认间距、按钮内部图文间距、字段标题与控件之间 |
-| `t.Space(3)` | 12 | 分区内部间距、卡片紧凑内边距、提示条上下内边距 |
-| `t.Space(4)` | 16 | 分区之间、卡片标准内边距、弹窗内容横向留白、表单元数据之间 |
-| `t.Space(5)` | 20 | 表单分组与总览卡片内边距、胶囊按钮横向内边距 |
-| `t.Space(6)` | 24 | 页面区块之间、大卡片内边距、弹窗标准内边距 |
-| `t.Space(7)` | 28 | 页面四边内边距（`pagePadding`） |
-| `t.Space(8)` | 32 | 页面底部、大型区块内边距、空状态容器内边距、表格表头高度 |
-| `t.Space(9)` | 36 | 默认控件高度（`controlHeight`）、侧栏导航项高度 |
-| `t.Space(10)` | 40 | 表格数据行高（`tableRowHeight`）、窗口标题条高度（`topStripHeight`） |
+| Token | 辅助函数 | 像素 | 使用位置 |
+|---|---|---:|---|
+| `t.Space(1)` | `spaceXS(t)` | 4 | 紧密图文配对、标题与副标题间距、徽标纵向留白 |
+| `t.Space(2)` | `spaceSM(t)` | 8 | 控件默认间距、按钮组间距、标签与输入框间距、徽标横向留白 |
+| `t.Space(3)` | `spaceMD(t)` | 12 | 列表行内边距、按钮横向内边距、工具栏间距、分区内部节奏 |
+| `t.Space(4)` | `spaceLG(t)` | 16 | 标准卡片与表单分组内边距、表单字段间距、页面顶部留白 |
+| `t.Space(6)` | `spaceXL(t)` | 24 | 主分区间距、弹窗外框留白、页面左右与底部内边距（`pagePadding`） |
+| `t.Space(8)` | `space2XL(t)` | 32 | 空状态容器内边距、表格表头与紧凑控件高度 |
 
-禁止在新增代码中使用 5、7、9、11、13、15 这类非标准步进数值。表格单元格左右内边距由 `ui.Table` 自身决定，不属于自定义间距。
+禁止在 `Padding`/`Gap`/`Margin` 中使用小数步进（`0.5`/`0.75`/`1.5`/`2.5`/`3.5`）或非标准步进数值（`5`/`7` 等）。表格单元格左右内边距由 `ui.Table` 自身决定。
 
 ### 1.2 字号梯度
 
-字体族使用 `fonts.UIFontFamily`（Allo + 霞鹜文楷屏幕阅读版），通过 `applyNativeTheme` 注入到 `ui.LightTheme()` / `ui.DarkTheme()`。字号以主题的 `FontSize` 与系统无障碍偏好（`WithPreferences(c.Preferences())`）为基准，跟随系统文字缩放（`textScale(t)`）；12px 是正文可读字号底线。
+字体族使用 `fonts.UIFontFamily`（Allo + 霞鹜文楷屏幕阅读版），通过 `applyNativeTheme` 注入到 `tallyLightTheme()` / `tallyDarkTheme()`。字号严格限定 4 档，跟随系统文字缩放（`textScale(t)`）；12px 是正文可读字号底线。
 
 | 角色 | 基准字号 | 字重 | 行高 | 计算函数 | 使用位置 |
 |---|---:|---:|---:|---|---|
-| 辅助文字 / 说明 / 计数 | 13 | 400 | 1.4 | `captionSize(t)` | 字段说明、提示、计数、徽标、单元格元数据 |
+| 辅助文字 / 说明 / 表头 / 徽标 | 12 | 400 / 500 | 1.4 | `captionSize(t)` | 字段说明、提示、计数、徽标、表头、次要元数据 |
 | 正文 / 输入框 / 表格 / 按钮 | 14 | 400 / 500 | 1.5 | `bodySize(t)` | 页面说明、表格正文、输入框、下拉选项、按钮、导航 |
-| 分区标题 / 卡片标题 | 18 | 500 / 600 | 1.6 | `sectionSize(t)` | `sectionHeading`、卡片标题、弹窗标题 |
-| 页面标题 / 指标数字 | 24 | 500 | 1.3 | `titleSize(t)` | `pageHeading` 主标题、`metric` 数值 |
+| 分区标题 / 卡片标题 / 弹窗标题 | 16 | 600 | 1.35 | `sectionSize(t)` | `sectionHeading`、卡片标题、弹窗与抽屉标题、设置顶栏标题 |
+| 页面标题 / 指标数字 | 24 | 600 | 1.25 | `titleSize(t)` | `pageHeading` 主标题、档案与看板指标数值 |
 
 单行文本放在 40px 行高的容器内；多行正文显式使用 `Pretty()`，标题不额外设置负字距。`textScale(t)` 必须同时作用于页面文字与控件文字，禁止在页面中硬编码低于 12px 的可读字号。
 
-### 1.3 色彩体系
+### 1.3 色彩体系（最多 5 个颜色令牌，禁止渐变）
 
-页面只使用 `uiPalette`（来自 `ui_theme.go` 的 `uiPaletteFor()`），所有颜色均映射为 MyGo 1.0 `style.Palette` 符号令牌，浅/深色切换在绘制期自动解析，页面与组件代码不得写物理色值（`style.Hex`、`style.RGBA`）或 `dark` 条件分支。
+全局严格限定 **5 个颜色令牌**（浅色/深色各 1 组实色，禁止任何渐变与额外色相）：
 
-| 用途 | MyGo 符号令牌 | `uiPalette` 字段 |
-|---|---|---|
-| 主色（核心主动作与选中指示） | `style.Palette.Accent` | `p.accent` |
-| 主色前景 | `style.Palette.AccentText` | `p.accentText` |
-| 主色柔和表面 | `style.Palette.AccentSoft` | `p.accentSoft` |
-| 页面画布底色 | `style.Palette.Background` | `p.canvas` |
-| 卡片、侧栏与容器表面 | `style.Palette.Surface` | `p.panel` / `p.panelMuted` / `p.fill` |
-| 悬停表面 | `style.Palette.SurfaceHover` | `p.hover` / `p.panelHover` |
-| 按压表面 | `style.Palette.SurfacePressed` | `p.pressed` |
-| 边框 / 强调边框 | `style.Palette.Border` / `style.Palette.BorderStrong` | `p.border` / `p.borderStrong` |
-| 键盘焦点环 | `style.Palette.Focus` | `p.focus` |
-| 主文字 / 弱化文字 | `style.Palette.Text` / `style.Palette.TextMuted` | `p.ink` / `p.muted` |
-| 危险 / 危险柔和底 | `style.Palette.Danger` / `style.Palette.DangerSoft` | `p.danger` / `p.dangerSoft` |
-| 警告 / 警告柔和底 | `style.Palette.Warning` / `style.Palette.WarningSoft` | `p.warning` / `p.warningSoft` |
-| 成功 / 成功柔和底 | `style.Palette.Success` / `style.Palette.SuccessSoft` | `p.success` / `p.successSoft` |
-| 信息 / 信息柔和底 | `style.Palette.Info` / `style.Palette.InfoSoft` | `p.info` / `p.infoSoft` |
+| # | 令牌 | 浅色值 | 深色值 | 用途 |
+|---:|---|---|---|---|
+| 1 | `bg` | `#F4F5F7` | `#111215` | 窗口画布底色、分段轨道与凹陷底面、弹窗/抽屉投影底色 |
+| 2 | `surface` | `#FFFFFF` | `#1B1D22` | 卡片、侧栏、顶栏、表格、输入框、按钮、弹窗与抽屉实底表面 |
+| 3 | `ink` | `#14161A` | `#F3F4F6` | 主文字、标题、图标；次要文字（62%）、边框（12%/24%）、悬停与按压态（5%/10%）均由 `ink` 与 `surface` 混合或透明度派生 |
+| 4 | `accent` | `#2563EB` | `#3B82F6` | 核心主按钮、导航与页签激活态、焦点环、已发布/积极状态指示 |
+| 5 | `danger` | `#DC2626` | `#EF4444` | 危险按钮、错误与警告提示条、负向差值与缺失告警 |
 
-主色（`style.Palette.Accent`）仅用于每个视图核心主按钮、焦点环与选中态指示；成功色用于完成与通过，警告色用于待处理与提示图标，危险色只用于错误与不可恢复操作。提示条（`notice`）保持「表面卡片 + 1px 细边，状态色仅用于图标，正文保持 `p.ink` 主文字色」。
+页面与组件只使用 `uiPaletteFor()` 返回的语义槽位（映射到上述 5 令牌的 `style.Palette` 符号），禁止在页面代码中出现 `style.Hex`、`style.RGBA`、`LinearGradient`、`RadialGradient` 或 `dark` 条件分支。
 
 ### 1.4 标准控件尺寸
 
@@ -90,17 +75,14 @@
 
 | 用途 | 值 | 常量 |
 |---|---:|---|
-| 微表面、进度条、菜单选项 | 4 | `uiRadiusSM` |
-| 分段滑块 | 6 | `uiRadiusMD` |
-| 按钮、输入框、下拉框、搜索框、分段轨道、行内提示条 | 8 | `uiRadiusLG` |
-| 提示条（`notice`）、返回条、紧凑卡片 | 10 | `uiRadiusXL` |
-| 内容卡片（`panel`）、拖拽上传区、侧滑抽屉、大型容器 | 12 | `uiRadius2XL` |
-| 胶囊徽标、筛选胶囊、多选开关、关闭按钮、圆点 | 999 | `uiRadiusFull` |
+| 内部滑块与微表面 | 4 | `uiRadiusSM` |
+| 按钮、输入框、下拉框、徽标、多选标签、导航项 | 6 | `uiRadiusMD` |
+| 卡片、表格承托、提示条、拖拽区、弹窗、侧滑抽屉 | 8 | `uiRadiusLG` |
+| 圆形关闭钮、状态圆点、开关 | 999 | `uiRadiusFull` |
 
-采用**三层材质契约**：
-1. **画布与内容层（实底语义表面）**：浅色模式画布为极淡冷灰（`#F6F7F9`）、卡片/输入/控件表面为纯白（`#FFFFFF`）+ 1px 柔和描边（`#E2E6EC`）；深色模式遵循 `Canvas (#18181B) < Surface (#27272A) < Elevated (#323236/#34343B)` 阶梯。`panel()`、`kpiCard()`、`notice()`、`inlineNotice()`、`badge()`、`returnContextBanner()`、`fileDropZone()`、`segmentedField()` 与全部按钮/输入框均使用实底表面 + 1px 描边 + `ui.Animate` 平滑过渡。
-2. **侧滑抽屉（高不透明度实底浮层）**：`sideDrawer` 使用高不透明度实底面板（`p.panel` + 1px `p.border` + 左侧投影 + `s.X(120)` 弹簧滑出），避免底层色彩透出干扰正文数值阅读。
-3. **居中模态与悬浮弹层（Liquid Glass）**：仅 `modal`、`confirmDangerModal` 与 `selectField` 下拉弹层保留 `plugins/glass`（`glass.Glass{}`），在系统开启 `ReduceTransparency` 时自动退化为不透明主题表面。
+全应用采用**纯实底两层表面契约（无渐变、无半透明玻璃）**：
+1. **画布层（`bg`）与内容表面层（`surface`）**：浅色模式画布 `#F4F5F7`、表面 `#FFFFFF`；深色模式画布 `#111215`、表面 `#1B1D22`，均搭配 1px `border` 描边。
+2. **弹窗与侧滑抽屉（纯实底浮层）**：`modal`、`confirmDangerModal`、`sideDrawer` 与 `selectField` 弹层统一使用纯实底 `surface` + 1px `borderStrong` + 暗色投影（`colorShadow`）与遮罩（`colorScrim`），杜绝底层文字透出与干扰。
 
 ## 2. 布局与对齐强制规则
 

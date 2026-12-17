@@ -31,7 +31,7 @@ func (a *app) overviewPage(p uiPalette) {
 	t := p.theme
 	hasActive := len(a.schoolOverview.ActiveCohorts) > 0
 	pageScroll(p, "overview-scroll", a.scrollState("overview"), func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceXL(t)), s.Padding(0, 0, spaceXL(t), 0)).Children(func() {
 			pageHeading(p, locales.OverviewTitle(), "", func() {
 				labelledButton(locales.NewCohort(), iconPlus, !hasActive).OnClick(func() {
 					a.openNewCohort()
@@ -96,8 +96,8 @@ func (a *app) overviewActiveCohortsSection(p uiPalette) {
 		g2 := ui.NewSignal(true)
 		g3 := ui.NewSignal(true)
 		errSig := ui.NewSignal("")
-		panel(p).Key("quick-init-grades").Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(4))).Children(func() {
-			ui.Text(locales.OverviewFirstGuideStep1()).Style(s.FontSize(sectionSize(t)), s.FontWeight(500), s.TextColor(p.ink))
+		panel(p).Key("quick-init-grades").Style(s.Width(s.Fill), s.Padding(spaceLG(t)), s.Gap(spaceLG(t))).Children(func() {
+			ui.Text(locales.OverviewFirstGuideStep1()).Style(s.FontSize(sectionSize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink))
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(t.Space(4))).Children(func() {
 				g1Label := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG1), a.cohortName(yearG1))
 				g2Label := fmt.Sprintf(locales.OverviewQuickInitGradeOption(), a.stageName(store.PhaseG2), a.cohortName(yearG2))
@@ -156,8 +156,8 @@ func (a *app) overviewActiveCohortsSection(p uiPalette) {
 				cohort := card.Cohort
 				title := a.sidebarCohortLabel(cohort)
 				row := linkRow(p, title, func() {
-					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
-						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.SingleLine(true))
+					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
+						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.SingleLine(true))
 						ui.Textf("%s %s · %s %s · %s %s",
 							formatInt(card.ClassCount), locales.ReadinessClasses(),
 							formatInt(card.ActiveStudents), locales.ReadinessStudents(),
@@ -169,15 +169,15 @@ func (a *app) overviewActiveCohortsSection(p uiPalette) {
 						statusColor := p.muted
 						if card.HasOfficialRun {
 							status = locales.OverviewLatestOfficial()
-							statusColor = p.success
+							statusColor = p.accent
 						}
-						ui.Column().Style(s.Align(s.End), s.NoShrink(true), s.Gap(t.Space(0.5))).Children(func() {
-							ui.Text(card.LatestExamName).Style(s.FontSize(captionSize(t)), s.TextColor(p.inkSecondary), s.SingleLine(true))
-							ui.Text(status).Style(s.FontSize(captionSize(t)), s.TextColor(statusColor), s.SingleLine(true))
+						ui.Column().Style(s.Align(s.End), s.NoShrink(true), s.Gap(spaceXS(t))).Children(func() {
+							ui.Text(card.LatestExamName).Style(s.FontSize(captionSize(t)), s.TextColor(p.ink), s.SingleLine(true))
+							ui.Text(status).Style(s.FontSize(captionSize(t)), s.FontWeight(s.Medium), s.TextColor(statusColor), s.SingleLine(true))
 						})
 					}
-					ui.Icon(iconArrowRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.NoShrink(true))
-				}).Style(s.Radius(0), s.MinHeight(56), s.Padding(t.Space(3), t.Space(4)))
+					ui.Icon(iconArrowRight).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
+				}).Style(s.Radius(0), s.MinHeight(56), s.Padding(spaceMD(t), spaceLG(t)))
 				row.OnClick(func() {
 					a.cohortDetailTab = 0
 					a.openCohortDetail(cohort.ID)
@@ -233,15 +233,15 @@ func (a *app) overviewRecentExamsSection(p uiPalette) {
 				}
 				title := a.examBatchLabel(exam)
 				row := linkRow(p, title, func() {
-					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
-						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(500), s.TextColor(p.ink), s.SingleLine(true)).Tooltip(title)
+					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
+						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.SingleLine(true)).Tooltip(title)
 						ui.Textf(locales.ExamListMeta(), a.academicYearLabel(exam.AcademicYearStart),
 							a.examTermName(exam.Term), exam.ExamDate).
 							Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					})
 					ui.Text(a.examStatusName(exam.Status)).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.NoShrink(true))
-					ui.Icon(iconArrowRight).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.NoShrink(true))
-				}).Style(s.Radius(0), s.MinHeight(56), s.Padding(t.Space(3), t.Space(4)))
+					ui.Icon(iconArrowRight).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
+				}).Style(s.Radius(0), s.MinHeight(56), s.Padding(spaceMD(t), spaceLG(t)))
 				row.OnClick(func() {
 					a.openExamForCohort(exam.ID, 0)
 				})

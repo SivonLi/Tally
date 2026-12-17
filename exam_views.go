@@ -258,7 +258,7 @@ func (a *app) examOpsTab(p uiPalette) {
 
 func (a *app) examOpsIntakeRow(p uiPalette, key string, done bool, title, summary string, actions func()) {
 	t := p.theme
-	ui.Row().Key(key).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(3)), s.Padding(t.Space(2.5), 0)).Children(func() {
+	ui.Row().Key(key).Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(3)), s.Padding(t.Space(3), 0)).Children(func() {
 		if done {
 			ui.Icon(iconCheck).Style(s.Width(16), s.Height(16), s.TextColor(p.success), s.NoShrink(true))
 		} else {

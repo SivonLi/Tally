@@ -199,7 +199,7 @@ func (a *app) planPage(p uiPalette) {
 				notice(p, noticeWarning, a.planError)
 			}
 			pageScroll(p, "plan-config", a.scrollState("plan-config"), func() {
-				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(5)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(820), s.Gap(t.Space(4)), s.Padding(0, 0, t.Space(6), 0)).Children(func() {
 					a.planFieldSeq = 0
 					a.planBasicsSection(p)
 					a.planScopeSection(p)
@@ -450,7 +450,7 @@ func (a *app) planWalkingSection(p uiPalette) {
 					{"admin_class", locales.PlanWalkingAdminClass()},
 				}, locales.PlanWalkingCountInLabel())
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(t.Space(5), 0, 0, 0)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(t.Space(4), 0, 0, 0)).Children(func() {
 				switchField(&a.planConfig.Data.Walking.AdminClassDoubleCount, locales.PlanWalkingDoubleCount(), a.bumpDirty)
 			})
 			a.planField(locales.PlanJapaneseEnglishLabel(), "", func() {
@@ -950,7 +950,7 @@ func (a *app) planCompletionOverrideField(p uiPalette, program *assessment.Progr
 	if code == planFormulaShapeOther {
 		options = append(options, planOption{code: planFormulaShapeOther, label: locales.PlanFormulaCustom()})
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1.5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
 		a.codeSelect(&code, options, planIndicatorLabel("completion"), func(value string) {
 			switch value {
 			case "none":
@@ -992,7 +992,7 @@ func (a *app) planCompletionOverrideField(p uiPalette, program *assessment.Progr
 // planWeightInput 是 0 到 1 的权重输入，标签在控件上方。
 func (a *app) planWeightInput(p uiPalette, label string, value *float64, onChange func()) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(0.5))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(1))).Children(func() {
 		ui.Text(label).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted))
 		numberField(value, 0, 1, 0.05, label, onChange)
 	})

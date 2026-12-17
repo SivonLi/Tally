@@ -42,7 +42,7 @@ const (
 	sidebarCompactWidth = 0
 	topNavBarHeight     = 44
 	topStripHeight      = topNavBarHeight
-	pagePadding         = 28
+	pagePadding         = 24
 )
 
 func (a *app) isSidebarCompact() bool {
@@ -318,7 +318,7 @@ func topStrip() float32 {
 }
 
 func pageInsets() (top, right, bottom, left float32) {
-	return 20, pagePadding, pagePadding, pagePadding
+	return 16, pagePadding, pagePadding, pagePadding
 }
 
 func (a *app) currentRouteKey() mainRouteKey {
@@ -968,7 +968,7 @@ func (a *app) topNavBarPersistent(
 ) {
 	t := p.theme
 	barH := max(ck.tbHeight, topNavBarHeight)
-	leftPad := float32(14)
+	leftPad := float32(16)
 	if ck.tbLeft > 0 {
 		leftPad = max(ck.tbLeft+12, 84)
 	}
@@ -982,15 +982,15 @@ func (a *app) topNavBarPersistent(
 		s.NoShrink(true),
 		s.Padding(0, rightPad, 0, leftPad),
 		s.Align(s.Center),
-		s.Gap(t.Space(2)),
+		s.Gap(spaceSM(t)),
 		s.Background(p.panel),
 	).DragWindow()
 	bar.Children(func() {
-		ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Gap(spaceXS(t)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			a.sidebarToggleButton(p, sidebarHiddenSig)
 			ui.Show(canBackSig, func() {
 				ui.ButtonBase().Key("topnav-back").Label(locales.Back()).Tooltip(locales.Back()).Style(
-					s.Width(28), s.Height(28), s.Radius(uiRadiusMD),
+					s.Width(space2XL(t)), s.Height(space2XL(t)), s.Radius(uiRadiusMD),
 					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
 					s.Background(s.Transparent),
 					s.Hover(s.Background(p.hover)),
@@ -998,7 +998,7 @@ func (a *app) topNavBarPersistent(
 				).FocusRing(false).OnClick(func() {
 					a.navigateBack()
 				}).Children(func() {
-					ui.Icon(iconArrowLeft).Style(s.Width(15), s.Height(15), s.TextColor(p.ink))
+					ui.Icon(iconArrowLeft).Style(s.Width(16), s.Height(16), s.TextColor(p.ink))
 				})
 			})
 		})
@@ -1016,7 +1016,7 @@ func (a *app) topNavBarPersistent(
 		ui.ButtonBase().Key("sidebar-academic-year").
 			Label(yearLabelSig).Tooltip(locales.SidebarAcademicYearTooltip()).
 			Style(
-				s.Height(26), s.Padding(0, 12), s.Radius(uiRadiusMD),
+				s.Height(space2XL(t)), s.Padding(0, spaceLG(t)), s.Radius(uiRadiusMD),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
 				s.Background(s.Transparent),
 				s.Hover(s.Background(p.hover)),
@@ -1028,7 +1028,7 @@ func (a *app) topNavBarPersistent(
 			ui.Text(yearLabelSig).Style(
 				s.FontSize(captionSize(t)),
 				s.FontWeight(s.Medium),
-				s.TextColor(p.inkSecondary),
+				s.TextColor(p.muted),
 				s.FontFeatures("tnum"),
 				s.SingleLine(true),
 			)
@@ -1123,7 +1123,7 @@ func (a *app) sidebarPersistent(
 			a.navItem(p, navStateSig, pageFaculty, iconFaculty, locales.NavTeachers())
 		})
 		rule()
-		ui.Column().Style(s.Gap(t.Space(1)), s.Padding(t.Space(0.5), 0, 0, 0)).Children(func() {
+		ui.Column().Style(s.Gap(spaceXS(t)), s.Padding(spaceXS(t), 0, 0, 0)).Children(func() {
 			a.sidebarAction(p, "settings", iconSettings, locales.NavSettings(), func() {
 				a.openSettings()
 			})
@@ -1133,7 +1133,7 @@ func (a *app) sidebarPersistent(
 
 func (a *app) sidebarItemStyle(p uiPalette, layoutAttr s.Attr, isSelected func() bool) s.Attr {
 	return s.Of(
-		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
+		s.Height(36), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
 		layoutAttr,
 		s.Dynamic(func() s.Attr {
 			if isSelected() {
@@ -1162,7 +1162,7 @@ func (a *app) sidebarCohortRow(p uiPalette, navStateSig *ui.Memo[navHighlightKey
 		return !st.importWizard && st.page == pageCohorts && st.cohortDetail && st.selectedCohortID == cohortIDStr
 	}
 	b := ui.ButtonBase().Key(key).Label(label).Style(
-		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(8), s.Justify(s.Start)), isSelected),
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
 	b.Children(func() {
 		ui.Text(label).Style(
@@ -1175,9 +1175,9 @@ func (a *app) sidebarCohortRow(p uiPalette, navStateSig *ui.Memo[navHighlightKey
 			}),
 			s.TextColor(func() s.Color {
 				if isSelected() {
-					return p.ink
+					return p.accent
 				}
-				return p.inkSecondary
+				return p.ink
 			}),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
 		)
@@ -1196,7 +1196,7 @@ func (a *app) sidebarCohortRow(p uiPalette, navStateSig *ui.Memo[navHighlightKey
 func (a *app) sidebarNavCustomRow(p uiPalette, key string, icon *ui.SVG, label, trailing string, isSelected func() bool, action func()) {
 	t := p.theme
 	b := ui.ButtonBase().Key(key).Label(label).Style(
-		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start)), isSelected),
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
 	b.Children(func() {
 		ui.Icon(icon).Style(
@@ -1218,9 +1218,9 @@ func (a *app) sidebarNavCustomRow(p uiPalette, key string, icon *ui.SVG, label, 
 			}),
 			s.TextColor(func() s.Color {
 				if isSelected() {
-					return p.ink
+					return p.accent
 				}
-				return p.inkSecondary
+				return p.ink
 			}),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
 		)
@@ -1237,8 +1237,9 @@ func (a *app) sidebarNavCustomRow(p uiPalette, key string, icon *ui.SVG, label, 
 }
 
 func (a *app) sidebarToggleButton(p uiPalette, sidebarHiddenSig *ui.Memo[bool]) ui.Element {
+	t := p.theme
 	return ui.ButtonBase().Key("sidebar-toggle").Label(locales.SidebarToggle()).Tooltip(locales.SidebarToggle()).Style(
-		s.Width(28), s.Height(28), s.Radius(uiRadiusMD),
+		s.Width(space2XL(t)), s.Height(space2XL(t)), s.Radius(uiRadiusMD),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.NoShrink(true),
 		s.Background(s.Transparent),
 		s.Hover(s.Background(p.hover)),
@@ -1249,7 +1250,7 @@ func (a *app) sidebarToggleButton(p uiPalette, sidebarHiddenSig *ui.Memo[bool]) 
 		a.bump()
 	}).Children(func() {
 		ui.Icon(iconSidebar).Style(
-			s.Width(15), s.Height(15),
+			s.Width(16), s.Height(16),
 			s.TextColor(func() s.Color {
 				if sidebarHiddenSig.Get() {
 					return p.muted
@@ -1268,22 +1269,24 @@ func navActiveForKey(st navHighlightKey, item pageID) bool {
 }
 
 func (a *app) navSection(p uiPalette, title string) {
+	t := p.theme
 	ui.Text(title).Style(
-		s.FontSize(captionSize(p.theme)),
+		s.FontSize(captionSize(t)),
 		s.FontWeight(s.Medium),
 		s.TextColor(p.muted),
 		s.LineHeight(1.4),
-		s.Padding(p.theme.Space(2.5), 10, 4, 10),
+		s.Padding(spaceMD(t), spaceMD(t), spaceXS(t), spaceMD(t)),
 		s.SingleLine(true),
 	)
 }
 
 func (a *app) navItem(p uiPalette, navStateSig *ui.Memo[navHighlightKey], page pageID, icon *ui.SVG, label string) {
+	t := p.theme
 	isSelected := func() bool {
 		return navActiveForKey(navStateSig.Get(), page)
 	}
 	b := ui.ButtonBase().Key(string(page)).Label(label).Style(
-		a.sidebarItemStyle(p, s.Of(s.Padding(0, 10), s.Gap(10), s.Justify(s.Start)), isSelected),
+		a.sidebarItemStyle(p, s.Of(s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start)), isSelected),
 	).FocusRing(false)
 	b.Children(func() {
 		ui.Icon(icon).Style(
@@ -1296,7 +1299,7 @@ func (a *app) navItem(p uiPalette, navStateSig *ui.Memo[navHighlightKey], page p
 			}),
 		)
 		ui.Text(label).Style(
-			s.FontSize(bodySize(p.theme)),
+			s.FontSize(bodySize(t)),
 			s.FontWeight(func() s.Weight {
 				if isSelected() {
 					return s.Medium
@@ -1305,9 +1308,9 @@ func (a *app) navItem(p uiPalette, navStateSig *ui.Memo[navHighlightKey], page p
 			}),
 			s.TextColor(func() s.Color {
 				if isSelected() {
-					return p.ink
+					return p.accent
 				}
-				return p.inkSecondary
+				return p.ink
 			}),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
 		)
@@ -1340,8 +1343,8 @@ func (a *app) navItem(p uiPalette, navStateSig *ui.Memo[navHighlightKey], page p
 func (a *app) sidebarAction(p uiPalette, key string, icon *ui.SVG, label string, action func()) {
 	t := p.theme
 	button := ui.ButtonBase().Key(key).Label(label).Style(
-		s.Height(36), s.Radius(uiRadiusLG), s.Align(s.Center), s.Cursor(s.CursorPointer),
-		s.Padding(0, 10), s.Gap(10), s.Justify(s.Start),
+		s.Height(36), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
+		s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start),
 		s.Background(s.Transparent),
 		s.Hover(s.Background(p.hover)),
 		s.Pressed(s.Background(p.pressed)),
@@ -1349,7 +1352,7 @@ func (a *app) sidebarAction(p uiPalette, key string, icon *ui.SVG, label string,
 	button.Children(func() {
 		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
 		ui.Text(label).Style(
-			s.FontSize(bodySize(t)), s.TextColor(p.inkSecondary),
+			s.FontSize(bodySize(t)), s.TextColor(p.ink),
 			s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
 		)
 	})

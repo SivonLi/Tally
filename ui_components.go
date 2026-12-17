@@ -8,7 +8,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -174,15 +173,16 @@ func tableRowHeight(t ui.Theme) float32 {
 	return max(40, bodySize(t)*2.75)
 }
 
+// pageHeading renders the primary page header on the 4-step type scale (24px Semibold title).
 func pageHeading(p uiPalette, title, subtitle string, actions func()) {
 	t := p.theme
-	ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(2))).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.End), s.Gap(t.Space(4))).Children(func() {
-			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(1))).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(spaceLG(t))).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
 				ui.Text(title).Style(
 					s.FontSize(titleSize(t)),
-					s.FontWeight(s.Medium),
-					s.LineHeight(1.3),
+					s.FontWeight(s.Semibold),
+					s.LineHeight(1.25),
 					s.SingleLine(true),
 					s.MinWidth(0),
 					s.Shrink(1),
@@ -197,7 +197,7 @@ func pageHeading(p uiPalette, title, subtitle string, actions func()) {
 				}
 			})
 			if actions != nil {
-				ui.Row().Style(s.Wrap(true), s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(actions)
+				ui.Row().Style(s.Wrap(true), s.NoShrink(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(actions)
 			}
 		})
 	})
@@ -205,11 +205,11 @@ func pageHeading(p uiPalette, title, subtitle string, actions func()) {
 
 func sectionHeading(p uiPalette, title string, count int) {
 	t := p.theme
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(2))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
 		ui.Text(title).Style(
 			s.FontSize(sectionSize(t)),
-			s.FontWeight(s.Medium),
-			s.LineHeight(1.3),
+			s.FontWeight(s.Semibold),
+			s.LineHeight(1.35),
 			s.SingleLine(true),
 			s.MinWidth(0),
 			s.Shrink(1),
@@ -249,28 +249,25 @@ func listPanel(p uiPalette, title string, count int, body func()) {
 		})
 }
 
-var colorBadgeAccentFg = s.LightDark(s.Palette.Accent, s.Hex("#93C5FD"))
-
-// badge 使用 MyGo 原生 ui.Badge 展示低饱和语义柔底与高对比文字的胶囊徽标。
+// badge renders a restrained tag using strictly the 5-color token palette (neutral / accent / danger).
 func badge(p uiPalette, text string, tone badgeTone) {
-	bg, fg, bd := colorBadgeNeutralBg, colorBadgeNeutralFg, p.border
+	t := p.theme
+	bg, fg, bd := p.hover, p.muted, p.border
 	switch tone {
-	case toneAccent:
-		bg, fg, bd = p.accent.Alpha(0.12), colorBadgeAccentFg, p.accent.Alpha(0.24)
-	case toneSuccess:
-		bg, fg, bd = colorBadgeSuccessBg, colorBadgeSuccessFg, p.success.Alpha(0.24)
-	case toneWarning:
-		bg, fg, bd = colorBadgeWarningBg, colorBadgeWarningFg, p.warning.Alpha(0.24)
-	case toneDanger:
-		bg, fg, bd = colorBadgeDangerBg, colorBadgeDangerFg, p.danger.Alpha(0.24)
+	case toneAccent, toneSuccess:
+		bg, fg, bd = p.accentSoft, p.accent, p.accent.Alpha(0.28)
+	case toneWarning, toneDanger:
+		bg, fg, bd = p.dangerSoft, p.danger, p.danger.Alpha(0.28)
 	}
 	ui.Badge(text).Style(
+		s.FontSize(captionSize(t)),
+		s.FontWeight(s.Medium),
 		s.Background(bg),
 		s.BorderWidth(1),
 		s.BorderColor(bd),
 		s.TextColor(fg),
-		s.Padding(2, 9),
-		s.Radius(uiRadiusFull),
+		s.Padding(spaceXS(t), spaceSM(t)),
+		s.Radius(uiRadiusMD),
 		s.NoShrink(true),
 	)
 }
@@ -308,26 +305,26 @@ func metricInline(p uiPalette, value uint64, label string) {
 func noticeBanner(p uiPalette, tone noticeTone, text string, radius float32, borderAlpha float32) {
 	text = localizeErrorMessage(text)
 	t := p.theme
-	accent, bg, icon := p.info, colorNoticeInfoBg, iconInfo
+	accent, bg, icon := p.accent, p.accentSoft, iconInfo
 	switch tone {
 	case noticeSuccess:
-		accent, bg, icon = p.success, colorNoticeSuccessBg, iconCircleCheck
+		accent, bg, icon = p.accent, p.accentSoft, iconCircleCheck
 	case noticeWarning:
-		accent, bg, icon = p.warning, colorNoticeWarningBg, iconAlert
+		accent, bg, icon = p.danger, p.dangerSoft, iconAlert
 	case noticeDanger:
-		accent, bg, icon = p.danger, colorNoticeDangerBg, iconCircleX
+		accent, bg, icon = p.danger, p.dangerSoft, iconCircleX
 	}
 	ui.Row().Style(
-		s.Gap(t.Space(3)),
+		s.Gap(spaceMD(t)),
 		s.AlignSelf(s.Stretch),
 		s.Align(s.Start),
 		s.Radius(radius),
 		s.Background(bg),
 		s.BorderWidth(1),
 		s.BorderColor(accent.Alpha(borderAlpha)),
-		s.Padding(t.Space(3), t.Space(4)),
+		s.Padding(spaceMD(t), spaceLG(t)),
 	).Children(func() {
-		ui.Row().Style(s.Height(t.Space(6)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Row().Style(s.Height(spaceXL(t)), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM), s.TextColor(accent))
 		})
 		ui.Text(text).Style(
@@ -386,13 +383,13 @@ func mutedCellText(p uiPalette, value string) ui.Element {
 
 func emptyState(p uiPalette, icon *ui.SVG, title, body string, action func()) {
 	t := p.theme
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(t.Space(8))).Children(func() {
-		ui.Column().Style(s.Gap(t.Space(1.5)), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(space2XL(t))).Children(func() {
+		ui.Column().Style(s.Gap(spaceSM(t)), s.Align(s.Center)).Children(func() {
 			if icon != nil {
 				ui.Icon(icon).Style(s.Width(iconSizeLG), s.Height(iconSizeLG), s.TextColor(p.muted))
 			}
 			if title != "" {
-				ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.ink), s.TextAlign(s.Center))
+				ui.Text(title).Style(s.FontSize(sectionSize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.TextAlign(s.Center))
 			}
 			if body != "" {
 				ui.Text(body).Style(
@@ -405,7 +402,7 @@ func emptyState(p uiPalette, icon *ui.SVG, title, body string, action func()) {
 				)
 			}
 			if action != nil {
-				ui.Row().Style(s.Margin(t.Space(2), 0, 0, 0)).Children(action)
+				ui.Row().Style(s.Margin(spaceSM(t), 0, 0, 0)).Children(action)
 			}
 		})
 	})
@@ -413,7 +410,7 @@ func emptyState(p uiPalette, icon *ui.SVG, title, body string, action func()) {
 
 func smallEmptyState(p uiPalette, body string) {
 	t := p.theme
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(t.Space(6))).Children(func() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(spaceXL(t))).Children(func() {
 		ui.Text(body).Style(
 			s.FontSize(captionSize(t)),
 			s.LineHeight(1.4),
@@ -457,8 +454,8 @@ func labelledButton(label string, icon *ui.SVG, primary bool) ui.Element {
 	}
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3.5)),
-		s.Radius(uiRadiusLG),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
@@ -466,7 +463,7 @@ func labelledButton(label string, icon *ui.SVG, primary bool) ui.Element {
 		look,
 		buttonMotion(),
 	).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(spaceSM(t))).Children(func() {
 			if icon != nil {
 				ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 			}
@@ -483,21 +480,21 @@ func primaryButton(label string) ui.Element {
 	return labelledButton(label, nil, true)
 }
 
-// textButton 是轻量透明悬停文字按钮。
+// textButton is a flat transparent button with hover feedback.
 func textButton(label string) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3)),
-		s.Radius(uiRadiusLG),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
 		s.Background(s.Transparent),
-		s.TextColor(p.inkSecondary),
+		s.TextColor(p.muted),
 		s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
 		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
 		buttonMotion(),
@@ -506,25 +503,25 @@ func textButton(label string) ui.Element {
 	})
 }
 
-// dangerButton 是柔红底、红字、细描边的危险动作按钮。
+// dangerButton is built strictly from the danger color token.
 func dangerButton(label string) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(label).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3.5)),
-		s.Radius(uiRadiusLG),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
-		s.Background(colorDangerBtnBg),
+		s.Background(p.dangerSoft),
 		s.BorderWidth(1),
-		s.BorderColor(colorDangerBtnBorder),
-		s.TextColor(colorDangerBtnFg),
-		s.Hover(s.Background(colorDangerBtnHover)),
-		s.Pressed(s.Background(colorDangerBtnPress), s.Scale(0.98)),
+		s.BorderColor(p.danger.Alpha(0.28)),
+		s.TextColor(p.danger),
+		s.Hover(s.Background(p.danger.Alpha(0.18)), s.BorderColor(p.danger.Alpha(0.45))),
+		s.Pressed(s.Background(p.danger.Alpha(0.26)), s.Scale(0.98)),
 		buttonMotion(),
 	).Children(func() {
 		ui.Text(label).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
@@ -539,17 +536,17 @@ func dangerIconButton(icon *ui.SVG, label string) ui.Element {
 		s.Width(h),
 		s.Height(h),
 		s.Padding(0),
-		s.Radius(uiRadiusLG),
+		s.Radius(uiRadiusMD),
 		s.NoShrink(true),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
-		s.Background(colorDangerBtnBg),
+		s.Background(p.dangerSoft),
 		s.BorderWidth(1),
-		s.BorderColor(colorDangerBtnBorder),
-		s.TextColor(colorDangerBtnFg),
-		s.Hover(s.Background(colorDangerBtnHover)),
-		s.Pressed(s.Background(colorDangerBtnPress), s.Scale(0.98)),
+		s.BorderColor(p.danger.Alpha(0.28)),
+		s.TextColor(p.danger),
+		s.Hover(s.Background(p.danger.Alpha(0.18)), s.BorderColor(p.danger.Alpha(0.45))),
+		s.Pressed(s.Background(p.danger.Alpha(0.26)), s.Scale(0.98)),
 		buttonMotion(),
 	).Children(func() {
 		ui.Icon(icon).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
@@ -561,25 +558,25 @@ func linkRow(p uiPalette, label string, body func()) ui.Element {
 	return ui.ButtonBase().Label(label).Style(
 		s.Width(s.Fill),
 		s.MinHeight(t.Space(14)),
-		s.Padding(t.Space(3), t.Space(3)),
-		s.Radius(uiRadiusLG),
+		s.Padding(spaceMD(t), spaceMD(t)),
+		s.Radius(uiRadiusMD),
 		s.Cursor(s.CursorPointer),
 		s.TextColor(p.ink),
 		s.Hover(s.Background(p.hover)),
 		s.Pressed(s.Background(p.pressed)),
 	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(body)
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t))).Children(body)
 	})
 }
 
-// backButton 是统一带左箭头图标的实底返回按钮。
+// backButton renders a solid surface back button.
 func backButton(p uiPalette) ui.Element {
 	t := p.theme
 	h := controlHeight(t)
 	return ui.ButtonBase().Label(locales.Back()).Style(
 		s.Height(h),
-		s.Padding(0, t.Space(3)),
-		s.Radius(uiRadiusLG),
+		s.Padding(0, spaceMD(t)),
+		s.Radius(uiRadiusMD),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
@@ -592,7 +589,7 @@ func backButton(p uiPalette) ui.Element {
 		s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
 		buttonMotion(),
 	).Children(func() {
-		ui.Row().Style(s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
 			ui.Icon(iconArrowLeft).Style(s.Width(iconSizeSM), s.Height(iconSizeSM))
 			ui.Text(locales.Back()).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.SingleLine(true))
 		})
@@ -618,10 +615,10 @@ func rule() {
 	ui.Divider()
 }
 
-// fieldSurfaceStyle 统一所有输入控件的实底表面、圆角（uiRadiusLG）、1px 边框与柔和悬停/聚焦过渡。
+// fieldSurfaceStyle unifies solid input surfaces on the 5-color palette and 6px control radius.
 func fieldSurfaceStyle(p uiPalette, h float32) s.Attr {
 	attrs := []s.Attr{
-		s.Radius(uiRadiusLG),
+		s.Radius(uiRadiusMD),
 		s.Background(p.panel),
 		s.BorderWidth(1),
 		s.BorderColor(p.border),
@@ -640,7 +637,7 @@ func fieldSurfaceStyle(p uiPalette, h float32) s.Attr {
 	return s.Of(attrs...)
 }
 
-// selectField 统一使用 ui.SelectBase，实底触发器搭配悬浮 Liquid Glass 滚动弹层。
+// selectField uses ui.SelectBase with a crisp opaque surface dropdown (no translucent glass).
 func selectField(key string, value *string, labels []string, label string, onChange ...func()) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
@@ -651,25 +648,32 @@ func selectField(key string, value *string, labels []string, label string, onCha
 		Style(
 			fieldSurfaceStyle(p, controlHeight(t)),
 			s.Width(s.Fill),
-			s.Padding(0, t.Space(3)),
-			s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(t.Space(2)),
+			s.Padding(0, spaceMD(t)),
+			s.Justify(s.SpaceBetween), s.Align(s.Center), s.Gap(spaceSM(t)),
 			s.Cursor(s.CursorPointer),
 			s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
 			s.Pressed(s.Background(p.pressed)),
 		).Children(func() {
 		ui.Text(sig).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-		ui.Icon(iconUpDown).Style(s.Width(14), s.Height(14), s.TextColor(p.muted), s.NoShrink(true))
+		ui.Icon(iconUpDown).Style(s.Width(16), s.Height(16), s.TextColor(p.muted), s.NoShrink(true))
 	})
-	sel.Popup(func(panel ui.Element) {
-		panel.Style(
-			s.Padding(4), s.Radius(14), s.MinWidth(160), s.MaxHeight(320),
+	sel.Popup(func(popup ui.Element) {
+		popup.Style(
+			s.Padding(spaceXS(t)),
+			s.Radius(uiRadiusLG),
+			s.MinWidth(160),
+			s.MaxHeight(320),
 			s.Overflow(s.Scroll),
-		).Material(glass.Glass{})
+			s.Background(p.panel),
+			s.BorderWidth(1),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: colorShadow}),
+		)
 		for _, opt := range labels {
 			opt := opt
 			sel.Item(opt).Label(opt).Style(
-				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
-				s.Padding(6, 10), s.Radius(uiRadiusLG), s.Cursor(s.CursorPointer), s.NoShrink(true),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(spaceSM(t)),
+				s.Padding(spaceSM(t), spaceMD(t)), s.Radius(uiRadiusMD), s.Cursor(s.CursorPointer), s.NoShrink(true),
 				s.Hover(s.Background(p.hover)),
 			).Children(func() {
 				ui.Text(func() string {
@@ -677,7 +681,7 @@ func selectField(key string, value *string, labels []string, label string, onCha
 						return "✓"
 					}
 					return ""
-				}).Style(s.Width(12), s.NoShrink(true))
+				}).Style(s.Width(12), s.TextColor(p.accent), s.NoShrink(true))
 				ui.Text(opt).Style(s.SingleLine(true))
 			})
 		}
@@ -781,7 +785,7 @@ func passwordField(value *string, label, placeholder string, onChange ...func())
 	sig := ui.NewSignal(*value)
 	hidden := ui.NewSignal(true)
 	var input *ui.TextInputElement
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(1.5))).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
 		input = ui.TextInput(sig).Password(hidden).Placeholder(placeholder)
 		input.Label(label).Style(fieldSurfaceStyle(p, h), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		input.OnChange(func() {
@@ -800,7 +804,7 @@ func passwordField(value *string, label, placeholder string, onChange ...func())
 				return locales.HidePassword()
 			}).
 			Style(
-				s.Width(h), s.Height(h), s.NoShrink(true), s.Radius(uiRadiusLG),
+				s.Width(h), s.Height(h), s.NoShrink(true), s.Radius(uiRadiusMD),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 				s.Background(p.panel), s.BorderWidth(1), s.BorderColor(p.border), s.TextColor(p.ink),
 				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
@@ -875,30 +879,31 @@ func segmentedField(selected *int, labels []string, label string, onChange ...fu
 	seg := ui.Segmented(sig, labels...)
 	seg.Label(label).Style(
 		s.Height(controlHeight(t)),
-		s.Padding(3),
-		s.Gap(2),
-		s.Radius(uiRadiusLG),
-		s.Background(p.segmentedTrack),
+		s.Padding(spaceXS(t)),
+		s.Gap(spaceXS(t)),
+		s.Radius(uiRadiusMD),
+		s.Background(p.canvas),
 		s.BorderWidth(1),
 		s.BorderColor(p.border),
 	)
 	for i := range labels {
 		seg.Choice(i).Style(
-			s.Radius(uiRadiusMD),
-			s.Padding(0, t.Space(3)),
+			s.Radius(uiRadiusSM),
+			s.Padding(0, spaceMD(t)),
+			s.BorderWidth(1),
+			s.BorderColor(s.Transparent),
 			s.TextColor(p.muted),
 			s.Cursor(s.CursorPointer),
-			s.Hover(s.Background(p.hover.Alpha(0.6)), s.TextColor(p.ink)),
+			s.Hover(s.Background(p.hover), s.TextColor(p.ink)),
 			s.Pressed(s.Background(p.pressed)),
 			s.Checked(
-				s.Background(p.elevated),
+				s.Background(p.panel),
 				s.TextColor(p.ink),
 				s.FontWeight(s.Semibold),
-				s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.14)}),
+				s.BorderColor(p.border),
 			),
 			ui.Animate(&ui.Transition{
 				Colors:    true,
-				Shadow:    true,
 				Animation: ui.Animation{Duration: uiDurationFast, Ease: ui.EaseOut},
 			}),
 		)
@@ -965,31 +970,31 @@ type toggleCodeOption struct {
 	label string
 }
 
-// toggleCodeGroup 使用 ui.ToggleBase 搭配实底胶囊与清晰选中态构建多选开关组。
+// toggleCodeGroup uses restrained accent-soft active chips so scope filters never overpower primary CTAs.
 func toggleCodeGroup(values *[]string, options []toggleCodeOption, label string, onChange ...func()) ui.Element {
 	p := uiPaletteFor()
 	t := p.theme
-	return ui.Row().Style(s.Wrap(true), s.Gap(8)).Role(ui.RoleGroup).Label(label).Children(func() {
+	return ui.Row().Style(s.Wrap(true), s.Gap(spaceSM(t))).Role(ui.RoleGroup).Label(label).Children(func() {
 		for _, option := range options {
 			option := option
 			active := ui.NewSignal(containsString(*values, option.code))
 			ui.ToggleBase(active).Label(option.label).Style(
-				s.Height(t.Space(8)),
-				s.Padding(0, t.Space(3.5)),
-				s.Radius(uiRadiusFull),
+				s.Height(space2XL(t)),
+				s.Padding(0, spaceMD(t)),
+				s.Radius(uiRadiusMD),
 				s.Align(s.Center),
 				s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
 				s.Background(p.panel),
 				s.BorderWidth(1),
 				s.BorderColor(p.border),
-				s.TextColor(p.ink),
-				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong)),
+				s.TextColor(p.muted),
+				s.Hover(s.Background(p.hover), s.BorderColor(p.borderStrong), s.TextColor(p.ink)),
 				s.Pressed(s.Background(p.pressed), s.Scale(0.98)),
 				s.When(active,
-					s.Background(p.accent),
+					s.Background(p.accentSoft),
 					s.BorderColor(p.accent),
-					s.TextColor(p.accentText),
+					s.TextColor(p.accent),
 				),
 				buttonMotion(),
 			).OnChange(func() {
@@ -1018,18 +1023,18 @@ func toggleCodeGroup(values *[]string, options []toggleCodeOption, label string,
 	})
 }
 
-// formGroup 是表单卡片分组容器。
+// formGroup renders a standard card section with unified 16px padding and 16px Semibold heading.
 func formGroup(p uiPalette, title, desc string, extra func(), body func()) {
 	t := p.theme
-	panel(p).Style(s.Width(s.Fill), s.Padding(t.Space(5)), s.Gap(t.Space(4))).Children(func() {
+	panel(p).Style(s.Width(s.Fill), s.Padding(spaceLG(t)), s.Gap(spaceLG(t))).Children(func() {
 		if title != "" || desc != "" || extra != nil {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(t.Space(3))).Children(func() {
-				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(t.Space(0.5))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
 					if title != "" {
 						ui.Text(title).Style(
 							s.FontSize(sectionSize(t)),
-							s.FontWeight(s.Medium),
-							s.LineHeight(1.3),
+							s.FontWeight(s.Semibold),
+							s.LineHeight(1.35),
 							s.TextColor(p.ink),
 							s.SingleLine(true),
 						)
@@ -1044,12 +1049,12 @@ func formGroup(p uiPalette, title, desc string, extra func(), body func()) {
 					}
 				})
 				if extra != nil {
-					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(t.Space(2))).Children(extra)
+					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(spaceSM(t))).Children(extra)
 				}
 			})
 			rule()
 		}
-		ui.Column().Style(s.Width(s.Fill), s.Gap(t.Space(4))).Children(body)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceLG(t))).Children(body)
 	})
 }
 
@@ -1081,9 +1086,10 @@ func formFieldItem(p uiPalette, label, desc string, horizontal bool, control fun
 	})
 }
 
-// dialogForm 承载弹窗内的垂直表单字段集合。
+// dialogForm holds vertical form fields inside a modal on the 16px spacing step.
 func (a *app) dialogForm(body func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(body)
+	t := uiPaletteFor().theme
+	ui.Column().Style(s.Width(s.Fill), s.Gap(spaceLG(t))).Children(body)
 }
 
 // dialogField 是弹窗内的垂直表单字段。
@@ -1163,7 +1169,7 @@ func actionList(p uiPalette, items []actionListItem, borderless bool, onSelect .
 		ui.Column().Style(s.Width(s.Fill)).Children(renderRows)
 		return
 	}
-	panel(p).Style(s.Width(s.Fill), s.Radius(uiRadiusXL), s.Padding(4)).Children(renderRows)
+	panel(p).Style(s.Width(s.Fill), s.Radius(uiRadiusLG), s.Padding(spaceXS(t))).Children(renderRows)
 }
 
 const (
@@ -1186,9 +1192,7 @@ type modalProps struct {
 	OnClose     func()
 }
 
-var modalSpring = ui.Animation{Spring: ui.SpringOptions{Duration: uiDurationDialog, Bounce: 0.12}}
-
-// modal 使用 MyGo 原生 ui.DialogBase 搭配 plugins/glass Liquid Glass 材质承载弹窗。
+// modal renders a crisp, fully opaque surface dialog with solid scrim (no translucent glass bleed-through).
 func modal(open *bool, props modalProps, content func()) {
 	if !*open {
 		return
@@ -1220,46 +1224,45 @@ func modal(open *bool, props modalProps, content func()) {
 	}
 	ui.DialogBase(openSig, func(backdrop, dlgPanel ui.Element) {
 		backdrop.Style(
-			s.Padding(t.Space(6)),
+			s.Padding(spaceXL(t)),
 			s.Align(s.Center),
 			s.Justify(s.Center),
-			s.Background(s.RGBA(0, 0, 0, 0.24)),
+			s.Background(colorScrim),
 		)
 		dlgPanel.Style(
 			s.Width(width),
 			s.MaxWidth(s.Percent(100)),
 			s.MaxHeight(s.Percent(92)),
 			s.Padding(0),
-			s.Radius(16),
+			s.Radius(uiRadiusLG),
 			s.Overflow(s.Clip),
-			s.Background(colorModalSurface),
+			s.Background(p.panel),
 			s.BorderWidth(1),
-			s.BorderColor(p.border),
-			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.18)}),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: colorShadow}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
-			s.Enter(s.Scale(0.96), s.Opacity(0)),
-			s.Exit(s.Scale(0.96), s.Opacity(0)),
+			s.Enter(s.Scale(0.98), s.Opacity(0)),
+			s.Exit(s.Scale(0.98), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
 				Pose:         true,
 				Opacity:      true,
-				Animation:    modalSpring,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
 				ExitDuration: uiDurationDialogExit,
 				ExitEase:     ui.EaseIn,
 			}),
-		).Material(glass.Glass{})
+		)
 		if props.Title != "" {
 			ui.Row().Style(
 				s.Width(s.Fill),
-				s.MinHeight(t.Space(14)),
-				s.Padding(t.Space(4), t.Space(6), t.Space(3), t.Space(6)),
+				s.Padding(spaceLG(t), spaceXL(t)),
 				s.Align(s.Center),
-				s.Gap(t.Space(3)),
+				s.Gap(spaceMD(t)),
 			).Children(func() {
 				ui.Text(props.Title).Style(
 					s.FontSize(sectionSize(t)),
-					s.FontWeight(s.Medium),
-					s.LineHeight(1.3),
+					s.FontWeight(s.Semibold),
+					s.LineHeight(1.35),
 					s.Grow(1),
 					s.Shrink(1),
 					s.MinWidth(0),
@@ -1267,10 +1270,11 @@ func modal(open *bool, props modalProps, content func()) {
 				).Tooltip(props.Title)
 				modalCloseButton().OnClick(dismiss)
 			})
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
 		}
-		pad := s.Padding(0, t.Space(6), t.Space(5), t.Space(6))
+		pad := s.Padding(spaceLG(t), spaceXL(t))
 		if props.Title == "" {
-			pad = s.Padding(t.Space(6))
+			pad = s.Padding(spaceXL(t))
 		}
 		if props.FixedBody {
 			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), pad).Children(content)
@@ -1288,8 +1292,8 @@ func modal(open *bool, props modalProps, content func()) {
 			ui.Row().Style(
 				s.Width(s.Fill),
 				s.Wrap(true),
-				s.Gap(t.Space(2)),
-				s.Padding(t.Space(3), t.Space(6), t.Space(5), t.Space(6)),
+				s.Gap(spaceSM(t)),
+				s.Padding(spaceMD(t), spaceXL(t)),
 				s.Justify(s.End),
 			).Children(func() {
 				plainButton(textOr(props.CancelText, locales.Close())).OnClick(dismiss)
@@ -1303,7 +1307,7 @@ func modal(open *bool, props modalProps, content func()) {
 	})
 }
 
-// confirmDangerModal 使用 ui.DialogBase（RoleAlertDialog）搭配 Liquid Glass 确认不可恢复操作。
+// confirmDangerModal renders an opaque alert dialog for irreversible actions.
 func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelText, confirmText string, onConfirm func(), onClose ...func()) {
 	if !*open {
 		return
@@ -1333,38 +1337,38 @@ func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelTe
 	})
 	ui.DialogBase(openSig, func(backdrop, dlgPanel ui.Element) {
 		backdrop.Style(
-			s.Padding(t.Space(6)),
+			s.Padding(spaceXL(t)),
 			s.Align(s.Center),
 			s.Justify(s.Center),
-			s.Background(s.RGBA(0, 0, 0, 0.24)),
+			s.Background(colorScrim),
 		)
 		dlgPanel.Role(ui.RoleAlertDialog).Style(
 			s.Width(modalWidthCompact),
 			s.MaxWidth(s.Percent(100)),
-			s.Padding(t.Space(6)),
-			s.Radius(16),
-			s.Gap(t.Space(3)),
+			s.Padding(spaceXL(t)),
+			s.Radius(uiRadiusLG),
+			s.Gap(spaceMD(t)),
 			s.Overflow(s.Clip),
-			s.Background(colorModalSurface),
+			s.Background(p.panel),
 			s.BorderWidth(1),
-			s.BorderColor(p.border),
-			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: s.RGBA(0, 0, 0, 0.18)}),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 32, Color: colorShadow}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
-			s.Enter(s.Scale(0.96), s.Opacity(0)),
-			s.Exit(s.Scale(0.96), s.Opacity(0)),
+			s.Enter(s.Scale(0.98), s.Opacity(0)),
+			s.Exit(s.Scale(0.98), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
 				Pose:         true,
 				Opacity:      true,
-				Animation:    modalSpring,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
 				ExitDuration: uiDurationDialogExit,
 				ExitEase:     ui.EaseIn,
 			}),
-		).Material(glass.Glass{})
+		)
 		ui.Text(title).Style(
 			s.FontSize(sectionSize(t)),
 			s.FontWeight(s.Semibold),
-			s.LineHeight(1.3),
+			s.LineHeight(1.35),
 			s.TextColor(p.ink),
 		)
 		if body != "" {
@@ -1375,7 +1379,7 @@ func confirmDangerModal(p uiPalette, _ string, open *bool, title, body, cancelTe
 				s.Pretty(true),
 			)
 		}
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Gap(t.Space(2)), s.Padding(t.Space(2), 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Justify(s.End), s.Gap(spaceSM(t)), s.Padding(spaceSM(t), 0, 0, 0)).Children(func() {
 			plainButton(textOr(cancelText, locales.PlanCancel())).AutoFocus().OnClick(dismiss)
 			dangerButton(confirmText).OnClick(func() {
 				*open = false
@@ -1542,8 +1546,8 @@ func fileDropZone(p uiPalette, props fileDropZoneProps) {
 	zone := ui.ButtonBase().Key(key).Label(textOr(props.ButtonLabel, props.Title)).Style(
 		s.Width(s.Fill),
 		s.MinHeight(t.Space(36)),
-		s.Radius(uiRadius2XL),
-		s.Padding(t.Space(6), t.Space(5)),
+		s.Radius(uiRadiusLG),
+		s.Padding(spaceXL(t), spaceLG(t)),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
@@ -1597,12 +1601,12 @@ func fileDropZone(p uiPalette, props fileDropZoneProps) {
 			}
 			if props.ButtonLabel != "" {
 				ui.Row().Style(
-					s.Margin(t.Space(1), 0, 0, 0),
-					s.Padding(0, t.Space(3.5)),
-					s.Height(t.Space(8)),
-					s.Radius(uiRadiusLG),
+					s.Margin(spaceXS(t), 0, 0, 0),
+					s.Padding(0, spaceMD(t)),
+					s.Height(space2XL(t)),
+					s.Radius(uiRadiusMD),
 					s.Align(s.Center),
-					s.Gap(t.Space(1.5)),
+					s.Gap(spaceSM(t)),
 					s.Background(p.panel),
 					s.BorderWidth(1),
 					s.BorderColor(p.borderStrong),
@@ -1689,34 +1693,35 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 	}
 	ui.DialogBase(openSig, func(backdrop, drawerPanel ui.Element) {
 		backdrop.Style(
-			s.Padding(t.Space(3)),
+			s.Padding(spaceMD(t)),
 			s.Align(s.End),
 			s.Justify(s.Center),
-			s.Background(s.RGBA(0, 0, 0, 0.24)),
+			s.Background(colorScrim),
 		)
 		drawerPanel.Style(
 			s.Width(width),
 			s.MaxWidth(s.Percent(92)),
 			s.Height(s.Fill),
 			s.Overflow(s.Clip),
-			s.Radius(uiRadius2XL),
+			s.Radius(uiRadiusLG),
 			s.Background(p.panel),
 			s.BorderWidth(1),
-			s.BorderColor(p.border),
-			s.Shadow(s.BoxShadow{X: -6, Blur: 28, Color: s.RGBA(0, 0, 0, 0.16)}),
+			s.BorderColor(p.borderStrong),
+			s.Shadow(s.BoxShadow{X: -6, Blur: 24, Color: colorShadow}),
 			s.TextColor(p.ink),
 			s.FontSize(bodySize(t)),
-			s.Enter(s.X(80)),
-			s.Exit(s.X(80)),
+			s.Enter(s.X(40), s.Opacity(0)),
+			s.Exit(s.X(40), s.Opacity(0)),
 			ui.Animate(&ui.Transition{
 				Pose:         true,
-				Animation:    ui.Animation{Duration: uiDurationDrawer, Ease: ui.EaseOut},
-				ExitDuration: uiDurationDrawerExit,
+				Opacity:      true,
+				Animation:    ui.Animation{Duration: uiDurationDialog, Ease: ui.EaseOut},
+				ExitDuration: uiDurationDialogExit,
 				ExitEase:     ui.EaseIn,
 			}),
 		)
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5), t.Space(3), t.Space(5))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t))).Children(func() {
 				detailInspectorHeader(p, props.Title, props.Subtitle, dismiss)
 			})
 			rule()
@@ -1725,7 +1730,7 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 				sv.TrackScroll(props.ScrollState)
 			}
 			sv.Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(t.Space(4), t.Space(5)), s.Gap(t.Space(3))).Children(body)
+				ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t)), s.Gap(spaceMD(t))).Children(body)
 			})
 			if footer != nil {
 				rule()
@@ -1734,8 +1739,8 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 					s.Wrap(true),
 					s.Justify(s.End),
 					s.Align(s.Center),
-					s.Gap(t.Space(2)),
-					s.Padding(t.Space(3), t.Space(5), t.Space(4), t.Space(5)),
+					s.Gap(spaceSM(t)),
+					s.Padding(spaceMD(t), spaceXL(t)),
 				).Children(footer)
 			}
 		})
