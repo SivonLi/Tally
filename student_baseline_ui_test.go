@@ -14,17 +14,16 @@ import (
 	"tally/locales"
 )
 
-const studentUIReviewDir = "/Users/sivon/.gemini/antigravity/brain/d53385fb-3a9a-43b0-afe8-e383ae413b3f"
-
 func saveReviewPair(t *testing.T, tt *ui.Tester, baseName string) {
 	t.Helper()
+	dir := t.TempDir()
 	tt.SetDark(false)
 	settleTester(tt)
-	savePNG(t, filepath.Join(studentUIReviewDir, baseName+"_light.png"), tt.Image())
+	savePNG(t, filepath.Join(dir, baseName+"_light.png"), tt.Image())
 
 	tt.SetDark(true)
 	settleTester(tt)
-	savePNG(t, filepath.Join(studentUIReviewDir, baseName+"_dark.png"), tt.Image())
+	savePNG(t, filepath.Join(dir, baseName+"_dark.png"), tt.Image())
 
 	tt.SetDark(false)
 	settleTester(tt)
