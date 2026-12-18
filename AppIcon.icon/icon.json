@@ -1,0 +1,195 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.23137,0.50980,0.96471,1.00000",
+      "display-p3:0.11373,0.30588,0.84706,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 0
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 1
+      }
+    }
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "display-p3:0.12941,0.14118,0.17647,1.00000",
+          "display-p3:0.06275,0.06667,0.08235,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Tally Glass Stroke",
+      "lighting": "individual",
+      "blur-material": 0.65,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.42
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.68
+      },
+      "layers": [
+        {
+          "name": "Diagonal Tally Bar",
+          "image-name": "tally-slash.svg",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "display-p3:0.86275,0.94510,1.00000,0.82000",
+              "display-p3:0.62745,0.83529,1.00000,0.72000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "display-p3:0.94118,0.97255,1.00000,0.85000",
+                  "display-p3:0.74510,0.87059,1.00000,0.72000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Assessment Columns",
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      },
+      "layers": [
+        {
+          "name": "Three Ascending Columns",
+          "image-name": "tally-bars.svg",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "display-p3:1.00000,1.00000,1.00000,1.00000",
+              "display-p3:0.93333,0.95294,0.99216,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "display-p3:0.37647,0.64706,0.98039,1.00000",
+                  "display-p3:0.14510,0.38824,0.92157,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ledger Scale",
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      },
+      "layers": [
+        {
+          "name": "Scale Hairlines",
+          "image-name": "ledger-grid.svg",
+          "glass": false,
+          "opacity": 0.16,
+          "fill": {
+            "solid": "display-p3:1.00000,1.00000,1.00000,1.00000"
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.75000,0.82000,0.98000,0.55000"
+              }
+            }
+          ],
+          "hidden-specializations": [
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
