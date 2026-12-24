@@ -19161,3 +19161,447 @@ func ImportModalHistoryEmpty() string {
 func (msgs Messages) ImportModalHistoryEmpty() string {
 	return Catalog.Format(msgs.locale, "importModalHistoryEmpty", nil)
 }
+
+// SettingsAbout says "About"
+// in the language the app shows.
+func SettingsAbout() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAbout() })
+}
+
+// SettingsAbout says "About"
+// in the language of msgs.
+func (msgs Messages) SettingsAbout() string {
+	return Catalog.Format(msgs.locale, "settingsAbout", nil)
+}
+
+// AboutVersionLabel says "Version %s"
+// in the language the app shows.
+func AboutVersionLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AboutVersionLabel() })
+}
+
+// AboutVersionLabel says "Version %s"
+// in the language of msgs.
+func (msgs Messages) AboutVersionLabel() string {
+	return Catalog.Format(msgs.locale, "aboutVersionLabel", nil)
+}
+
+// AboutDevBuild says "Dev build"
+// in the language the app shows.
+func AboutDevBuild() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDevBuild() })
+}
+
+// AboutDevBuild says "Dev build"
+// in the language of msgs.
+func (msgs Messages) AboutDevBuild() string {
+	return Catalog.Format(msgs.locale, "aboutDevBuild", nil)
+}
+
+// AboutUpdateTitle says "Software updates"
+// in the language the app shows.
+func AboutUpdateTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpdateTitle() })
+}
+
+// AboutUpdateTitle says "Software updates"
+// in the language of msgs.
+func (msgs Messages) AboutUpdateTitle() string {
+	return Catalog.Format(msgs.locale, "aboutUpdateTitle", nil)
+}
+
+// AboutCheckUpdates says "Check for updates"
+// in the language the app shows.
+func AboutCheckUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).AboutCheckUpdates() })
+}
+
+// AboutCheckUpdates says "Check for updates"
+// in the language of msgs.
+func (msgs Messages) AboutCheckUpdates() string {
+	return Catalog.Format(msgs.locale, "aboutCheckUpdates", nil)
+}
+
+// AboutChecking says "Checking for updates…"
+// in the language the app shows.
+func AboutChecking() string {
+	return i18n.Say(func(l string) string { return In(l).AboutChecking() })
+}
+
+// AboutChecking says "Checking for updates…"
+// in the language of msgs.
+func (msgs Messages) AboutChecking() string {
+	return Catalog.Format(msgs.locale, "aboutChecking", nil)
+}
+
+// AboutCancel says "Cancel"
+// in the language the app shows.
+func AboutCancel() string {
+	return i18n.Say(func(l string) string { return In(l).AboutCancel() })
+}
+
+// AboutCancel says "Cancel"
+// in the language of msgs.
+func (msgs Messages) AboutCancel() string {
+	return Catalog.Format(msgs.locale, "aboutCancel", nil)
+}
+
+// AboutUpToDate says "Up to date"
+// in the language the app shows.
+func AboutUpToDate() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpToDate() })
+}
+
+// AboutUpToDate says "Up to date"
+// in the language of msgs.
+func (msgs Messages) AboutUpToDate() string {
+	return Catalog.Format(msgs.locale, "aboutUpToDate", nil)
+}
+
+// AboutNotChecked says "Not checked yet"
+// in the language the app shows.
+func AboutNotChecked() string {
+	return i18n.Say(func(l string) string { return In(l).AboutNotChecked() })
+}
+
+// AboutNotChecked says "Not checked yet"
+// in the language of msgs.
+func (msgs Messages) AboutNotChecked() string {
+	return Catalog.Format(msgs.locale, "aboutNotChecked", nil)
+}
+
+// AboutLastChecked says "Last checked %s"
+// in the language the app shows.
+func AboutLastChecked() string {
+	return i18n.Say(func(l string) string { return In(l).AboutLastChecked() })
+}
+
+// AboutLastChecked says "Last checked %s"
+// in the language of msgs.
+func (msgs Messages) AboutLastChecked() string {
+	return Catalog.Format(msgs.locale, "aboutLastChecked", nil)
+}
+
+// AboutUpdateAvailable says "Version %s is available"
+// in the language the app shows.
+func AboutUpdateAvailable() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpdateAvailable() })
+}
+
+// AboutUpdateAvailable says "Version %s is available"
+// in the language of msgs.
+func (msgs Messages) AboutUpdateAvailable() string {
+	return Catalog.Format(msgs.locale, "aboutUpdateAvailable", nil)
+}
+
+// AboutDownloadUpdate says "Download update"
+// in the language the app shows.
+func AboutDownloadUpdate() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDownloadUpdate() })
+}
+
+// AboutDownloadUpdate says "Download update"
+// in the language of msgs.
+func (msgs Messages) AboutDownloadUpdate() string {
+	return Catalog.Format(msgs.locale, "aboutDownloadUpdate", nil)
+}
+
+// AboutSkipVersion says "Skip this version"
+// in the language the app shows.
+func AboutSkipVersion() string {
+	return i18n.Say(func(l string) string { return In(l).AboutSkipVersion() })
+}
+
+// AboutSkipVersion says "Skip this version"
+// in the language of msgs.
+func (msgs Messages) AboutSkipVersion() string {
+	return Catalog.Format(msgs.locale, "aboutSkipVersion", nil)
+}
+
+// AboutDownloading says "Downloading version %s…"
+// in the language the app shows.
+func AboutDownloading() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDownloading() })
+}
+
+// AboutDownloading says "Downloading version %s…"
+// in the language of msgs.
+func (msgs Messages) AboutDownloading() string {
+	return Catalog.Format(msgs.locale, "aboutDownloading", nil)
+}
+
+// AboutDownloadProgress says "%s / %s (%d%%)"
+// in the language the app shows.
+func AboutDownloadProgress() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDownloadProgress() })
+}
+
+// AboutDownloadProgress says "%s / %s (%d%%)"
+// in the language of msgs.
+func (msgs Messages) AboutDownloadProgress() string {
+	return Catalog.Format(msgs.locale, "aboutDownloadProgress", nil)
+}
+
+// AboutDeltaTag says "Delta"
+// in the language the app shows.
+func AboutDeltaTag() string {
+	return i18n.Say(func(l string) string { return In(l).AboutDeltaTag() })
+}
+
+// AboutDeltaTag says "Delta"
+// in the language of msgs.
+func (msgs Messages) AboutDeltaTag() string {
+	return Catalog.Format(msgs.locale, "aboutDeltaTag", nil)
+}
+
+// AboutReadyToInstall says "Version %s is ready to install"
+// in the language the app shows.
+func AboutReadyToInstall() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReadyToInstall() })
+}
+
+// AboutReadyToInstall says "Version %s is ready to install"
+// in the language of msgs.
+func (msgs Messages) AboutReadyToInstall() string {
+	return Catalog.Format(msgs.locale, "aboutReadyToInstall", nil)
+}
+
+// AboutReadyHint says "The update has been downloaded and verified. Confirm to install and restart Tally."
+// in the language the app shows.
+func AboutReadyHint() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReadyHint() })
+}
+
+// AboutReadyHint says "The update has been downloaded and verified. Confirm to install and restart Tally."
+// in the language of msgs.
+func (msgs Messages) AboutReadyHint() string {
+	return Catalog.Format(msgs.locale, "aboutReadyHint", nil)
+}
+
+// AboutInstallAndRestart says "Install and restart"
+// in the language the app shows.
+func AboutInstallAndRestart() string {
+	return i18n.Say(func(l string) string { return In(l).AboutInstallAndRestart() })
+}
+
+// AboutInstallAndRestart says "Install and restart"
+// in the language of msgs.
+func (msgs Messages) AboutInstallAndRestart() string {
+	return Catalog.Format(msgs.locale, "aboutInstallAndRestart", nil)
+}
+
+// AboutInstalling says "Installing update and restarting…"
+// in the language the app shows.
+func AboutInstalling() string {
+	return i18n.Say(func(l string) string { return In(l).AboutInstalling() })
+}
+
+// AboutInstalling says "Installing update and restarting…"
+// in the language of msgs.
+func (msgs Messages) AboutInstalling() string {
+	return Catalog.Format(msgs.locale, "aboutInstalling", nil)
+}
+
+// AboutRetry says "Retry"
+// in the language the app shows.
+func AboutRetry() string {
+	return i18n.Say(func(l string) string { return In(l).AboutRetry() })
+}
+
+// AboutRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) AboutRetry() string {
+	return Catalog.Format(msgs.locale, "aboutRetry", nil)
+}
+
+// AboutUpdateDisabled says "Automatic updates are unavailable in development builds or read-only install locations."
+// in the language the app shows.
+func AboutUpdateDisabled() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUpdateDisabled() })
+}
+
+// AboutUpdateDisabled says "Automatic updates are unavailable in development builds or read-only install locations."
+// in the language of msgs.
+func (msgs Messages) AboutUpdateDisabled() string {
+	return Catalog.Format(msgs.locale, "aboutUpdateDisabled", nil)
+}
+
+// AboutReleaseNotes says "Release notes"
+// in the language the app shows.
+func AboutReleaseNotes() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReleaseNotes() })
+}
+
+// AboutReleaseNotes says "Release notes"
+// in the language of msgs.
+func (msgs Messages) AboutReleaseNotes() string {
+	return Catalog.Format(msgs.locale, "aboutReleaseNotes", nil)
+}
+
+// AboutReleaseDate says "Released %s"
+// in the language the app shows.
+func AboutReleaseDate() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReleaseDate() })
+}
+
+// AboutReleaseDate says "Released %s"
+// in the language of msgs.
+func (msgs Messages) AboutReleaseDate() string {
+	return Catalog.Format(msgs.locale, "aboutReleaseDate", nil)
+}
+
+// AboutAutoCheckLabel says "Automatically check for updates"
+// in the language the app shows.
+func AboutAutoCheckLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAutoCheckLabel() })
+}
+
+// AboutAutoCheckLabel says "Automatically check for updates"
+// in the language of msgs.
+func (msgs Messages) AboutAutoCheckLabel() string {
+	return Catalog.Format(msgs.locale, "aboutAutoCheckLabel", nil)
+}
+
+// AboutAutoCheckDesc says "Check and download updates in the background (mirror-first), then wait for your confirmation before installing."
+// in the language the app shows.
+func AboutAutoCheckDesc() string {
+	return i18n.Say(func(l string) string { return In(l).AboutAutoCheckDesc() })
+}
+
+// AboutAutoCheckDesc says "Check and download updates in the background (mirror-first), then wait for your confirmation before installing."
+// in the language of msgs.
+func (msgs Messages) AboutAutoCheckDesc() string {
+	return Catalog.Format(msgs.locale, "aboutAutoCheckDesc", nil)
+}
+
+// AboutChannelLabel says "Update source"
+// in the language the app shows.
+func AboutChannelLabel() string {
+	return i18n.Say(func(l string) string { return In(l).AboutChannelLabel() })
+}
+
+// AboutChannelLabel says "Update source"
+// in the language of msgs.
+func (msgs Messages) AboutChannelLabel() string {
+	return Catalog.Format(msgs.locale, "aboutChannelLabel", nil)
+}
+
+// AboutChannelAuto says "Auto (Mirror first)"
+// in the language the app shows.
+func AboutChannelAuto() string {
+	return i18n.Say(func(l string) string { return In(l).AboutChannelAuto() })
+}
+
+// AboutChannelAuto says "Auto (Mirror first)"
+// in the language of msgs.
+func (msgs Messages) AboutChannelAuto() string {
+	return Catalog.Format(msgs.locale, "aboutChannelAuto", nil)
+}
+
+// AboutChannelMirror says "China Mirror"
+// in the language the app shows.
+func AboutChannelMirror() string {
+	return i18n.Say(func(l string) string { return In(l).AboutChannelMirror() })
+}
+
+// AboutChannelMirror says "China Mirror"
+// in the language of msgs.
+func (msgs Messages) AboutChannelMirror() string {
+	return Catalog.Format(msgs.locale, "aboutChannelMirror", nil)
+}
+
+// AboutChannelGitHub says "GitHub"
+// in the language the app shows.
+func AboutChannelGitHub() string {
+	return i18n.Say(func(l string) string { return In(l).AboutChannelGitHub() })
+}
+
+// AboutChannelGitHub says "GitHub"
+// in the language of msgs.
+func (msgs Messages) AboutChannelGitHub() string {
+	return Catalog.Format(msgs.locale, "aboutChannelGitHub", nil)
+}
+
+// AboutInstallConfirmTitle says "Install Tally %s?"
+// in the language the app shows.
+func AboutInstallConfirmTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AboutInstallConfirmTitle() })
+}
+
+// AboutInstallConfirmTitle says "Install Tally %s?"
+// in the language of msgs.
+func (msgs Messages) AboutInstallConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "aboutInstallConfirmTitle", nil)
+}
+
+// AboutInstallConfirmBody says "Tally will install the verified update and restart automatically."
+// in the language the app shows.
+func AboutInstallConfirmBody() string {
+	return i18n.Say(func(l string) string { return In(l).AboutInstallConfirmBody() })
+}
+
+// AboutInstallConfirmBody says "Tally will install the verified update and restart automatically."
+// in the language of msgs.
+func (msgs Messages) AboutInstallConfirmBody() string {
+	return Catalog.Format(msgs.locale, "aboutInstallConfirmBody", nil)
+}
+
+// AboutUnsavedBeforeInstall says "You have unsaved changes. Please save or discard them before installing the update."
+// in the language the app shows.
+func AboutUnsavedBeforeInstall() string {
+	return i18n.Say(func(l string) string { return In(l).AboutUnsavedBeforeInstall() })
+}
+
+// AboutUnsavedBeforeInstall says "You have unsaved changes. Please save or discard them before installing the update."
+// in the language of msgs.
+func (msgs Messages) AboutUnsavedBeforeInstall() string {
+	return Catalog.Format(msgs.locale, "aboutUnsavedBeforeInstall", nil)
+}
+
+// AboutReadyToastTitle says "Tally %s is ready to install"
+// in the language the app shows.
+func AboutReadyToastTitle() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReadyToastTitle() })
+}
+
+// AboutReadyToastTitle says "Tally %s is ready to install"
+// in the language of msgs.
+func (msgs Messages) AboutReadyToastTitle() string {
+	return Catalog.Format(msgs.locale, "aboutReadyToastTitle", nil)
+}
+
+// AboutReadyToastAction says "View update"
+// in the language the app shows.
+func AboutReadyToastAction() string {
+	return i18n.Say(func(l string) string { return In(l).AboutReadyToastAction() })
+}
+
+// AboutReadyToastAction says "View update"
+// in the language of msgs.
+func (msgs Messages) AboutReadyToastAction() string {
+	return Catalog.Format(msgs.locale, "aboutReadyToastAction", nil)
+}
+
+// AboutSidebarReady says "Update %s ready"
+// in the language the app shows.
+func AboutSidebarReady() string {
+	return i18n.Say(func(l string) string { return In(l).AboutSidebarReady() })
+}
+
+// AboutSidebarReady says "Update %s ready"
+// in the language of msgs.
+func (msgs Messages) AboutSidebarReady() string {
+	return Catalog.Format(msgs.locale, "aboutSidebarReady", nil)
+}
+
+// AboutSettingsSaveFailed says "Failed to save update settings: %s"
+// in the language the app shows.
+func AboutSettingsSaveFailed() string {
+	return i18n.Say(func(l string) string { return In(l).AboutSettingsSaveFailed() })
+}
+
+// AboutSettingsSaveFailed says "Failed to save update settings: %s"
+// in the language of msgs.
+func (msgs Messages) AboutSettingsSaveFailed() string {
+	return Catalog.Format(msgs.locale, "aboutSettingsSaveFailed", nil)
+}

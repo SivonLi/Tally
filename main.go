@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"tally/internal/assessment"
 	"tally/internal/calc"
@@ -18,6 +19,7 @@ import (
 	"tally/internal/school"
 	"tally/internal/store"
 	"tally/internal/sync"
+	"tally/internal/updater"
 	"tally/locales"
 )
 
@@ -287,6 +289,13 @@ type app struct {
 	sofficeDraft           string
 	sofficeStatus          excel.SofficeStatus
 	sofficeChecked         bool
+
+	updaterMgr              *updater.Manager
+	updateSnapshot          updater.Snapshot
+	updateNotifiedVersion   string
+	aboutError              string
+	aboutInstallConfirmOpen bool
+	aboutMarkdownOpts       markdown.Options
 
 	// Wave A: 全校统一导航、总览驾驶舱与年级档案生命周期状态
 	schoolOverview                 store.SchoolOverview
@@ -577,6 +586,7 @@ func (a *app) load() {
 	a.sofficePath = soffice
 	a.sofficeDraft = a.sofficePath
 	a.refreshSofficeStatus()
+	a.initUpdater()
 	if a.page == "" {
 		a.page = pageOverview
 	}
@@ -731,10 +741,12 @@ func main() {
 			}
 			a.invalidateSettings()
 		})
+		a.startUpdater()
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+	a.stopUpdater()
 	if a.store != nil {
 		if err := a.store.Close(); err != nil {
 			log.Println(err)

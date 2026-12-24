@@ -20,19 +20,28 @@ const settingsSidebarWidth = 236
 
 // openSettings 打开设置窗口；已打开时把它带到前台。
 func (a *app) openSettings() {
+	a.openSettingsAt("school")
+}
+
+// openSettingsAt 打开设置窗口并定位到指定分类页签。
+func (a *app) openSettingsAt(pageID string) {
+	if pageID == "" {
+		pageID = "school"
+	}
 	if a.win == nil {
 		a.page = pageOverview
-		a.settingsPageID = "school"
+		a.settingsPageID = pageID
 		a.bump()
 		return
 	}
 	if a.settingsWin != nil {
+		a.switchSettingsTab(pageID)
 		a.settingsWin.Show()
 		a.settingsWin.Focus()
 		a.bumpSettings()
 		return
 	}
-	a.settingsPageID = "school"
+	a.settingsPageID = pageID
 	a.sofficeDraft = a.sofficePath
 	a.refreshSofficeStatus()
 	if !a.syncLoaded && a.store != nil {
@@ -309,6 +318,7 @@ func (a *app) settingsView() {
 	mountModalSlot(func() bool { return a.resetDBOpen }, a.settingsRev, a.resetDBDialog)
 	mountModalSlot(func() bool { return a.syncConflictOpen }, a.settingsRev, a.syncConflictDialog)
 	mountModalSlot(func() bool { return a.syncUploadConflictOpen }, a.settingsRev, a.syncUploadConflictDialog)
+	mountModalSlot(func() bool { return a.aboutInstallConfirmOpen }, a.settingsRev, a.aboutInstallConfirmDialog)
 	mountModalSlot(func() bool { return a.settingsGuardOpen }, a.settingsRev, a.settingsUnsavedGuard)
 }
 
@@ -434,6 +444,7 @@ func (a *app) settingsPages() []settingsPage {
 		{"data", locales.SettingsData(), locales.SettingsData(), iconDatabase, a.settingsDataSection},
 		{"sync", locales.SettingsSync(), locales.SettingsSync(), iconSync, a.settingsSyncSection},
 		{"appearance", locales.SettingsNavAppearanceShort(), locales.SettingsAppearance(), iconAppearance, a.settingsAppearanceSection},
+		{"about", locales.SettingsAbout(), locales.SettingsAbout(), iconInfo, a.settingsAboutSection},
 	}
 }
 

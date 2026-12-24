@@ -13,6 +13,7 @@ import (
 
 	"tally/internal/importer"
 	"tally/internal/store"
+	"tally/internal/updater"
 	"tally/locales"
 )
 
@@ -1180,6 +1181,36 @@ func (a *app) sidebarPersistent(
 		})
 		rule()
 		ui.Column().Style(s.Gap(spaceXS(t)), s.Padding(spaceXS(t), 0, 0, 0)).Children(func() {
+			ui.DynamicOn(func() string {
+				a.rev.Get()
+				snap := a.currentUpdateSnapshot()
+				if snap.Phase == updater.PhaseReadyToInstall && snap.Version != "" {
+					return snap.Version
+				}
+				return ""
+			}, func(readyVer string) {
+				if readyVer == "" {
+					return
+				}
+				label := fmt.Sprintf(locales.AboutSidebarReady(), "v"+readyVer)
+				btn := ui.ButtonBase().Key("sidebar-update-ready").Label(label).Tooltip(label).Style(
+					s.Height(36), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
+					s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start),
+					s.Background(p.accentSoft),
+					s.Hover(s.Background(p.accentSoft)),
+					s.Pressed(s.Background(p.accentSoft)),
+				).FocusRing(false)
+				btn.Children(func() {
+					ui.Icon(iconRefresh).Style(s.Width(16), s.Height(16), s.TextColor(p.accent), s.NoShrink(true))
+					ui.Text(label).Style(
+						s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.accent),
+						s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+					)
+				})
+				btn.OnClick(func() {
+					a.openSettingsAt("about")
+				})
+			})
 			a.sidebarAction(p, "settings", iconSettings, locales.NavSettings(), func() {
 				a.openSettings()
 			})
