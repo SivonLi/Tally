@@ -288,8 +288,14 @@ func TestSettingsAboutFullAutoDownloadAndConfirmInstall(t *testing.T) {
 	}
 	settleTester(tt)
 
-	if snap := a.currentUpdateSnapshot(); snap.Phase != updater.PhaseReadyToInstall || snap.Version != "0.6.0" {
+	if snap := a.currentUpdateSnapshot(); snap.Phase != updater.PhaseReadyToInstall || snap.Version != "0.6.0" || snap.LatestVersion != "0.6.0" {
 		t.Fatalf("expected PhaseReadyToInstall v0.6.0, got %+v", snap)
+	}
+	if appIconBitmap() == nil {
+		t.Fatal("expected embedded app icon bitmap to decode")
+	}
+	if !tt.HasText(fmt.Sprintf(locales.AboutLatestVersion(), "v0.6.0")) {
+		t.Errorf("expected latest version text %q in %q", fmt.Sprintf(locales.AboutLatestVersion(), "v0.6.0"), tt.Texts())
 	}
 	if !tt.HasText(locales.AboutInstallAndRestart()) {
 		t.Fatalf("expected %q button; texts=%q", locales.AboutInstallAndRestart(), tt.Texts())
@@ -472,6 +478,7 @@ func TestSettingsAboutDualSnapshots(t *testing.T) {
 		a.updateSnapshot = updater.Snapshot{
 			Phase:          updater.PhaseUpToDate,
 			CurrentVersion: "0.5.1",
+			LatestVersion:  "0.5.1",
 			Enabled:        true,
 			AutoCheck:      true,
 			Channel:        updater.ChannelAuto,
@@ -480,6 +487,9 @@ func TestSettingsAboutDualSnapshots(t *testing.T) {
 		tt := ui.NewTester(a.settingsView, 800, 620)
 		tt.SetLocale("zh-Hans")
 		captureDualSnapshot(t, tt, "view_settings_about_empty")
+		if !tt.HasText(fmt.Sprintf(locales.AboutLatestVersion(), "v0.5.1")) {
+			t.Errorf("expected latest version in empty snapshot: %q", tt.Texts())
+		}
 		if tt.Animating() || tt.FrameRequested() {
 			t.Fatalf("empty about snapshot did not settle")
 		}
@@ -492,6 +502,7 @@ func TestSettingsAboutDualSnapshots(t *testing.T) {
 		a.updateSnapshot = updater.Snapshot{
 			Phase:          updater.PhaseReadyToInstall,
 			CurrentVersion: "0.5.1",
+			LatestVersion:  "0.6.0",
 			Enabled:        true,
 			AutoCheck:      true,
 			Channel:        updater.ChannelAuto,
@@ -507,6 +518,9 @@ func TestSettingsAboutDualSnapshots(t *testing.T) {
 		tt := ui.NewTester(a.settingsView, 800, 620)
 		tt.SetLocale("zh-Hans")
 		captureDualSnapshot(t, tt, "view_settings_about_populated")
+		if !tt.HasText(fmt.Sprintf(locales.AboutLatestVersion(), "v0.6.0")) {
+			t.Errorf("expected latest version in populated snapshot: %q", tt.Texts())
+		}
 		if tt.Animating() || tt.FrameRequested() {
 			t.Fatalf("populated about snapshot did not settle")
 		}

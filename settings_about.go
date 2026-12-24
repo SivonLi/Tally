@@ -20,6 +20,9 @@ import (
 //go:embed mygo.json
 var embeddedMyGoConfig []byte
 
+//go:embed resources/icon.png
+var embeddedAppIconPNG []byte
+
 type embeddedBuildConfig struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
@@ -32,7 +35,18 @@ type embeddedBuildConfig struct {
 var (
 	buildMetaOnce sync.Once
 	buildMetaVal  embeddedBuildConfig
+	appIconOnce   sync.Once
+	appIconBmp    *ui.Bitmap
 )
+
+func appIconBitmap() *ui.Bitmap {
+	appIconOnce.Do(func() {
+		if bmp, err := ui.DecodeBitmapScaled(embeddedAppIconPNG, 128); err == nil {
+			appIconBmp = bmp
+		}
+	})
+	return appIconBmp
+}
 
 func appBuildMeta() embeddedBuildConfig {
 	buildMetaOnce.Do(func() {
@@ -275,13 +289,19 @@ func (a *app) settingsAboutSection(p uiPalette) {
 		// 应用标识与版本号卡片
 		formGroup(p, "", "", nil, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t))).Children(func() {
-				ui.Box().Style(
-					s.Width(40), s.Height(40), s.NoShrink(true),
-					s.Radius(uiRadiusLG), s.Background(p.accentSoft),
-					s.Align(s.Center), s.Justify(s.Center),
-				).Children(func() {
-					ui.Icon(iconMark).Style(s.Width(iconSizeMD), s.Height(iconSizeMD), s.TextColor(p.accent))
-				})
+				if iconBmp := appIconBitmap(); iconBmp != nil {
+					ui.Image(iconBmp).Fit(ui.Contain).Label(locales.AppTitle()).Style(
+						s.Width(48), s.Height(48), s.NoShrink(true),
+					)
+				} else {
+					ui.Box().Style(
+						s.Width(48), s.Height(48), s.NoShrink(true),
+						s.Radius(uiRadiusLG), s.Background(p.accentSoft),
+						s.Align(s.Center), s.Justify(s.Center),
+					).Children(func() {
+						ui.Icon(iconMark).Style(s.Width(iconSizeMD), s.Height(iconSizeMD), s.TextColor(p.accent))
+					})
+				}
 				ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
 					ui.Row().Style(s.Align(s.Center), s.Gap(spaceSM(t)), s.Wrap(true)).Children(func() {
 						ui.Text(locales.AppTitle()).Style(
@@ -379,19 +399,45 @@ func (a *app) aboutUpdateHeaderAction(snap updater.Snapshot) {
 	}
 }
 
+func (a *app) aboutUpdateMetaItems(p uiPalette, snap updater.Snapshot) {
+	t := p.theme
+	latest := strings.TrimPrefix(strings.TrimSpace(snap.LatestVersion), "v")
+	if latest == "" {
+		latest = strings.TrimPrefix(strings.TrimSpace(snap.Version), "v")
+	}
+	if latest == "" && snap.Phase == updater.PhaseUpToDate {
+		latest = strings.TrimPrefix(strings.TrimSpace(snap.CurrentVersion), "v")
+	}
+	hasLatest := latest != ""
+	hasTime := !snap.LastCheckAt.IsZero()
+	if !hasLatest && !hasTime {
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceMD(t)), s.Wrap(true)).Children(func() {
+		if hasLatest {
+			ui.Text(fmt.Sprintf(locales.AboutLatestVersion(), "v"+latest)).Style(
+				s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"),
+			)
+		}
+		if hasTime {
+			ui.Text(fmt.Sprintf(locales.AboutLastChecked(), formatTime(snap.LastCheckAt))).Style(
+				s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"),
+			)
+		}
+	})
+}
+
 func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 	t := p.theme
 	switch snap.Phase {
 	case updater.PhaseDisabled:
 		notice(p, noticeInfo, locales.AboutUpdateDisabled())
 	case updater.PhaseIdle:
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t)), s.Wrap(true)).Children(func() {
-			badge(p, locales.AboutNotChecked(), toneNeutral)
-			if !snap.LastCheckAt.IsZero() {
-				ui.Text(fmt.Sprintf(locales.AboutLastChecked(), formatTime(snap.LastCheckAt))).Style(
-					s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"),
-				)
-			}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t)), s.Wrap(true)).Children(func() {
+				badge(p, locales.AboutNotChecked(), toneNeutral)
+			})
+			a.aboutUpdateMetaItems(p, snap)
 		})
 	case updater.PhaseChecking:
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t))).Children(func() {
@@ -399,13 +445,11 @@ func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 			ui.Text(locales.AboutChecking()).Style(s.FontSize(bodySize(t)), s.TextColor(p.muted))
 		})
 	case updater.PhaseUpToDate:
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t)), s.Wrap(true)).Children(func() {
-			badge(p, locales.AboutUpToDate(), toneSuccess)
-			if !snap.LastCheckAt.IsZero() {
-				ui.Text(fmt.Sprintf(locales.AboutLastChecked(), formatTime(snap.LastCheckAt))).Style(
-					s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"),
-				)
-			}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(spaceSM(t)), s.Wrap(true)).Children(func() {
+				badge(p, locales.AboutUpToDate(), toneSuccess)
+			})
+			a.aboutUpdateMetaItems(p, snap)
 		})
 	case updater.PhaseAvailable:
 		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
@@ -417,6 +461,7 @@ func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 					)
 				}
 			})
+			a.aboutUpdateMetaItems(p, snap)
 			a.aboutReleaseNotesBlock(p, snap.Notes)
 		})
 	case updater.PhaseDownloading:
@@ -450,6 +495,7 @@ func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 			ui.ProgressBar(ratio).Label(fmt.Sprintf(locales.AboutDownloading(), "v"+snap.Version)).Style(
 				s.Width(s.Fill), s.Height(t.Space(2)), s.Radius(uiRadiusSM),
 			)
+			a.aboutUpdateMetaItems(p, snap)
 			a.aboutReleaseNotesBlock(p, snap.Notes)
 		})
 	case updater.PhaseReadyToInstall:
@@ -465,6 +511,7 @@ func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 					)
 				}
 			})
+			a.aboutUpdateMetaItems(p, snap)
 			ui.Text(locales.AboutReadyHint()).Style(
 				s.FontSize(bodySize(t)), s.TextColor(p.muted), s.Pretty(true),
 			)
@@ -476,7 +523,10 @@ func (a *app) aboutUpdateStatusBody(p uiPalette, snap updater.Snapshot) {
 			ui.Text(locales.AboutInstalling()).Style(s.FontSize(bodySize(t)), s.TextColor(p.ink))
 		})
 	case updater.PhaseError:
-		notice(p, noticeDanger, dashOr(snap.ErrorMessage))
+		ui.Column().Style(s.Width(s.Fill), s.Gap(spaceSM(t))).Children(func() {
+			notice(p, noticeDanger, dashOr(snap.ErrorMessage))
+			a.aboutUpdateMetaItems(p, snap)
+		})
 	}
 }
 

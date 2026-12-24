@@ -19270,16 +19270,28 @@ func (msgs Messages) AboutNotChecked() string {
 	return Catalog.Format(msgs.locale, "aboutNotChecked", nil)
 }
 
-// AboutLastChecked says "Last checked %s"
+// AboutLastChecked says "Last checked: %s"
 // in the language the app shows.
 func AboutLastChecked() string {
 	return i18n.Say(func(l string) string { return In(l).AboutLastChecked() })
 }
 
-// AboutLastChecked says "Last checked %s"
+// AboutLastChecked says "Last checked: %s"
 // in the language of msgs.
 func (msgs Messages) AboutLastChecked() string {
 	return Catalog.Format(msgs.locale, "aboutLastChecked", nil)
+}
+
+// AboutLatestVersion says "Latest version: %s"
+// in the language the app shows.
+func AboutLatestVersion() string {
+	return i18n.Say(func(l string) string { return In(l).AboutLatestVersion() })
+}
+
+// AboutLatestVersion says "Latest version: %s"
+// in the language of msgs.
+func (msgs Messages) AboutLatestVersion() string {
+	return Catalog.Format(msgs.locale, "aboutLatestVersion", nil)
 }
 
 // AboutUpdateAvailable says "Version %s is available"

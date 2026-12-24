@@ -157,10 +157,11 @@ func TestPreferencesDefaultsAndRoundTrip(t *testing.T) {
 	}
 
 	want := Preferences{
-		AutoCheck:      false,
-		Channel:        ChannelMirror,
-		LastCheckAt:    time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC),
-		SkippedVersion: "0.6.0",
+		AutoCheck:         false,
+		Channel:           ChannelMirror,
+		LastCheckAt:       time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC),
+		LastLatestVersion: "0.6.0",
+		SkippedVersion:    "0.6.0",
 	}
 	if err := SavePreferences(path, want); err != nil {
 		t.Fatalf("save prefs: %v", err)
@@ -169,7 +170,7 @@ func TestPreferencesDefaultsAndRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reload prefs: %v", err)
 	}
-	if reloaded.AutoCheck != want.AutoCheck || reloaded.Channel != want.Channel || reloaded.SkippedVersion != want.SkippedVersion || !reloaded.LastCheckAt.Equal(want.LastCheckAt) {
+	if reloaded.AutoCheck != want.AutoCheck || reloaded.Channel != want.Channel || reloaded.LastLatestVersion != want.LastLatestVersion || reloaded.SkippedVersion != want.SkippedVersion || !reloaded.LastCheckAt.Equal(want.LastCheckAt) {
 		t.Fatalf("roundtrip mismatch: got %+v want %+v", reloaded, want)
 	}
 }

@@ -1604,6 +1604,7 @@
   "aboutUpToDate": "已是最新版本",
   "aboutNotChecked": "尚未检查",
   "aboutLastChecked": "上次检查：%s",
+  "aboutLatestVersion": "最新版本：%s",
   "aboutUpdateAvailable": "发现新版本 %s",
   "aboutDownloadUpdate": "下载更新",
   "aboutSkipVersion": "跳过此版本",

@@ -21,10 +21,11 @@ const (
 
 // Preferences 保存本机设备级更新偏好（存于独立 JSON，不随业务数据库跨设备同步）。
 type Preferences struct {
-	AutoCheck      bool      `json:"auto_check"`
-	Channel        string    `json:"channel"`
-	LastCheckAt    time.Time `json:"last_check_at,omitempty"`
-	SkippedVersion string    `json:"skipped_version,omitempty"`
+	AutoCheck         bool      `json:"auto_check"`
+	Channel           string    `json:"channel"`
+	LastCheckAt       time.Time `json:"last_check_at,omitempty"`
+	LastLatestVersion string    `json:"last_latest_version,omitempty"`
+	SkippedVersion    string    `json:"skipped_version,omitempty"`
 }
 
 // DefaultPreferences 返回默认更新设置：默认开启自动检查并静默下载，默认自动渠道（镜像优先）。

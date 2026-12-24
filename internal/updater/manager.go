@@ -38,6 +38,7 @@ const (
 type Snapshot struct {
 	Phase          Phase
 	CurrentVersion string
+	LatestVersion  string
 	Enabled        bool
 	AutoCheck      bool
 	Channel        string
@@ -195,9 +196,17 @@ func (m *Manager) Snapshot() Snapshot {
 }
 
 func (m *Manager) snapshotLocked() Snapshot {
+	latest := m.version
+	if latest == "" {
+		latest = m.prefs.LastLatestVersion
+	}
+	if latest == "" && m.phase == PhaseUpToDate {
+		latest = m.currentVersion
+	}
 	return Snapshot{
 		Phase:          m.phase,
 		CurrentVersion: m.currentVersion,
+		LatestVersion:  latest,
 		Enabled:        m.enabled,
 		AutoCheck:      m.prefs.AutoCheck,
 		Channel:        m.prefs.Channel,
@@ -407,17 +416,30 @@ func (m *Manager) runCheck(ctx context.Context, seq uint64, background bool, pre
 		return
 	}
 
-	m.prefs.LastCheckAt = m.now()
-	prefsCopy := m.prefs
-	m.mu.Unlock()
-	_ = SavePreferences(m.prefsPath, prefsCopy)
-
 	var manifest *Manifest
 	var manifestRaw []byte
 	var hitChannel string
 	if m.source != nil {
 		manifest, manifestRaw, hitChannel = m.source.LastManifest()
 	}
+
+	latestVer := ""
+	switch {
+	case up != nil && strings.TrimSpace(up.Version) != "":
+		latestVer = strings.TrimPrefix(strings.TrimSpace(up.Version), "v")
+	case manifest != nil && strings.TrimSpace(manifest.Version) != "":
+		latestVer = strings.TrimPrefix(strings.TrimSpace(manifest.Version), "v")
+	default:
+		latestVer = m.currentVersion
+	}
+
+	m.prefs.LastCheckAt = m.now()
+	if latestVer != "" {
+		m.prefs.LastLatestVersion = latestVer
+	}
+	prefsCopy := m.prefs
+	m.mu.Unlock()
+	_ = SavePreferences(m.prefsPath, prefsCopy)
 
 	m.mu.Lock()
 	if seq != m.opSeq || m.stopped {
