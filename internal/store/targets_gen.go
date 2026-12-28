@@ -80,7 +80,20 @@ func (s *Store) PreviewGeneratedTargets(ctx context.Context, assessmentID int64,
 		})
 	}
 
-	// 优先读取该阶段分期的 student_period_memberships，缺失时回退 students.current_class_id。
+	hasValidEntryScore := func(values [][]any) bool {
+		for _, r := range values {
+			if _, ok := outIdx[intValue(r[1])]; !ok {
+				continue
+			}
+			if tot, hasTot := nullableFloat(r[2]); hasTot && tot != nil && *tot > 0 {
+				return true
+			}
+		}
+		return false
+	}
+
+	// 优先读取该阶段分期的 student_period_memberships；若缺少有效中考总分，
+	// 依次回退 students.current_class_id 与本场考试 exam_participants 快照（历史补录场景）。
 	stuRows, err := s.db.Query(ctx, `SELECT st.id, COALESCE(spm.class_id, 0), st.entry_total_score
 		FROM student_period_memberships spm
 		JOIN students st ON st.id = spm.student_id
@@ -92,15 +105,33 @@ func (s *Store) PreviewGeneratedTargets(ctx context.Context, assessmentID int64,
 	if err != nil {
 		return nil, err
 	}
-	if len(stuRows.Values) == 0 {
-		stuRows, err = s.db.Query(ctx, `SELECT st.id, COALESCE(st.current_class_id, 0), st.entry_total_score
+	if !hasValidEntryScore(stuRows.Values) {
+		curRows, curErr := s.db.Query(ctx, `SELECT st.id, COALESCE(st.current_class_id, 0), st.entry_total_score
 			FROM students st
 			JOIN classes c ON c.id = st.current_class_id
 			WHERE st.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
 			AND st.status IN ('active','graduated')
 			ORDER BY st.id`, ac.Cohort.ID, phase, rosterKey)
-		if err != nil {
-			return nil, err
+		if curErr != nil {
+			return nil, curErr
+		}
+		if hasValidEntryScore(curRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = curRows
+		}
+	}
+	if !hasValidEntryScore(stuRows.Values) {
+		epRows, epErr := s.db.Query(ctx, `SELECT st.id, COALESCE(ep.class_id, 0), st.entry_total_score
+			FROM exam_participants ep
+			JOIN students st ON st.id = ep.student_id
+			JOIN classes c ON c.id = ep.class_id
+			WHERE ep.exam_cohort_id = ? AND c.phase = ? AND c.roster_key = ?
+			AND ep.status_snapshot IN ('active','graduated')
+			ORDER BY st.id`, ac.ExamCohort.ID, phase, rosterKey)
+		if epErr != nil {
+			return nil, epErr
+		}
+		if hasValidEntryScore(epRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = epRows
 		}
 	}
 

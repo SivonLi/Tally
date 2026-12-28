@@ -936,7 +936,12 @@ func (a *app) cohortClassAssignmentMatrix(p uiPalette, classSubjectTeachers map[
 					return
 				}
 				names := make([]string, 0, len(rows))
+				seenName := make(map[string]bool, len(rows))
 				for _, r := range rows {
+					if seenName[r.TeacherName] {
+						continue
+					}
+					seenName[r.TeacherName] = true
 					names = append(names, r.TeacherName)
 				}
 				cellText(p, strings.Join(names, locales.ListSeparator()))

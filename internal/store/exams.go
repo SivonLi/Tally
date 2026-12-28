@@ -1607,6 +1607,7 @@ type examParticipantRef struct {
 
 type participantIndex struct {
 	byStudentNo map[string]examParticipantRef
+	byExamNo    map[string]examParticipantRef
 	byCandCode  map[string]examParticipantRef
 	byNameClass map[string]examParticipantRef
 	ambigName   map[string]bool
@@ -1617,6 +1618,9 @@ type participantIndex struct {
 func (r participantIndex) findMulti(studentNo, candidateCode, name, className string) (examParticipantRef, bool) {
 	if s := strings.TrimSpace(studentNo); s != "" {
 		if e, ok := r.byStudentNo[s]; ok {
+			return e, true
+		}
+		if e, ok := r.byExamNo[s]; ok {
 			return e, true
 		}
 	}
@@ -1641,6 +1645,7 @@ func (r participantIndex) findMulti(studentNo, candidateCode, name, className st
 func (s *Store) examParticipantUserIndex(ctx context.Context, ec ExamCohort) (participantIndex, error) {
 	idx := participantIndex{
 		byStudentNo: map[string]examParticipantRef{},
+		byExamNo:    map[string]examParticipantRef{},
 		byCandCode:  map[string]examParticipantRef{},
 		byNameClass: map[string]examParticipantRef{},
 		ambigName:   map[string]bool{},
@@ -1669,6 +1674,9 @@ func (s *Store) examParticipantUserIndex(ctx context.Context, ec ExamCohort) (pa
 		}
 		if entry.StudentNo != "" {
 			idx.byStudentNo[entry.StudentNo] = entry
+		}
+		if entry.ExamNo != "" {
+			idx.byExamNo[entry.ExamNo] = entry
 		}
 		if entry.CandidateNo != "" {
 			idx.byCandCode[entry.CandidateNo] = entry

@@ -321,9 +321,21 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 		baselineSubjects = append(baselineSubjects, k)
 	}
 
+	hasValidEntryScore := func(values [][]any) bool {
+		for _, r := range values {
+			if _, ok := classIndexByID[intValue(r[2])]; !ok {
+				continue
+			}
+			if tot, hasTot := nullableFloat(r[4]); hasTot && tot != nil && *tot > 0 {
+				return true
+			}
+		}
+		return false
+	}
+
 	// 3. 读取本阶段与分期下的在籍学生及单科入学成绩：
 	//    优先读取 student_period_memberships（历史阶段、高一分科前/后均可精准还原，不因后续升学或重分班丢失）；
-	//    若该表无记录，平滑回退到 students.current_class_id，再回退到该阶段考试参试快照 exam_participants。
+	//    若缺少有效中考总分，平滑回退到 students.current_class_id，再回退到该阶段考试参试快照 exam_participants。
 	stuRows, err := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(spm.class_id, 0),
 		spm.elective_combo, st.entry_total_score, st.note
 		FROM student_period_memberships spm
@@ -336,20 +348,23 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
 	}
-	if len(stuRows.Values) == 0 {
-		stuRows, err = s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(st.current_class_id, 0),
+	if !hasValidEntryScore(stuRows.Values) {
+		curRows, curErr := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(st.current_class_id, 0),
 			st.elective_combo, st.entry_total_score, st.note
 			FROM students st
 			JOIN classes c ON c.id = st.current_class_id
 			WHERE st.cohort_id = ? AND c.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
 			AND st.status IN ('active', 'graduated')
 			ORDER BY st.id`, cohortID, cohortID, resolvedPhase, rosterKey)
-		if err != nil {
-			return CohortBaselineSummary{}, nil, err
+		if curErr != nil {
+			return CohortBaselineSummary{}, nil, curErr
+		}
+		if hasValidEntryScore(curRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = curRows
 		}
 	}
-	if len(stuRows.Values) == 0 {
-		stuRows, err = s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(ep.class_id, 0),
+	if !hasValidEntryScore(stuRows.Values) {
+		epRows, epErr := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(ep.class_id, 0),
 			ep.elective_snapshot, st.entry_total_score, st.note
 			FROM exam_participants ep
 			JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
@@ -360,8 +375,11 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 			AND ep.status_snapshot IN ('active', 'graduated')
 			GROUP BY st.id
 			ORDER BY st.id`, cohortID, resolvedPhase, resolvedPhase, rosterKey, resolvedPhase, rosterKey)
-		if err != nil {
-			return CohortBaselineSummary{}, nil, err
+		if epErr != nil {
+			return CohortBaselineSummary{}, nil, epErr
+		}
+		if hasValidEntryScore(epRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = epRows
 		}
 	}
 

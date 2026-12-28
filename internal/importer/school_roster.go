@@ -431,13 +431,20 @@ func parseGradeText(text string) string {
 	if clean == "" {
 		return ""
 	}
+	// 去除全角/半角空格与空白字符，兼容学校表格中「高   一」「高   二」「高   三」等居中空格写法。
+	compact := strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, clean)
 	lower := strings.ToLower(clean)
 	switch {
-	case lower == "g1" || strings.Contains(clean, "高一") || lower == "grade 10" || clean == "10":
+	case lower == "g1" || strings.Contains(compact, "高一") || lower == "grade 10" || compact == "10":
 		return store.PhaseG1
-	case lower == "g2" || strings.Contains(clean, "高二") || lower == "grade 11" || clean == "11":
+	case lower == "g2" || strings.Contains(compact, "高二") || lower == "grade 11" || compact == "11":
 		return store.PhaseG2
-	case lower == "g3" || strings.Contains(clean, "高三") || lower == "grade 12" || clean == "12":
+	case lower == "g3" || strings.Contains(compact, "高三") || lower == "grade 12" || compact == "12":
 		return store.PhaseG3
 	default:
 		return ""

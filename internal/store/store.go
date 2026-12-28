@@ -798,7 +798,7 @@ func (s *Store) EnsureDefaultPlan(ctx context.Context) (PlanVersion, error) {
 		}
 		published, err := s.LatestPublished(ctx, plan.ID)
 		if err == nil {
-			return published, nil
+			return s.ensureSystemPlanTierOffsets(ctx, published)
 		}
 		if !errors.Is(err, ErrNotFound) {
 			return PlanVersion{}, err
@@ -826,6 +826,57 @@ func (s *Store) EnsureDefaultPlan(ctx context.Context) (PlanVersion, error) {
 		return PlanVersion{}, err
 	}
 	return s.GetVersion(ctx, verResult.LastInsertID)
+}
+
+// ensureSystemPlanTierOffsets 为旧版 v2 库中已存在的系统默认方案无损补齐高档位（清北/C9/985/211）
+// 相对特控线的分科加分推导配置，避免升级后旧库默认方案缺少高档线推导规则。
+func (s *Store) ensureSystemPlanTierOffsets(ctx context.Context, ver PlanVersion) (PlanVersion, error) {
+	hasBase := false
+	for _, tier := range ver.Config.Tiers {
+		if tier.Key == "special_control" {
+			hasBase = true
+			break
+		}
+	}
+	if !hasBase {
+		return ver, nil
+	}
+	defaults := map[string]assessment.TierConfig{}
+	for _, dt := range assessment.DefaultConfig().Tiers {
+		if dt.CutoffBaseTier != "" && len(dt.CutoffOffsetByTrack) > 0 {
+			defaults[dt.Key] = dt
+		}
+	}
+	changed := false
+	cfg := ver.Config
+	tiers := append([]assessment.TierConfig(nil), cfg.Tiers...)
+	for i := range tiers {
+		dt, ok := defaults[tiers[i].Key]
+		if !ok {
+			continue
+		}
+		if strings.TrimSpace(tiers[i].CutoffBaseTier) == "" && len(tiers[i].CutoffOffsetByTrack) == 0 {
+			tiers[i].CutoffBaseTier = dt.CutoffBaseTier
+			tiers[i].CutoffOffsetByTrack = make(map[string]float64, len(dt.CutoffOffsetByTrack))
+			for k, v := range dt.CutoffOffsetByTrack {
+				tiers[i].CutoffOffsetByTrack[k] = v
+			}
+			changed = true
+		}
+	}
+	if !changed {
+		return ver, nil
+	}
+	cfg.Tiers = tiers
+	encoded, hash, err := encodeConfig(cfg)
+	if err != nil {
+		return ver, err
+	}
+	if _, err := s.db.Execute(ctx, `UPDATE plan_versions SET config_json = ?, config_hash = ? WHERE id = ?`,
+		encoded, hash, ver.ID); err != nil {
+		return ver, err
+	}
+	return s.GetVersion(ctx, ver.ID)
 }
 
 func (s *Store) restoreSystemPlan(ctx context.Context, planID int64) (PlanVersion, error) {

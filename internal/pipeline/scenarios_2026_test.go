@@ -676,4 +676,147 @@ func TestExistingV2DatabaseUpgradesCleanlyWithDataPreserved(t *testing.T) {
 	if _, err := s.SplitCohortPhase(ctx, 1, store.SplitPhaseInput{Label: "分科后"}); err != nil {
 		t.Fatalf("SplitCohortPhase after upgrade: %v", err)
 	}
+	// 验证系统默认方案已具备高档位相对特控线的分科加分推导配置
+	defVer, err := s.EnsureDefaultPlan(ctx)
+	if err != nil {
+		t.Fatalf("EnsureDefaultPlan after upgrade: %v", err)
+	}
+	foundC9Offset := false
+	for _, tr := range defVer.Config.Tiers {
+		if tr.Key == "c9" && tr.CutoffBaseTier == "special_control" && tr.CutoffOffsetByTrack["physics"] == 140 && tr.CutoffOffsetByTrack["history"] == 100 {
+			foundC9Offset = true
+		}
+	}
+	if !foundC9Offset {
+		t.Fatalf("expected upgraded default plan to have c9 cutoff offset rule, got %+v", defVer.Config.Tiers)
+	}
+}
+
+func TestExamScoreWithExamTicketMatchesStudentAndHistoricalTargetsFallback(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.Open(ctx, filepath.Join(t.TempDir(), "ticket_match.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+
+	c2024, err := s.CreateCohort(ctx, 2024, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 1. 导入 2024 级高三任课表与学生档案（学号为 5 位校内学号 51801，含中考总分 760）。
+	if _, err := s.ApplySchoolRosterImport(ctx, 2026, store.SchoolRosterImportRequest{
+		TargetAcademicYearStart: 2026,
+		TargetTerm:              store.ExamTermFirst,
+		Data: store.SchoolRosterData{
+			Classes: []store.SchoolRosterClass{
+				{
+					Grade: store.PhaseG3, ClassName: "518", ElectiveHint: "物化生",
+					Assignments: []store.SchoolRosterAssignment{{Subject: "chinese", TeacherName: "高三语文", SourceRow: 2}},
+					SourceRow:   2,
+				},
+			},
+		},
+		Report: store.ImportReport{FileHash: "g3-roster", Path: "g3_roster.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g3Classes, err := s.ListClassesForPeriod(ctx, c2024.ID, store.PhaseG3, store.RosterKeyDefault)
+	if err != nil || len(g3Classes) != 1 {
+		t.Fatalf("ListClassesForPeriod g3: %+v (%v)", g3Classes, err)
+	}
+	f760 := 760.0
+	if _, err := s.ApplyStageImport(ctx, c2024.ID, store.EncodeStageID(c2024.ID, store.PhaseG3), store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "51801", Name: "林测试", ClassName: "518", Elective: "物化生", TotalScore: &f760, Scores: map[string]float64{"chinese": 105}, SourceRow: 2},
+			},
+		},
+		Report: store.ImportReport{FileHash: "g3-students", Path: "g3_stu.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. 逆序补录 2025-2026 春季高二任课表（故意不重复导入高二学生名册）。
+	if _, err := s.ApplySchoolRosterImport(ctx, 2026, store.SchoolRosterImportRequest{
+		TargetAcademicYearStart: 2025,
+		TargetTerm:              store.ExamTermSecond,
+		Data: store.SchoolRosterData{
+			Classes: []store.SchoolRosterClass{
+				{
+					Grade: store.PhaseG2, ClassName: "518", ElectiveHint: "物化生",
+					Assignments: []store.SchoolRosterAssignment{{Subject: "chinese", TeacherName: "高二语文", SourceRow: 2}},
+					SourceRow:   2,
+				},
+			},
+		},
+		Report: store.ImportReport{FileHash: "g2-roster", Path: "g2_roster.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. 新建历史高二考试并导入联考成绩表（考号为 10 位联考准考证号 5429151831，与学号 51801 不同，且包含 1 名已转出不在高三名册的历史学生）。
+	histExam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025, Term: store.ExamTermSecond, ExamType: store.ExamMidterm,
+		Name: "2026春高二历史期中", ExamDate: "2026-04-20", CohortIDs: []int64{c2024.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tot1, tot2 := 620.0, 510.0
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: histExam.ID, CohortID: c2024.ID, Kind: store.ExamImportScores,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "5429151831", Name: "林测试", ClassName: "518", Elective: "物化生", TotalScore: &tot1, Scores: map[string]float64{"chinese": 118}, SourceRow: 2},
+				{StudentNo: "5429151899", Name: "已转出历史生", ClassName: "518", Elective: "物化生", TotalScore: &tot2, Scores: map[string]float64{"chinese": 95}, SourceRow: 3},
+			},
+		},
+		Report: store.ImportReport{FileHash: "g2-scores", Path: "g2_scores.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 验证林测试未被重复建档，且其 current_class_id 仍指向高三 518 班。
+	allStudents, totalAll, err := s.ListStudents(ctx, store.StudentFilter{CohortID: c2024.ID, Phase: store.PhaseG3})
+	if err != nil || totalAll != 2 || len(allStudents) != 2 {
+		t.Fatalf("expected exactly 2 total students (1 matched + 1 historical-only), got total=%d len=%d (%v)", totalAll, len(allStudents), err)
+	}
+	foundLin := false
+	for _, st := range allStudents {
+		if st.Name == "林测试" {
+			foundLin = true
+			if st.StudentNo != "51801" || st.ClassID != g3Classes[0].ID {
+				t.Fatalf("expected 林测试 kept student_no=51801 and g3 class %d, got %+v", g3Classes[0].ID, st)
+			}
+		}
+	}
+	if !foundLin {
+		t.Fatalf("expected 林测试 in students list, got %+v", allStudents)
+	}
+
+	// 4. 在未重复导入高二学生名册的前提下，历史高二考试自动生成目标任务应通过 exam_participants 兜底命中林测试的中考总分。
+	assess, err := s.AssessmentForExamCohort(ctx, histExam.Cohorts[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview, err := s.PreviewGeneratedTargets(ctx, assess.ID, store.DefaultTargetGenRule())
+	if err != nil {
+		t.Fatalf("PreviewGeneratedTargets historical g2: %v", err)
+	}
+	if len(preview) != 1 || preview[0].ValidEntryCount != 1 {
+		t.Fatalf("expected 1 class with ValidEntryCount=1 via exam_participants fallback, got %+v", preview)
+	}
+	if _, err := s.ApplyGeneratedTargets(ctx, assess.ID, store.DefaultTargetGenRule()); err != nil {
+		t.Fatalf("ApplyGeneratedTargets historical g2: %v", err)
+	}
+	// 同时验证 ComputeCohortBaselinesForPeriod 也能通过 exam_participants 兜底命中历史阶段基数（即使存在未入名册的历史转出生）。
+	g2Base, err := s.ComputeCohortBaselinesForPeriod(ctx, c2024.ID, store.PhaseG2, store.RosterKeyDefault)
+	if err != nil {
+		t.Fatalf("ComputeCohortBaselinesForPeriod historical g2: %v", err)
+	}
+	if g2Base.ValidStudents != 1 || g2Base.GradeAverages["chinese"] != 105 {
+		t.Fatalf("expected historical g2 baseline valid=1 chinese=105 via exam_participants fallback, got %+v", g2Base)
+	}
 }

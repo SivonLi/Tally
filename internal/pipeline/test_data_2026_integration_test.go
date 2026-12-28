@@ -173,7 +173,10 @@ func TestReal2026DataAllThreeGradesAndHistoricalBackfill(t *testing.T) {
 		{filepath.Join(root, "2026级"), c2026, store.PhaseG1, "01", "00", "02", "03"},
 	} {
 		rosterPath := findFileByPrefixAndContains(t, spec.dir, spec.rosterPre, "任课教师")
-		rData, rRep, rIssues := importRosterFile(t, rosterPath, subjects, spec.phase)
+		rData, rRep, rIssues := importRosterFile(t, rosterPath, subjects, "")
+		if len(rData.Classes) == 0 || rData.Classes[0].Grade != spec.phase {
+			t.Fatalf("%s expected auto-parsed grade %q from spaced header, got %+v", spec.cohort.Name, spec.phase, rData.Classes)
+		}
 		if rData.SuggestedAcademicYr != 2026 || rData.SuggestedTerm != store.ExamTermFirst {
 			t.Logf("%s inferred meta: yr=%d term=%q unsplit=%v", spec.cohort.Name, rData.SuggestedAcademicYr, rData.SuggestedTerm, rData.SuggestedUnsplitHint)
 		}
@@ -227,6 +230,13 @@ func TestReal2026DataAllThreeGradesAndHistoricalBackfill(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("%s 26 autumn scores import: %v", spec.cohort.Name, err)
 		}
+		_, totalAfterScores, err := s.ListStudents(ctx, store.StudentFilter{CohortID: spec.cohort.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if totalAfterScores > base.TotalStudents+30 {
+			t.Fatalf("%s exam score import duplicated students! before=%d after=%d", spec.cohort.Name, base.TotalStudents, totalAfterScores)
+		}
 
 		cutoffPath := findFileByPrefixAndContains(t, spec.dir, spec.cutoffPre, "分数线")
 		cData, cRep, cIssues := importGuidedSheet(t, cutoffPath, importer.KindCutoffs, subjects, tiers)
@@ -261,12 +271,20 @@ func TestReal2026DataAllThreeGradesAndHistoricalBackfill(t *testing.T) {
 		stuPre    string
 		scorePre  string
 		cutoffPre string
+		hasGrade  bool
 	}{
-		{filepath.Join(root, "2024级"), c2024, store.PhaseG2, store.ExamFinal, "01", "00", "04", "05"},
-		{filepath.Join(root, "2025级"), c2025, store.PhaseG1, store.ExamMidterm, "01", "00", "02", "03"},
+		{filepath.Join(root, "2024级"), c2024, store.PhaseG2, store.ExamFinal, "01", "00", "04", "05", true},
+		{filepath.Join(root, "2025级"), c2025, store.PhaseG1, store.ExamMidterm, "01", "00", "02", "03", false},
 	} {
 		rosterPath := findFileByPrefixAndContains(t, hist.dir, hist.rosterPre, "任课教师")
-		rData, rRep, rIssues := importRosterFile(t, rosterPath, subjects, hist.phase)
+		defGrade := hist.phase
+		if hist.hasGrade {
+			defGrade = ""
+		}
+		rData, rRep, rIssues := importRosterFile(t, rosterPath, subjects, defGrade)
+		if len(rData.Classes) == 0 || rData.Classes[0].Grade != hist.phase {
+			t.Fatalf("%s historical expected grade %q, got %+v", hist.cohort.Name, hist.phase, rData.Classes)
+		}
 		if _, err := s.ApplySchoolRosterImport(ctx, 2026, store.SchoolRosterImportRequest{
 			TargetAcademicYearStart: 2025,
 			TargetTerm:              store.ExamTermSecond,

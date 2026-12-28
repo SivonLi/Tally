@@ -323,11 +323,16 @@ func (s *Store) MatchStudent(ctx context.Context, cohortID int64, phase, student
 				FROM exam_participants ep
 				JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
 				WHERE ep.student_id = st.id AND ec.cohort_id = st.cohort_id
-				AND (? = '' OR ec.phase_at_exam = ?)), '')
+				AND (? = '' OR ec.phase_at_exam = ?)), ''),
+			COALESCE((SELECT GROUP_CONCAT(mc.name, char(31))
+				FROM student_period_memberships spm
+				JOIN classes mc ON mc.id = spm.class_id
+				WHERE spm.student_id = st.id AND spm.cohort_id = st.cohort_id
+				AND (? = '' OR spm.phase = ?)), '')
 			FROM students st
 			LEFT JOIN classes c ON c.id = st.current_class_id
 			WHERE st.cohort_id = ? AND (st.name = ? OR REPLACE(REPLACE(st.name, ' ', ''), '　', '') = ?)`,
-			phase, phase, cohortID, name, compactName)
+			phase, phase, phase, phase, cohortID, name, compactName)
 		if err != nil {
 			return 0, "", err
 		}
@@ -335,10 +340,19 @@ func (s *Store) MatchStudent(ctx context.Context, cohortID int64, phase, student
 		for _, row := range rows.Values {
 			curClass := stringValue(row[3])
 			snapClasses := stringValue(row[4])
+			periodClasses := stringValue(row[5])
 			classMatched := curClass != "" && ClassNameMatchKey(curClass) == matchKey
 			if !classMatched && snapClasses != "" {
 				for _, sc := range strings.Split(snapClasses, "\x1f") {
 					if sc != "" && ClassNameMatchKey(sc) == matchKey {
+						classMatched = true
+						break
+					}
+				}
+			}
+			if !classMatched && periodClasses != "" {
+				for _, pc := range strings.Split(periodClasses, "\x1f") {
+					if pc != "" && ClassNameMatchKey(pc) == matchKey {
 						classMatched = true
 						break
 					}

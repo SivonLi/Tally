@@ -357,6 +357,10 @@ func (s *Store) validateExamScores(ctx context.Context, ec ExamCohort, req ExamI
 			matchedCohortStudent := false
 			if _, _, mErr := s.MatchStudent(ctx, ec.CohortID, phase, sno, student.CandidateCode, name, studentClassName); mErr == nil {
 				matchedCohortStudent = true
+			} else if errors.Is(mErr, ErrNotFound) && sno != "" && name != "" && studentClassName != "" {
+				if _, _, fbErr := s.MatchStudent(ctx, ec.CohortID, phase, "", student.CandidateCode, name, studentClassName); fbErr == nil {
+					matchedCohortStudent = true
+				}
 			}
 			if matchedCohortStudent || (name != "" && normalizeClassName(studentClassName) != "") {
 				dedupeKey := sno
@@ -985,6 +989,14 @@ func (s *Store) appendMissingParticipantStatements(
 	}
 
 	studentID, matchVia, matchErr := s.MatchStudent(ctx, ec.CohortID, phase, studentNo, entry.CandidateCode, name, className)
+	if errors.Is(matchErr, ErrNotFound) && studentNo != "" && name != "" && className != "" {
+		// 考试成绩表里的“考号/学号”常为当次联考准考证号，与学校花名册学号不同；
+		// 当按该号码未命中任何既有学生时，回退按“姓名+班级”唯一匹配既有学生，
+		// 并将该号码记录到 exam_participants.exam_no，避免重复建档。
+		if fbID, fbVia, fbErr := s.MatchStudent(ctx, ec.CohortID, phase, "", entry.CandidateCode, name, className); fbErr == nil {
+			studentID, matchVia, matchErr = fbID, fbVia, nil
+		}
+	}
 	classID := lookupClassID(classes, className)
 	track := normalizeTrackValue(entry.Track)
 	if track == "" {
@@ -1121,6 +1133,9 @@ func (s *Store) appendMissingParticipantStatements(
 	}
 	if studentNo != "" {
 		participants.byStudentNo[studentNo] = created
+	}
+	if examNo != "" {
+		participants.byExamNo[examNo] = created
 	}
 	if name != "" && className != "" {
 		participants.byNameClass[name+"\x00"+ClassNameMatchKey(className)] = created
