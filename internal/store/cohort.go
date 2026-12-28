@@ -263,7 +263,7 @@ func (s *Store) SplitCohortPhase(ctx context.Context, cohortID int64, input Spli
 		return SplitPhaseResult{}, ErrCohortGraduated
 	}
 	if cohort.CurrentPhase != PhaseG1 {
-		return SplitPhaseResult{}, fmt.Errorf("%w: 仅高一阶段支持学年内分科重分班，当前阶段为 %s", ErrInvalidPhaseTransition, cohort.CurrentPhase)
+		return SplitPhaseResult{}, fmt.Errorf("%w: 仅高一支持选科分班，当前阶段为 %s", ErrInvalidPhaseTransition, cohort.CurrentPhase)
 	}
 	fromKey, err := s.ActiveRosterKey(ctx, cohortID, PhaseG1)
 	if err != nil {
@@ -274,7 +274,7 @@ func (s *Store) SplitCohortPhase(ctx context.Context, cohortID int64, input Spli
 		toKey = RosterKeyPostSplit
 	}
 	if toKey == fromKey {
-		return SplitPhaseResult{}, fmt.Errorf("该年级已处于分科后分期 %q", toKey)
+		return SplitPhaseResult{}, fmt.Errorf("该年级已完成选科分班 (%s)", toKey)
 	}
 	label := strings.TrimSpace(input.Label)
 	if label == "" {
@@ -354,7 +354,7 @@ func (s *Store) SplitCohortPhase(ctx context.Context, cohortID int64, input Spli
 				SELECT st.id, st.cohort_id, 'g1', 'track_changed',
 					json_object('roster_key', ?, 'class_id', st.current_class_id),
 					json_object('roster_key', ?, 'mode', 'split'),
-					'高一分科重分班', ?
+					'高一选科分班', ?
 				FROM students st
 				WHERE st.cohort_id = ? AND st.status NOT IN ('graduated','transferred','transferred_out','left_school')`,
 			Args: []any{fromKey, toKey, now, cohortID},
@@ -617,7 +617,7 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 					SELECT st.id, st.cohort_id, ?, 'promoted',
 						json_object('phase', ?, 'class_id', st.current_class_id),
 						json_object('phase', ?, 'mode', 'reclassify'),
-						'选科重分班', ?
+						'重新分班', ?
 					FROM students st
 					WHERE st.cohort_id = ? AND st.status NOT IN ('graduated','transferred','transferred_out','left_school')`,
 				Args: []any{toPhase, fromPhase, toPhase, now, cohortID},
