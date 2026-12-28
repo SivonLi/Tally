@@ -1593,13 +1593,6 @@ func (a *app) newExamModal(p uiPalette) {
 
 func (a *app) examAutoTargetModal(p uiPalette) {
 	t := p.theme
-	hasValid := false
-	for _, row := range a.autoTargetPreview {
-		if row.ValidEntryCount > 0 {
-			hasValid = true
-			break
-		}
-	}
 	modal(&a.autoTargetOpen, modalProps{
 		Key:         "exam-auto-targets",
 		Title:       locales.ExamTargetsAutoGenTitle(),
@@ -1616,6 +1609,13 @@ func (a *app) examAutoTargetModal(p uiPalette) {
 			a.bump()
 		},
 	}, func() {
+		hasValid := false
+		for _, row := range a.autoTargetPreview {
+			if row.ValidEntryCount > 0 {
+				hasValid = true
+				break
+			}
+		}
 		refresh := func() {
 			a.refreshAutoTargetPreview()
 			a.bump()

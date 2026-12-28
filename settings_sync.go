@@ -752,22 +752,24 @@ func (a *app) settingsSyncSection(p uiPalette) {
 				inlineNotice(p, noticeWarning, locales.SettingsInsecureHTTPWarning())
 			})
 
-			// 2. 账号与密码
-			formFieldItem(p, locales.SettingsWebDAVUsername(), "", false, func() {
-				textField(&a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
-			})
-
-			formFieldItem(p, locales.SettingsWebDAVPassword(), "", false, func() {
-				passwordField(&a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
+			// 2. 账号与密码（并排显示，减少垂直占用使主操作按钮落于首屏内）
+			ui.Box().Style(s.Width(s.Fill), s.Columns(s.Tracks(s.Fr(1), s.Fr(1))), s.Gap(t.Space(3))).Children(func() {
+				formFieldItem(p, locales.SettingsWebDAVUsername(), "", false, func() {
+					textField(&a.syncSettings.Username, locales.SettingsWebDAVUsername(), "")
+				})
+				formFieldItem(p, locales.SettingsWebDAVPassword(), "", false, func() {
+					passwordField(&a.syncWebDAVPassword, locales.SettingsWebDAVPassword(), "")
+				})
 			})
 
 			// 3. 远端目录与设备名称
-			formFieldItem(p, locales.SettingsRemoteDir(), "", false, func() {
-				textField(&a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
-			})
-
-			formFieldItem(p, locales.SettingsDeviceName(), "", false, func() {
-				textField(&a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
+			ui.Box().Style(s.Width(s.Fill), s.Columns(s.Tracks(s.Fr(1), s.Fr(1))), s.Gap(t.Space(3))).Children(func() {
+				formFieldItem(p, locales.SettingsRemoteDir(), "", false, func() {
+					textField(&a.syncSettings.RemoteDir, locales.SettingsRemoteDir(), "Tally")
+				})
+				formFieldItem(p, locales.SettingsDeviceName(), "", false, func() {
+					textField(&a.syncSettings.DeviceName, locales.SettingsDeviceName(), locales.SettingsDeviceNamePlaceholder())
+				})
 			})
 
 			// 4. 数据包加密开关与同步密码

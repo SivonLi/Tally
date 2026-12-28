@@ -1687,5 +1687,17 @@
   "examTargetsAutoGenTierRatio": "%s (%%)",
   "examTargetsAutoGenSingleCol": "Single subj.",
   "examTargetsAutoGenBaseCol": "Target base",
-  "examTargetsAutoGenValidCol": "Valid base"
+  "examTargetsAutoGenValidCol": "Valid base",
+  "importIssueTeacherCrossGrade": "Teacher %s is already assigned in %s. Confirm if cross-grade teaching is intended.",
+  "importIssueNoRowsGradeMismatch": "No rows matched the current stage (%s). This sheet only contains %s. Switch to the matching cohort or use School Roster import.",
+  "importIssueRowOnly": "Row %d",
+  "importWizardNoMatchingSheet": "No worksheet in this workbook matched %s. Check that you selected the right file, or choose a worksheet manually below.",
+  "importWizardEmptyWorkbook": "No readable worksheets were found in this file. Check whether the sheet contains only images or unsupported formatting.",
+  "cohortClassBaselineValidMetric": "Avg %s · ×%s · %s valid",
+  "pipelineValidationPrefix": "Pre-calculation check failed: %s",
+  "pipelineIssueMissingBaseline": "Subject %s is missing a grade baseline average",
+  "pipelineIssueMissingCutoff": "Subject %s is missing a cutoff score",
+  "pipelineIssueMissingTrackCutoff": "Subject %s is missing a %s track cutoff score",
+  "pipelineIssueMissingTeachingGroups": "This assessment has no teaching groups",
+  "pipelineIssueMissingStudents": "This assessment has no valid examinees"
 }

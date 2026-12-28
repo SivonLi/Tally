@@ -1071,6 +1071,8 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 	seen := map[string]bool{}
 	foundSubjectColumn := false
 	gradeColumn := gradeColumnIndex(table)
+	seenGradesMap := map[string]bool{}
+	var seenGrades []string
 	for _, subject := range subjects {
 		if !subject.Enabled {
 			continue
@@ -1085,6 +1087,10 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 			if gradeColumn >= 0 {
 				if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
 					curGrade = parsed
+					if !seenGradesMap[parsed] {
+						seenGradesMap[parsed] = true
+						seenGrades = append(seenGrades, parsed)
+					}
 				}
 			}
 			if grade != "" && gradeColumn >= 0 && curGrade != grade {
@@ -1110,10 +1116,17 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 		}
 	}
 	if !foundSubjectColumn || len(data.TeacherList) == 0 {
-		issues = append(issues, store.ImportIssue{
-			Severity: "blocking", Row: table.HeaderRow, Column: FieldTeacherName,
-			Code: "no_rows",
-		})
+		if foundSubjectColumn && grade != "" && gradeColumn >= 0 && len(seenGrades) > 0 {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: table.Headers[gradeColumn],
+				Code: "no_rows_grade_mismatch", Args: []string{grade, strings.Join(seenGrades, ",")},
+			})
+		} else {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: FieldTeacherName,
+				Code: "no_rows",
+			})
+		}
 	}
 	return data, issues, nil
 }
@@ -1198,6 +1211,10 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少行政班列", table.Sheet)
 	}
 	gradeColumn := gradeColumnIndex(table)
+	headColumn := columnIndex(table, mapping, FieldHeadTeacher)
+	if headColumn < 0 {
+		headColumn = findHeader(table.Headers, "班主任", "Head Teacher")
+	}
 	type subjectColumn struct {
 		subject string
 		column  int
@@ -1211,20 +1228,31 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		if column < 0 {
 			continue
 		}
+		if column == headColumn {
+			continue
+		}
 		columns = append(columns, subjectColumn{subject: subject.Key, column: column})
 	}
-	if len(columns) == 0 {
+	if len(columns) == 0 && headColumn < 0 {
 		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 没有可识别的学科列", table.Sheet)
 	}
 	data := store.ImportData{}
 	var issues []store.ImportIssue
 	seen := map[string]bool{}
+	seenHead := map[string]bool{}
+	seenTypoKeys := map[string]bool{}
 	teacherSeen := map[string]bool{}
+	seenGradesMap := map[string]bool{}
+	var seenGrades []string
 	curGrade := ""
 	for _, row := range table.Rows {
 		if gradeColumn >= 0 {
 			if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
 				curGrade = parsed
+				if !seenGradesMap[parsed] {
+					seenGradesMap[parsed] = true
+					seenGrades = append(seenGrades, parsed)
+				}
 			}
 		}
 		if grade != "" && gradeColumn >= 0 && curGrade != grade {
@@ -1234,11 +1262,18 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		if className == "" || skipSummaryRow(className) {
 			continue
 		}
+		type rowTeacher struct {
+			subject string
+			name    string
+			alias   string
+		}
+		var rowTeachers []rowTeacher
 		for _, column := range columns {
 			teacher, alias, _ := NormalizeRosterTeacherCell(valueAt(row.Values, column.column), column.subject)
 			if teacher == "" {
 				continue
 			}
+			rowTeachers = append(rowTeachers, rowTeacher{subject: column.subject, name: teacher, alias: alias})
 			key := teacher + "\x00" + className + "\x00" + column.subject
 			if seen[key] {
 				issues = append(issues, store.ImportIssue{
@@ -1266,13 +1301,84 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 				})
 			}
 		}
+		if headColumn >= 0 {
+			headName := store.NormalizeTeacherName(valueAt(row.Values, headColumn))
+			if isBlankRosterCell(headName) {
+				headName = ""
+			}
+			if headName != "" {
+				headSubject := ""
+				headAlias := ""
+				var exactMatches []rowTeacher
+				for _, rt := range rowTeachers {
+					if rt.name == headName || (rt.alias != "" && rt.alias == headName) {
+						exactMatches = append(exactMatches, rt)
+					}
+				}
+				if len(exactMatches) > 0 {
+					uniqueSubj := map[string]rowTeacher{}
+					for _, m := range exactMatches {
+						uniqueSubj[m.subject] = m
+					}
+					if len(uniqueSubj) == 1 {
+						for _, m := range uniqueSubj {
+							headName = m.name
+							headSubject = m.subject
+							headAlias = m.alias
+						}
+					}
+				} else if len([]rune(headName)) >= 2 {
+					headHeader := FieldHeadTeacher
+					if headColumn < len(table.Headers) && strings.TrimSpace(table.Headers[headColumn]) != "" {
+						headHeader = strings.TrimSpace(table.Headers[headColumn])
+					}
+					for _, rt := range rowTeachers {
+						if !isHeadTeacherTypoCandidate(headName, rt.name) {
+							continue
+						}
+						candKey := fmt.Sprintf("%s|%s|%s|%s", store.ClassNameMatchKey(className), headName, rt.subject, rt.name)
+						if seenTypoKeys[candKey] {
+							continue
+						}
+						seenTypoKeys[candKey] = true
+						issues = append(issues, store.ImportIssue{
+							Severity: "warning",
+							Row:      row.Number,
+							Column:   headHeader,
+							Code:     "head_teacher_typo_candidate",
+							Args:     []string{className, headName, subjectLabel(subjects, rt.subject), rt.name},
+						})
+					}
+				}
+				headClassKey := store.ClassNameMatchKey(className)
+				if !seenHead[headClassKey] {
+					seenHead[headClassKey] = true
+					data.HeadTeachers = append(data.HeadTeachers, store.ImportHeadTeacher{
+						ClassName:   className,
+						TeacherName: headName,
+						SubjectHint: headSubject,
+						Alias:       headAlias,
+						SourceSheet: table.Sheet,
+						SourceRow:   row.Number,
+					})
+					data.Classes = append(data.Classes, className)
+				}
+			}
+		}
 	}
 	data.Classes = uniqueStrings(data.Classes)
-	if len(data.Assignments) == 0 {
-		issues = append(issues, store.ImportIssue{
-			Severity: "blocking", Row: table.HeaderRow, Column: mapping[FieldClassName],
-			Code: "no_rows",
-		})
+	if len(data.Assignments) == 0 && len(data.HeadTeachers) == 0 {
+		if grade != "" && gradeColumn >= 0 && len(seenGrades) > 0 {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: table.Headers[gradeColumn],
+				Code: "no_rows_grade_mismatch", Args: []string{grade, strings.Join(seenGrades, ",")},
+			})
+		} else {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: mapping[FieldClassName],
+				Code: "no_rows",
+			})
+		}
 	}
 	return data, issues, nil
 }
@@ -1414,7 +1520,12 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 		idCol := mapping[FieldStudentNo]
 		if idValue == "" {
 			idValue = examNo
-			idCol = mapping[FieldExamNo]
+			if mapping[FieldExamNo] != "" {
+				idCol = mapping[FieldExamNo]
+			}
+		}
+		if idCol == "" {
+			idCol = FieldStudentNo
 		}
 		name := store.NormalizePersonName(valueAt(row.Values, nameColumn))
 		className := normalizeClassName(valueAt(row.Values, classColumn))

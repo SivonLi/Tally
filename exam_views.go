@@ -93,9 +93,15 @@ func (a *app) examOpsTab(p uiPalette) {
 					// 3) 班级目标行
 					targetDesc := locales.ExamOpsTargetsEmpty()
 					if hasTargets {
+						validClassIDs := make(map[int64]bool, len(a.examClasses))
+						for _, cls := range a.examClasses {
+							validClassIDs[cls.ID] = true
+						}
 						configuredClasses := map[int64]bool{}
 						for _, tg := range a.examTargets {
-							configuredClasses[tg.ClassID] = true
+							if len(validClassIDs) == 0 || validClassIDs[tg.ClassID] {
+								configuredClasses[tg.ClassID] = true
+							}
 						}
 						targetDesc = fmt.Sprintf(locales.ExamOpsTargetsSummary(),
 							formatInt(len(configuredClasses)), formatInt(len(a.examClasses)))
@@ -967,23 +973,6 @@ func (a *app) examCutoffsMatrixTab(p uiPalette) {
 // examCutoffModal 弹窗提供与分数线展示表同构的高密度矩阵输入，支持物理/历史切换不丢草稿。
 func (a *app) examCutoffModal(p uiPalette) {
 	t := p.theme
-	trackKeys := a.enabledTrackKeys()
-	if a.examCutoffModalTrack == "" {
-		a.examCutoffModalTrack = trackKeys[0]
-	}
-	trackLabels := make([]string, len(trackKeys))
-	chosenIdx := 0
-	for i, k := range trackKeys {
-		trackLabels[i] = a.trackName(k, k)
-		if k == a.examCutoffModalTrack {
-			chosenIdx = i
-		}
-	}
-	tiers := a.examTierKeys
-	if len(tiers) == 0 {
-		tiers = []string{"undergraduate"}
-	}
-
 	modal(&a.examCutoffModalOpen, modalProps{
 		Key:        "exam-cutoff-modal",
 		Title:      locales.ExamCutoffModalTitle(),
@@ -1000,6 +989,22 @@ func (a *app) examCutoffModal(p uiPalette) {
 			a.bump()
 		},
 	}, func() {
+		trackKeys := a.enabledTrackKeys()
+		if a.examCutoffModalTrack == "" {
+			a.examCutoffModalTrack = trackKeys[0]
+		}
+		trackLabels := make([]string, len(trackKeys))
+		chosenIdx := 0
+		for i, k := range trackKeys {
+			trackLabels[i] = a.trackName(k, k)
+			if k == a.examCutoffModalTrack {
+				chosenIdx = i
+			}
+		}
+		tiers := a.examTierKeys
+		if len(tiers) == 0 {
+			tiers = []string{"undergraduate"}
+		}
 		ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Gap(t.Space(3))).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Wrap(true), s.Gap(t.Space(3))).Children(func() {
 				nextIdx := chosenIdx

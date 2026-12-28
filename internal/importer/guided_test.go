@@ -372,3 +372,131 @@ func TestParseExamTargetSheetFillsBlankTiersAsZeroWhenRowHasValue(t *testing.T) 
 		t.Fatalf("expected empty row to stay missing, got %+v", empty.Counts)
 	}
 }
+
+func TestWideAssignmentSheetHeadTeachersTypoAndGradeMismatch(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "wide_head.xlsx")
+	wb := excelize.NewFile()
+	defer wb.Close()
+	if err := wb.SetSheetName("Sheet1", "任课总表"); err != nil {
+		t.Fatal(err)
+	}
+	rows := [][]any{
+		{"年级", "班级", "班主任", "语文", "数学", "政治"},
+		{"高二", "522", "赵维峰", "王丽", "程胜", "赵维锋"},
+		{"高二", "531", "陈凯", "李红", "陈凯", "周明"},
+	}
+	for i, row := range rows {
+		cell, err := excelize.CoordinatesToCellName(1, i+1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := wb.SetSheetRow("任课总表", cell, &row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := wb.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	inspect, err := importer.InspectWorkbook(path, importer.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	table, ok := inspect.Sheet("任课总表")
+	if !ok {
+		t.Fatal("missing sheet")
+	}
+	subjects := []store.Subject{
+		{Key: "chinese", Name: "语文", Enabled: true},
+		{Key: "math", Name: "数学", Enabled: true},
+		{Key: "politics", Name: "政治", Enabled: true},
+	}
+	mapping := importer.AutoMappingFor(importer.KindAssignments, table, subjects, nil)
+
+	// 1. 高二解析：提取班主任，531 消歧到数学，522 触发赵维峰/赵维锋同姓 1 字错字提醒。
+	data, issues, err := importer.ParseSheetForGrade(inspect, "任课总表", importer.KindAssignments, mapping, subjects, nil, store.PhaseG2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.HeadTeachers) != 2 {
+		t.Fatalf("HeadTeachers = %+v, want 2", data.HeadTeachers)
+	}
+	if data.HeadTeachers[0].ClassName != "522" || data.HeadTeachers[0].TeacherName != "赵维峰" {
+		t.Fatalf("head[0] = %+v", data.HeadTeachers[0])
+	}
+	if data.HeadTeachers[1].ClassName != "531" || data.HeadTeachers[1].TeacherName != "陈凯" || data.HeadTeachers[1].SubjectHint != "math" {
+		t.Fatalf("head[1] = %+v, want SubjectHint=math", data.HeadTeachers[1])
+	}
+	foundTypo := false
+	for _, iss := range issues {
+		if iss.Code == "head_teacher_typo_candidate" && len(iss.Args) == 4 && iss.Args[1] == "赵维峰" && iss.Args[3] == "赵维锋" {
+			foundTypo = true
+		}
+	}
+	if !foundTypo {
+		t.Fatalf("expected head_teacher_typo_candidate for 赵维峰/赵维锋, got %+v", issues)
+	}
+
+	// 2. 用高三阶段解析仅含高二的宽表：返回明确年级不匹配问题 no_rows_grade_mismatch。
+	g3Data, g3Issues, err := importer.ParseSheetForGrade(inspect, "任课总表", importer.KindAssignments, mapping, subjects, nil, store.PhaseG3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g3Data.Assignments) != 0 {
+		t.Fatalf("expected 0 assignments for g3, got %d", len(g3Data.Assignments))
+	}
+	if len(g3Issues) != 1 || g3Issues[0].Code != "no_rows_grade_mismatch" ||
+		len(g3Issues[0].Args) < 2 || g3Issues[0].Args[0] != store.PhaseG3 || g3Issues[0].Args[1] != store.PhaseG2 {
+		t.Fatalf("expected no_rows_grade_mismatch(g3, g2), got %+v", g3Issues)
+	}
+}
+
+func TestExamScoreSheetSkipsHuizongAndKeepsNonEmptyIDCol(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "scores_summary.xlsx")
+	wb := excelize.NewFile()
+	defer wb.Close()
+	rows := [][]any{
+		{"学号", "姓名", "班级", "语文", "数学"},
+		{"2024001", "张三", "513", 110, 125},
+		{"", "汇总行", "513 汇总", 105, 118},
+		{"", "小计行", "小计", 105, 118},
+		{"", "李四", "513", 99, 108},
+	}
+	for i, row := range rows {
+		cell, err := excelize.CoordinatesToCellName(1, i+1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := wb.SetSheetRow("Sheet1", cell, &row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := wb.SaveAs(path); err != nil {
+		t.Fatal(err)
+	}
+	inspect, err := importer.InspectWorkbook(path, importer.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	table, ok := inspect.Sheet("Sheet1")
+	if !ok {
+		t.Fatal("missing Sheet1")
+	}
+	subjects := []store.Subject{
+		{Key: "chinese", Name: "语文", Enabled: true},
+		{Key: "math", Name: "数学", Enabled: true},
+	}
+	mapping := importer.AutoMappingFor(importer.KindScores, table, subjects, nil)
+	data, issues, err := importer.ParseSheetFor(inspect, "Sheet1", importer.KindScores, mapping, subjects, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Students) != 1 || data.Students[0].Name != "张三" {
+		t.Fatalf("students = %+v, want only 张三", data.Students)
+	}
+	// 汇总/小计行应自动跳过，仅第 5 行缺学号的李四触发 missing_field 且 Column 非空。
+	if len(issues) != 1 || issues[0].Code != "missing_field" || issues[0].Row != 5 || issues[0].Column == "" {
+		t.Fatalf("issues = %+v, want single missing_field at row 5 with non-empty column", issues)
+	}
+}

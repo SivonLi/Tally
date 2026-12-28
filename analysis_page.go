@@ -669,7 +669,11 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 	ctx := context.Background()
 	res := a.analysisComparisonResult
 
-	// 顶部多选框供用户勾选要对比的考核批次
+	// 顶部多选框供用户勾选要对比的考核批次；若存在同名批次（如不同学年同届期中），附加学年学期消歧。
+	labelCounts := map[string]int{}
+	for _, item := range a.assessments {
+		labelCounts[a.assessmentOverviewLabel(item)]++
+	}
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisSelectExamHint(), -1)
 		ui.Row().Style(style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
@@ -677,6 +681,10 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 				item := item
 				checked := a.analysisComparisonAssessmentIDs[item.AssessmentID]
 				label := a.assessmentOverviewLabel(item)
+				if labelCounts[label] > 1 {
+					ay := fmt.Sprintf("%d-%d", item.AcademicYearStart, item.AcademicYearStart+1)
+					label = fmt.Sprintf("%s · %s %s", label, ay, a.semesterLabel(item.Term))
+				}
 				checkboxField(&checked, label, func() {
 					if a.analysisComparisonAssessmentIDs == nil {
 						a.analysisComparisonAssessmentIDs = map[int64]bool{}
@@ -705,7 +713,12 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 			for _, item := range res.Items {
 				item := item
 				panel(p).Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(56)), style.Padding(t.Space(4)), style.Gap(t.Space(2))).Children(func() {
-					ui.Text(item.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(item.ExamName)
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						if item.CohortEntryYear > 0 {
+							badge(p, a.cohortName(item.CohortEntryYear), toneAccent)
+						}
+						ui.Text(item.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.Shrink(1)).Tooltip(item.ExamName)
+					})
 					meta := item.ExamDate + " · " + item.AcademicYear + " " + a.semesterLabel(item.Semester)
 					ui.Text(meta).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(meta)
 					rule()

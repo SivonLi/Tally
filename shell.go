@@ -127,14 +127,6 @@ type sidebarCohortsKey struct {
 	gradCount   int
 }
 
-type modalRenderKey struct {
-	open         bool
-	rev          uint64
-	locale       string
-	textScale    float32
-	highContrast bool
-}
-
 type modalStableKey struct {
 	open         bool
 	locale       string
@@ -144,25 +136,26 @@ type modalStableKey struct {
 
 func mountModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPalette)) {
 	c := ui.Current()
-	ui.DynamicOn(func() modalRenderKey {
-		r := rev.Get()
+	ui.DynamicOn(func() modalStableKey {
+		rev.Get()
 		loc := c.Locale()
 		prefs := c.Preferences()
 		if !isOpen() {
-			return modalRenderKey{}
+			return modalStableKey{}
 		}
-		return modalRenderKey{
+		return modalStableKey{
 			open:         true,
-			rev:          r,
 			locale:       loc,
 			textScale:    prefs.TextScale,
 			highContrast: prefs.HighContrast,
 		}
-	}, func(k modalRenderKey) {
+	}, func(k modalStableKey) {
 		if !k.open {
 			return
 		}
-		render(uiPaletteFor())
+		withModalRev(rev, func() {
+			render(uiPaletteFor())
+		})
 	})
 }
 
@@ -262,6 +255,10 @@ func (a *app) navigateTo(page pageID) {
 		case pageFaculty:
 			a.reloadTeacherDirectory(ctx)
 		case pageExams:
+			if a.selectedExamID == 0 {
+				a.examMessage = ""
+				a.examError = ""
+			}
 			a.reloadExams(ctx)
 		case pageImports:
 			a.reloadDataPages(ctx)
@@ -1169,6 +1166,8 @@ func (a *app) sidebarPersistent(
 					a.guardNavigation(func() {
 						a.selectedExamID = 0
 						a.exam = store.Exam{}
+						a.examError = ""
+						a.examMessage = ""
 						a.studentProfileOpen = false
 						a.teacherProfileOpen = false
 						a.navigateTo(pageExams)

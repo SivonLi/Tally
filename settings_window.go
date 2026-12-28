@@ -58,7 +58,7 @@ func (a *app) openSettingsAt(pageID string) {
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:                locales.NavSettings(),
 		Width:                800,
-		Height:               620,
+		Height:               680,
 		MinWidth:             640,
 		MinHeight:            440,
 		TitleBarStyle:        mygo.TitleBarHidden,

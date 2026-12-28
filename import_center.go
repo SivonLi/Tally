@@ -787,7 +787,7 @@ func (a *app) importModalQualityItems() []importModalQualityItem {
 			seen[key] = true
 			loc := colName
 			if issue.Row > 0 {
-				loc = fmt.Sprintf(locales.ImportIssueLocation(), issue.Row, colName)
+				loc = a.formatImportIssueLocation(issue.Row, issue.Column)
 			}
 			sev := "warning"
 			if issue.Severity == "blocking" {
@@ -904,8 +904,11 @@ func (a *app) importModal(p uiPalette) {
 	openFlag := true
 
 	modal(&openFlag, modalProps{
-		Key:       "import-center-modal",
-		Title:     a.importModalTitle(),
+		Key: "import-center-modal",
+		TitleFunc: func() string {
+			a.rev.Get()
+			return a.importModalTitle()
+		},
 		Width:     860,
 		FixedBody: true,
 		NoFooter:  true,

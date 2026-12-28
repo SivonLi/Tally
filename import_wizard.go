@@ -164,6 +164,10 @@ func (a *app) wizardContinueKind(kind string) {
 	}
 	defer a.bump()
 	wizard.Kind = kind
+	st := a.importCenterState()
+	st.modalKind = kind
+	st.modalTab = 0
+	a.reloadImportModalContext(context.Background())
 	wizard.Step = wizardStepSheet
 	wizard.Data = store.ImportData{}
 	wizard.Preview = store.ImportPreview{}
@@ -186,12 +190,21 @@ func (a *app) wizardContinueKind(kind string) {
 	}
 	wizard.Sheet = importer.BestSheet(kind, wizard.Workbook)
 	if wizard.Sheet == "" {
+		// 上一份工作簿中不包含下一类数据的工作表（例如成绩单里没有分数线表），重置文件并回到选文件步骤。
+		wizard.Workbook = nil
+		wizard.FilePath = ""
+		wizard.FileName = ""
 		wizard.Mapping = nil
+		wizard.Step = wizardStepFile
 		return
 	}
 	table, ok := wizard.Workbook.Sheet(wizard.Sheet)
 	if !ok {
+		wizard.Workbook = nil
+		wizard.FilePath = ""
+		wizard.FileName = ""
 		wizard.Mapping = nil
+		wizard.Step = wizardStepFile
 		return
 	}
 	wizard.Mapping = importer.AutoMappingFor(kind, table, a.subjects, a.wizardTierKeys())
@@ -394,10 +407,20 @@ func (a *app) applyWizardWorkbook(wizard *importWizardState, path string, workbo
 	wizard.SelectedMergeSuggestions = map[int]bool{}
 	wizard.AppliedMergesCount = 0
 	wizard.ConfirmedWarnings = false
+	if len(workbook.SheetNames()) == 0 {
+		wizard.Workbook = nil
+		wizard.Sheet = ""
+		wizard.Error = locales.ImportWizardEmptyWorkbook()
+		wizard.Step = wizardStepFile
+		return
+	}
 	if wizard.Sheet != "" {
+		wizard.Error = ""
 		if table, ok := workbook.Sheet(wizard.Sheet); ok {
 			wizard.Mapping = importer.AutoMappingFor(wizard.Kind, table, a.subjects, a.wizardTierKeys())
 		}
+	} else {
+		wizard.Error = fmt.Sprintf(locales.ImportWizardNoMatchingSheet(), importKindName(wizard.Kind))
 	}
 	wizard.Step = wizardStepSheet
 }
@@ -1267,7 +1290,7 @@ func (a *app) wizardSteps(p uiPalette, step int) {
 		idx = len(labels) - 1
 	}
 	ui.Textf("%d / %d · %s", idx+1, len(labels), labels[idx]).
-		Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+		Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
 }
 
 func (a *app) wizardItemStep(p uiPalette) {
@@ -1557,8 +1580,8 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 								ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(0)).Children(func() {
 									ui.Text(a.importIssueText(issue)).Style(style.FontSize(bodySize(t)), style.Pretty(true))
 									if issue.Row > 0 {
-										ui.Textf(locales.ImportIssueLocation(), issue.Row,
-											a.importColumnName(issue.Column)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+										ui.Text(a.formatImportIssueLocation(issue.Row, issue.Column)).
+											Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 									}
 								})
 							})
@@ -1649,8 +1672,16 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 func (a *app) wizardPreviewCountBadges(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	ui.Row().Style(style.Gap(t.Space(2)), style.Wrap(true)).Children(func() {
-		badge(p, fmt.Sprintf(locales.ImportWizardNew(), formatInt(wizard.Preview.New)), toneAccent)
-		badge(p, fmt.Sprintf(locales.ImportWizardUpdate(), formatInt(wizard.Preview.Update)), toneSuccess)
+		newTone := toneAccent
+		if wizard.Preview.New == 0 {
+			newTone = toneNeutral
+		}
+		updateTone := toneSuccess
+		if wizard.Preview.Update == 0 {
+			updateTone = toneNeutral
+		}
+		badge(p, fmt.Sprintf(locales.ImportWizardNew(), formatInt(wizard.Preview.New)), newTone)
+		badge(p, fmt.Sprintf(locales.ImportWizardUpdate(), formatInt(wizard.Preview.Update)), updateTone)
 		badge(p, fmt.Sprintf(locales.ImportWizardSkip(), formatInt(wizard.Preview.Skip)), toneNeutral)
 		blockingTone := toneDanger
 		if wizard.Preview.Blocking == 0 {
@@ -2186,13 +2217,11 @@ func (a *app) wizardResultStep(p uiPalette, wizard *importWizardState) {
 						a.wizardContinueKind(next)
 					})
 				}
-				plainButton(locales.ImportWizardDone()).OnClick(func() {
-					if a.importReturn != nil {
-						a.returnFromImport()
-						return
-					}
-					a.closeImportWizard()
-				})
+				if a.importReturn == nil {
+					plainButton(locales.ImportWizardDone()).OnClick(func() {
+						a.closeImportWizard()
+					})
+				}
 			})
 		})
 	})
@@ -2342,6 +2371,9 @@ func (a *app) importFieldLabel(key string) string {
 	case importer.FieldStatus:
 		return locales.ImportFieldStatus()
 	case importer.FieldTotalScore:
+		if a.importWizard != nil && a.importWizard.Kind == importer.KindScores {
+			return locales.ColumnTotal()
+		}
 		return locales.ImportFieldTotalScore()
 	case importer.FieldNote:
 		return locales.ImportFieldNote()
@@ -2443,6 +2475,14 @@ func (a *app) importColumnName(column string) string {
 	return a.importFieldLabel(column)
 }
 
+func (a *app) formatImportIssueLocation(row int, column string) string {
+	colName := strings.TrimSpace(a.importColumnName(column))
+	if colName == "" {
+		return fmt.Sprintf(locales.ImportIssueRowOnly(), row)
+	}
+	return fmt.Sprintf(locales.ImportIssueLocation(), row, colName)
+}
+
 func importFieldSample(key string, table excel.Table, mapping map[string]string, subjects []store.Subject) string {
 	header := mapping[key]
 	if header == "" {
@@ -2498,6 +2538,18 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 		return fmt.Sprintf(locales.ImportIssueInvalidNumber(), arg(0))
 	case "no_rows":
 		return locales.ImportIssueNoRows()
+	case "no_rows_grade_mismatch":
+		rawSeen := strings.Split(arg(1), ",")
+		seenNames := make([]string, 0, len(rawSeen))
+		for _, code := range rawSeen {
+			if code = strings.TrimSpace(code); code != "" {
+				seenNames = append(seenNames, a.stageName(code))
+			}
+		}
+		return fmt.Sprintf(locales.ImportIssueNoRowsGradeMismatch(),
+			a.stageName(arg(0)), strings.Join(seenNames, locales.ListSeparator()))
+	case "teacher_cross_grade":
+		return fmt.Sprintf(locales.ImportIssueTeacherCrossGrade(), arg(0), arg(1))
 	case "duplicate_teacher_no":
 		return fmt.Sprintf(locales.ImportIssueDuplicateTeacherNo(), arg(0))
 	case "teacher_name_conflict":

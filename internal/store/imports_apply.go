@@ -807,6 +807,100 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 		}
 		pendingAssignments[assignKey] = true
 	}
+
+	// 同步写入班主任任期（若宽表包含「班主任」列）。
+	if len(req.Data.HeadTeachers) > 0 {
+		// 统计本次导入中按姓名唯一命中的教师 ID，避免跨班任课班主任产生重复教师记录。
+		pendingIDsByName := map[string]map[int64]bool{}
+		for key, tid := range pendingTeachers {
+			if idx := strings.IndexByte(key, 0); idx > 0 {
+				n := key[:idx]
+				if pendingIDsByName[n] == nil {
+					pendingIDsByName[n] = map[int64]bool{}
+				}
+				pendingIDsByName[n][tid] = true
+			}
+		}
+		seenHeadClass := map[int64]bool{}
+		for _, ht := range req.Data.HeadTeachers {
+			cleanedClass, _ := NormalizeRosterClassName(ht.ClassName)
+			cname := normalizeClassName(cleanedClass)
+			tname := NormalizeTeacherName(ht.TeacherName)
+			if cname == "" || tname == "" {
+				continue
+			}
+			classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, rosterKey, ht.ClassName, runID, ht.SourceSheet, ht.SourceRow, pendingClasses, alloc, &statements, &changes)
+			if err != nil {
+				return nil, nil, err
+			}
+			if seenHeadClass[classID] {
+				continue
+			}
+			seenHeadClass[classID] = true
+
+			var teacherID int64
+			subj := strings.TrimSpace(ht.SubjectHint)
+			if subj == "" {
+				if ids := pendingIDsByName[tname]; len(ids) == 1 {
+					for id := range ids {
+						teacherID = id
+					}
+				}
+			}
+			if teacherID == 0 {
+				var aliases []string
+				if strings.TrimSpace(ht.Alias) != "" {
+					aliases = []string{strings.TrimSpace(ht.Alias)}
+				}
+				teacherID, err = s.ensureTeacherWithAliases(ctx, "", tname, subj, aliases, "", runID, ht.SourceSheet, ht.SourceRow, pendingTeachers, alloc, &statements, &changes)
+				if err != nil {
+					return nil, nil, err
+				}
+			}
+
+			htRows, err := s.db.Query(ctx, `SELECT id, teacher_id, status, ended_at, end_reason
+				FROM class_head_teachers WHERE class_id = ? AND term = ? AND status = 'active' LIMIT 1`, classID, term)
+			if err != nil {
+				return nil, nil, err
+			}
+			alreadySame := false
+			if len(htRows.Values) > 0 {
+				prevID := intValue(htRows.Values[0][0])
+				prevTID := intValue(htRows.Values[0][1])
+				if prevTID == teacherID {
+					alreadySame = true
+				} else {
+					changes = append(changes, importChange{
+						TableName: "class_head_teachers", RowID: prevID, Action: "update",
+						Before: map[string]any{
+							"status":     stringValue(htRows.Values[0][2]),
+							"ended_at":   htRows.Values[0][3],
+							"end_reason": stringValue(htRows.Values[0][4]),
+						},
+					})
+					statements = append(statements, sqlite.Statement{
+						SQL:  `UPDATE class_head_teachers SET status = 'ended', ended_at = ?, end_reason = 'replaced' WHERE id = ?`,
+						Args: []any{now, prevID},
+					})
+				}
+			}
+			if !alreadySame {
+				htID, err := alloc.Next(ctx, "class_head_teachers")
+				if err != nil {
+					return nil, nil, err
+				}
+				statements = append(statements, sqlite.Statement{
+					SQL: `INSERT INTO class_head_teachers(id, class_id, teacher_id, cohort_id, phase, term, status, started_at)
+						VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+					Args: []any{htID, classID, teacherID, cohortID, phase, term, now},
+				})
+				changes = append(changes, importChange{
+					TableName: "class_head_teachers", RowID: htID, Action: "insert",
+					Before: map[string]any{"class_id": classID, "teacher_id": teacherID, "term": term},
+				})
+			}
+		}
+	}
 	return statements, changes, nil
 }
 

@@ -1194,7 +1194,7 @@ func skipSummaryRow(className string) bool {
 	if normalized == "" {
 		return true
 	}
-	for _, marker := range []string{"年级", "总计", "合计", "备注", "说明"} {
+	for _, marker := range []string{"年级", "总计", "合计", "汇总", "小计", "备注", "说明"} {
 		if strings.Contains(normalized, marker) {
 			return true
 		}

@@ -1632,8 +1632,8 @@ func (s *Store) FindPreviousAssessmentWithTargets(ctx context.Context, assessmen
 		JOIN exams e ON e.id = ec.exam_id
 		WHERE ec.cohort_id = ? AND a.id <> ?
 		AND EXISTS (SELECT 1 FROM assessment_class_targets act WHERE act.assessment_id = a.id)
-		ORDER BY e.academic_year_start DESC, e.exam_date DESC, a.id DESC LIMIT 1`,
-		ac.Cohort.ID, assessmentID)
+		ORDER BY CASE WHEN ec.phase_at_exam = ? THEN 0 ELSE 1 END, e.academic_year_start DESC, e.exam_date DESC, a.id DESC LIMIT 1`,
+		ac.Cohort.ID, assessmentID, ac.ExamCohort.GradeLevelAtExam)
 	if err != nil {
 		return 0, err
 	}
@@ -1644,20 +1644,88 @@ func (s *Store) FindPreviousAssessmentWithTargets(ctx context.Context, assessmen
 }
 
 // CopyAssessmentTargets 从另一次考核复制同一批班级的分档目标。
+// 若来源考核与目标考核处于不同阶段（如高二与高三），自动通过班级延续链（continued_from_class_id）或同名班级映射，不写入非目标阶段的班级。
 func (s *Store) CopyAssessmentTargets(ctx context.Context, fromAssessmentID, toAssessmentID int64) (int, error) {
-	rows, err := s.db.Query(ctx, `SELECT class_id, tier_key, target_count FROM assessment_class_targets
-		WHERE assessment_id = ?`, fromAssessmentID)
+	targetRows, err := s.db.Query(ctx, `SELECT ec.cohort_id, ec.phase_at_exam, COALESCE(ec.roster_key, '')
+		FROM assessments a
+		JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
+		WHERE a.id = ? LIMIT 1`, toAssessmentID)
+	if err != nil {
+		return 0, err
+	}
+	if len(targetRows.Values) == 0 {
+		return 0, ErrNotFound
+	}
+	targetCohortID := intValue(targetRows.Values[0][0])
+	targetPhase := stringValue(targetRows.Values[0][1])
+	if targetPhase == "gaokao" {
+		targetPhase = PhaseG3
+	}
+	targetRosterKey := stringValue(targetRows.Values[0][2])
+
+	clsRows, err := s.db.Query(ctx, `SELECT id, name, COALESCE(continued_from_class_id, 0)
+		FROM classes
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ?
+		ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, id ASC`,
+		targetCohortID, targetPhase, targetRosterKey)
+	if err != nil {
+		return 0, err
+	}
+	targetByID := make(map[int64]bool, len(clsRows.Values))
+	targetByContinuedFrom := make(map[int64]int64, len(clsRows.Values))
+	targetByName := make(map[string]int64, len(clsRows.Values))
+	for _, r := range clsRows.Values {
+		cid := intValue(r[0])
+		cname := stringValue(r[1])
+		contID := intValue(r[2])
+		targetByID[cid] = true
+		if contID > 0 {
+			targetByContinuedFrom[contID] = cid
+		}
+		if key := ClassNameMatchKey(cname); key != "" {
+			if _, exists := targetByName[key]; !exists {
+				targetByName[key] = cid
+			}
+		}
+	}
+
+	rows, err := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), COALESCE(c.continued_from_class_id, 0), act.tier_key, act.target_count
+		FROM assessment_class_targets act
+		LEFT JOIN classes c ON c.id = act.class_id
+		WHERE act.assessment_id = ?`, fromAssessmentID)
 	if err != nil {
 		return 0, err
 	}
 	var statements []sqlite.Statement
 	copied := 0
 	for _, r := range rows.Values {
+		srcClassID := intValue(r[0])
+		srcName := stringValue(r[1])
+		srcContinuedFrom := intValue(r[2])
+		tierKey := stringValue(r[3])
+		val, _ := nullableFloat(r[4])
+
+		var destClassID int64
+		switch {
+		case targetByID[srcClassID]:
+			destClassID = srcClassID
+		case targetByContinuedFrom[srcClassID] > 0:
+			destClassID = targetByContinuedFrom[srcClassID]
+		case srcContinuedFrom > 0 && targetByID[srcContinuedFrom]:
+			destClassID = srcContinuedFrom
+		default:
+			if key := ClassNameMatchKey(srcName); key != "" {
+				destClassID = targetByName[key]
+			}
+		}
+		if destClassID == 0 {
+			continue
+		}
 		statements = append(statements, sqlite.Statement{
 			SQL: `INSERT INTO assessment_class_targets(assessment_id, class_id, tier_key, target_count)
 				VALUES (?, ?, ?, ?)
 				ON CONFLICT(assessment_id, class_id, tier_key) DO UPDATE SET target_count = excluded.target_count`,
-			Args: []any{toAssessmentID, intValue(r[0]), stringValue(r[1]), optionalFloat(func() *float64 { v, _ := nullableFloat(r[2]); return v }())},
+			Args: []any{toAssessmentID, destClassID, tierKey, optionalFloat(val)},
 		})
 		copied++
 	}

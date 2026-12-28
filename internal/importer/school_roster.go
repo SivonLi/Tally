@@ -343,7 +343,7 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 					headHeader = strings.TrimSpace(table.Headers[headCol])
 				}
 				for _, a := range assignments {
-					if runeHammingDistance(headName, a.TeacherName) != 1 {
+					if !isHeadTeacherTypoCandidate(headName, a.TeacherName) {
 						continue
 					}
 					candKey := fmt.Sprintf("%s|%s|%s|%s|%s", curGrade, store.ClassNameMatchKey(className), headName, a.Subject, a.TeacherName)
@@ -505,4 +505,18 @@ func runeHammingDistance(a, b string) int {
 		}
 	}
 	return diff
+}
+
+// isHeadTeacherTypoCandidate 判断两个教师姓名是否同姓且仅差 1 字，
+// 避免「张老师/李老师」「张伟/李伟」等不同姓教师产生误报。
+func isHeadTeacherTypoCandidate(a, b string) bool {
+	ra := []rune(a)
+	rb := []rune(b)
+	if len(ra) < 2 || len(ra) != len(rb) {
+		return false
+	}
+	if ra[0] != rb[0] {
+		return false
+	}
+	return runeHammingDistance(a, b) == 1
 }

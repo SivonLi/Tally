@@ -770,6 +770,16 @@ type ImportReport struct {
 	Warnings      []string
 }
 
+// ImportHeadTeacher 是待写入的班主任任期记录。
+type ImportHeadTeacher struct {
+	ClassName   string
+	TeacherName string
+	SubjectHint string
+	Alias       string
+	SourceSheet string
+	SourceRow   int
+}
+
 // ImportData 是一次导入解析出的全部数据。
 type ImportData struct {
 	Classes        []string
@@ -777,6 +787,7 @@ type ImportData struct {
 	Teachers       []string
 	TeacherList    []ImportTeacher
 	Assignments    []ImportAssignment
+	HeadTeachers   []ImportHeadTeacher
 	ClassTargets   []ImportClassTarget
 	ClassBaselines []ImportClassBaseline
 	SubjectCutoffs []ImportSubjectCutoff

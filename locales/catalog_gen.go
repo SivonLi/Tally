@@ -20289,3 +20289,147 @@ func ExamTargetsAutoGenValidCol() string {
 func (msgs Messages) ExamTargetsAutoGenValidCol() string {
 	return Catalog.Format(msgs.locale, "examTargetsAutoGenValidCol", nil)
 }
+
+// ImportIssueTeacherCrossGrade says "Teacher %s is already assigned in %s. Confirm if cross-grade teaching is intended."
+// in the language the app shows.
+func ImportIssueTeacherCrossGrade() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueTeacherCrossGrade() })
+}
+
+// ImportIssueTeacherCrossGrade says "Teacher %s is already assigned in %s. Confirm if cross-grade teaching is intended."
+// in the language of msgs.
+func (msgs Messages) ImportIssueTeacherCrossGrade() string {
+	return Catalog.Format(msgs.locale, "importIssueTeacherCrossGrade", nil)
+}
+
+// ImportIssueNoRowsGradeMismatch says "No rows matched the current stage (%s). This sheet only contains %s. Switch to the matching cohort or use School Rost…"
+// in the language the app shows.
+func ImportIssueNoRowsGradeMismatch() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueNoRowsGradeMismatch() })
+}
+
+// ImportIssueNoRowsGradeMismatch says "No rows matched the current stage (%s). This sheet only contains %s. Switch to the matching cohort or use School Rost…"
+// in the language of msgs.
+func (msgs Messages) ImportIssueNoRowsGradeMismatch() string {
+	return Catalog.Format(msgs.locale, "importIssueNoRowsGradeMismatch", nil)
+}
+
+// ImportIssueRowOnly says "Row %d"
+// in the language the app shows.
+func ImportIssueRowOnly() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueRowOnly() })
+}
+
+// ImportIssueRowOnly says "Row %d"
+// in the language of msgs.
+func (msgs Messages) ImportIssueRowOnly() string {
+	return Catalog.Format(msgs.locale, "importIssueRowOnly", nil)
+}
+
+// ImportWizardNoMatchingSheet says "No worksheet in this workbook matched %s. Check that you selected the right file, or choose a worksheet manually below."
+// in the language the app shows.
+func ImportWizardNoMatchingSheet() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardNoMatchingSheet() })
+}
+
+// ImportWizardNoMatchingSheet says "No worksheet in this workbook matched %s. Check that you selected the right file, or choose a worksheet manually below."
+// in the language of msgs.
+func (msgs Messages) ImportWizardNoMatchingSheet() string {
+	return Catalog.Format(msgs.locale, "importWizardNoMatchingSheet", nil)
+}
+
+// ImportWizardEmptyWorkbook says "No readable worksheets were found in this file. Check whether the sheet contains only images or unsupported formatting."
+// in the language the app shows.
+func ImportWizardEmptyWorkbook() string {
+	return i18n.Say(func(l string) string { return In(l).ImportWizardEmptyWorkbook() })
+}
+
+// ImportWizardEmptyWorkbook says "No readable worksheets were found in this file. Check whether the sheet contains only images or unsupported formatting."
+// in the language of msgs.
+func (msgs Messages) ImportWizardEmptyWorkbook() string {
+	return Catalog.Format(msgs.locale, "importWizardEmptyWorkbook", nil)
+}
+
+// CohortClassBaselineValidMetric says "Avg %s · ×%s · %s valid"
+// in the language the app shows.
+func CohortClassBaselineValidMetric() string {
+	return i18n.Say(func(l string) string { return In(l).CohortClassBaselineValidMetric() })
+}
+
+// CohortClassBaselineValidMetric says "Avg %s · ×%s · %s valid"
+// in the language of msgs.
+func (msgs Messages) CohortClassBaselineValidMetric() string {
+	return Catalog.Format(msgs.locale, "cohortClassBaselineValidMetric", nil)
+}
+
+// PipelineValidationPrefix says "Pre-calculation check failed: %s"
+// in the language the app shows.
+func PipelineValidationPrefix() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineValidationPrefix() })
+}
+
+// PipelineValidationPrefix says "Pre-calculation check failed: %s"
+// in the language of msgs.
+func (msgs Messages) PipelineValidationPrefix() string {
+	return Catalog.Format(msgs.locale, "pipelineValidationPrefix", nil)
+}
+
+// PipelineIssueMissingBaseline says "Subject %s is missing a grade baseline average"
+// in the language the app shows.
+func PipelineIssueMissingBaseline() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineIssueMissingBaseline() })
+}
+
+// PipelineIssueMissingBaseline says "Subject %s is missing a grade baseline average"
+// in the language of msgs.
+func (msgs Messages) PipelineIssueMissingBaseline() string {
+	return Catalog.Format(msgs.locale, "pipelineIssueMissingBaseline", nil)
+}
+
+// PipelineIssueMissingCutoff says "Subject %s is missing a cutoff score"
+// in the language the app shows.
+func PipelineIssueMissingCutoff() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineIssueMissingCutoff() })
+}
+
+// PipelineIssueMissingCutoff says "Subject %s is missing a cutoff score"
+// in the language of msgs.
+func (msgs Messages) PipelineIssueMissingCutoff() string {
+	return Catalog.Format(msgs.locale, "pipelineIssueMissingCutoff", nil)
+}
+
+// PipelineIssueMissingTrackCutoff says "Subject %s is missing a %s track cutoff score"
+// in the language the app shows.
+func PipelineIssueMissingTrackCutoff() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineIssueMissingTrackCutoff() })
+}
+
+// PipelineIssueMissingTrackCutoff says "Subject %s is missing a %s track cutoff score"
+// in the language of msgs.
+func (msgs Messages) PipelineIssueMissingTrackCutoff() string {
+	return Catalog.Format(msgs.locale, "pipelineIssueMissingTrackCutoff", nil)
+}
+
+// PipelineIssueMissingTeachingGroups says "This assessment has no teaching groups"
+// in the language the app shows.
+func PipelineIssueMissingTeachingGroups() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineIssueMissingTeachingGroups() })
+}
+
+// PipelineIssueMissingTeachingGroups says "This assessment has no teaching groups"
+// in the language of msgs.
+func (msgs Messages) PipelineIssueMissingTeachingGroups() string {
+	return Catalog.Format(msgs.locale, "pipelineIssueMissingTeachingGroups", nil)
+}
+
+// PipelineIssueMissingStudents says "This assessment has no valid examinees"
+// in the language the app shows.
+func PipelineIssueMissingStudents() string {
+	return i18n.Say(func(l string) string { return In(l).PipelineIssueMissingStudents() })
+}
+
+// PipelineIssueMissingStudents says "This assessment has no valid examinees"
+// in the language of msgs.
+func (msgs Messages) PipelineIssueMissingStudents() string {
+	return Catalog.Format(msgs.locale, "pipelineIssueMissingStudents", nil)
+}

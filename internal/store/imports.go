@@ -379,6 +379,56 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 			}
 		}
 	}
+	if len(req.Data.HeadTeachers) > 0 {
+		term := strings.TrimSpace(req.Term)
+		existingHeadRows, err := s.db.Query(ctx, `SELECT c.name, t.name
+			FROM class_head_teachers ht
+			JOIN classes c ON c.id = ht.class_id
+			JOIN teachers t ON t.id = ht.teacher_id
+			WHERE ht.cohort_id = ? AND ht.phase = ? AND ht.term = ? AND ht.status = 'active'`, cohort.ID, phase, term)
+		if err != nil {
+			return err
+		}
+		existingHeads := map[string]string{}
+		for _, r := range existingHeadRows.Values {
+			existingHeads[ClassNameMatchKey(stringValue(r[0]))] = NormalizeTeacherName(stringValue(r[1]))
+		}
+		seenHeads := map[string]bool{}
+		for _, ht := range req.Data.HeadTeachers {
+			cname := normalizeClassName(ht.ClassName)
+			tname := NormalizeTeacherName(ht.TeacherName)
+			if cname == "" || tname == "" {
+				continue
+			}
+			classKey := ClassNameMatchKey(cname)
+			if seenHeads[classKey] {
+				continue
+			}
+			seenHeads[classKey] = true
+			if lookupClassID(classes, cname) == 0 {
+				newClasses[classKey] = true
+			}
+			if prevName, exists := existingHeads[classKey]; exists {
+				if prevName != tname {
+					preview.Update++
+				} else {
+					preview.Skip++
+				}
+			} else {
+				preview.New++
+			}
+			tid := s.lookupTeacherID(ctx, "", tname, strings.TrimSpace(ht.SubjectHint))
+			if tid > 0 && !warnedCrossGrade[tid] {
+				warnedCrossGrade[tid] = true
+				if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+					preview.Issues = append(preview.Issues, ImportIssue{
+						Severity: "warning", Row: ht.SourceRow, Column: "head_teacher",
+						Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
+					})
+				}
+			}
+		}
+	}
 	if len(newClasses) > 0 {
 		preview.Issues = append(preview.Issues, ImportIssue{
 			Severity: "warning", Column: "class_name", Code: "classes_created", Args: []string{strconv.Itoa(len(newClasses))},

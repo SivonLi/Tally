@@ -23,6 +23,8 @@ import (
 type Issue struct {
 	Kind    string
 	Message string
+	Subject string
+	Track   string
 }
 
 // ValidationError 汇总一次核算前的数据问题。
@@ -233,7 +235,11 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			baseline = weightedGradeBaseline(data, subject)
 		}
 		if baseline <= 0 {
-			add("missing_grade_baseline", fmt.Sprintf("学科 %s 缺少年级基数均分", subject))
+			issues = append(issues, Issue{
+				Kind:    "missing_grade_baseline",
+				Subject: subject,
+				Message: fmt.Sprintf("学科 %s 缺少年级基数均分", pipelineSubjectDisplayName(data, subject)),
+			})
 			continue
 		}
 		cutoffs := map[string]float64{}
@@ -276,7 +282,11 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			}
 		}
 		if len(cutoffs) == 0 {
-			add("missing_subject_cutoff", fmt.Sprintf("学科 %s 缺少分数线", subject))
+			issues = append(issues, Issue{
+				Kind:    "missing_subject_cutoff",
+				Subject: subject,
+				Message: fmt.Sprintf("学科 %s 缺少分数线", pipelineSubjectDisplayName(data, subject)),
+			})
 			continue
 		}
 		for _, track := range subjectTracks[subject] {
@@ -284,7 +294,12 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 				continue
 			}
 			if _, ok := cutoffs[track]; !ok {
-				add("missing_subject_cutoff", fmt.Sprintf("学科 %s 缺少 %s 类分数线", subject, track))
+				issues = append(issues, Issue{
+					Kind:    "missing_subject_cutoff",
+					Subject: subject,
+					Track:   track,
+					Message: fmt.Sprintf("学科 %s 缺少 %s 类分数线", pipelineSubjectDisplayName(data, subject), pipelineTrackDisplayName(track)),
+				})
 			}
 		}
 		references[subject] = reference
@@ -684,4 +699,38 @@ func normalizeTrack(student store.Student, preferCommon bool) string {
 		return student.Track
 	}
 	return "physics"
+}
+
+var defaultPipelineSubjectNames = map[string]string{
+	"chinese":   "语文",
+	"math":      "数学",
+	"english":   "英语",
+	"japanese":  "日语",
+	"physics":   "物理",
+	"chemistry": "化学",
+	"biology":   "生物",
+	"politics":  "政治",
+	"history":   "历史",
+	"geography": "地理",
+	"total":     "总分",
+}
+
+func pipelineSubjectDisplayName(_ store.BatchData, key string) string {
+	if name, ok := defaultPipelineSubjectNames[strings.TrimSpace(key)]; ok {
+		return name
+	}
+	return key
+}
+
+func pipelineTrackDisplayName(track string) string {
+	switch strings.TrimSpace(track) {
+	case "physics":
+		return "物理"
+	case "history":
+		return "历史"
+	case "common":
+		return "未分科"
+	default:
+		return track
+	}
 }

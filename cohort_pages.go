@@ -1957,9 +1957,12 @@ func (a *app) cohortBaselineWalkingView(p uiPalette, cohort *store.Cohort, walki
 										hasMetric = true
 										if g.Students != m.ValidCount {
 											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(g.Students)))
+											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineValidMetric(),
+												formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
+										} else {
+											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineMetric(),
+												formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
 										}
-										metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineMetric(),
-											formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
 									}
 								}
 								if !hasMetric {

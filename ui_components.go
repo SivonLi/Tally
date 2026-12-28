@@ -460,6 +460,7 @@ func labelledButton(label string, icon *ui.SVG, primary bool) ui.Element {
 		s.NoShrink(true),
 		s.Cursor(s.CursorPointer),
 		look,
+		s.Disabled(s.Opacity(0.45), s.Cursor(s.CursorDefault)),
 		buttonMotion(),
 	).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(spaceSM(t))).Children(func() {
@@ -1182,6 +1183,7 @@ const (
 type modalProps struct {
 	Key         string
 	Title       string
+	TitleFunc   func() string
 	Width       float32
 	OkText      string
 	CancelText  string
@@ -1192,11 +1194,25 @@ type modalProps struct {
 	OnClose     func()
 }
 
+var activeModalRev *ui.Signal[uint64]
+
+// withModalRev 在主线程渲染弹窗槽位期间绑定对应的 rev 信号，使 modal/sideDrawer 保持外层 DialogBase 稳定挂载、
+// 仅在内部 ui.Dynamic 响应状态更新，避免每次 bump 重播入场/退场透明动画。
+func withModalRev(rev *ui.Signal[uint64], fn func()) {
+	prev := activeModalRev
+	activeModalRev = rev
+	defer func() {
+		activeModalRev = prev
+	}()
+	fn()
+}
+
 // modal renders a crisp, fully opaque surface dialog with solid scrim (no translucent glass bleed-through).
 func modal(open *bool, props modalProps, content func()) {
 	if !*open {
 		return
 	}
+	slotRev := activeModalRev
 	p := uiPaletteFor()
 	t := p.theme
 	openSig := ui.NewSignal(true)
@@ -1222,6 +1238,17 @@ func modal(open *bool, props modalProps, content func()) {
 	if width == 0 {
 		width = modalDefaultWidth
 	}
+	renderContent := content
+	if slotRev != nil && content != nil {
+		origContent := content
+		renderContent = func() {
+			ui.Dynamic(func() {
+				slotRev.Get()
+				origContent()
+			})
+		}
+	}
+	hasHeader := props.Title != "" || props.TitleFunc != nil
 	ui.DialogBase(openSig, func(backdrop, dlgPanel ui.Element) {
 		backdrop.Style(
 			s.Padding(spaceXL(t)),
@@ -1252,39 +1279,57 @@ func modal(open *bool, props modalProps, content func()) {
 				ExitEase:     ui.EaseIn,
 			}),
 		)
-		if props.Title != "" {
+		if hasHeader {
 			ui.Row().Style(
 				s.Width(s.Fill),
 				s.Padding(spaceLG(t), spaceXL(t)),
 				s.Align(s.Center),
 				s.Gap(spaceMD(t)),
 			).Children(func() {
-				ui.Text(props.Title).Style(
-					s.FontSize(sectionSize(t)),
-					s.FontWeight(s.Semibold),
-					s.LineHeight(1.35),
-					s.Grow(1),
-					s.Shrink(1),
-					s.MinWidth(0),
-					s.SingleLine(true),
-				).Tooltip(props.Title)
+				if props.TitleFunc != nil {
+					ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
+						ui.Dynamic(func() {
+							if slotRev != nil {
+								slotRev.Get()
+							}
+							title := props.TitleFunc()
+							ui.Text(title).Style(
+								s.FontSize(sectionSize(t)),
+								s.FontWeight(s.Semibold),
+								s.LineHeight(1.35),
+								s.Width(s.Fill),
+								s.SingleLine(true),
+							).Tooltip(title)
+						})
+					})
+				} else {
+					ui.Text(props.Title).Style(
+						s.FontSize(sectionSize(t)),
+						s.FontWeight(s.Semibold),
+						s.LineHeight(1.35),
+						s.Grow(1),
+						s.Shrink(1),
+						s.MinWidth(0),
+						s.SingleLine(true),
+					).Tooltip(props.Title)
+				}
 				modalCloseButton().OnClick(dismiss)
 			})
 			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(p.border), s.NoShrink(true))
 		}
 		pad := s.Padding(spaceLG(t), spaceXL(t))
-		if props.Title == "" {
+		if !hasHeader {
 			pad = s.Padding(spaceXL(t))
 		}
 		if props.FixedBody {
-			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), pad).Children(content)
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Width(s.Fill), pad).Children(renderContent)
 		} else {
 			sv := ui.ScrollView().Style(s.Shrink(1), s.MinHeight(0), s.Width(s.Fill))
 			if props.ScrollState != nil {
 				sv.TrackScroll(props.ScrollState)
 			}
 			sv.Children(func() {
-				ui.Column().Style(s.Width(s.Fill), pad).Children(content)
+				ui.Column().Style(s.Width(s.Fill), pad).Children(renderContent)
 			})
 		}
 		if !props.NoFooter {
@@ -1611,6 +1656,7 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 	if !*open {
 		return
 	}
+	slotRev := activeModalRev
 	p := uiPaletteFor()
 	t := p.theme
 	openSig := ui.NewSignal(true)
@@ -1638,6 +1684,26 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 	width := props.Width
 	if width == 0 {
 		width = sideDrawerDefaultWidth
+	}
+	renderBody := body
+	if slotRev != nil && body != nil {
+		origBody := body
+		renderBody = func() {
+			ui.Dynamic(func() {
+				slotRev.Get()
+				origBody()
+			})
+		}
+	}
+	renderFooter := footer
+	if slotRev != nil && footer != nil {
+		origFooter := footer
+		renderFooter = func() {
+			ui.Dynamic(func() {
+				slotRev.Get()
+				origFooter()
+			})
+		}
 	}
 	ui.DialogBase(openSig, func(backdrop, drawerPanel ui.Element) {
 		backdrop.Style(
@@ -1678,9 +1744,9 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 				sv.TrackScroll(props.ScrollState)
 			}
 			sv.Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t)), s.Gap(spaceMD(t))).Children(body)
+				ui.Column().Style(s.Width(s.Fill), s.Padding(spaceLG(t), spaceXL(t)), s.Gap(spaceMD(t))).Children(renderBody)
 			})
-			if footer != nil {
+			if renderFooter != nil {
 				rule()
 				ui.Row().Style(
 					s.Width(s.Fill),
@@ -1689,7 +1755,7 @@ func sideDrawer(open *bool, props sideDrawerProps, body func(), footer func(), o
 					s.Align(s.Center),
 					s.Gap(spaceSM(t)),
 					s.Padding(spaceMD(t), spaceXL(t)),
-				).Children(footer)
+				).Children(renderFooter)
 			}
 		})
 	})
