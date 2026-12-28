@@ -704,6 +704,18 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 			return []sqlite.Statement{{SQL: `DELETE FROM cohort_baseline_overrides WHERE id = ?`, Args: []any{rowID}}}
 		}
 		return []sqlite.Statement{{SQL: `DELETE FROM cohort_baseline_overrides WHERE import_run_id = ?`, Args: []any{runID}}}
+	case "student_period_memberships":
+		cid := intValue(before["cohort_id"])
+		ph, _ := before["phase"].(string)
+		rk, _ := before["roster_key"].(string)
+		sid := intValue(before["student_id"])
+		if cid > 0 && sid > 0 {
+			return []sqlite.Statement{{
+				SQL:  `DELETE FROM student_period_memberships WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND student_id = ? AND import_run_id = ?`,
+				Args: []any{cid, ph, rk, sid, runID},
+			}}
+		}
+		return []sqlite.Statement{{SQL: `DELETE FROM student_period_memberships WHERE import_run_id = ?`, Args: []any{runID}}}
 	case "student_entry_scores":
 		sid := intValue(before["student_id"])
 		subj, _ := before["subject"].(string)
@@ -830,6 +842,11 @@ func (s *Store) undoUpdateStatement(tableName string, rowID int64, before map[st
 	case "class_head_teachers":
 		return sqlite.Statement{
 			SQL:  `UPDATE class_head_teachers SET status = ?, ended_at = ?, end_reason = ? WHERE id = ?`,
+			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
+		}, rowID > 0
+	case "teaching_assignments":
+		return sqlite.Statement{
+			SQL:  `UPDATE teaching_assignments SET status = ?, ended_at = ?, end_reason = ? WHERE id = ?`,
 			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
 		}, rowID > 0
 	case "students":

@@ -42,7 +42,7 @@ func (a *app) reloadDataPages(ctx context.Context) {
 	if cohort == nil || stage == nil {
 		return
 	}
-	classes, err := a.store.ListClasses(ctx, cohort.ID, stage.ID)
+	classes, err := a.store.ListClassesForPeriod(ctx, cohort.ID, stage.GradeLevel, a.selectedRosterKey)
 	if err != nil {
 		a.dataError = err.Error()
 		return

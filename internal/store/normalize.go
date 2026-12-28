@@ -62,12 +62,28 @@ var classKeyReplacer = strings.NewReplacer(
 	"９", "9",
 )
 
-// ClassNameMatchKey 返回用于班级查重与匹配的规范化键（统一全半角括号与空格并去除末尾「班」字）。
+// NormalizeRosterClassName 规范化任课表或分班表中的行政班名称，剥离末尾「走班」标记（如「517走班」->「517」，「卓越走班」->「卓越」），
+// 并返回该班级是否携带走班标识。纯「走班」字样保留原样不清空。
+func NormalizeRosterClassName(raw string) (string, bool) {
+	cleaned := strings.TrimSpace(raw)
+	if cleaned == "" {
+		return "", false
+	}
+	if stripped := strings.TrimSuffix(cleaned, "走班"); stripped != cleaned && strings.TrimSpace(stripped) != "" {
+		return strings.TrimSpace(stripped), true
+	}
+	return cleaned, false
+}
+
+// ClassNameMatchKey 返回用于班级查重与匹配的规范化键（统一全半角括号与空格并去除末尾「走班」与「班」字）。
 // 仅用于查找匹配，不改变 classes.name 保存的原始展示名称。
 func ClassNameMatchKey(name string) string {
 	cleaned := classKeyReplacer.Replace(strings.TrimSpace(name))
 	if cleaned == "" {
 		return ""
+	}
+	if stripped := strings.TrimSuffix(cleaned, "走班"); stripped != cleaned && stripped != "" {
+		cleaned = stripped
 	}
 	if stripped := strings.TrimSuffix(cleaned, "班"); stripped != "" {
 		return stripped

@@ -565,7 +565,11 @@ func (s *Store) ListBaselines(ctx context.Context, stageID, classID int64, query
 	if err != nil {
 		return nil, err
 	}
-	summary, metaMap, err := s.computeCohortBaselinesDetailed(ctx, cohort.ID, phase)
+	rosterKey, err := s.ActiveRosterKey(ctx, cohort.ID, phase)
+	if err != nil {
+		return nil, err
+	}
+	summary, metaMap, err := s.computeCohortBaselinesDetailed(ctx, cohort.ID, phase, rosterKey)
 	if err != nil {
 		return nil, err
 	}
@@ -710,6 +714,22 @@ func (s *Store) CreateStudent(ctx context.Context, cohortID int64, input ImportS
 		return DataStudent{}, err
 	}
 	sid := res.LastInsertID
+	if classID > 0 {
+		activeRK, _ := s.ActiveRosterKey(ctx, cohortID, cohort.CurrentPhase)
+		if _, err := s.db.Execute(ctx, `INSERT INTO student_period_memberships(
+			cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(cohort_id, phase, roster_key, student_id) DO UPDATE SET
+				class_id = excluded.class_id,
+				track = excluded.track,
+				elective_combo = excluded.elective_combo,
+				foreign_lang = excluded.foreign_lang,
+				status = excluded.status,
+				updated_at = excluded.updated_at`,
+			cohortID, cohort.CurrentPhase, activeRK, sid, classID, track, strings.TrimSpace(input.Elective), foreignLang, status, now); err != nil {
+			return DataStudent{}, err
+		}
+	}
 	for subj, sc := range input.Scores {
 		if _, err := s.db.Execute(ctx, `INSERT INTO student_entry_scores(student_id, subject, score)
 			VALUES (?, ?, ?) ON CONFLICT(student_id, subject) DO UPDATE SET score = excluded.score`,
@@ -786,9 +806,9 @@ func (s *Store) UpsertBaselineOverride(ctx context.Context, cohortID int64, phas
 		ratioArg = *ratio
 	}
 	_, err = s.db.Execute(ctx, `INSERT INTO cohort_baseline_overrides(
-		cohort_id, phase, scope_type, scope_id, subject, average, ratio, source_name)
-		VALUES (?, ?, ?, ?, ?, ?, ?, '手工编辑')
-		ON CONFLICT(cohort_id, phase, scope_type, scope_id, subject) DO UPDATE SET
+		cohort_id, phase, roster_key, scope_type, scope_id, subject, average, ratio, source_name)
+		VALUES (?, ?, '', ?, ?, ?, ?, ?, '手工编辑')
+		ON CONFLICT(cohort_id, phase, roster_key, scope_type, scope_id, subject) DO UPDATE SET
 			average = excluded.average,
 			ratio = excluded.ratio,
 			source_name = excluded.source_name`,

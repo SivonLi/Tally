@@ -13,6 +13,12 @@ const (
 	PhaseG3        = "g3"
 	PhaseGraduated = "graduated"
 
+	RosterKeyDefault   = ""
+	RosterKeyPostSplit = "post_split"
+
+	SplitModeUnsplit = "unsplit"
+	SplitModeSplit   = "split"
+
 	PromoteDirect     = "direct"
 	PromoteReclassify = "reclassify"
 
@@ -21,6 +27,67 @@ const (
 	TeacherStatusActiveSingle = "active_single"
 	TeacherStatusActiveMulti  = "active_multi"
 )
+
+// RosterPeriod 描述年级在某个阶段内的分班分期（例如高一分科前 / 高一分科后）。
+type RosterPeriod struct {
+	ID         int64
+	CohortID   int64
+	Phase      string
+	RosterKey  string
+	Label      string
+	SplitMode  string // unsplit | split
+	IsActive   bool
+	CreatedAt  time.Time
+	ArchivedAt *time.Time
+}
+
+// SplitPhaseInput 是高一学年内执行分科重分班的请求参数。
+type SplitPhaseInput struct {
+	// TargetRosterKey 默认为 RosterKeyPostSplit ("post_split")。
+	TargetRosterKey string
+	// Label 为分科后分期的展示标签（默认「分科后」）。
+	Label string
+}
+
+// SplitPhaseResult 是高一学年内分科重分班后的原子结果摘要。
+type SplitPhaseResult struct {
+	CohortID          int64
+	Phase             string
+	FromRosterKey     string
+	ToRosterKey       string
+	ArchivedClasses   int
+	ArchivedGroups    int
+	EndedAssignments  int
+	EndedHeadTeachers int
+	StudentsReset     int
+}
+
+// TargetGenTierRule 描述单个档位按中考总分排名的自动生成参数。
+type TargetGenTierRule struct {
+	TierKey string
+	// Mode 为 "count"（前 N 名）、"incremental_ratio"（在前序档位后顺延占总人数百分比）或 "cumulative_ratio"（累计到总人数百分比）。
+	Mode  string
+	Value float64
+}
+
+// TargetGenRule 控制按中考成绩自动生成各班六档目标任务的参数集合。
+type TargetGenRule struct {
+	Tiers []TargetGenTierRule
+	// IncludeTies 为 true 时，处于某档位分数切点并列的学生一并归入该档（默认 true）。
+	IncludeTies bool
+}
+
+// GeneratedClassTarget 是按中考成绩自动生成的单个行政班目标任务预览。
+type GeneratedClassTarget struct {
+	ClassID         int64
+	ClassName       string
+	ClassType       string
+	StudentCount    int
+	ValidEntryCount int
+	Counts          map[string]float64
+	SingleSubject   float64
+	WeightedBase    float64
+}
 
 // Plan 是一套量化考核方案的元信息。
 type Plan struct {
@@ -108,6 +175,8 @@ type CohortStage struct {
 	CohortID          int64
 	AcademicYearStart int
 	GradeLevel        string
+	RosterKey         string
+	SplitMode         string
 	CopiedFromStageID *int64
 	ReviewStatus      string
 	ConfirmedAt       *time.Time
@@ -240,11 +309,13 @@ type SchoolClass struct {
 	Name                 string
 	StageID              int64
 	Stage                string // g1 | g2 | g3
+	RosterKey            string
 	ContinuedFromClassID *int64
 	TrackHint            string
 	ClassType            string
 	ElectiveHint         string
 	WalkingHint          bool
+	SubjectVariants      map[string]string
 	Room                 string
 	Status               string // active | archived | graduated
 	AcademicYear         int
@@ -453,6 +524,7 @@ type CohortWalkingMerge struct {
 	ID              int64
 	CohortID        int64
 	Phase           string
+	RosterKey       string
 	Subject         string
 	LeadClassID     int64
 	LeadClassName   string
@@ -523,6 +595,7 @@ type ElectiveMismatchWarning struct {
 type CohortBaselineSummary struct {
 	CohortID          int64
 	Phase             string
+	RosterKey         string
 	TotalStudents     int
 	ValidStudents     int
 	MissingEntryCount int
@@ -660,12 +733,12 @@ type ImportClassBaseline struct {
 	SourceRow   int
 }
 
-// ImportSubjectCutoff 是一个学科在某一类考生的分数线。
-// ImportSubjectCutoff 是一个学科在某一类考生（及可选档位）中的分数线。
+// ImportSubjectCutoff 是一个学科在某一类考生（及可选档位、教材版本）中的分数线。
 type ImportSubjectCutoff struct {
 	Subject string
 	TierKey string
 	Track   string
+	Variant string
 	Value   float64
 }
 
@@ -727,6 +800,14 @@ type StageImportRequest struct {
 	Report  ImportReport
 	Mapping map[string]string
 	Issues  []ImportIssue
+	// RosterKey 指定写入的分班分期（"" 为默认分期，"post_split" 为高一分科后）；留空时默认取该阶段当前激活分期。
+	RosterKey string
+	// Term 指定任课关系的学期维度（"" | "autumn" | "spring"）。
+	Term string
+	// HistoricalBackfill 为 true（或目标阶段非当前在读阶段）时，导入学生只写该分期的 student_period_memberships，不覆盖 students.current_*。
+	HistoricalBackfill bool
+	// ReplaceExistingAssignments 为 true 时，导入任课自动结束同教学班同学期的旧任课关系。
+	ReplaceExistingAssignments bool
 }
 
 // ImportPreview 是写入前的校验结果。
@@ -779,8 +860,9 @@ type Batch struct {
 
 // Class 是一个行政班。
 type Class struct {
-	ID   int64
-	Name string
+	ID              int64
+	Name            string
+	SubjectVariants map[string]string
 }
 
 // Student 是一名学生及其在考试或考核下的成绩与归属快照。
@@ -825,11 +907,12 @@ type ClassTarget struct {
 	ActualCounts map[string]*float64
 }
 
-// SubjectCutoff 是一个学科在两类考生（及各档位）中的分数线。
+// SubjectCutoff 是一个学科在两类考生（及各档位、教材版本）中的分数线。
 type SubjectCutoff struct {
 	Subject string
 	TierKey string
 	Track   string
+	Variant string
 	Value   float64
 	Cutoff  float64
 }
@@ -1021,6 +1104,7 @@ type ExamCohort struct {
 	CohortID          int64
 	StageID           int64
 	GradeLevelAtExam  string
+	RosterKey         string
 	CohortName        string
 	EnrollmentYear    int
 	GraduationYear    int
@@ -1039,7 +1123,9 @@ type CreateExamInput struct {
 	ExamDate          string
 	Sequence          int
 	CohortIDs         []int64
-	SubjectMarks      map[int64]map[string]float64
+	// RosterKeys 可选按 cohortID 指定本次考试关联的分班分期（如 "" 分科前 / "post_split" 分科后）；未指定时取该届对应阶段的激活分期。
+	RosterKeys   map[int64]string
+	SubjectMarks map[int64]map[string]float64
 }
 
 // ExamSubject 是一场考试中一个级的科目满分。
@@ -1366,6 +1452,8 @@ type TeachingAssignmentRow struct {
 	ID                int64
 	CohortID          int64
 	Phase             string
+	Term              string
+	RosterKey         string
 	TeachingGroupID   int64
 	TeachingGroupName string
 	GroupKind         string

@@ -122,6 +122,15 @@ type app struct {
 	cohortStages             []store.CohortStage
 	selectedCohortID         string
 	selectedStageID          int64
+	selectedRosterKey        string
+	stageRosterPeriods       []store.RosterPeriod
+	stageBackfillUnlocked    bool
+	splitPhaseOpen           bool
+	splitPhaseLabel          string
+	splitPhaseError          string
+	cohortAssignTermFilter   string
+	classVariantSubject      string
+	classVariantValue        string
 	cohortsCollapsed         bool
 	stageCounts              store.StageCounts
 	stageClasses             []string
@@ -251,9 +260,20 @@ type app struct {
 	newExamName             string
 	newExamDate             time.Time
 	newExamCohorts          map[int64]bool
+	newExamRosterKeys       map[int64]string
 	newExamMarks            map[int64]map[string]float64
 	examDefaultTrack        string
 	examTargetDrafts        map[string]*float64
+	autoTargetOpen          bool
+	autoTargetPreview       []store.GeneratedClassTarget
+	autoTargetError         string
+	autoTargetQingbei       float64
+	autoTargetC9            float64
+	autoTarget985           float64
+	autoTarget211           float64
+	autoTargetSpecial       float64
+	autoTargetUndergrad     float64
+	autoTargetIncludeTies   bool
 	lastPage                pageID
 
 	settingsWin            *mygo.Window

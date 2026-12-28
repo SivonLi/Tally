@@ -2,6 +2,8 @@ package importer
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -222,9 +224,13 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 	if inferredDefaultGrade == "" {
 		inferredDefaultGrade = inferTableGrade(table)
 	}
+	inferredYear, inferredTerm, inferredUnsplit := inferRosterMeta(table)
 
 	data := store.SchoolRosterData{
-		IgnoredColumns: ignoredColumns,
+		IgnoredColumns:       ignoredColumns,
+		SuggestedAcademicYr:  inferredYear,
+		SuggestedTerm:        inferredTerm,
+		SuggestedUnsplitHint: inferredUnsplit,
 	}
 	var issues []store.ImportIssue
 	seenAliasNotes := map[string]bool{}
@@ -247,7 +253,8 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 		if electiveCol >= 0 {
 			rawElective = strings.TrimSpace(valueAt(row.Values, electiveCol))
 		}
-		className := normalizeClassName(valueAt(row.Values, classCol))
+		rawClassName := normalizeClassName(valueAt(row.Values, classCol))
+		className, classWalking := store.NormalizeRosterClassName(rawClassName)
 
 		// 更新向下填充状态：年级变化时清空班型和选科。
 		if rawGrade != "" {
@@ -372,7 +379,7 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 		}
 
 		electiveHint := curElective
-		walkingHint := strings.Contains(electiveHint, "走班")
+		walkingHint := classWalking || strings.Contains(electiveHint, "走班")
 		trackHint := trackFromElective(electiveHint)
 		if trackHint == "" {
 			trackHint = trackFromText(electiveHint)
@@ -449,6 +456,33 @@ func inferTableGrade(table excel.Table) string {
 		}
 	}
 	return ""
+}
+
+var rosterYearPattern = regexp.MustCompile(`(20\d{2})\s*年?\s*(秋|春)`)
+
+func inferRosterMeta(table excel.Table) (academicYearStart int, term string, unsplit bool) {
+	texts := []string{table.Sheet}
+	for _, lead := range table.LeadRows {
+		texts = append(texts, lead.Values...)
+	}
+	combined := strings.Join(texts, " ")
+	if strings.Contains(combined, "分科前") || strings.Contains(combined, "未分科") {
+		unsplit = true
+	}
+	if m := rosterYearPattern.FindStringSubmatch(combined); len(m) == 3 {
+		yr, err := strconv.Atoi(m[1])
+		if err == nil && yr >= 2000 && yr <= 2100 {
+			switch m[2] {
+			case "秋":
+				academicYearStart = yr
+				term = store.ExamTermFirst
+			case "春":
+				academicYearStart = yr - 1
+				term = store.ExamTermSecond
+			}
+		}
+	}
+	return academicYearStart, term, unsplit
 }
 
 func runeHammingDistance(a, b string) int {

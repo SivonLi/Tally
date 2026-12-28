@@ -193,6 +193,229 @@ func cohortFromRow(row []any) (Cohort, error) {
 	}, nil
 }
 
+// ActiveRosterKey 返回指定年级与阶段当前激活的分班分期键（默认 ""，高一分科后为 "post_split"）。
+func (s *Store) ActiveRosterKey(ctx context.Context, cohortID int64, phase string) (string, error) {
+	if cohortID <= 0 || !ValidSchoolPhase(phase) {
+		return RosterKeyDefault, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT roster_key FROM cohort_roster_periods
+		WHERE cohort_id = ? AND phase = ? AND is_active = 1
+		ORDER BY id DESC LIMIT 1`, cohortID, phase)
+	if err != nil {
+		return RosterKeyDefault, err
+	}
+	if len(rows.Values) > 0 {
+		return stringValue(rows.Values[0][0]), nil
+	}
+	return RosterKeyDefault, nil
+}
+
+// ListCohortRosterPeriods 返回指定年级阶段已存在的分班分期列表（未显式建期时返回默认分期）。
+func (s *Store) ListCohortRosterPeriods(ctx context.Context, cohortID int64, phase string) ([]RosterPeriod, error) {
+	if cohortID <= 0 || !ValidSchoolPhase(phase) {
+		return nil, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, cohort_id, phase, roster_key, label, split_mode, is_active, created_at, archived_at
+		FROM cohort_roster_periods
+		WHERE cohort_id = ? AND phase = ?
+		ORDER BY CASE WHEN roster_key = '' THEN 0 ELSE 1 END, id ASC`, cohortID, phase)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RosterPeriod, 0, len(rows.Values))
+	for _, r := range rows.Values {
+		createdAt, _ := parseTime(r[7])
+		archivedAt, _ := nullableTime(r[8])
+		out = append(out, RosterPeriod{
+			ID:         intValue(r[0]),
+			CohortID:   intValue(r[1]),
+			Phase:      stringValue(r[2]),
+			RosterKey:  stringValue(r[3]),
+			Label:      stringValue(r[4]),
+			SplitMode:  stringValue(r[5]),
+			IsActive:   intValue(r[6]) != 0,
+			CreatedAt:  createdAt,
+			ArchivedAt: archivedAt,
+		})
+	}
+	if len(out) == 0 {
+		out = append(out, RosterPeriod{
+			CohortID:  cohortID,
+			Phase:     phase,
+			RosterKey: RosterKeyDefault,
+			SplitMode: SplitModeSplit,
+			IsActive:  true,
+		})
+	}
+	return out, nil
+}
+
+// SplitCohortPhase 在高一（g1）学年内执行分科重分班：
+// 1. 完整冻结分科前（roster_key=""）的学生分期归属、行政班、教学班与任课快照供历史期中复算；
+// 2. 开启分科后分期（默认 roster_key="post_split"），清空 students.current_class_id 等待导入新分班与新选科；
+// 3. 保留学生的中考入口单科成绩，分科前后两套基数与班级走势完全隔离。
+func (s *Store) SplitCohortPhase(ctx context.Context, cohortID int64, input SplitPhaseInput) (SplitPhaseResult, error) {
+	cohort, err := s.GetCohort(ctx, cohortID)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	if cohort.CurrentPhase == PhaseGraduated {
+		return SplitPhaseResult{}, ErrCohortGraduated
+	}
+	if cohort.CurrentPhase != PhaseG1 {
+		return SplitPhaseResult{}, fmt.Errorf("%w: 仅高一阶段支持学年内分科重分班，当前阶段为 %s", ErrInvalidPhaseTransition, cohort.CurrentPhase)
+	}
+	fromKey, err := s.ActiveRosterKey(ctx, cohortID, PhaseG1)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	toKey := strings.TrimSpace(input.TargetRosterKey)
+	if toKey == "" {
+		toKey = RosterKeyPostSplit
+	}
+	if toKey == fromKey {
+		return SplitPhaseResult{}, fmt.Errorf("该年级已处于分科后分期 %q", toKey)
+	}
+	label := strings.TrimSpace(input.Label)
+	if label == "" {
+		label = "分科后"
+	}
+
+	archClasses, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ? AND status = 'active'`, cohortID, fromKey)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	archGroups, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ? AND status = 'active'`, cohortID, fromKey)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	endedAssign, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments ta
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		WHERE ta.cohort_id = ? AND ta.phase = 'g1' AND tg.roster_key = ? AND ta.status = 'active'`, cohortID, fromKey)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	endedHeads, err := s.countQuery(ctx, `SELECT COUNT(*) FROM class_head_teachers ht
+		JOIN classes c ON c.id = ht.class_id
+		WHERE ht.cohort_id = ? AND ht.phase = 'g1' AND c.roster_key = ? AND ht.status = 'active'`, cohortID, fromKey)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+	studentsReset, err := s.countQuery(ctx, `SELECT COUNT(*) FROM students
+		WHERE cohort_id = ? AND status NOT IN ('graduated','transferred','transferred_out','left_school')`, cohortID)
+	if err != nil {
+		return SplitPhaseResult{}, err
+	}
+
+	now := s.now().Format(time.RFC3339Nano)
+	statements := []sqlite.Statement{
+		// 1. 固化分科前分期记录与学生分期归属快照。
+		{
+			SQL: `INSERT INTO cohort_roster_periods(cohort_id, phase, roster_key, label, split_mode, is_active, created_at, archived_at)
+				VALUES (?, 'g1', ?, '分科前', 'unsplit', 0, ?, ?)
+				ON CONFLICT(cohort_id, phase, roster_key) DO UPDATE SET
+					label = CASE WHEN cohort_roster_periods.label = '' THEN '分科前' ELSE cohort_roster_periods.label END,
+					split_mode = 'unsplit',
+					is_active = 0,
+					archived_at = excluded.archived_at`,
+			Args: []any{cohortID, fromKey, now, now},
+		},
+		{
+			SQL: `INSERT INTO student_period_memberships(
+				cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+				SELECT st.cohort_id, 'g1', ?, st.id, st.current_class_id,
+					st.current_track, st.elective_combo, st.foreign_lang, st.status, st.import_run_id, ?
+				FROM students st
+				JOIN classes c ON c.id = st.current_class_id
+				WHERE st.cohort_id = ? AND c.phase = 'g1' AND c.roster_key = ?
+				ON CONFLICT(cohort_id, phase, roster_key, student_id) DO UPDATE SET
+					class_id = excluded.class_id,
+					track = excluded.track,
+					elective_combo = excluded.elective_combo,
+					foreign_lang = excluded.foreign_lang,
+					status = excluded.status,
+					updated_at = excluded.updated_at`,
+			Args: []any{fromKey, now, cohortID, fromKey},
+		},
+		// 2. 开启并激活分科后分期。
+		{
+			SQL: `INSERT INTO cohort_roster_periods(cohort_id, phase, roster_key, label, split_mode, is_active, created_at, archived_at)
+				VALUES (?, 'g1', ?, ?, 'split', 1, ?, NULL)
+				ON CONFLICT(cohort_id, phase, roster_key) DO UPDATE SET
+					label = excluded.label,
+					split_mode = 'split',
+					is_active = 1,
+					archived_at = NULL`,
+			Args: []any{cohortID, toKey, label, now},
+		},
+		// 3. 记录学生分科事件并清空当前班级指针，等待导入分科后新分班与新选科。
+		{
+			SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
+				SELECT st.id, st.cohort_id, 'g1', 'track_changed',
+					json_object('roster_key', ?, 'class_id', st.current_class_id),
+					json_object('roster_key', ?, 'mode', 'split'),
+					'高一分科重分班', ?
+				FROM students st
+				WHERE st.cohort_id = ? AND st.status NOT IN ('graduated','transferred','transferred_out','left_school')`,
+			Args: []any{fromKey, toKey, now, cohortID},
+		},
+		{
+			SQL: `UPDATE students SET current_class_id = NULL, updated_at = ?
+				WHERE cohort_id = ? AND status NOT IN ('graduated','transferred','transferred_out','left_school')`,
+			Args: []any{now, cohortID},
+		},
+		// 4. 归档分科前班级、教学班并闭合分科前任课与班主任占用。
+		{
+			SQL: `UPDATE teaching_assignments SET status = 'ended', ended_at = ?, end_reason = 'split'
+				WHERE cohort_id = ? AND phase = 'g1' AND status = 'active'
+				AND teaching_group_id IN (SELECT id FROM teaching_groups WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ?)`,
+			Args: []any{now, cohortID, cohortID, fromKey},
+		},
+		{
+			SQL: `UPDATE class_head_teachers SET status = 'ended', ended_at = ?, end_reason = 'split'
+				WHERE cohort_id = ? AND phase = 'g1' AND status = 'active'
+				AND class_id IN (SELECT id FROM classes WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ?)`,
+			Args: []any{now, cohortID, cohortID, fromKey},
+		},
+		{
+			SQL: `UPDATE teaching_group_students SET ended_at = ?
+				WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ? AND ended_at IS NULL`,
+			Args: []any{now, cohortID, fromKey},
+		},
+		{
+			SQL: `UPDATE teaching_groups SET status = 'archived'
+				WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ? AND status = 'active'`,
+			Args: []any{cohortID, fromKey},
+		},
+		{
+			SQL: `UPDATE classes SET status = 'archived'
+				WHERE cohort_id = ? AND phase = 'g1' AND roster_key = ? AND status = 'active'`,
+			Args: []any{cohortID, fromKey},
+		},
+		bumpRevisionStatement(fmt.Sprintf("cohort:%d:g1", cohortID), now),
+		auditLogStatement("split_cohort_phase", "cohort", cohortID, map[string]any{
+			"phase":           PhaseG1,
+			"from_roster_key": fromKey,
+			"to_roster_key":   toKey,
+			"label":           label,
+		}, now),
+	}
+	if _, err := s.db.Transaction(ctx, statements); err != nil {
+		return SplitPhaseResult{}, err
+	}
+	return SplitPhaseResult{
+		CohortID:          cohortID,
+		Phase:             PhaseG1,
+		FromRosterKey:     fromKey,
+		ToRosterKey:       toKey,
+		ArchivedClasses:   archClasses,
+		ArchivedGroups:    archGroups,
+		EndedAssignments:  endedAssign,
+		EndedHeadTeachers: endedHeads,
+		StudentsReset:     studentsReset,
+	}, nil
+}
+
 // PromoteCohort 执行年级升学流转（支持模式 A 原班直升与模式 B 选科重分班）。
 func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input PromoteInput) (PromoteResult, error) {
 	cohort, err := s.GetCohort(ctx, cohortID)
@@ -222,20 +445,44 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 	}
 
 	fromPhase := cohort.CurrentPhase
+	fromRosterKey, err := s.ActiveRosterKey(ctx, cohortID, fromPhase)
+	if err != nil {
+		return PromoteResult{}, err
+	}
 	now := s.now().Format(time.RFC3339Nano)
 
 	var statements []sqlite.Statement
-	statements = append(statements, sqlite.Statement{
-		SQL:  `UPDATE cohorts SET current_phase = ?, current_academic_year_start = ? WHERE id = ?`,
-		Args: []any{toPhase, toYear, cohortID},
-	})
+	// 升学前先确保旧阶段激活分期的学生归属完整落入 student_period_memberships，保障升学后随时重算历史阶段基数。
+	statements = append(statements,
+		sqlite.Statement{
+			SQL: `INSERT INTO student_period_memberships(
+				cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+				SELECT st.cohort_id, ?, ?, st.id, st.current_class_id,
+					st.current_track, st.elective_combo, st.foreign_lang, st.status, st.import_run_id, ?
+				FROM students st
+				JOIN classes c ON c.id = st.current_class_id
+				WHERE st.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
+				ON CONFLICT(cohort_id, phase, roster_key, student_id) DO UPDATE SET
+					class_id = excluded.class_id,
+					track = excluded.track,
+					elective_combo = excluded.elective_combo,
+					foreign_lang = excluded.foreign_lang,
+					status = excluded.status,
+					updated_at = excluded.updated_at`,
+			Args: []any{fromPhase, fromRosterKey, now, cohortID, fromPhase, fromRosterKey},
+		},
+		sqlite.Statement{
+			SQL:  `UPDATE cohorts SET current_phase = ?, current_academic_year_start = ? WHERE id = ?`,
+			Args: []any{toPhase, toYear, cohortID},
+		},
+	)
 
 	if mode == PromoteDirect {
-		fromRows, err := s.db.Query(ctx, `SELECT id, name FROM classes WHERE cohort_id = ? AND phase = ? AND status = 'active' ORDER BY id`, cohortID, fromPhase)
+		fromRows, err := s.db.Query(ctx, `SELECT id, name FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND status = 'active' ORDER BY id`, cohortID, fromPhase, fromRosterKey)
 		if err != nil {
 			return PromoteResult{}, err
 		}
-		toRows, err := s.db.Query(ctx, `SELECT id, name, continued_from_class_id FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, toPhase)
+		toRows, err := s.db.Query(ctx, `SELECT id, name, continued_from_class_id FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ''`, cohortID, toPhase)
 		if err != nil {
 			return PromoteResult{}, err
 		}
@@ -273,8 +520,8 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 				continue
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO classes(cohort_id, phase, name, continued_from_class_id, track_hint, class_type, elective_hint, walking_hint, room, status, import_run_id, source_sheet, source_row, created_at)
-					SELECT cohort_id, ?, name, id, track_hint, class_type, elective_hint, walking_hint, room, 'active', import_run_id, source_sheet, source_row, ?
+				SQL: `INSERT INTO classes(cohort_id, phase, roster_key, name, continued_from_class_id, track_hint, class_type, elective_hint, walking_hint, subject_variants_json, room, status, import_run_id, source_sheet, source_row, created_at)
+					SELECT cohort_id, ?, '', name, id, track_hint, class_type, elective_hint, walking_hint, subject_variants_json, room, 'active', import_run_id, source_sheet, source_row, ?
 					FROM classes WHERE id = ?`,
 				Args: []any{toPhase, now, oldID},
 			})
@@ -295,29 +542,29 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 		})
 		// 3. 在新阶段补建缺失的行政常规教学班。
 		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO teaching_groups(cohort_id, phase, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
-				SELECT old_tg.cohort_id, ?, old_tg.subject, old_tg.name, 'admin', new_c.id, 'active', old_tg.import_run_id, old_tg.source_sheet, old_tg.source_row, ?
+			SQL: `INSERT INTO teaching_groups(cohort_id, phase, roster_key, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
+				SELECT old_tg.cohort_id, ?, '', old_tg.subject, old_tg.name, 'admin', new_c.id, 'active', old_tg.import_run_id, old_tg.source_sheet, old_tg.source_row, ?
 				FROM teaching_groups old_tg
 				JOIN classes new_c ON new_c.continued_from_class_id = old_tg.admin_class_id
 				WHERE old_tg.cohort_id = ? AND old_tg.phase = ? AND old_tg.kind = 'admin' AND old_tg.status = 'active' AND new_c.phase = ?
-				ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+				ON CONFLICT(cohort_id, phase, roster_key, subject, name) DO UPDATE SET
 					admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
 			Args: []any{toPhase, now, cohortID, fromPhase, toPhase},
 		})
 		// 4. 在新阶段补建缺失的常规教学班任课关系。
 		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO teaching_assignments(teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at, import_run_id, source_sheet, source_row)
-				SELECT ta.teacher_id, ta.cohort_id, ?, new_tg.id, ta.role, 'active', ?, ta.import_run_id, ta.source_sheet, ta.source_row
+			SQL: `INSERT INTO teaching_assignments(teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at, import_run_id, source_sheet, source_row)
+				SELECT ta.teacher_id, ta.cohort_id, ?, '', new_tg.id, ta.role, 'active', ?, ta.import_run_id, ta.source_sheet, ta.source_row
 				FROM teaching_assignments ta
 				JOIN teaching_groups old_tg ON old_tg.id = ta.teaching_group_id
 				JOIN teaching_groups new_tg ON new_tg.cohort_id = old_tg.cohort_id AND new_tg.phase = ?
-					AND new_tg.subject = old_tg.subject AND new_tg.name = old_tg.name
+					AND new_tg.roster_key = '' AND new_tg.subject = old_tg.subject AND new_tg.name = old_tg.name
 				WHERE ta.cohort_id = ? AND ta.phase = ? AND ta.status = 'active' AND old_tg.kind = 'admin'
 				AND NOT EXISTS (
 					SELECT 1 FROM teaching_assignments existing_ta
 					WHERE existing_ta.teaching_group_id = new_tg.id AND existing_ta.role = ta.role AND existing_ta.status = 'active'
 				)
-				ON CONFLICT(teacher_id, teaching_group_id, role) WHERE status = 'active' DO NOTHING`,
+				ON CONFLICT(teacher_id, teaching_group_id, term, role) WHERE status = 'active' DO NOTHING`,
 			Args: []any{toPhase, now, toPhase, cohortID, fromPhase},
 		})
 		// 5. 先记录学生升学事件，再把当前班级指针切到新阶段班级。
@@ -337,11 +584,28 @@ func (s *Store) PromoteCohort(ctx context.Context, cohortID int64, input Promote
 			sqlite.Statement{
 				SQL: `UPDATE students SET current_class_id = (
 						SELECT new_c.id FROM classes new_c
-						WHERE new_c.continued_from_class_id = students.current_class_id AND new_c.phase = ?
+						WHERE new_c.continued_from_class_id = students.current_class_id AND new_c.phase = ? AND new_c.roster_key = ''
 					), updated_at = ?
 					WHERE cohort_id = ?
-					AND EXISTS (SELECT 1 FROM classes new_c WHERE new_c.continued_from_class_id = students.current_class_id AND new_c.phase = ?)
+					AND EXISTS (SELECT 1 FROM classes new_c WHERE new_c.continued_from_class_id = students.current_class_id AND new_c.phase = ? AND new_c.roster_key = '')
 					AND status NOT IN ('graduated','transferred','transferred_out','left_school')`,
+				Args: []any{toPhase, now, cohortID, toPhase},
+			},
+			sqlite.Statement{
+				SQL: `INSERT INTO student_period_memberships(
+					cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+					SELECT st.cohort_id, ?, '', st.id, st.current_class_id,
+						st.current_track, st.elective_combo, st.foreign_lang, st.status, st.import_run_id, ?
+					FROM students st
+					JOIN classes c ON c.id = st.current_class_id
+					WHERE st.cohort_id = ? AND c.phase = ? AND c.roster_key = ''
+					ON CONFLICT(cohort_id, phase, roster_key, student_id) DO UPDATE SET
+						class_id = excluded.class_id,
+						track = excluded.track,
+						elective_combo = excluded.elective_combo,
+						foreign_lang = excluded.foreign_lang,
+						status = excluded.status,
+						updated_at = excluded.updated_at`,
 				Args: []any{toPhase, now, cohortID, toPhase},
 			},
 		)
@@ -801,8 +1065,17 @@ func (s *Store) CopyStageFromPrevious(ctx context.Context, cohortID, toStageID i
 	return res.StageCopySummary, nil
 }
 
-// StageCounts 汇总一个级在某个阶段下的班级、学生、教师、教学班、任课与基数数量。
+// StageCounts 汇总一个级在某个阶段（当前激活分期）下的班级、学生、教师、教学班、任课与基数数量。
 func (s *Store) StageCounts(ctx context.Context, cohortID int64, academicYearStart int, gradeLevel string) (StageCounts, error) {
+	rosterKey, err := s.ActiveRosterKey(ctx, cohortID, gradeLevel)
+	if err != nil {
+		return StageCounts{}, err
+	}
+	return s.StageCountsForPeriod(ctx, cohortID, academicYearStart, gradeLevel, rosterKey)
+}
+
+// StageCountsForPeriod 汇总一个级在指定阶段与分期下的班级、学生、教师、教学班、任课与基数数量。
+func (s *Store) StageCountsForPeriod(ctx context.Context, cohortID int64, academicYearStart int, gradeLevel, rosterKey string) (StageCounts, error) {
 	if _, err := s.GetCohort(ctx, cohortID); err != nil {
 		return StageCounts{}, err
 	}
@@ -812,33 +1085,40 @@ func (s *Store) StageCounts(ctx context.Context, cohortID int64, academicYearSta
 	}
 	var counts StageCounts
 	var err error
-	if counts.Classes, err = s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, phase); err != nil {
+	if counts.Classes, err = s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ?`, cohortID, phase, rosterKey); err != nil {
 		return StageCounts{}, err
 	}
-	if counts.Students, err = s.countQuery(ctx, `SELECT COUNT(*) FROM students st
-		JOIN classes c ON c.id = st.current_class_id
-		WHERE st.cohort_id = ? AND c.phase = ?`, cohortID, phase); err != nil {
+	if counts.Students, err = s.countQuery(ctx, `SELECT COUNT(*) FROM student_period_memberships
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND class_id IS NOT NULL`, cohortID, phase, rosterKey); err != nil {
 		return StageCounts{}, err
 	}
 	if counts.Students == 0 {
-		// 若学生尚未分配或跨阶段查看，尝试从考试快照统计。
+		if curStuds, qErr := s.countQuery(ctx, `SELECT COUNT(*) FROM students st
+			JOIN classes c ON c.id = st.current_class_id
+			WHERE st.cohort_id = ? AND c.phase = ? AND c.roster_key = ?`, cohortID, phase, rosterKey); qErr == nil && curStuds > 0 {
+			counts.Students = curStuds
+		}
+	}
+	if counts.Students == 0 {
 		if examStuds, qErr := s.countQuery(ctx, `SELECT COUNT(DISTINCT ep.student_id)
 			FROM exam_participants ep
 			JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
-			WHERE ec.cohort_id = ? AND ec.phase_at_exam = ?`, cohortID, phase); qErr == nil && examStuds > 0 {
+			WHERE ec.cohort_id = ? AND ec.phase_at_exam = ? AND ec.roster_key = ?`, cohortID, phase, rosterKey); qErr == nil && examStuds > 0 {
 			counts.Students = examStuds
 		}
 	}
-	if counts.Teachers, err = s.countQuery(ctx, `SELECT COUNT(DISTINCT teacher_id) FROM teaching_assignments
-		WHERE cohort_id = ? AND phase = ?`, cohortID, phase); err != nil {
+	if counts.Teachers, err = s.countQuery(ctx, `SELECT COUNT(DISTINCT ta.teacher_id) FROM teaching_assignments ta
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		WHERE ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ?`, cohortID, phase, rosterKey); err != nil {
 		return StageCounts{}, err
 	}
 	if counts.TeachingGroups, err = s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_groups
-		WHERE cohort_id = ? AND phase = ?`, cohortID, phase); err != nil {
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ?`, cohortID, phase, rosterKey); err != nil {
 		return StageCounts{}, err
 	}
-	if counts.Assignments, err = s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments
-		WHERE cohort_id = ? AND phase = ?`, cohortID, phase); err != nil {
+	if counts.Assignments, err = s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments ta
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		WHERE ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ?`, cohortID, phase, rosterKey); err != nil {
 		return StageCounts{}, err
 	}
 	entryCount, err := s.countQuery(ctx, `SELECT COUNT(*) FROM student_entry_scores es

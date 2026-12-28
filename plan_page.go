@@ -419,6 +419,26 @@ func (a *app) planDataSection(p uiPalette) {
 					{"class_row", locales.PlanGradeAverageClassRow()},
 				}, locales.PlanGradeAverageLabel())
 			})
+			a.planField(locales.PlanAbsentScopeLabel(), "", func() {
+				scope := a.planConfig.Data.EffectiveAbsentScope()
+				a.codeSelect(&scope, []planOption{
+					{"subject", locales.PlanAbsentScopeSubject()},
+					{"exam", locales.PlanAbsentScopeExam()},
+				}, locales.PlanAbsentScopeLabel(), func(v string) {
+					a.planConfig.Data.AbsentScope = v
+					a.bumpDirty()
+				})
+			})
+			a.planField(locales.PlanSubjectVariantCutoffLabel(), "", func() {
+				mode := a.planConfig.Data.EffectiveSubjectVariantCutoff()
+				a.codeSelect(&mode, []planOption{
+					{"single", locales.PlanSubjectVariantSingle()},
+					{"by_class_variant", locales.PlanSubjectVariantByClass()},
+				}, locales.PlanSubjectVariantCutoffLabel(), func(v string) {
+					a.planConfig.Data.SubjectVariantCutoff = v
+					a.bumpDirty()
+				})
+			})
 		})
 		a.planField(locales.PlanExcludeFlagsLabel(), "", func() {
 			a.toggleCodes(&a.planConfig.Data.ExcludeFlags, []planOption{
@@ -541,7 +561,7 @@ func (a *app) planCapFields(p uiPalette, indicator *assessment.IndicatorConfig) 
 
 func (a *app) planTiersSection(p uiPalette) {
 	t := p.theme
-	a.planSection(p, locales.PlanSectionTiers(), "", func() {
+	a.planSection(p, locales.PlanSectionTiers(), locales.PlanTierCutoffDerivedNote(), func() {
 		for index := range a.planConfig.Tiers {
 			index := index
 			tier := &a.planConfig.Tiers[index]

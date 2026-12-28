@@ -394,6 +394,8 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 			{Key: FieldClassName},
 			{Key: FieldTrack},
 			{Key: FieldElective},
+			{Key: FieldJapanese},
+			{Key: FieldTotalScore},
 		}
 		for _, subject := range subjects {
 			if !subject.Enabled || !isAssessedSubjectForImport(subjects, subject) || subject.Key == "japanese" {
@@ -1386,6 +1388,8 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 	classColumn := columnIndex(table, mapping, FieldClassName)
 	trackColumn := columnIndex(table, mapping, FieldTrack)
 	electiveColumn := columnIndex(table, mapping, FieldElective)
+	japaneseColumn := columnIndex(table, mapping, FieldJapanese)
+	totalColumn := columnIndex(table, mapping, FieldTotalScore)
 	type subjectColumn struct {
 		subject string
 		index   int
@@ -1445,6 +1449,15 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 		}
 		if student.Track == "" {
 			student.Track = trackFromElective(student.Elective)
+		}
+		if japaneseColumn >= 0 {
+			student.Japanese = flagValue(valueAt(row.Values, japaneseColumn))
+		}
+		if totalColumn >= 0 {
+			totalText := valueAt(row.Values, totalColumn)
+			if number, status := parseNumber(totalText); status == numberOK && number > 0 {
+				student.TotalScore = &number
+			}
 		}
 		for _, column := range subjectColumns {
 			text := valueAt(row.Values, column.index)
@@ -1564,7 +1577,7 @@ func parseExamCutoffSheet(table excel.Table, mapping map[string]string, subjects
 	return data, issues, nil
 }
 
-// wideCutoffTable 判断是不是横向排列的分数线表：多个「科目」列，每组后面跟本组各条线。
+// wideCutoffTable 判断是不是横向排列的分数线表：1 个或多个「科目」列，每组后面跟本组各条线（兼容分科后双栏与分科前单栏）。
 func wideCutoffTable(table excel.Table) bool {
 	subjectColumns := 0
 	lineColumns := 0
@@ -1572,11 +1585,11 @@ func wideCutoffTable(table excel.Table) bool {
 		switch strings.TrimSpace(header) {
 		case "科目":
 			subjectColumns++
-		case "本科线", "特控线", "分数线", "总分线", "985线", "211线", "清北线", "C9线":
+		case "本科线", "特控线", "分数线", "总分线", "985线", "211线", "清北线", "C9线", "本科", "特控", "985", "211", "清北", "C9":
 			lineColumns++
 		}
 	}
-	return subjectColumns >= 2 && lineColumns >= 1
+	return subjectColumns >= 1 && lineColumns >= 1
 }
 
 // tierKeyFromHeaderText 从「特控线」这类列名读出档位。
@@ -1617,16 +1630,18 @@ func wideCutoffGroupTrack(table excel.Table, start, end int) string {
 	for _, row := range table.Rows {
 		seen[strings.TrimSpace(valueAt(row.Values, start))] = true
 	}
-	track := ""
-	for name := range seen {
-		if name == "历史" {
-			track = "history"
-		}
-		if name == "物理" {
-			track = "physics"
-		}
+	hasPhysics := seen["物理"]
+	hasHistory := seen["历史"]
+	if hasPhysics && hasHistory {
+		return "common"
 	}
-	return track
+	if hasPhysics {
+		return "physics"
+	}
+	if hasHistory {
+		return "history"
+	}
+	return ""
 }
 
 func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
@@ -1665,7 +1680,11 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 		}
 		group.track = wideCutoffGroupTrack(table, start, end)
 		if group.track == "" {
-			return store.ImportData{}, nil, fmt.Errorf("工作表 %s 的分组没有标注类别，需要「总分(物理)」这样的分组行", table.Sheet)
+			if len(subjectPositions) == 1 {
+				group.track = "common"
+			} else {
+				return store.ImportData{}, nil, fmt.Errorf("工作表 %s 的分组没有标注类别，需要「总分(物理)」这样的分组行", table.Sheet)
+			}
 		}
 		groups = append(groups, group)
 	}
@@ -1676,6 +1695,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 	var issues []store.ImportIssue
 	seenSubject := map[string]bool{}
 	seenTier := map[string]bool{}
+	variantsBySubject := map[string]map[string]bool{}
 	enabledSubjects := map[string]bool{}
 	for _, subject := range subjects {
 		if subject.Enabled && isAssessedSubjectForImport(subjects, subject) {
@@ -1694,15 +1714,16 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					continue
 				}
 				value, status := parseNumber(text)
+				if status == numberFlag || status == numberEmpty {
+					// 真实分数线表中常用 "/" 或 "-" 占位表示该类别该档位不划线，跳过而不阻断。
+					continue
+				}
 				if status != numberOK {
 					issues = append(issues, invalidNumberIssue(row.Number, line.header, text))
 					continue
 				}
 				if value <= 0 {
-					issues = append(issues, store.ImportIssue{
-						Severity: "blocking", Row: row.Number, Column: line.header,
-						Code: "cutoff_not_positive", Args: []string{subjectText, group.track},
-					})
+					// 真实分数线表中常用 0 表示该组合该档位无对应人数/不划线（如历史类化学线），跳过而不阻断。
 					continue
 				}
 				if subjectText == "总分" {
@@ -1720,7 +1741,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					})
 					continue
 				}
-				subject, ok := subjectByName(subjects, subjectText)
+				subject, variant, ok := subjectAndVariantByName(subjects, subjectText)
 				if !ok || !enabledSubjects[subject] {
 					issues = append(issues, store.ImportIssue{
 						Severity: "warning", Row: row.Number, Column: table.Headers[group.subjectColumn],
@@ -1728,7 +1749,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					})
 					continue
 				}
-				key := subject + "\x00" + line.tier + "\x00" + group.track
+				key := subject + "\x00" + line.tier + "\x00" + group.track + "\x00" + variant
 				if seenSubject[key] {
 					issues = append(issues, store.ImportIssue{
 						Severity: "blocking", Row: row.Number, Column: table.Headers[group.subjectColumn],
@@ -1737,10 +1758,29 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					continue
 				}
 				seenSubject[key] = true
+				if variant != "" {
+					if variantsBySubject[subject] == nil {
+						variantsBySubject[subject] = map[string]bool{}
+					}
+					variantsBySubject[subject][variant] = true
+				}
 				data.SubjectCutoffs = append(data.SubjectCutoffs, store.ImportSubjectCutoff{
-					Subject: subject, TierKey: line.tier, Track: group.track, Value: value,
+					Subject: subject, TierKey: line.tier, Track: group.track, Variant: variant, Value: value,
 				})
 			}
+		}
+	}
+	for subj, vars := range variantsBySubject {
+		if len(vars) > 1 {
+			names := make([]string, 0, len(vars))
+			for v := range vars {
+				names = append(names, v)
+			}
+			sort.Strings(names)
+			issues = append(issues, store.ImportIssue{
+				Severity: "warning", Row: table.HeaderRow, Column: "科目",
+				Code: "cutoff_subject_variants", Args: []string{subjectLabel(subjects, subj), strings.Join(names, "/")},
+			})
 		}
 	}
 	if len(data.SubjectCutoffs) == 0 && len(data.TierCutoffs) == 0 {
@@ -1844,6 +1884,36 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		})
 	}
 	return data, issues, nil
+}
+
+func subjectAndVariantByName(subjects []store.Subject, text string) (subjectKey, variant string, ok bool) {
+	clean := strings.TrimSpace(text)
+	if clean == "" {
+		return "", "", false
+	}
+	if key, found := subjectByName(subjects, clean); found {
+		return key, "", true
+	}
+	// 支持带教材/试卷版本后缀的科目名（如「地理湘教」「地理人教」「地理（湘教版）」）。
+	for _, s := range subjects {
+		if s.Name != "" && strings.HasPrefix(clean, s.Name) {
+			suffix := strings.TrimSpace(strings.TrimPrefix(clean, s.Name))
+			suffix = strings.Trim(suffix, "()（）-—· ")
+			if suffix != "" {
+				return s.Key, suffix, true
+			}
+		}
+	}
+	for alias, key := range subjectAliases {
+		if strings.HasPrefix(clean, alias) {
+			suffix := strings.TrimSpace(strings.TrimPrefix(clean, alias))
+			suffix = strings.Trim(suffix, "()（）-—· ")
+			if suffix != "" {
+				return key, suffix, true
+			}
+		}
+	}
+	return "", "", false
 }
 
 func tierKeyFromText(text string) string {

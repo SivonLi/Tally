@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -332,11 +333,18 @@ func (s *Store) UpdateTeacher(ctx context.Context, teacherID int64, input Import
 	return prof.Teacher, nil
 }
 
-// AssignTeacherToGroup 为指定教师分配教学班任课关系，若跨年级在任则返回非阻断提示。
+// AssignTeacherToGroup 为指定教师分配教学班任课关系（默认不限定学期），若跨年级在任则返回非阻断提示。
 func (s *Store) AssignTeacherToGroup(ctx context.Context, teacherID, teachingGroupID int64, role string) (*CrossGradeWarning, error) {
+	return s.AssignTeacherToGroupForTerm(ctx, teacherID, teachingGroupID, "", role, false)
+}
+
+// AssignTeacherToGroupForTerm 为指定教师在指定学期（""|"autumn"|"spring"）分配教学班任课关系；
+// 当 replacePrimary 为 true 且 role=="primary" 时，先结束同教学班同学期其他活跃主讲教师。
+func (s *Store) AssignTeacherToGroupForTerm(ctx context.Context, teacherID, teachingGroupID int64, term, role string, replacePrimary bool) (*CrossGradeWarning, error) {
 	if role == "" {
 		role = "primary"
 	}
+	term = strings.TrimSpace(term)
 	gRows, err := s.db.Query(ctx, `SELECT cohort_id, phase FROM teaching_groups WHERE id = ?`, teachingGroupID)
 	if err != nil {
 		return nil, err
@@ -352,15 +360,76 @@ func (s *Store) AssignTeacherToGroup(ctx context.Context, teacherID, teachingGro
 		return nil, err
 	}
 	now := s.now().Format(time.RFC3339Nano)
-	_, err = s.db.Execute(ctx, `INSERT INTO teaching_assignments(
-		teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at)
-		VALUES (?, ?, ?, ?, ?, 'active', ?)
-		ON CONFLICT(teacher_id, teaching_group_id, role) WHERE status = 'active' DO NOTHING`,
-		teacherID, cohortID, phase, teachingGroupID, role, now)
-	if err != nil {
+	var stmts []sqlite.Statement
+	if replacePrimary && role == "primary" {
+		stmts = append(stmts, sqlite.Statement{
+			SQL: `UPDATE teaching_assignments SET status = 'ended', ended_at = ?, end_reason = 'replaced'
+				WHERE teaching_group_id = ? AND term = ? AND role = 'primary' AND status = 'active' AND teacher_id <> ?`,
+			Args: []any{now, teachingGroupID, term, teacherID},
+		})
+	}
+	stmts = append(stmts, sqlite.Statement{
+		SQL: `INSERT INTO teaching_assignments(
+			teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at)
+			VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+			ON CONFLICT(teacher_id, teaching_group_id, term, role) WHERE status = 'active' DO NOTHING`,
+		Args: []any{teacherID, cohortID, phase, term, teachingGroupID, role, now},
+	})
+	if _, err := s.db.Transaction(ctx, stmts); err != nil {
 		return nil, err
 	}
 	return warning, nil
+}
+
+// CopyTermAssignments 将指定年级阶段（及分期）中源学期的任课关系复制到目标学期（跳过目标学期已有活跃任课的教学班）。
+func (s *Store) CopyTermAssignments(ctx context.Context, cohortID int64, phase, rosterKey, fromTerm, toTerm string) (int, error) {
+	if !ValidSchoolPhase(phase) {
+		return 0, fmt.Errorf("无效阶段 %q", phase)
+	}
+	fromTerm = strings.TrimSpace(fromTerm)
+	toTerm = strings.TrimSpace(toTerm)
+	if toTerm != ExamTermFirst && toTerm != ExamTermSecond {
+		return 0, fmt.Errorf("无效目标学期 %q", toTerm)
+	}
+	if fromTerm == toTerm {
+		return 0, nil
+	}
+	now := s.now().Format(time.RFC3339Nano)
+	res, err := s.db.Execute(ctx, `INSERT INTO teaching_assignments(
+		teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at, import_run_id, source_sheet, source_row)
+		SELECT ta.teacher_id, ta.cohort_id, ta.phase, ?, ta.teaching_group_id, ta.role, 'active', ?, ta.import_run_id, ta.source_sheet, ta.source_row
+		FROM teaching_assignments ta
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		WHERE ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ?
+		AND ta.term = ? AND ta.status = 'active'
+		AND NOT EXISTS (
+			SELECT 1 FROM teaching_assignments ex
+			WHERE ex.teaching_group_id = ta.teaching_group_id AND ex.term = ? AND ex.role = ta.role AND ex.status = 'active'
+		)
+		ON CONFLICT(teacher_id, teaching_group_id, term, role) WHERE status = 'active' DO NOTHING`,
+		toTerm, now, cohortID, phase, rosterKey, fromTerm, toTerm)
+	if err != nil {
+		return 0, err
+	}
+	return int(res.Changes), nil
+}
+
+// SetClassSubjectVariants 为行政班保存按学科区分的教材/试卷版本（如 {"geography":"湘教"}）。
+func (s *Store) SetClassSubjectVariants(ctx context.Context, classID int64, variants map[string]string) error {
+	clean := map[string]string{}
+	for k, v := range variants {
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if k != "" && v != "" {
+			clean[k] = v
+		}
+	}
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Execute(ctx, `UPDATE classes SET subject_variants_json = ? WHERE id = ?`, string(raw), classID)
+	return err
 }
 
 // EndTeachingAssignment 结束一条教学班任课关系（例如 mid_term_change 或 manual_release）。
@@ -408,24 +477,39 @@ func (s *Store) SetClassHeadTeacher(ctx context.Context, classID, teacherID int6
 	return warning, nil
 }
 
-// ListClasses 返回一个级在某个阶段的行政班与人数、班主任。
+// ListClasses 返回一个级在某个阶段（当前激活分期）的行政班与人数、班主任。
 func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]SchoolClass, error) {
 	cohort, phase, err := s.resolveCohortPhaseScope(ctx, cohortID, stageID)
+	if err != nil {
+		return nil, err
+	}
+	rosterKey, err := s.ActiveRosterKey(ctx, cohort.ID, phase)
+	if err != nil {
+		return nil, err
+	}
+	return s.ListClassesForPeriod(ctx, cohort.ID, phase, rosterKey)
+}
+
+// ListClassesForPeriod 返回指定年级、阶段与分班分期的行政班列表。
+func (s *Store) ListClassesForPeriod(ctx context.Context, cohortID int64, phase, rosterKey string) ([]SchoolClass, error) {
+	cohort, err := s.GetCohort(ctx, cohortID)
 	if err != nil {
 		return nil, err
 	}
 	yearStart := cohort.EnrollmentYear + PhaseIndex(phase) - 1
 	rows, err := s.db.Query(ctx, `SELECT c.id, c.cohort_id, c.name, c.continued_from_class_id,
 		c.track_hint, c.class_type, c.elective_hint, c.walking_hint, c.room, c.status,
+		(SELECT COUNT(*) FROM student_period_memberships spm WHERE spm.class_id = c.id),
 		(SELECT COUNT(*) FROM students st WHERE st.current_class_id = c.id),
 		COALESCE((SELECT t.name FROM class_head_teachers ht
 			JOIN teachers t ON t.id = ht.teacher_id
-			WHERE ht.class_id = c.id AND ht.status = 'active' LIMIT 1), ''),
+			WHERE ht.class_id = c.id AND ht.status = 'active' ORDER BY ht.id DESC LIMIT 1), ''),
 		COALESCE((SELECT ht.teacher_id FROM class_head_teachers ht
-			WHERE ht.class_id = c.id AND ht.status = 'active' LIMIT 1), 0)
+			WHERE ht.class_id = c.id AND ht.status = 'active' ORDER BY ht.id DESC LIMIT 1), 0),
+		c.roster_key, c.subject_variants_json
 		FROM classes c
-		WHERE c.cohort_id = ? AND c.phase = ?
-		ORDER BY c.name`, cohort.ID, phase)
+		WHERE c.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
+		ORDER BY c.name`, cohort.ID, phase, rosterKey)
 	if err != nil {
 		return nil, err
 	}
@@ -438,11 +522,18 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 		}
 		studentCount := int(intValue(row[10]))
 		if studentCount == 0 {
-			// 历史阶段班级归档后 students.current_class_id 已升至新阶段，按考试快照补充人数展示。
+			studentCount = int(intValue(row[11]))
+		}
+		if studentCount == 0 {
+			// 历史阶段班级归档后按考试快照补充人数展示。
 			if snapCnt, qErr := s.countQuery(ctx, `SELECT COUNT(DISTINCT ep.student_id)
 				FROM exam_participants ep WHERE ep.class_id = ?`, intValue(row[0])); qErr == nil && snapCnt > 0 {
 				studentCount = snapCnt
 			}
+		}
+		var variants map[string]string
+		if rawVar := strings.TrimSpace(stringValue(row[15])); rawVar != "" && rawVar != "{}" {
+			_ = json.Unmarshal([]byte(rawVar), &variants)
 		}
 		classes = append(classes, SchoolClass{
 			ID:                   intValue(row[0]),
@@ -450,17 +541,19 @@ func (s *Store) ListClasses(ctx context.Context, cohortID, stageID int64) ([]Sch
 			Name:                 stringValue(row[2]),
 			StageID:              resolvedStageID,
 			Stage:                phase,
+			RosterKey:            stringValue(row[14]),
 			ContinuedFromClassID: continuedFrom,
 			TrackHint:            stringValue(row[4]),
 			ClassType:            stringValue(row[5]),
 			ElectiveHint:         stringValue(row[6]),
 			WalkingHint:          intValue(row[7]) != 0,
+			SubjectVariants:      variants,
 			Room:                 stringValue(row[8]),
 			Status:               stringValue(row[9]),
 			AcademicYear:         yearStart,
 			Students:             studentCount,
-			HeadTeacher:          stringValue(row[11]),
-			HeadTeacherID:        intValue(row[12]),
+			HeadTeacher:          stringValue(row[12]),
+			HeadTeacherID:        intValue(row[13]),
 		})
 	}
 	SortSchoolClasses(classes)
@@ -492,6 +585,10 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	if err != nil {
 		return SchoolClass{}, err
 	}
+	rosterKey, err := s.ActiveRosterKey(ctx, cohortID, phase)
+	if err != nil {
+		return SchoolClass{}, err
+	}
 	now := s.now().Format(time.RFC3339Nano)
 	var contArg any
 	if continuedFromClassID != nil && *continuedFromClassID > 0 {
@@ -500,9 +597,9 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 	statements := []sqlite.Statement{
 		{
 			SQL: `INSERT INTO classes(
-				id, cohort_id, phase, name, continued_from_class_id, track_hint, room, status, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
-			Args: []any{classID, cohortID, phase, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now},
+				id, cohort_id, phase, roster_key, name, continued_from_class_id, track_hint, room, status, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+			Args: []any{classID, cohortID, phase, rosterKey, name, contArg, strings.TrimSpace(trackHint), strings.TrimSpace(room), now},
 		},
 	}
 	for _, subj := range subjects {
@@ -511,11 +608,11 @@ func (s *Store) CreateClass(ctx context.Context, cohortID int64, phase, name, tr
 		}
 		statements = append(statements, sqlite.Statement{
 			SQL: `INSERT INTO teaching_groups(
-				cohort_id, phase, subject, name, kind, admin_class_id, status, created_at)
-				VALUES (?, ?, ?, ?, 'admin', ?, 'active', ?)
-				ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+				cohort_id, phase, roster_key, subject, name, kind, admin_class_id, status, created_at)
+				VALUES (?, ?, ?, ?, ?, 'admin', ?, 'active', ?)
+				ON CONFLICT(cohort_id, phase, roster_key, subject, name) DO UPDATE SET
 					admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
-			Args: []any{cohortID, phase, subj.Key, name, classID, now},
+			Args: []any{cohortID, phase, rosterKey, subj.Key, name, classID, now},
 		})
 	}
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
@@ -797,21 +894,41 @@ func (s *Store) AssignWalkingStudent(ctx context.Context, teachingGroupID, stude
 	return err
 }
 
-// ListCohortAssignments 返回指定年级与阶段下活跃的任课关系明细。
+// ListCohortAssignments 返回指定年级与阶段（当前激活分期）下活跃的任课关系明细。
 func (s *Store) ListCohortAssignments(ctx context.Context, cohortID int64, phase string) ([]TeachingAssignmentRow, error) {
 	cohort, ph, err := s.resolveCohortPhaseScope(ctx, cohortID, EncodeStageID(cohortID, phase))
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT ta.id, ta.cohort_id, ta.phase, tg.id, tg.name, tg.kind,
+	rosterKey, err := s.ActiveRosterKey(ctx, cohort.ID, ph)
+	if err != nil {
+		return nil, err
+	}
+	return s.ListCohortAssignmentsForPeriod(ctx, cohort.ID, ph, rosterKey, "")
+}
+
+// ListCohortAssignmentsForPeriod 按指定年级、阶段、分期及可选学期返回任课关系明细；
+// 当 term 为空时返回所有学期的活跃（或历史归档）任课；当 term 为 autumn/spring 时按该学期筛选。
+func (s *Store) ListCohortAssignmentsForPeriod(ctx context.Context, cohortID int64, phase, rosterKey, term string) ([]TeachingAssignmentRow, error) {
+	cohort, ph, err := s.resolveCohortPhaseScope(ctx, cohortID, EncodeStageID(cohortID, phase))
+	if err != nil {
+		return nil, err
+	}
+	where := `ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ? AND (ta.status = 'active' OR ta.end_reason IN ('promoted','split','graduated'))`
+	args := []any{cohort.ID, ph, rosterKey}
+	if t := strings.TrimSpace(term); t != "" {
+		where += ` AND (ta.term = ? OR ta.term = '')`
+		args = append(args, t)
+	}
+	rows, err := s.db.Query(ctx, `SELECT ta.id, ta.cohort_id, ta.phase, ta.term, tg.roster_key, tg.id, tg.name, tg.kind,
 		COALESCE(tg.admin_class_id, 0), COALESCE(c.name, tg.name), tg.subject,
 		t.id, t.teacher_no, t.name, ta.role, ta.status
 		FROM teaching_assignments ta
 		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
 		JOIN teachers t ON t.id = ta.teacher_id
 		LEFT JOIN classes c ON c.id = tg.admin_class_id
-		WHERE ta.cohort_id = ? AND ta.phase = ? AND ta.status = 'active'
-		ORDER BY tg.kind, c.name, tg.subject, tg.name, t.name`, cohort.ID, ph)
+		WHERE `+where+`
+		ORDER BY tg.kind, c.name, tg.subject, ta.term, tg.name, t.name`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -821,17 +938,19 @@ func (s *Store) ListCohortAssignments(ctx context.Context, cohortID int64, phase
 			ID:                intValue(r[0]),
 			CohortID:          intValue(r[1]),
 			Phase:             stringValue(r[2]),
-			TeachingGroupID:   intValue(r[3]),
-			TeachingGroupName: stringValue(r[4]),
-			GroupKind:         stringValue(r[5]),
-			AdminClassID:      intValue(r[6]),
-			ClassName:         stringValue(r[7]),
-			Subject:           stringValue(r[8]),
-			TeacherID:         intValue(r[9]),
-			TeacherNo:         stringValue(r[10]),
-			TeacherName:       stringValue(r[11]),
-			Role:              stringValue(r[12]),
-			Status:            stringValue(r[13]),
+			Term:              stringValue(r[3]),
+			RosterKey:         stringValue(r[4]),
+			TeachingGroupID:   intValue(r[5]),
+			TeachingGroupName: stringValue(r[6]),
+			GroupKind:         stringValue(r[7]),
+			AdminClassID:      intValue(r[8]),
+			ClassName:         stringValue(r[9]),
+			Subject:           stringValue(r[10]),
+			TeacherID:         intValue(r[11]),
+			TeacherNo:         stringValue(r[12]),
+			TeacherName:       stringValue(r[13]),
+			Role:              stringValue(r[14]),
+			Status:            stringValue(r[15]),
 		})
 	}
 	return out, nil

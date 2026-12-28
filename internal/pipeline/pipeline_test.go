@@ -435,19 +435,17 @@ func TestMissingTierCutoffExemptionAndBlocking(t *testing.T) {
 		}
 	})
 
-	// 1b. 存在非零目标的档位缺少总分线：返回 missing_tier_cutoff 阻断
+	// 1b. 存在非零目标且无自动推导规则的档位缺少总分线：返回 missing_tier_cutoff 阻断
 	t.Run("block_when_non_zero_target_tier_missing_cutoffs", func(t *testing.T) {
 		s, assessID, verID := setupTwoTrackExam(t, []store.ImportTierCutoff{
 			{TierKey: "project985", Track: "physics", Value: 600},
 			{TierKey: "project985", Track: "history", Value: 580},
 			{TierKey: "project211", Track: "physics", Value: 560},
 			{TierKey: "project211", Track: "history", Value: 540},
-			{TierKey: "special_control", Track: "physics", Value: 520},
-			{TierKey: "special_control", Track: "history", Value: 500},
 			{TierKey: "undergraduate", Track: "physics", Value: 460},
 			{TierKey: "undergraduate", Track: "history", Value: 440},
 		}, map[string]*float64{
-			"qingbei": fp(0), "c9": fp(1), "project985": fp(0),
+			"qingbei": fp(0), "c9": fp(0), "project985": fp(0),
 			"project211": fp(0), "special_control": fp(1), "undergraduate": fp(1),
 		})
 		_, err := pipeline.CalculateAssessment(ctx, s, assessID, verID)

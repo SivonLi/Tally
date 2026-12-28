@@ -133,7 +133,7 @@ type inferredClassAlias struct {
 // 将考务表中的数字班号（如 800/900）自动匹配到已有行政班名称（如 卓越/鹭宁）。
 func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, participants participantIndex, incoming []incomingClassStudent) (map[string]string, []inferredClassAlias, error) {
 	phase := phaseForStage(ec.GradeLevelAtExam)
-	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
+	classMap, err := s.phaseClassIDMapForPeriod(ctx, ec.CohortID, phase, ec.RosterKey)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -510,7 +510,8 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 			})
 			continue
 		}
-		key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track
+		variant := strings.TrimSpace(c.Variant)
+		key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track + "\x00" + variant
 		if seenSubj[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_subject", Code: "duplicate_cutoff", Args: []string{c.Subject, c.Track},
@@ -543,7 +544,7 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 			})
 			continue
 		}
-		key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track
+		key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track + "\x00"
 		if seenTier[key] {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "blocking", Column: "cutoff_tier", Code: "duplicate_cutoff", Args: []string{c.TierKey, c.Track},
@@ -596,7 +597,7 @@ func (s *Store) validateExamCutoffs(ctx context.Context, ec ExamCohort, req Exam
 
 func (s *Store) validateExamTargets(ctx context.Context, ec ExamCohort, req ExamImportRequest, preview *ImportPreview) error {
 	phase := phaseForStage(ec.GradeLevelAtExam)
-	classMap, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
+	classMap, err := s.phaseClassIDMapForPeriod(ctx, ec.CohortID, phase, ec.RosterKey)
 	if err != nil {
 		return err
 	}
@@ -675,7 +676,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		if err != nil {
 			return summary, nil, nil, err
 		}
-		classes, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
+		classes, err := s.phaseClassIDMapForPeriod(ctx, ec.CohortID, phase, ec.RosterKey)
 		if err != nil {
 			return summary, nil, nil, err
 		}
@@ -721,6 +722,25 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 						Args: []any{examNo, entry.ID},
 					})
 					entry.ExamNo = examNo
+				}
+				incTrack := normalizeTrackValue(st.Track)
+				if incTrack == "" {
+					incTrack = trackFromElective(st.Elective)
+				}
+				incElective := strings.TrimSpace(st.Elective)
+				if incTrack != "" || incElective != "" || st.Japanese {
+					incLang := ""
+					if st.Japanese {
+						incLang = "japanese"
+					}
+					statements = append(statements, sqlite.Statement{
+						SQL: `UPDATE exam_participants SET
+							track_snapshot = CASE WHEN ? <> '' THEN ? ELSE track_snapshot END,
+							elective_snapshot = CASE WHEN ? <> '' THEN ? ELSE elective_snapshot END,
+							foreign_lang_snapshot = CASE WHEN ? <> '' THEN ? ELSE foreign_lang_snapshot END
+							WHERE id = ?`,
+						Args: []any{incTrack, incTrack, incElective, incElective, incLang, incLang, entry.ID},
+					})
 				}
 			}
 			if st.TotalScore != nil {
@@ -794,28 +814,29 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 			if tierKey == "" {
 				tierKey = "undergraduate"
 			}
-			key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track
+			variant := strings.TrimSpace(c.Variant)
+			key := "subject\x00" + c.Subject + "\x00" + tierKey + "\x00" + c.Track + "\x00" + variant
 			if prev, ok := existing[key]; ok {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "update",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track, "cutoff": prev},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track, "variant": variant, "cutoff": prev},
 				})
 			} else {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "insert",
-					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track},
+					Before: map[string]any{"exam_cohort_id": ec.ID, "kind": "subject", "key": c.Subject, "tier_key": tierKey, "track": c.Track, "variant": variant},
 				})
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
-					VALUES (?, 'subject', ?, ?, ?, ?)
-					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
-				Args: []any{ec.ID, c.Subject, tierKey, c.Track, c.Value},
+				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, variant, cutoff)
+					VALUES (?, 'subject', ?, ?, ?, ?, ?)
+					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track, variant) DO UPDATE SET cutoff = excluded.cutoff`,
+				Args: []any{ec.ID, c.Subject, tierKey, c.Track, strings.TrimSpace(c.Variant), c.Value},
 			})
 			summary.SubjectCutoffs++
 		}
 		for _, c := range req.Data.TierCutoffs {
-			key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track
+			key := "tier\x00" + c.TierKey + "\x00" + c.TierKey + "\x00" + c.Track + "\x00"
 			if prev, ok := existing[key]; ok {
 				changes = append(changes, importChange{
 					TableName: "exam_cutoffs", Action: "update",
@@ -828,9 +849,9 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 				})
 			}
 			statements = append(statements, sqlite.Statement{
-				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
-					VALUES (?, 'tier', ?, ?, ?, ?)
-					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+				SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, variant, cutoff)
+					VALUES (?, 'tier', ?, ?, ?, '', ?)
+					ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track, variant) DO UPDATE SET cutoff = excluded.cutoff`,
 				Args: []any{ec.ID, c.TierKey, c.TierKey, c.Track, c.Value},
 			})
 			summary.TierCutoffs++
@@ -839,7 +860,7 @@ func (s *Store) examImportStatements(ctx context.Context, ec ExamCohort, req Exa
 		summary.Updated = preview.Update
 
 	case ExamImportTargets:
-		classes, err := s.phaseClassIDMap(ctx, ec.CohortID, phase)
+		classes, err := s.phaseClassIDMapForPeriod(ctx, ec.CohortID, phase, ec.RosterKey)
 		if err != nil {
 			return summary, nil, nil, err
 		}
@@ -892,13 +913,13 @@ func (s *Store) existingExamScoreKeys(ctx context.Context, ecID int64) (map[stri
 }
 
 func (s *Store) existingCutoffMap(ctx context.Context, ecID int64) (map[string]float64, error) {
-	rows, err := s.db.Query(ctx, `SELECT kind, "key", tier_key, track, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ?`, ecID)
+	rows, err := s.db.Query(ctx, `SELECT kind, "key", tier_key, track, variant, cutoff FROM exam_cutoffs WHERE exam_cohort_id = ?`, ecID)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]float64, len(rows.Values))
 	for _, r := range rows.Values {
-		out[stringValue(r[0])+"\x00"+stringValue(r[1])+"\x00"+stringValue(r[2])+"\x00"+stringValue(r[3])] = floatValue(r[4])
+		out[stringValue(r[0])+"\x00"+stringValue(r[1])+"\x00"+stringValue(r[2])+"\x00"+stringValue(r[3])+"\x00"+stringValue(r[4])] = floatValue(r[5])
 	}
 	return out, nil
 }
@@ -993,9 +1014,9 @@ func (s *Store) appendMissingParticipantStatements(
 			}
 			*statements = append(*statements, sqlite.Statement{
 				SQL: `INSERT INTO classes(
-					id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
-					VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-				Args: []any{classID, ec.CohortID, phase, className, runID, entry.SourceSheet, entry.SourceRow, now},
+					id, cohort_id, phase, roster_key, name, status, import_run_id, source_sheet, source_row, created_at)
+					VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+				Args: []any{classID, ec.CohortID, phase, ec.RosterKey, className, runID, entry.SourceSheet, entry.SourceRow, now},
 			})
 			*changes = append(*changes, importChange{
 				TableName: "classes",

@@ -42,11 +42,23 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 	if err != nil {
 		return ImportSummary{}, err
 	}
-	if cohort.CurrentPhase == PhaseGraduated {
+	if cohort.CurrentPhase == PhaseGraduated && !req.HistoricalBackfill {
 		return ImportSummary{}, ErrCohortGraduated
 	}
+	activeRosterKey, err := s.ActiveRosterKey(ctx, cohort.ID, phase)
+	if err != nil {
+		return ImportSummary{}, err
+	}
+	rosterKey := strings.TrimSpace(req.RosterKey)
+	if rosterKey == "" && !req.HistoricalBackfill {
+		rosterKey = activeRosterKey
+	}
+	isHistoricalTarget := req.HistoricalBackfill || cohort.CurrentPhase != phase || rosterKey != activeRosterKey
+
 	resolvedStageID := EncodeStageID(cohort.ID, phase)
-	preview, err := s.ValidateStageImport(ctx, cohort.ID, resolvedStageID, req)
+	reqCopy := req
+	reqCopy.RosterKey = rosterKey
+	preview, err := s.ValidateStageImport(ctx, cohort.ID, resolvedStageID, reqCopy)
 	if err != nil {
 		return ImportSummary{}, err
 	}
@@ -63,15 +75,15 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 	var changes []importChange
 	switch req.Kind {
 	case "classes":
-		statements, changes, err = s.applyClassImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyClassImport(ctx, cohort.ID, phase, rosterKey, reqCopy, runID)
 	case "students":
-		statements, changes, err = s.applyStudentImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyStudentImport(ctx, cohort.ID, phase, rosterKey, isHistoricalTarget, reqCopy, runID)
 	case "teachers":
-		statements, changes, err = s.applyTeacherImport(ctx, req, runID)
+		statements, changes, err = s.applyTeacherImport(ctx, reqCopy, runID)
 	case "assignments":
-		statements, changes, err = s.applyAssignmentImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyAssignmentImport(ctx, cohort.ID, phase, rosterKey, reqCopy, runID)
 	case "baselines":
-		statements, changes, err = s.applyBaselineImport(ctx, cohort.ID, phase, req, runID)
+		statements, changes, err = s.applyBaselineImport(ctx, cohort.ID, phase, rosterKey, reqCopy, runID)
 	default:
 		err = fmt.Errorf("未知的数据项 %q", req.Kind)
 	}
@@ -91,7 +103,7 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 	statements = append(statements,
 		bumpRevisionStatement(fmt.Sprintf("cohort:%d:%s", cohort.ID, phase), now),
 		auditLogStatement("import_stage", "cohort", cohort.ID, map[string]any{
-			"phase": phase, "kind": req.Kind, "run": runID,
+			"phase": phase, "roster_key": rosterKey, "term": req.Term, "kind": req.Kind, "run": runID,
 		}, now),
 	)
 	if _, err := s.db.Transaction(ctx, statements); err != nil {
@@ -100,11 +112,11 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 		}
 		return ImportSummary{}, err
 	}
-	if err := s.SyncCohortWalkingGroups(ctx, cohort.ID, phase); err != nil {
+	if err := s.SyncCohortWalkingGroupsForPeriod(ctx, cohort.ID, phase, rosterKey); err != nil {
 		return ImportSummary{}, err
 	}
 
-	counts, err := s.StageCounts(ctx, cohort.ID, cohort.EnrollmentYear+PhaseIndex(phase)-1, phase)
+	counts, err := s.StageCountsForPeriod(ctx, cohort.ID, cohort.EnrollmentYear+PhaseIndex(phase)-1, phase, rosterKey)
 	if err != nil {
 		return ImportSummary{}, err
 	}
@@ -167,7 +179,7 @@ func (a *tableIDAllocator) Next(ctx context.Context, table string) (int64, error
 func (s *Store) ensurePhaseClassWithChange(
 	ctx context.Context,
 	cohortID int64,
-	phase, rawName string,
+	phase, rosterKey, rawName string,
 	runID int64,
 	sheet string,
 	row int,
@@ -176,7 +188,8 @@ func (s *Store) ensurePhaseClassWithChange(
 	statements *[]sqlite.Statement,
 	changes *[]importChange,
 ) (int64, error) {
-	name := normalizeClassName(rawName)
+	cleanedRaw, isWalk := NormalizeRosterClassName(rawName)
+	name := normalizeClassName(cleanedRaw)
 	if name == "" {
 		return 0, nil
 	}
@@ -190,7 +203,7 @@ func (s *Store) ensurePhaseClassWithChange(
 			return id, nil
 		}
 	}
-	existing, err := s.phaseClassIDMap(ctx, cohortID, phase)
+	existing, err := s.phaseClassIDMapForPeriod(ctx, cohortID, phase, rosterKey)
 	if err != nil {
 		return 0, err
 	}
@@ -208,15 +221,15 @@ func (s *Store) ensurePhaseClassWithChange(
 	now := s.now().Format(time.RFC3339Nano)
 	*statements = append(*statements, sqlite.Statement{
 		SQL: `INSERT INTO classes(
-			id, cohort_id, phase, name, status, import_run_id, source_sheet, source_row, created_at)
-			VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-		Args: []any{id, cohortID, phase, name, runID, sheet, row, now},
+			id, cohort_id, phase, roster_key, name, walking_hint, status, import_run_id, source_sheet, source_row, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+		Args: []any{id, cohortID, phase, rosterKey, name, boolInt(isWalk), runID, sheet, row, now},
 	})
 	*changes = append(*changes, importChange{
 		TableName: "classes",
 		RowID:     id,
 		Action:    "insert",
-		Before:    map[string]any{"cohort_id": cohortID, "phase": phase, "name": name},
+		Before:    map[string]any{"cohort_id": cohortID, "phase": phase, "roster_key": rosterKey, "name": name},
 	})
 	pendingClasses[name] = id
 	if matchKey != "" {
@@ -225,27 +238,28 @@ func (s *Store) ensurePhaseClassWithChange(
 	return id, nil
 }
 
-func (s *Store) applyClassImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+func (s *Store) applyClassImport(ctx context.Context, cohortID int64, phase, rosterKey string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
 	var statements []sqlite.Statement
 	var changes []importChange
 	pendingClasses := map[string]int64{}
 	alloc := newTableIDAllocator(s)
 	seen := map[string]bool{}
 	for idx, raw := range req.Data.Classes {
-		name := normalizeClassName(raw)
+		cleaned, _ := NormalizeRosterClassName(raw)
+		name := normalizeClassName(cleaned)
 		matchKey := ClassNameMatchKey(name)
 		if name == "" || seen[matchKey] {
 			continue
 		}
 		seen[matchKey] = true
-		if _, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, name, runID, "", idx+2, pendingClasses, alloc, &statements, &changes); err != nil {
+		if _, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, rosterKey, name, runID, "", idx+2, pendingClasses, alloc, &statements, &changes); err != nil {
 			return nil, nil, err
 		}
 	}
 	return statements, changes, nil
 }
 
-func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase, rosterKey string, isHistoricalTarget bool, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
 	var statements []sqlite.Statement
 	var changes []importChange
 	pendingClasses := map[string]int64{}
@@ -303,7 +317,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 		}
 		seen[key] = true
 
-		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, st.SourceSheet, st.SourceRow, pendingClasses, alloc, &statements, &changes)
+		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, rosterKey, cname, runID, st.SourceSheet, st.SourceRow, pendingClasses, alloc, &statements, &changes)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -344,41 +358,54 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 				oldStatus = stringValue(prevRows.Values[0][3])
 				oldNote = stringValue(prevRows.Values[0][4])
 			}
-			changes = append(changes, importChange{
-				TableName: "students",
-				RowID:     existingID,
-				Action:    "update",
-				Before: map[string]any{
-					"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus, "note": oldNote,
-				},
-			})
-			statements = append(statements, sqlite.Statement{
-				SQL: `UPDATE students SET
-					candidate_code = CASE WHEN ? <> '' THEN ? ELSE candidate_code END,
-					name = ?,
-					gender = CASE WHEN ? <> '' THEN ? ELSE gender END,
-					current_class_id = ?,
-					current_track = CASE WHEN ? <> '' THEN ? ELSE current_track END,
-					elective_combo = CASE WHEN ? <> '' THEN ? ELSE elective_combo END,
-					foreign_lang = ?,
-					status = ?,
-					entry_total_score = COALESCE(?, entry_total_score),
-					note = CASE WHEN ? <> '' THEN ? ELSE note END,
-					previous_student_id = COALESCE(?, previous_student_id),
-					import_run_id = ?,
-					source_sheet = ?,
-					source_row = ?,
-					updated_at = ?
-					WHERE id = ?`,
-				Args: []any{
-					cand, cand, name, st.Gender, st.Gender, classID, track, track,
-					strings.TrimSpace(st.Elective), strings.TrimSpace(st.Elective), fl, status,
-					optionalFloat(st.TotalScore), note, note, nullableID(idPtrVal(st.PreviousStudentID)),
-					runID, st.SourceSheet, st.SourceRow, now, existingID,
-				},
-			})
-			// 记录关键属性变动事件。
-			if oldClassID != classID {
+			if !isHistoricalTarget || oldClassID == 0 {
+				changes = append(changes, importChange{
+					TableName: "students",
+					RowID:     existingID,
+					Action:    "update",
+					Before: map[string]any{
+						"class_id": oldClassID, "track": oldTrack, "elective": oldElective, "status": oldStatus, "note": oldNote,
+					},
+				})
+				statements = append(statements, sqlite.Statement{
+					SQL: `UPDATE students SET
+						candidate_code = CASE WHEN ? <> '' THEN ? ELSE candidate_code END,
+						name = ?,
+						gender = CASE WHEN ? <> '' THEN ? ELSE gender END,
+						current_class_id = ?,
+						current_track = CASE WHEN ? <> '' THEN ? ELSE current_track END,
+						elective_combo = CASE WHEN ? <> '' THEN ? ELSE elective_combo END,
+						foreign_lang = ?,
+						status = ?,
+						entry_total_score = COALESCE(?, entry_total_score),
+						note = CASE WHEN ? <> '' THEN ? ELSE note END,
+						previous_student_id = COALESCE(?, previous_student_id),
+						import_run_id = ?,
+						source_sheet = ?,
+						source_row = ?,
+						updated_at = ?
+						WHERE id = ?`,
+					Args: []any{
+						cand, cand, name, st.Gender, st.Gender, classID, track, track,
+						strings.TrimSpace(st.Elective), strings.TrimSpace(st.Elective), fl, status,
+						optionalFloat(st.TotalScore), note, note, nullableID(idPtrVal(st.PreviousStudentID)),
+						runID, st.SourceSheet, st.SourceRow, now, existingID,
+					},
+				})
+			} else {
+				// 历史阶段/分科前补录：保留当前在读分班与选科，只补全空缺的基本信息与入口总分。
+				statements = append(statements, sqlite.Statement{
+					SQL: `UPDATE students SET
+						candidate_code = CASE WHEN candidate_code = '' AND ? <> '' THEN ? ELSE candidate_code END,
+						gender = CASE WHEN gender = '' AND ? <> '' THEN ? ELSE gender END,
+						entry_total_score = COALESCE(entry_total_score, ?),
+						updated_at = ?
+						WHERE id = ?`,
+					Args: []any{cand, cand, st.Gender, st.Gender, optionalFloat(st.TotalScore), now, existingID},
+				})
+			}
+			// 记录关键属性变动事件（仅当前在读分期更新时记录）。
+			if !isHistoricalTarget && oldClassID != classID {
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
 						VALUES (?, ?, ?, 'class_changed', ?, ?, '名单更新调班', ?)`,
@@ -388,7 +415,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 					},
 				})
 			}
-			if oldTrack != "" && track != "" && oldTrack != track {
+			if !isHistoricalTarget && oldTrack != "" && track != "" && oldTrack != track {
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO student_events(student_id, cohort_id, phase, event_type, from_value_json, to_value_json, note, occurred_at)
 						VALUES (?, ?, ?, 'track_changed', ?, ?, '选科类别变更', ?)`,
@@ -398,7 +425,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 					},
 				})
 			}
-			if oldStatus != "" && oldStatus != status {
+			if !isHistoricalTarget && oldStatus != "" && oldStatus != status {
 				evNote := "学籍状态变更"
 				if note != "" {
 					evNote = note
@@ -431,6 +458,10 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 			if err != nil {
 				return nil, nil, err
 			}
+			var initialCurrentClass any = classID
+			if isHistoricalTarget {
+				initialCurrentClass = nil
+			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO students(
 					id, cohort_id, student_no, candidate_code, name, gender, current_class_id,
@@ -438,7 +469,7 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 					import_run_id, source_sheet, source_row, created_at, updated_at)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				Args: []any{
-					studentID, cohortID, sno, cand, name, strings.TrimSpace(st.Gender), classID,
+					studentID, cohortID, sno, cand, name, strings.TrimSpace(st.Gender), initialCurrentClass,
 					track, strings.TrimSpace(st.Elective), fl, status, optionalFloat(st.TotalScore),
 					note, nullableID(idPtrVal(st.PreviousStudentID)), runID, st.SourceSheet, st.SourceRow, now, now,
 				},
@@ -471,6 +502,32 @@ func (s *Store) applyStudentImport(ctx context.Context, cohortID int64, phase st
 			}
 		} else if matchErr != nil {
 			return nil, nil, matchErr
+		}
+
+		// 始终写入该阶段与分期的 student_period_memberships 快照，保障历史阶段与分科前后基数完整保留。
+		if studentID > 0 && classID > 0 {
+			statements = append(statements, sqlite.Statement{
+				SQL: `INSERT INTO student_period_memberships(
+					cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					ON CONFLICT(cohort_id, phase, roster_key, student_id) DO UPDATE SET
+						class_id = excluded.class_id,
+						track = CASE WHEN excluded.track <> '' THEN excluded.track ELSE student_period_memberships.track END,
+						elective_combo = CASE WHEN excluded.elective_combo <> '' THEN excluded.elective_combo ELSE student_period_memberships.elective_combo END,
+						foreign_lang = excluded.foreign_lang,
+						status = excluded.status,
+						import_run_id = excluded.import_run_id,
+						updated_at = excluded.updated_at`,
+				Args: []any{cohortID, phase, rosterKey, studentID, classID, track, strings.TrimSpace(st.Elective), fl, status, runID, now},
+			})
+			changes = append(changes, importChange{
+				TableName: "student_period_memberships",
+				RowID:     studentID,
+				Action:    "insert",
+				Before: map[string]any{
+					"cohort_id": cohortID, "phase": phase, "roster_key": rosterKey, "student_id": studentID,
+				},
+			})
 		}
 
 		// 若名单中随附了单科入学/中考基数成绩，同步落入 student_entry_scores。
@@ -622,18 +679,21 @@ func (s *Store) ensureTeacherWithAliases(
 	return tid, nil
 }
 
-func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase, rosterKey string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
 	var statements []sqlite.Statement
 	var changes []importChange
 	pendingClasses := map[string]int64{}
 	pendingTeachers := map[string]int64{}
 	pendingGroups := map[string]int64{}
 	pendingAssignments := map[string]bool{}
+	replacedGroups := map[string]bool{}
 	alloc := newTableIDAllocator(s)
 	now := s.now().Format(time.RFC3339Nano)
+	term := strings.TrimSpace(req.Term)
 	seen := map[string]bool{}
 	for _, a := range req.Data.Assignments {
-		cname := normalizeClassName(a.ClassName)
+		cleanedClass, _ := NormalizeRosterClassName(a.ClassName)
+		cname := normalizeClassName(cleanedClass)
 		tname := NormalizeTeacherName(a.TeacherName)
 		if cname == "" || a.Subject == "" || tname == "" {
 			continue
@@ -644,7 +704,7 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 		}
 		seen[key] = true
 
-		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, cname, runID, a.SourceSheet, a.SourceRow, pendingClasses, alloc, &statements, &changes)
+		classID, err := s.ensurePhaseClassWithChange(ctx, cohortID, phase, rosterKey, a.ClassName, runID, a.SourceSheet, a.SourceRow, pendingClasses, alloc, &statements, &changes)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -658,8 +718,8 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 		tgID, ok := pendingGroups[tgKey]
 		if !ok {
 			tgRows, err := s.db.Query(ctx, `SELECT id FROM teaching_groups
-				WHERE cohort_id = ? AND phase = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
-				cohortID, phase, a.Subject, classID, cname)
+				WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
+				cohortID, phase, rosterKey, a.Subject, classID, cname)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -672,13 +732,13 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 				}
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO teaching_groups(
-						id, cohort_id, phase, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
-						VALUES (?, ?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
-					Args: []any{tgID, cohortID, phase, a.Subject, cname, classID, runID, a.SourceSheet, a.SourceRow, now},
+						id, cohort_id, phase, roster_key, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
+						VALUES (?, ?, ?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
+					Args: []any{tgID, cohortID, phase, rosterKey, a.Subject, cname, classID, runID, a.SourceSheet, a.SourceRow, now},
 				})
 				changes = append(changes, importChange{
 					TableName: "teaching_groups", RowID: tgID, Action: "insert",
-					Before: map[string]any{"cohort_id": cohortID, "phase": phase, "subject": a.Subject, "name": cname},
+					Before: map[string]any{"cohort_id": cohortID, "phase": phase, "roster_key": rosterKey, "subject": a.Subject, "name": cname},
 				})
 			}
 			pendingGroups[tgKey] = tgID
@@ -688,13 +748,43 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 		if role == "" {
 			role = "primary"
 		}
-		assignKey := fmt.Sprintf("%d\x00%d\x00%s", teacherID, tgID, role)
+		assignKey := fmt.Sprintf("%d\x00%d\x00%s\x00%s", teacherID, tgID, term, role)
 		if pendingAssignments[assignKey] {
 			continue
 		}
+		// 替换模式（或同教学班同学期更新 primary 任课）：先结束原活跃的不同老师，再写入新老师。
+		groupRoleKey := fmt.Sprintf("%d\x00%s\x00%s", tgID, term, role)
+		if req.ReplaceExistingAssignments && role == "primary" && !replacedGroups[groupRoleKey] {
+			replacedGroups[groupRoleKey] = true
+			oldRows, err := s.db.Query(ctx, `SELECT id, teacher_id, status, ended_at, end_reason
+				FROM teaching_assignments
+				WHERE teaching_group_id = ? AND term = ? AND role = ? AND status = 'active'`, tgID, term, role)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, r := range oldRows.Values {
+				oldID := intValue(r[0])
+				oldTID := intValue(r[1])
+				if oldTID == teacherID {
+					continue
+				}
+				changes = append(changes, importChange{
+					TableName: "teaching_assignments", RowID: oldID, Action: "update",
+					Before: map[string]any{
+						"status":     stringValue(r[2]),
+						"ended_at":   r[3],
+						"end_reason": stringValue(r[4]),
+					},
+				})
+				statements = append(statements, sqlite.Statement{
+					SQL:  `UPDATE teaching_assignments SET status = 'ended', ended_at = ?, end_reason = 'replaced' WHERE id = ?`,
+					Args: []any{now, oldID},
+				})
+			}
+		}
 		exAssign, err := s.db.Query(ctx, `SELECT id FROM teaching_assignments
-			WHERE teacher_id = ? AND teaching_group_id = ? AND role = ? AND status = 'active'`,
-			teacherID, tgID, role)
+			WHERE teacher_id = ? AND teaching_group_id = ? AND term = ? AND role = ? AND status = 'active'`,
+			teacherID, tgID, term, role)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -705,14 +795,14 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO teaching_assignments(
-					id, teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at,
+					id, teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at,
 					import_run_id, source_sheet, source_row)
-					VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
-				Args: []any{taID, teacherID, cohortID, phase, tgID, role, now, runID, a.SourceSheet, a.SourceRow},
+					VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+				Args: []any{taID, teacherID, cohortID, phase, term, tgID, role, now, runID, a.SourceSheet, a.SourceRow},
 			})
 			changes = append(changes, importChange{
 				TableName: "teaching_assignments", RowID: taID, Action: "insert",
-				Before: map[string]any{"teacher_id": teacherID, "teaching_group_id": tgID},
+				Before: map[string]any{"teacher_id": teacherID, "teaching_group_id": tgID, "term": term},
 			})
 		}
 		pendingAssignments[assignKey] = true
@@ -720,11 +810,11 @@ func (s *Store) applyAssignmentImport(ctx context.Context, cohortID int64, phase
 	return statements, changes, nil
 }
 
-func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
+func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase, rosterKey string, req StageImportRequest, runID int64) ([]sqlite.Statement, []importChange, error) {
 	var statements []sqlite.Statement
 	var changes []importChange
 	alloc := newTableIDAllocator(s)
-	classes, err := s.phaseClassIDMap(ctx, cohortID, phase)
+	classes, err := s.phaseClassIDMapForPeriod(ctx, cohortID, phase, rosterKey)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -742,8 +832,8 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 		seen[key] = true
 
 		exRows, err := s.db.Query(ctx, `SELECT id, average, ratio FROM cohort_baseline_overrides
-			WHERE cohort_id = ? AND phase = ? AND scope_type = 'class' AND scope_id = ? AND subject = ?`,
-			cohortID, phase, cid, b.Subject)
+			WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND scope_type = 'class' AND scope_id = ? AND subject = ?`,
+			cohortID, phase, rosterKey, cid, b.Subject)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -767,19 +857,19 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO cohort_baseline_overrides(
-					id, cohort_id, phase, scope_type, scope_id, subject, average, ratio, import_run_id, source_sheet, source_row)
-					VALUES (?, ?, ?, 'class', ?, ?, ?, ?, ?, ?, ?)`,
-				Args: []any{ovID, cohortID, phase, cid, b.Subject, b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow},
+					id, cohort_id, phase, roster_key, scope_type, scope_id, subject, average, ratio, import_run_id, source_sheet, source_row)
+					VALUES (?, ?, ?, ?, 'class', ?, ?, ?, ?, ?, ?, ?)`,
+				Args: []any{ovID, cohortID, phase, rosterKey, cid, b.Subject, b.Average, optionalFloat(b.Ratio), runID, b.SourceSheet, b.SourceRow},
 			})
 			changes = append(changes, importChange{
 				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "insert",
-				Before: map[string]any{"cohort_id": cohortID, "phase": phase, "scope_id": cid, "subject": b.Subject},
+				Before: map[string]any{"cohort_id": cohortID, "phase": phase, "roster_key": rosterKey, "scope_id": cid, "subject": b.Subject},
 			})
 		}
 	}
 	for subj, avg := range req.Data.GradeBaselines {
 		exRows, err := s.db.Query(ctx, `SELECT id, average, ratio FROM cohort_baseline_overrides
-			WHERE cohort_id = ? AND phase = ? AND scope_type = 'grade' AND scope_id = 0 AND subject = ?`, cohortID, phase, subj)
+			WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND scope_type = 'grade' AND scope_id = 0 AND subject = ?`, cohortID, phase, rosterKey, subj)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -800,9 +890,9 @@ func (s *Store) applyBaselineImport(ctx context.Context, cohortID int64, phase s
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO cohort_baseline_overrides(
-					id, cohort_id, phase, scope_type, scope_id, subject, average, import_run_id)
-					VALUES (?, ?, ?, 'grade', 0, ?, ?, ?)`,
-				Args: []any{ovID, cohortID, phase, subj, avg, runID},
+					id, cohort_id, phase, roster_key, scope_type, scope_id, subject, average, import_run_id)
+					VALUES (?, ?, ?, ?, 'grade', 0, ?, ?, ?)`,
+				Args: []any{ovID, cohortID, phase, rosterKey, subj, avg, runID},
 			})
 			changes = append(changes, importChange{
 				TableName: "cohort_baseline_overrides", RowID: ovID, Action: "insert",

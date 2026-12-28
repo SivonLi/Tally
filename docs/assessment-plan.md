@@ -87,11 +87,11 @@
 |---|---|---|---|
 | 方案信息 | `name`、`description` | 文本输入 | 名称非空，同一方案名称唯一 |
 | 适用范围 | `appliesTo.grades`、`appliesTo.examTypes` | 多选 | 至少选择一项，取值在年级与考试类型枚举内 |
-| 数据口径 | `data.excludeFlags`、`excludeStatus`、`baselineSource`、`gradeAverage` | 下拉框、多选 | 取值在枚举内，剔除清单不重复 |
+| 数据口径 | `data.excludeFlags`、`excludeStatus`、`baselineSource`、`gradeAverage`、`absentScope`、`subjectVariantCutoff` | 下拉框、多选 | 取值在枚举内，剔除清单不重复；`absentScope` 默认 `subject`（仅剔除缺考科目），`subjectVariantCutoff` 默认 `single`（同科多版本统一取同一条线） |
 | 走班口径 | `data.walking.countIn`、`adminClassDoubleCount`、`japanese.englishStatistics`、`japanese.totalScore`、`japanese.rankGroup`、`artSports.rankGroup` | 下拉框、开关 | 取值在枚举内 |
 | 指标列表 | `indicators[].key`、`indicators[].points`、`indicators[].cap` | 指标列表、数字输入、可选上下限 | 指标键唯一，分值合计为 100，上限大于下限 |
 | 指标公式 | `indicators[].formula` | 公式选项表单（形状选择、句子预览，不匹配时只读回显自定义表达式） | 语法、变量、类型、依赖、字面除零和节点上限 |
-| 档位 | `tiers[].key`、`label`、`weight` | 可增删、可排序的表格 | 档位键唯一，权重为大于零的有限数值 |
+| 档位 | `tiers[].key`、`label`、`weight`、`cutoffBaseTier`、`cutoffOffsetByTrack` | 可增删、可排序的表格 | 档位键唯一，权重为大于零的有限数值；高档位可配置相对基准档位（如特控线）的分科加分推导（物理/未分科 `+170/+140/+100/+40`，历史 `+150/+100/+60/+40`） |
 | 排名分组 | `ranking.groupBy`、`ranking.tieMode` | 多选、下拉框 | 至少选择一个分组字段，并列规则在枚举内 |
 | 分档模式 | `ranking.boundary.mode` | 下拉框 | `ratio` 或 `manual` |
 | 分档公式 | `ranking.boundary.first`、`ranking.boundary.second` | 公式选项表单（均等份数数字框、句子预览，不匹配时只读回显自定义表达式） | 返回整数名次，边界递增，覆盖 1 到参评数量 |

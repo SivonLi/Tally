@@ -153,13 +153,16 @@ func (s *Store) initOrValidateSchema(ctx context.Context) error {
 			return fmt.Errorf("%w: 数据库版本为 v%d，当前仅支持全新 v%d，请新建干净数据库",
 				ErrIncompatibleDatabase, current, SchemaVersion)
 		}
-		// Schema v2 的建表语句全部带 IF NOT EXISTS，同版本数据库重复执行只会补齐后续
-		// 追加的表与索引，已有数据保持不变。
-		if _, err := s.db.Transaction(ctx, schemaV2Statements()); err != nil {
-			return fmt.Errorf("补齐 Schema v2 结构: %w", err)
+		// Schema v2 的建表语句全部带 IF NOT EXISTS，先建新表 -> 补齐旧表新列与约束 -> 最后补齐索引，
+		// 避免旧库缺少新列时 CREATE INDEX 报错，已有数据保持不变。
+		if _, err := s.db.Transaction(ctx, schemaV2TableStatements()); err != nil {
+			return fmt.Errorf("补齐 Schema v2 表结构: %w", err)
 		}
 		if err := s.ensureSchemaV1Columns(ctx); err != nil {
 			return err
+		}
+		if _, err := s.db.Transaction(ctx, schemaV2IndexStatements()); err != nil {
+			return fmt.Errorf("补齐 Schema v2 索引: %w", err)
 		}
 		return s.seedDefaults(ctx)
 	}
@@ -195,7 +198,9 @@ func (s *Store) ensureSchemaV1Columns(ctx context.Context) error {
 		{table: "classes", column: "class_type", defStmt: `ALTER TABLE classes ADD COLUMN class_type TEXT NOT NULL DEFAULT ''`},
 		{table: "classes", column: "elective_hint", defStmt: `ALTER TABLE classes ADD COLUMN elective_hint TEXT NOT NULL DEFAULT ''`},
 		{table: "classes", column: "walking_hint", defStmt: `ALTER TABLE classes ADD COLUMN walking_hint INTEGER NOT NULL DEFAULT 0`},
+		{table: "classes", column: "subject_variants_json", defStmt: `ALTER TABLE classes ADD COLUMN subject_variants_json TEXT NOT NULL DEFAULT '{}'`},
 		{table: "students", column: "note", defStmt: `ALTER TABLE students ADD COLUMN note TEXT NOT NULL DEFAULT ''`},
+		{table: "exam_cohorts", column: "roster_key", defStmt: `ALTER TABLE exam_cohorts ADD COLUMN roster_key TEXT NOT NULL DEFAULT ''`},
 	}
 	colsByTable := map[string]map[string]bool{}
 	for _, spec := range specs {
@@ -223,6 +228,270 @@ func (s *Store) ensureSchemaV1Columns(ctx context.Context) error {
 	}
 	if err := s.ensureExamCutoffsTierKey(ctx); err != nil {
 		return err
+	}
+	if err := s.ensureSchemaV2Extensions(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *Store) tableHasColumn(ctx context.Context, table, col string) (bool, error) {
+	rows, err := s.db.Query(ctx, fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return false, err
+	}
+	for _, r := range rows.Values {
+		if len(r) > 1 && stringValue(r[1]) == col {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ensureSchemaV2Extensions 无损补齐分期（roster_key）、学期（term）、教材版本（variant）与历史学生分期归属表。
+func (s *Store) ensureSchemaV2Extensions(ctx context.Context) error {
+	needClassesRebuild, err := s.tableHasColumn(ctx, "classes", "roster_key")
+	if err != nil {
+		return err
+	}
+	needTGRebuild, err := s.tableHasColumn(ctx, "teaching_groups", "roster_key")
+	if err != nil {
+		return err
+	}
+	needBaselineRebuild, err := s.tableHasColumn(ctx, "cohort_baseline_overrides", "roster_key")
+	if err != nil {
+		return err
+	}
+	needMergeRebuild, err := s.tableHasColumn(ctx, "cohort_walking_merges", "roster_key")
+	if err != nil {
+		return err
+	}
+	hasCutoffVariant, err := s.tableHasColumn(ctx, "exam_cutoffs", "variant")
+	if err != nil {
+		return err
+	}
+	hasTgsRoster, err := s.tableHasColumn(ctx, "teaching_group_students", "roster_key")
+	if err != nil {
+		return err
+	}
+	hasTATerm, err := s.tableHasColumn(ctx, "teaching_assignments", "term")
+	if err != nil {
+		return err
+	}
+	hasHTTerm, err := s.tableHasColumn(ctx, "class_head_teachers", "term")
+	if err != nil {
+		return err
+	}
+
+	if !hasTgsRoster {
+		if _, err := s.db.Transaction(ctx, []sqlite.Statement{
+			{SQL: `ALTER TABLE teaching_group_students ADD COLUMN roster_key TEXT NOT NULL DEFAULT ''`},
+			{SQL: `DROP INDEX IF EXISTS idx_tgs_active_student_subject`},
+			{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_tgs_active_student_subject
+				ON teaching_group_students(student_id, cohort_id, phase, roster_key, subject) WHERE ended_at IS NULL`},
+		}); err != nil {
+			return fmt.Errorf("升级 teaching_group_students.roster_key 失败: %w", err)
+		}
+	}
+	if !hasTATerm {
+		if _, err := s.db.Transaction(ctx, []sqlite.Statement{
+			{SQL: `ALTER TABLE teaching_assignments ADD COLUMN term TEXT NOT NULL DEFAULT '' CHECK(term IN ('','autumn','spring'))`},
+			{SQL: `DROP INDEX IF EXISTS idx_teaching_assignments_active`},
+			{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_teaching_assignments_active
+				ON teaching_assignments(teacher_id, teaching_group_id, term, role) WHERE status = 'active'`},
+		}); err != nil {
+			return fmt.Errorf("升级 teaching_assignments.term 失败: %w", err)
+		}
+	}
+	if !hasHTTerm {
+		if _, err := s.db.Transaction(ctx, []sqlite.Statement{
+			{SQL: `ALTER TABLE class_head_teachers ADD COLUMN term TEXT NOT NULL DEFAULT '' CHECK(term IN ('','autumn','spring'))`},
+			{SQL: `DROP INDEX IF EXISTS idx_class_head_teachers_active`},
+			{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_class_head_teachers_active
+				ON class_head_teachers(class_id, term) WHERE status = 'active'`},
+		}); err != nil {
+			return fmt.Errorf("升级 class_head_teachers.term 失败: %w", err)
+		}
+	}
+
+	var rebuilds []sqlite.Statement
+	if !needClassesRebuild {
+		rebuilds = append(rebuilds,
+			sqlite.Statement{SQL: `CREATE TABLE classes_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+				phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+				roster_key TEXT NOT NULL DEFAULT '',
+				name TEXT NOT NULL,
+				continued_from_class_id INTEGER REFERENCES classes(id),
+				track_hint TEXT NOT NULL DEFAULT '',
+				class_type TEXT NOT NULL DEFAULT '',
+				elective_hint TEXT NOT NULL DEFAULT '',
+				walking_hint INTEGER NOT NULL DEFAULT 0,
+				subject_variants_json TEXT NOT NULL DEFAULT '{}',
+				room TEXT NOT NULL DEFAULT '',
+				status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','graduated')),
+				import_run_id INTEGER,
+				source_sheet TEXT NOT NULL DEFAULT '',
+				source_row INTEGER NOT NULL DEFAULT 0,
+				created_at TEXT NOT NULL,
+				UNIQUE(cohort_id, phase, roster_key, name)
+			)`},
+			sqlite.Statement{SQL: `INSERT INTO classes_new(
+				id, cohort_id, phase, roster_key, name, continued_from_class_id,
+				track_hint, class_type, elective_hint, walking_hint, subject_variants_json,
+				room, status, import_run_id, source_sheet, source_row, created_at)
+				SELECT id, cohort_id, phase, '', name, continued_from_class_id,
+					track_hint, class_type, elective_hint, walking_hint, subject_variants_json,
+					room, status, import_run_id, source_sheet, source_row, created_at
+				FROM classes`},
+			sqlite.Statement{SQL: `DROP TABLE classes`},
+			sqlite.Statement{SQL: `ALTER TABLE classes_new RENAME TO classes`},
+			sqlite.Statement{SQL: `CREATE INDEX IF NOT EXISTS idx_classes_continued ON classes(continued_from_class_id)`},
+		)
+	}
+	if !needTGRebuild {
+		rebuilds = append(rebuilds,
+			sqlite.Statement{SQL: `CREATE TABLE teaching_groups_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+				phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+				roster_key TEXT NOT NULL DEFAULT '',
+				subject TEXT NOT NULL,
+				name TEXT NOT NULL,
+				kind TEXT NOT NULL DEFAULT 'admin' CHECK(kind IN ('admin','walking')),
+				admin_class_id INTEGER REFERENCES classes(id),
+				status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','graduated')),
+				import_run_id INTEGER,
+				source_sheet TEXT NOT NULL DEFAULT '',
+				source_row INTEGER NOT NULL DEFAULT 0,
+				created_at TEXT NOT NULL,
+				UNIQUE(cohort_id, phase, roster_key, subject, name)
+			)`},
+			sqlite.Statement{SQL: `INSERT INTO teaching_groups_new(
+				id, cohort_id, phase, roster_key, subject, name, kind, admin_class_id,
+				status, import_run_id, source_sheet, source_row, created_at)
+				SELECT id, cohort_id, phase, '', subject, name, kind, admin_class_id,
+					status, import_run_id, source_sheet, source_row, created_at
+				FROM teaching_groups`},
+			sqlite.Statement{SQL: `DROP TABLE teaching_groups`},
+			sqlite.Statement{SQL: `ALTER TABLE teaching_groups_new RENAME TO teaching_groups`},
+		)
+	}
+	if !needBaselineRebuild {
+		rebuilds = append(rebuilds,
+			sqlite.Statement{SQL: `CREATE TABLE cohort_baseline_overrides_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+				phase TEXT NOT NULL DEFAULT '',
+				roster_key TEXT NOT NULL DEFAULT '',
+				scope_type TEXT NOT NULL CHECK(scope_type IN ('class','grade')),
+				scope_id INTEGER NOT NULL DEFAULT 0,
+				subject TEXT NOT NULL,
+				average REAL NOT NULL,
+				count INTEGER NOT NULL DEFAULT 0,
+				ratio REAL,
+				source_name TEXT NOT NULL DEFAULT '',
+				import_run_id INTEGER,
+				source_sheet TEXT NOT NULL DEFAULT '',
+				source_row INTEGER NOT NULL DEFAULT 0,
+				UNIQUE(cohort_id, phase, roster_key, scope_type, scope_id, subject)
+			)`},
+			sqlite.Statement{SQL: `INSERT INTO cohort_baseline_overrides_new(
+				id, cohort_id, phase, roster_key, scope_type, scope_id, subject, average, count, ratio,
+				source_name, import_run_id, source_sheet, source_row)
+				SELECT id, cohort_id, phase, '', scope_type, scope_id, subject, average, count, ratio,
+					source_name, import_run_id, source_sheet, source_row
+				FROM cohort_baseline_overrides`},
+			sqlite.Statement{SQL: `DROP TABLE cohort_baseline_overrides`},
+			sqlite.Statement{SQL: `ALTER TABLE cohort_baseline_overrides_new RENAME TO cohort_baseline_overrides`},
+		)
+	}
+	if !needMergeRebuild {
+		rebuilds = append(rebuilds,
+			sqlite.Statement{SQL: `CREATE TABLE cohort_walking_merges_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+				phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+				roster_key TEXT NOT NULL DEFAULT '',
+				subject TEXT NOT NULL,
+				lead_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+				member_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+				note TEXT NOT NULL DEFAULT '',
+				created_at TEXT NOT NULL,
+				UNIQUE(cohort_id, phase, roster_key, subject, lead_class_id, member_class_id)
+			)`},
+			sqlite.Statement{SQL: `INSERT INTO cohort_walking_merges_new(
+				id, cohort_id, phase, roster_key, subject, lead_class_id, member_class_id, note, created_at)
+				SELECT id, cohort_id, phase, '', subject, lead_class_id, member_class_id, note, created_at
+				FROM cohort_walking_merges`},
+			sqlite.Statement{SQL: `DROP TABLE cohort_walking_merges`},
+			sqlite.Statement{SQL: `ALTER TABLE cohort_walking_merges_new RENAME TO cohort_walking_merges`},
+			sqlite.Statement{SQL: `CREATE INDEX IF NOT EXISTS idx_cohort_walking_merges_cohort_phase
+				ON cohort_walking_merges(cohort_id, phase)`},
+		)
+	}
+	if !hasCutoffVariant {
+		rebuilds = append(rebuilds,
+			sqlite.Statement{SQL: `CREATE TABLE exam_cutoffs_new (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				exam_cohort_id INTEGER NOT NULL REFERENCES exam_cohorts(id) ON DELETE CASCADE,
+				kind TEXT NOT NULL CHECK(kind IN ('subject','tier')),
+				"key" TEXT NOT NULL,
+				tier_key TEXT NOT NULL DEFAULT 'undergraduate',
+				track TEXT NOT NULL,
+				variant TEXT NOT NULL DEFAULT '',
+				cutoff REAL NOT NULL,
+				UNIQUE(exam_cohort_id, kind, "key", tier_key, track, variant)
+			)`},
+			sqlite.Statement{SQL: `INSERT INTO exam_cutoffs_new(
+				id, exam_cohort_id, kind, "key", tier_key, track, variant, cutoff)
+				SELECT id, exam_cohort_id, kind, "key", tier_key, track, '', cutoff
+				FROM exam_cutoffs`},
+			sqlite.Statement{SQL: `DROP TABLE exam_cutoffs`},
+			sqlite.Statement{SQL: `ALTER TABLE exam_cutoffs_new RENAME TO exam_cutoffs`},
+		)
+	}
+
+	if len(rebuilds) > 0 {
+		if _, err := s.db.Execute(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+			return fmt.Errorf("关闭外键以升级结构失败: %w", err)
+		}
+		_, txErr := s.db.Transaction(ctx, rebuilds)
+		_, fkErr := s.db.Execute(ctx, `PRAGMA foreign_keys = ON`)
+		if txErr != nil {
+			return fmt.Errorf("升级 Schema v2 扩展结构失败: %w", txErr)
+		}
+		if fkErr != nil {
+			return fmt.Errorf("重新启用外键失败: %w", fkErr)
+		}
+	}
+
+	// 幂等回填存量学生分期归属表，确保已有数据库在升学或历史补录时基数可追溯。
+	now := s.now().Format(time.RFC3339Nano)
+	if _, err := s.db.Transaction(ctx, []sqlite.Statement{
+		{
+			SQL: `INSERT OR IGNORE INTO student_period_memberships(
+				cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+				SELECT st.cohort_id, c.phase, c.roster_key, st.id, st.current_class_id,
+					st.current_track, st.elective_combo, st.foreign_lang, st.status, st.import_run_id, ?
+				FROM students st
+				JOIN classes c ON c.id = st.current_class_id`,
+			Args: []any{now},
+		},
+		{
+			SQL: `INSERT OR IGNORE INTO student_period_memberships(
+				cohort_id, phase, roster_key, student_id, class_id, track, elective_combo, foreign_lang, status, import_run_id, updated_at)
+				SELECT ec.cohort_id, CASE ec.phase_at_exam WHEN 'gaokao' THEN 'g3' ELSE ec.phase_at_exam END,
+					ec.roster_key, ep.student_id, ep.class_id,
+					ep.track_snapshot, ep.elective_snapshot, ep.foreign_lang_snapshot, ep.status_snapshot, ep.import_run_id, ?
+				FROM exam_participants ep
+				JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
+				WHERE ep.class_id IS NOT NULL`,
+			Args: []any{now},
+		},
+	}); err != nil {
+		return fmt.Errorf("回填学生分期归属失败: %w", err)
 	}
 	return nil
 }
@@ -290,6 +559,7 @@ func (s *Store) seedDefaults(ctx context.Context) error {
 	defaultTracks := []Track{
 		{Key: "physics", Name: "物理类", Sort: 1, Enabled: true},
 		{Key: "history", Name: "历史类", Sort: 2, Enabled: true},
+		{Key: "common", Name: "未分科", Sort: 3, Enabled: true},
 	}
 	var statements []sqlite.Statement
 	for _, subject := range defaultSubjects {
