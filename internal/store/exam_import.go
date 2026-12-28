@@ -155,6 +155,25 @@ func (s *Store) inferExamImportClassAliases(ctx context.Context, ec ExamCohort, 
 		nameToClasses[name] = append([]string(nil), clsList...)
 	}
 	if len(nameToClasses) == 0 {
+		// 优先按目标阶段与分期的 student_period_memberships 反查历史/当期花名册班级，避免历史补录读到学生现行高年级班级。
+		mRows, mErr := s.db.Query(ctx, `SELECT st.name, c.name
+			FROM student_period_memberships m
+			JOIN students st ON st.id = m.student_id
+			JOIN classes c ON c.id = m.class_id
+			WHERE m.cohort_id = ? AND m.phase = ? AND m.roster_key = ? AND st.status <> 'transferred_out'`,
+			ec.CohortID, phase, ec.RosterKey)
+		if mErr != nil {
+			return nil, nil, mErr
+		}
+		for _, r := range mRows.Values {
+			n := NormalizePersonName(stringValue(r[0]))
+			cn := normalizeClassName(stringValue(r[1]))
+			if n != "" && cn != "" {
+				nameToClasses[n] = append(nameToClasses[n], cn)
+			}
+		}
+	}
+	if len(nameToClasses) == 0 {
 		rows, qErr := s.db.Query(ctx, `SELECT st.name, c.name
 			FROM students st
 			JOIN classes c ON c.id = st.current_class_id

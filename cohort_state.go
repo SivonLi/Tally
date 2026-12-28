@@ -81,7 +81,10 @@ func (a *app) openCohortDetail(cohortID int64) {
 	if changed {
 		a.selectedStageID = 0
 		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
 		a.stageBackfillUnlocked = false
+		a.dataMessage = ""
+		a.dataError = ""
 		a.dataClassFilter = 0
 		a.baselineClassFilter = 0
 		a.selectedStudentID = 0
@@ -142,6 +145,7 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	if stage == nil {
 		a.stageRosterPeriods = nil
 		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
 		a.reloadExams(ctx)
 		a.reloadAssessments(ctx)
 		return
@@ -150,17 +154,21 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	a.stageRosterPeriods = periods
 	if len(periods) == 0 {
 		a.selectedRosterKey = store.RosterKeyDefault
+		a.selectedRosterKeyExplicit = false
 	} else {
 		foundPeriod := false
-		for _, per := range periods {
-			if per.RosterKey == a.selectedRosterKey {
-				foundPeriod = true
-				break
+		if a.selectedRosterKeyExplicit {
+			for _, per := range periods {
+				if per.RosterKey == a.selectedRosterKey {
+					foundPeriod = true
+					break
+				}
 			}
 		}
 		if !foundPeriod {
 			activeKey, _ := a.store.ActiveRosterKey(ctx, cohort.ID, stage.GradeLevel)
 			a.selectedRosterKey = activeKey
+			a.selectedRosterKeyExplicit = false
 		}
 	}
 	counts, err := a.store.StageCountsForPeriod(ctx, cohort.ID, stage.AcademicYearStart, stage.GradeLevel, a.selectedRosterKey)
@@ -300,6 +308,7 @@ func (a *app) confirmSplitPhase() {
 	a.splitPhaseOpen = false
 	a.splitPhaseError = ""
 	a.selectedRosterKey = res.ToRosterKey
+	a.selectedRosterKeyExplicit = true
 	a.reloadSelectedCohort(ctx)
 	a.notifyMain(fmt.Sprintf(locales.CohortSplitPhaseDone(), formatInt(res.ArchivedClasses)))
 }
@@ -393,7 +402,10 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	a.selectedCohortID = idStr
 	a.selectedStageID = 0
 	a.selectedRosterKey = ""
+	a.selectedRosterKeyExplicit = false
 	a.stageBackfillUnlocked = false
+	a.dataMessage = ""
+	a.dataError = ""
 	a.dataClassFilter = 0
 	a.baselineClassFilter = 0
 	a.selectedStudentID = 0
@@ -427,6 +439,7 @@ func (a *app) selectStage(label string) {
 		}
 		a.selectedStageID = ids[index]
 		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
 		a.stageBackfillUnlocked = false
 		a.reloadSelectedCohort(context.Background())
 		a.bump()

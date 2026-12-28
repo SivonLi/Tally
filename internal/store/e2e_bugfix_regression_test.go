@@ -1,0 +1,318 @@
+package store_test
+
+import (
+	"context"
+	"testing"
+
+	"tally/internal/store"
+)
+
+func TestApplyStageImportRespectsExplicitPreSplitRosterKey(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+
+	cohort, err := s.CreateCohort(ctx, 2026, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SplitCohortPhase(ctx, cohort.ID, store.SplitPhaseInput{Label: "分科后"}); err != nil {
+		t.Fatal(err)
+	}
+	stageID := store.EncodeStageID(cohort.ID, store.PhaseG1)
+	_, err = s.ApplyStageImport(ctx, cohort.ID, stageID, store.StageImportRequest{
+		Kind:                 "students",
+		RosterKey:            store.RosterKeyDefault,
+		UseExplicitRosterKey: true,
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "55701", Name: "林一", ClassName: "557", Status: "active", SourceSheet: "Sheet1", SourceRow: 2},
+			},
+		},
+		Report: store.ImportReport{FileHash: "pre-split-stu", Path: "pre.xlsx", RowCount: 1},
+	})
+	if err != nil {
+		t.Fatalf("ApplyStageImport failed: %v", err)
+	}
+	preCounts, err := s.StageCountsForPeriod(ctx, cohort.ID, 2026, store.PhaseG1, store.RosterKeyDefault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postCounts, err := s.StageCountsForPeriod(ctx, cohort.ID, 2026, store.PhaseG1, store.RosterKeyPostSplit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preCounts.Classes != 1 || postCounts.Classes != 0 {
+		t.Fatalf("expected 1 pre_split class and 0 post_split classes, got pre=%d post=%d", preCounts.Classes, postCounts.Classes)
+	}
+}
+
+func TestHistoricalExamImportInfersClassAliasesFromPeriodMemberships(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+	if _, err := s.EnsureDefaultPlan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// 2025 级当前处于 2026 学年高二（g2）。
+	cohort, err := s.CreateCohort(ctx, 2025, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2Stage := store.EncodeStageID(cohort.ID, store.PhaseG2)
+	g1Stage := store.EncodeStageID(cohort.ID, store.PhaseG1)
+	students := []store.ImportStudent{
+		{StudentNo: "80001", Name: "赵甲", ClassName: "实验一班", Track: "physics", Status: "active", SourceSheet: "Sheet1", SourceRow: 2},
+		{StudentNo: "80002", Name: "钱乙", ClassName: "实验一班", Track: "physics", Status: "active", SourceSheet: "Sheet1", SourceRow: 3},
+		{StudentNo: "90001", Name: "孙丙", ClassName: "弘毅一班", Track: "history", Status: "active", SourceSheet: "Sheet1", SourceRow: 4},
+		{StudentNo: "90002", Name: "李丁", ClassName: "弘毅一班", Track: "history", Status: "active", SourceSheet: "Sheet1", SourceRow: 5},
+	}
+	// 先导入现行 g2，再解锁逆序补录历史 g1。
+	if _, err := s.ApplyStageImport(ctx, cohort.ID, g2Stage, store.StageImportRequest{
+		Kind:   "students",
+		Data:   store.ImportData{Students: students},
+		Report: store.ImportReport{FileHash: "g2-stu", Path: "g2.xlsx", RowCount: len(students)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyStageImport(ctx, cohort.ID, g1Stage, store.StageImportRequest{
+		Kind:               "students",
+		HistoricalBackfill: true,
+		Data:               store.ImportData{Students: students},
+		Report:             store.ImportReport{FileHash: "g1-stu", Path: "g1.xlsx", RowCount: len(students)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025,
+		Term:              "spring",
+		ExamType:          "midterm",
+		Name:              "2025-2026学年第二学期期中考试",
+		ExamDate:          "2026-04-22",
+		CohortIDs:         []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoreRows := []store.ImportStudent{
+		{CandidateCode: "C8001", Name: "赵甲", ClassName: "800", Scores: map[string]float64{"chinese": 110}, SourceSheet: "Sheet1", SourceRow: 2},
+		{CandidateCode: "C8002", Name: "钱乙", ClassName: "800", Scores: map[string]float64{"chinese": 112}, SourceSheet: "Sheet1", SourceRow: 3},
+		{CandidateCode: "C9001", Name: "孙丙", ClassName: "900", Scores: map[string]float64{"chinese": 105}, SourceSheet: "Sheet1", SourceRow: 4},
+		{CandidateCode: "C9002", Name: "李丁", ClassName: "900", Scores: map[string]float64{"chinese": 108}, SourceSheet: "Sheet1", SourceRow: 5},
+	}
+	preview, err := s.ValidateExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: "exam_scores",
+		Data:   store.ImportData{Students: scoreRows},
+		Report: store.ImportReport{FileHash: "g1-mid-scores", Path: "mid.xlsx", RowCount: len(scoreRows)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inferred := map[string]string{}
+	for _, iss := range preview.Issues {
+		if iss.Code == "class_alias_inferred" && len(iss.Args) == 2 {
+			inferred[iss.Args[0]] = iss.Args[1]
+		}
+	}
+	if inferred["800"] != "实验一班" || inferred["900"] != "弘毅一班" {
+		t.Fatalf("expected historical g1 aliases 800->实验一班 and 900->弘毅一班, got %+v (issues=%+v)", inferred, preview.Issues)
+	}
+}
+
+func TestExamCutoffImpactsCountsCommonTrackParticipants(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+	if _, err := s.EnsureDefaultPlan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2026, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageID := store.EncodeStageID(cohort.ID, store.PhaseG1)
+	if _, err := s.ApplyStageImport(ctx, cohort.ID, stageID, store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "55701", Name: "甲", ClassName: "557", Track: "", Status: "active", SourceSheet: "Sheet1", SourceRow: 2},
+				{StudentNo: "55702", Name: "乙", ClassName: "557", Track: "", Status: "active", SourceSheet: "Sheet1", SourceRow: 3},
+			},
+		},
+		Report: store.ImportReport{FileHash: "unsplit-stu", Path: "stu.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exam, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2026, Term: "autumn", ExamType: "midterm",
+		Name: "2026秋高一期中", ExamDate: "2026-11-18", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tot1, tot2 := 250.0, 150.0
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: "exam_scores",
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "55701", Name: "甲", ClassName: "557", TotalScore: &tot1, Scores: map[string]float64{"chinese": 120, "math": 130}, SourceSheet: "Sheet1", SourceRow: 2},
+				{StudentNo: "55702", Name: "乙", ClassName: "557", TotalScore: &tot2, Scores: map[string]float64{"chinese": 80, "math": 70}, SourceSheet: "Sheet1", SourceRow: 3},
+			},
+		},
+		Report: store.ImportReport{FileHash: "unsplit-sc", Path: "sc.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+		ExamID: exam.ID, CohortID: cohort.ID, Kind: "exam_cutoffs",
+		Data: store.ImportData{
+			TierCutoffs: []store.ImportTierCutoff{
+				{TierKey: "undergraduate", Track: "common", Value: 200},
+			},
+			SubjectCutoffs: []store.ImportSubjectCutoff{
+				{Subject: "chinese", TierKey: "undergraduate", Track: "common", Value: 100},
+			},
+		},
+		Report: store.ImportReport{FileHash: "unsplit-cu", Path: "cu.xlsx", RowCount: 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	impacts, err := s.ExamCutoffImpacts(ctx, exam.ID, cohort.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(impacts) != 2 {
+		t.Fatalf("expected 2 impacts, got %+v", impacts)
+	}
+	for _, imp := range impacts {
+		if imp.Rostered != 2 || imp.Reached != 1 {
+			t.Fatalf("expected common impact rostered=2 reached=1, got %+v", imp)
+		}
+	}
+}
+
+func TestStudentProfileSortsExamsByAcademicYearAndTermBeforeDate(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+	if _, err := s.EnsureDefaultPlan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2024, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g3Stage := store.EncodeStageID(cohort.ID, store.PhaseG3)
+	if _, err := s.ApplyStageImport(ctx, cohort.ID, g3Stage, store.StageImportRequest{
+		Kind: "students",
+		Data: store.ImportData{
+			Students: []store.ImportStudent{
+				{StudentNo: "51301", Name: "成甲", ClassName: "513", Track: "physics", Status: "active", SourceSheet: "Sheet1", SourceRow: 2},
+			},
+		},
+		Report: store.ImportReport{FileHash: "stu-sort", Path: "stu.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// 先创建 2026 秋考试，后创建 2025 春考试，且两者使用同一默认日期 2026-12-28。
+	ex2026Fall, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2026, Term: "autumn", ExamType: "midterm",
+		Name: "2026-2027学年第一学期期中考试", ExamDate: "2026-12-28", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex2025Spring, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2025, Term: "spring", ExamType: "final",
+		Name: "2025-2026学年第二学期期末考试", ExamDate: "2026-12-28", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for idx, exID := range []int64{ex2026Fall.ID, ex2025Spring.ID} {
+		tot := float64(100 + idx*10)
+		if _, err := s.ApplyExamImport(ctx, store.ExamImportRequest{
+			ExamID: exID, CohortID: cohort.ID, Kind: "exam_scores",
+			Data: store.ImportData{
+				Students: []store.ImportStudent{
+					{StudentNo: "51301", Name: "成甲", ClassName: "513", TotalScore: &tot, Scores: map[string]float64{"chinese": tot}, SourceSheet: "Sheet1", SourceRow: 2},
+				},
+			},
+			Report: store.ImportReport{FileHash: "sc-sort-" + string(rune('a'+idx)), Path: "sc.xlsx", RowCount: 1},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	students, _, err := s.ListStudents(ctx, store.StudentFilter{CohortID: cohort.ID, StageID: g3Stage, PageSize: 10})
+	if err != nil || len(students) != 1 {
+		t.Fatalf("ListStudents failed: %v, len=%d", err, len(students))
+	}
+	prof, err := s.GetStudentProfile(ctx, students[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prof.Exams) != 2 {
+		t.Fatalf("expected 2 exams, got %d", len(prof.Exams))
+	}
+	if prof.Exams[0].ExamID != ex2025Spring.ID || prof.Exams[1].ExamID != ex2026Fall.ID {
+		t.Fatalf("expected 2025 spring before 2026 fall, got [%s, %s]", prof.Exams[0].ExamName, prof.Exams[1].ExamName)
+	}
+}
+
+func TestTeacherOccupancyIgnoresHistoricalPhaseAndDeduplicatesCrossGradeWarnings(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+
+	c2025, err := s.CreateCohort(ctx, 2025, 2026) // 当前高二 g2
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2024, err := s.CreateCohort(ctx, 2024, 2026) // 当前高三 g3
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 合成教师陈燕飞在 2025 级现行高二 537 班同时任班主任+物理，并在历史高一 537 班补录了物理任课。
+	g2Stage := store.EncodeStageID(c2025.ID, store.PhaseG2)
+	g1Stage := store.EncodeStageID(c2025.ID, store.PhaseG1)
+	if _, err := s.ApplyStageImport(ctx, c2025.ID, g2Stage, store.StageImportRequest{
+		Kind: "assignments",
+		Data: store.ImportData{
+			Classes:      []string{"537"},
+			TeacherList:  []store.ImportTeacher{{Name: "陈燕飞", Subject: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			HeadTeachers: []store.ImportHeadTeacher{{ClassName: "537", TeacherName: "陈燕飞", SubjectHint: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			Assignments:  []store.ImportAssignment{{ClassName: "537", Subject: "physics", TeacherName: "陈燕飞", SourceSheet: "Sheet1", SourceRow: 2}},
+		},
+		Report: store.ImportReport{FileHash: "g2-assign", Path: "g2.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyStageImport(ctx, c2025.ID, g1Stage, store.StageImportRequest{
+		Kind:               "assignments",
+		HistoricalBackfill: true,
+		Data: store.ImportData{
+			Classes:     []string{"537"},
+			TeacherList: []store.ImportTeacher{{Name: "陈燕飞", Subject: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			Assignments: []store.ImportAssignment{{ClassName: "537", Subject: "physics", TeacherName: "陈燕飞", SourceSheet: "Sheet1", SourceRow: 2}},
+		},
+		Report: store.ImportReport{FileHash: "g1-assign", Path: "g1.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	occs, err := s.ListTeachersWithOccupancy(ctx, "陈燕飞", "", "")
+	if err != nil || len(occs) != 1 {
+		t.Fatalf("expected 1 teacher occupancy, got %+v err=%v", occs, err)
+	}
+	for _, a := range occs[0].ActiveAssignments {
+		if a.Phase != store.PhaseG2 {
+			t.Fatalf("expected only current-phase (g2) active assignments, got %+v", a)
+		}
+	}
+	warn, err := s.DetectCrossGradeWarnings(ctx, occs[0].TeacherID, c2024.ID)
+	if err != nil || warn == nil {
+		t.Fatalf("expected cross-grade warning, got warn=%+v err=%v", warn, err)
+	}
+	if len(warn.ExistingTargets) != 1 {
+		t.Fatalf("expected deduplicated 1 existing target (2025级 537), got %d: %+v", len(warn.ExistingTargets), warn.ExistingTargets)
+	}
+}

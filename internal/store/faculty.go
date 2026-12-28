@@ -68,10 +68,17 @@ func (s *Store) DetectCrossGradeWarnings(ctx context.Context, teacherID, targetC
 		return nil, ErrNotFound
 	}
 	var other []TeacherActiveAssignment
+	seenOther := map[string]bool{}
 	for _, item := range occ.ActiveAssignments {
-		if item.CohortID != targetCohortID {
-			other = append(other, item)
+		if item.CohortID == targetCohortID {
+			continue
 		}
+		dedupKey := fmt.Sprintf("%d\x00%s", item.CohortID, item.ClassName)
+		if seenOther[dedupKey] {
+			continue
+		}
+		seenOther[dedupKey] = true
+		other = append(other, item)
 	}
 	if len(other) == 0 {
 		return nil, nil
@@ -126,7 +133,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 		JOIN cohorts co ON co.id = ta.cohort_id
 		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
 		LEFT JOIN classes c ON c.id = tg.admin_class_id
-		WHERE ta.teacher_id IN (`+inClause+`) AND ta.status = 'active' AND co.current_phase <> 'graduated'
+		WHERE ta.teacher_id IN (`+inClause+`) AND ta.status = 'active' AND co.current_phase <> 'graduated' AND ta.phase = co.current_phase
 		ORDER BY co.enrollment_year DESC, tg.subject, tg.name`, args...)
 	if err != nil {
 		return nil, err
@@ -164,7 +171,7 @@ func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (
 		FROM class_head_teachers ht
 		JOIN cohorts co ON co.id = ht.cohort_id
 		JOIN classes c ON c.id = ht.class_id
-		WHERE ht.teacher_id IN (`+inClause+`) AND ht.status = 'active' AND co.current_phase <> 'graduated'
+		WHERE ht.teacher_id IN (`+inClause+`) AND ht.status = 'active' AND co.current_phase <> 'graduated' AND ht.phase = co.current_phase
 		ORDER BY co.enrollment_year DESC, c.name`, args...)
 	if err != nil {
 		return nil, err

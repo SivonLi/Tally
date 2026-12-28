@@ -55,6 +55,7 @@ func (a *app) openSettingsAt(pageID string) {
 	a.syncBaselineSet = true
 	a.syncWebDAVPassBase = a.syncWebDAVPassword
 	a.syncPkgPassBase = a.syncPackagePassword
+	a.resetSettingsTransientModals()
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:                locales.NavSettings(),
 		Width:                800,
@@ -80,7 +81,21 @@ func (a *app) openSettingsAt(pageID string) {
 	})
 	a.settingsWin.OnClosed(func() {
 		a.settingsWin = nil
+		a.resetSettingsTransientModals()
 	})
+}
+
+// resetSettingsTransientModals 重置设置窗口内的临时子弹窗与未保存守卫状态。
+func (a *app) resetSettingsTransientModals() {
+	a.resetDBOpen = false
+	a.restoreOpen = false
+	a.importDBOpen = false
+	a.settingsGuardOpen = false
+	a.syncConflictOpen = false
+	a.syncUploadConflictOpen = false
+	a.aboutInstallConfirmOpen = false
+	a.settingsPendingTab = ""
+	a.settingsPendingClose = false
 }
 
 func (a *app) settingsWindow() *mygo.Window {

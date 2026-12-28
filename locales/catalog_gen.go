@@ -4810,6 +4810,18 @@ func (msgs Messages) TrackHistory() string {
 	return Catalog.Format(msgs.locale, "trackHistory", nil)
 }
 
+// TrackCommon says "Unsplit"
+// in the language the app shows.
+func TrackCommon() string {
+	return i18n.Say(func(l string) string { return In(l).TrackCommon() })
+}
+
+// TrackCommon says "Unsplit"
+// in the language of msgs.
+func (msgs Messages) TrackCommon() string {
+	return Catalog.Format(msgs.locale, "trackCommon", nil)
+}
+
 // FacultyTabTeachers says "Teachers"
 // in the language the app shows.
 func FacultyTabTeachers() string {
@@ -16606,6 +16618,18 @@ func (msgs Messages) ImportIssueHeadTeacherTypo() string {
 	return Catalog.Format(msgs.locale, "importIssueHeadTeacherTypo", nil)
 }
 
+// ImportIssueHeadTeacherTypoSingle says "Class %s head teacher %s differs by 1 character from %s teacher %s. Please verify whether they are the same teacher o…"
+// in the language the app shows.
+func ImportIssueHeadTeacherTypoSingle() string {
+	return i18n.Say(func(l string) string { return In(l).ImportIssueHeadTeacherTypoSingle() })
+}
+
+// ImportIssueHeadTeacherTypoSingle says "Class %s head teacher %s differs by 1 character from %s teacher %s. Please verify whether they are the same teacher o…"
+// in the language of msgs.
+func (msgs Messages) ImportIssueHeadTeacherTypoSingle() string {
+	return Catalog.Format(msgs.locale, "importIssueHeadTeacherTypoSingle", nil)
+}
+
 // ImportIssueCohortEnrollmentConflict says "Grade %s maps to %s cohort, which already exists in phase %s."
 // in the language the app shows.
 func ImportIssueCohortEnrollmentConflict() string {
@@ -18982,13 +19006,13 @@ func (msgs Messages) ExamAutoNameHint() string {
 	return Catalog.Format(msgs.locale, "examAutoNameHint", nil)
 }
 
-// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → School & Academic Year)."
+// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → Subjects)."
 // in the language the app shows.
 func ExamFullMarksSettingsHint() string {
 	return i18n.Say(func(l string) string { return In(l).ExamFullMarksSettingsHint() })
 }
 
-// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → School & Academic Year)."
+// ExamFullMarksSettingsHint says "Subject full marks follow school-wide settings (Settings → Subjects)."
 // in the language of msgs.
 func (msgs Messages) ExamFullMarksSettingsHint() string {
 	return Catalog.Format(msgs.locale, "examFullMarksSettingsHint", nil)
@@ -19150,13 +19174,13 @@ func (msgs Messages) ImportModalQualityClean() string {
 	return Catalog.Format(msgs.locale, "importModalQualityClean", nil)
 }
 
-// ImportModalHistoryEmpty says "No import records yet."
+// ImportModalHistoryEmpty says "Completed imports for this item will appear here with details and undo options."
 // in the language the app shows.
 func ImportModalHistoryEmpty() string {
 	return i18n.Say(func(l string) string { return In(l).ImportModalHistoryEmpty() })
 }
 
-// ImportModalHistoryEmpty says "No import records yet."
+// ImportModalHistoryEmpty says "Completed imports for this item will appear here with details and undo options."
 // in the language of msgs.
 func (msgs Messages) ImportModalHistoryEmpty() string {
 	return Catalog.Format(msgs.locale, "importModalHistoryEmpty", nil)

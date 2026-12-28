@@ -758,6 +758,11 @@ func (a *app) importModalTitle() string {
 	}
 	if st.modalKind != importer.KindSchoolRoster && st.modalKind != importer.KindArchivedResults {
 		if co := a.selectedCohort(); co != nil {
+			if stage := a.selectedStage(); stage != nil && stage.GradeLevel != "" && stage.GradeLevel != co.CurrentPhase {
+				stageLabel := fmt.Sprintf(locales.LabelQualifier(),
+					a.stageName(stage.GradeLevel), school.AcademicYearLabel(stage.AcademicYearStart))
+				return fmt.Sprintf("%s · %s · %s", base, stageLabel, a.cohortName(co.EnrollmentYear))
+			}
 			return fmt.Sprintf("%s · %s", base, a.sidebarCohortLabel(*co))
 		}
 	}

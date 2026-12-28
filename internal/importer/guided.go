@@ -1806,6 +1806,7 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 	var issues []store.ImportIssue
 	seenSubject := map[string]bool{}
 	seenTier := map[string]bool{}
+	seenSkipped := map[string]bool{}
 	variantsBySubject := map[string]map[string]bool{}
 	enabledSubjects := map[string]bool{}
 	for _, subject := range subjects {
@@ -1854,10 +1855,14 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 				}
 				subject, variant, ok := subjectAndVariantByName(subjects, subjectText)
 				if !ok || !enabledSubjects[subject] {
-					issues = append(issues, store.ImportIssue{
-						Severity: "warning", Row: row.Number, Column: table.Headers[group.subjectColumn],
-						Code: "cutoff_subject_skipped", Args: []string{subjectText},
-					})
+					skipKey := fmt.Sprintf("%d\x00%s", row.Number, subjectText)
+					if !seenSkipped[skipKey] {
+						seenSkipped[skipKey] = true
+						issues = append(issues, store.ImportIssue{
+							Severity: "warning", Row: row.Number, Column: table.Headers[group.subjectColumn],
+							Code: "cutoff_subject_skipped", Args: []string{subjectText},
+						})
+					}
 					continue
 				}
 				key := subject + "\x00" + line.tier + "\x00" + group.track + "\x00" + variant

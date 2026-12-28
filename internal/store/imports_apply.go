@@ -50,7 +50,7 @@ func (s *Store) applyStageImportInternal(ctx context.Context, cohortID, stageID 
 		return ImportSummary{}, err
 	}
 	rosterKey := strings.TrimSpace(req.RosterKey)
-	if rosterKey == "" && !req.HistoricalBackfill {
+	if rosterKey == "" && !req.HistoricalBackfill && !req.UseExplicitRosterKey {
 		rosterKey = activeRosterKey
 	}
 	isHistoricalTarget := req.HistoricalBackfill || cohort.CurrentPhase != phase || rosterKey != activeRosterKey

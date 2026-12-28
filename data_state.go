@@ -463,6 +463,8 @@ func (a *app) trackName(key, fallback string) string {
 		return locales.TrackPhysics()
 	case "history":
 		return locales.TrackHistory()
+	case "common":
+		return locales.TrackCommon()
 	default:
 		if fallback != "" {
 			return fallback

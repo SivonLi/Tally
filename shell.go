@@ -242,6 +242,8 @@ func (a *app) navigateTo(page pageID) {
 		a.teacherProfileReturnCohort = 0
 		a.selectedTeacherID = 0
 		a.cohortDangerState().classDrawerOpen = false
+		a.dataMessage = ""
+		a.dataError = ""
 		a.page = page
 		a.lastPage = page
 		ctx := context.Background()

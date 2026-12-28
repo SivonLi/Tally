@@ -503,6 +503,10 @@ func (a *app) wizardValidate() {
 	}
 	cohort := a.selectedCohort()
 	stage := a.selectedStage()
+	rosterKey := a.selectedRosterKey
+	useExplicitRoster := len(a.stageRosterPeriods) > 0
+	assignTerm := a.cohortAssignTermFilter
+	histBackfill := a.isHistoricalBackfillStage()
 	sheetMissingMsg := locales.ImportWizardSheetMissing()
 	noStageMsg := locales.ImportNoStage()
 
@@ -545,8 +549,15 @@ func (a *app) wizardValidate() {
 			}
 			preview, err = st.ValidateStageImport(context.Background(), cohort.ID, stage.ID,
 				store.StageImportRequest{
-					Kind: kind, Data: data, Report: report,
-					Mapping: mapping, Issues: issues,
+					Kind:                 kind,
+					Data:                 data,
+					Report:               report,
+					Mapping:              mapping,
+					Issues:               issues,
+					RosterKey:            rosterKey,
+					UseExplicitRosterKey: useExplicitRoster,
+					Term:                 assignTerm,
+					HistoricalBackfill:   histBackfill,
 				})
 		}
 		return data, report, issues, preview, remarks, err
@@ -889,6 +900,10 @@ func (a *app) wizardApply() {
 	issues := wizard.Issues
 	cohort := a.selectedCohort()
 	stage := a.selectedStage()
+	rosterKey := a.selectedRosterKey
+	useExplicitRoster := len(a.stageRosterPeriods) > 0
+	assignTerm := a.cohortAssignTermFilter
+	histBackfill := a.isHistoricalBackfillStage()
 	noStageMsg := locales.ImportNoStage()
 	var selectedMerges []store.BaselineMergeSuggestion
 	if kind == importer.KindStudents && examID == 0 {
@@ -919,14 +934,15 @@ func (a *app) wizardApply() {
 		ctx := context.Background()
 		sum, applyErr := st.ApplyStageImport(ctx, cohort.ID, stage.ID,
 			store.StageImportRequest{
-				Kind:               kind,
-				Data:               data,
-				Report:             reqReport,
-				Mapping:            mapping,
-				Issues:             issues,
-				RosterKey:          a.selectedRosterKey,
-				Term:               a.cohortAssignTermFilter,
-				HistoricalBackfill: a.isHistoricalBackfillStage(),
+				Kind:                 kind,
+				Data:                 data,
+				Report:               reqReport,
+				Mapping:              mapping,
+				Issues:               issues,
+				RosterKey:            rosterKey,
+				UseExplicitRosterKey: useExplicitRoster,
+				Term:                 assignTerm,
+				HistoricalBackfill:   histBackfill,
 			})
 		if applyErr != nil {
 			return sum, stored, 0, applyErr
@@ -970,6 +986,8 @@ func (a *app) wizardApply() {
 		wizard.AppliedMergesCount = appliedMerges
 		wizard.Error = ""
 		wizard.Step = wizardStepResult
+		a.dataMessage = ""
+		a.dataError = ""
 		ctx := context.Background()
 		a.reloadCohorts(ctx)
 		if examID != 0 {
@@ -1053,6 +1071,8 @@ func (a *app) wizardApplySchoolRoster(wizard *importWizardState) {
 		wizard.SchoolRosterSummary = &sumCopy
 		wizard.Error = ""
 		wizard.Step = wizardStepResult
+		a.dataMessage = ""
+		a.dataError = ""
 		ctx := context.Background()
 		a.reloadCohorts(ctx)
 		if a.selectedCohort() == nil && len(a.cohorts) > 0 {
@@ -2621,7 +2641,10 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 	case "archive_personal_duplicate":
 		return fmt.Sprintf(locales.ImportIssueArchivePersonalDup(), arg(0), a.subjectName(arg(1), arg(1)))
 	case "head_teacher_typo_candidate":
-		return fmt.Sprintf(locales.ImportIssueHeadTeacherTypo(), arg(0), arg(1), arg(2), arg(3))
+		if a.importWizard != nil && a.importWizard.Kind == importer.KindSchoolRoster {
+			return fmt.Sprintf(locales.ImportIssueHeadTeacherTypo(), arg(0), arg(1), arg(2), arg(3))
+		}
+		return fmt.Sprintf(locales.ImportIssueHeadTeacherTypoSingle(), arg(0), arg(1), arg(2), arg(3))
 	case "cohort_enrollment_conflict":
 		return fmt.Sprintf(locales.ImportIssueCohortEnrollmentConflict(), a.stageName(arg(0)), arg(1), a.stageName(arg(2)))
 	case "missing_cohort":

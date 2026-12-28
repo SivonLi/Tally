@@ -116,6 +116,13 @@ func (s *Store) GetStudentProfile(ctx context.Context, studentID int64) (Student
 	}
 	allExams = append(allExams, track.Points...)
 	sort.SliceStable(allExams, func(i, j int) bool {
+		if allExams[i].AcademicYear != allExams[j].AcademicYear {
+			return allExams[i].AcademicYear < allExams[j].AcademicYear
+		}
+		ti, tj := termSortOrder(allExams[i].Semester), termSortOrder(allExams[j].Semester)
+		if ti != tj {
+			return ti < tj
+		}
 		if allExams[i].ExamDate != allExams[j].ExamDate {
 			return allExams[i].ExamDate < allExams[j].ExamDate
 		}
@@ -123,6 +130,17 @@ func (s *Store) GetStudentProfile(ctx context.Context, studentID int64) (Student
 	})
 	profile.Exams = allExams
 	return profile, nil
+}
+
+func termSortOrder(term string) int {
+	switch strings.ToLower(strings.TrimSpace(term)) {
+	case "autumn", "first":
+		return 1
+	case "spring", "second":
+		return 2
+	default:
+		return 3
+	}
 }
 
 // GetTeacherProfile 返回阶段 2 使用的教师完整档案（实时全校占用、跨届个人定量得分轨迹与按届分组的带班历史）。
@@ -169,7 +187,9 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 		JOIN exams e ON e.id = ec.exam_id
 		JOIN cohorts co ON co.id = ps.cohort_id
 		WHERE ps.teacher_id = ?
-		ORDER BY e.academic_year_start ASC, e.exam_date ASC, e.sequence ASC, e.id ASC, ps.subject`, teacherID)
+		ORDER BY e.academic_year_start ASC,
+			CASE WHEN e.term = 'autumn' THEN 1 WHEN e.term = 'spring' THEN 2 ELSE 3 END ASC,
+			e.exam_date ASC, e.sequence ASC, e.id ASC, ps.subject`, teacherID)
 	if err != nil {
 		return TeacherProfile{}, err
 	}

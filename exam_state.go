@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/xuri/excelize/v2"
 
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -75,6 +76,7 @@ func (a *app) setExamSelectionState(id, cohortID int64) {
 	a.examScoreSortAsc = false
 	a.examScoreClass = 0
 	a.examScorePage = 0
+	a.examCutoffTrack = ""
 }
 
 func (a *app) smartDefaultExamTab() int {
@@ -250,6 +252,7 @@ func (a *app) reloadExamData(ctx context.Context) {
 		a.examError = err.Error()
 		return
 	}
+	a.syncExamCutoffTrack()
 	a.examTargets, err = a.store.ListClassTargets(ctx, assessment.ID)
 	if err != nil {
 		a.examError = err.Error()
@@ -399,10 +402,18 @@ func (a *app) createExam() {
 		return
 	}
 	var cohortIDs []int64
+	cohortByID := make(map[int64]store.Cohort, len(a.cohorts))
+	for _, co := range a.cohorts {
+		cohortByID[co.ID] = co
+	}
 	for id, selected := range a.newExamCohorts {
-		if selected {
-			cohortIDs = append(cohortIDs, id)
+		if !selected {
+			continue
 		}
+		if co, ok := cohortByID[id]; ok && school.StageIndex(co.EnrollmentYear, int(a.newExamYear)) < 1 {
+			continue
+		}
+		cohortIDs = append(cohortIDs, id)
 	}
 	if len(cohortIDs) == 0 {
 		a.examError = locales.ExamCohortRequired()
@@ -451,6 +462,15 @@ created:
 	a.examMessage = ""
 	a.notifyMain(locales.ExamCreated())
 	a.reloadExams(ctx)
+	a.reloadSchoolOverview(ctx)
+	if co := a.selectedCohort(); co != nil {
+		if cExams, eErr := a.store.ListExamsByCohort(ctx, co.ID); eErr == nil {
+			a.cohortExams = cExams
+		}
+		if cAssess, ovErr := a.store.ListAssessmentOverviewByCohort(ctx, co.ID); ovErr == nil {
+			a.cohortAssessments = cAssess
+		}
+	}
 	if targetCohortID != 0 {
 		a.selectExamForCohortWithTab(exam.ID, targetCohortID, -1)
 	} else {
@@ -711,6 +731,44 @@ func (a *app) enabledTrackKeys() []string {
 		keys = []string{"physics", "history"}
 	}
 	return keys
+}
+
+// syncExamCutoffTrack 确保分数线页签默认选中当前考试确有数据的选科类别，避免切换未分科/分科考试后停留在空类别。
+func (a *app) syncExamCutoffTrack() {
+	tracks := a.enabledTrackKeys()
+	if len(tracks) == 0 {
+		return
+	}
+	hasTrack := map[string]bool{}
+	for _, tc := range a.examTierCutoffs {
+		if tc.Cutoff > 0 && tc.Track != "" {
+			hasTrack[tc.Track] = true
+		}
+	}
+	for _, sc := range a.examSubjectCutoffs {
+		if sc.Cutoff > 0 && sc.Track != "" {
+			hasTrack[sc.Track] = true
+		}
+	}
+	if a.examCutoffTrack != "" {
+		inEnabled := false
+		for _, k := range tracks {
+			if k == a.examCutoffTrack {
+				inEnabled = true
+				break
+			}
+		}
+		if inEnabled && (len(hasTrack) == 0 || hasTrack[a.examCutoffTrack]) {
+			return
+		}
+	}
+	for _, k := range tracks {
+		if hasTrack[k] {
+			a.examCutoffTrack = k
+			return
+		}
+	}
+	a.examCutoffTrack = tracks[0]
 }
 
 func (a *app) openCutoffModal() {

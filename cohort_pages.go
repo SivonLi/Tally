@@ -280,6 +280,7 @@ func (a *app) cohortDetailPage(p uiPalette) {
 						for idx, lbl := range periodLabels {
 							if lbl == nextPeriod {
 								a.selectedRosterKey = periodKeys[idx]
+								a.selectedRosterKeyExplicit = true
 								a.dataClassFilter = 0
 								a.baselineClassFilter = 0
 								a.reloadSelectedCohort(context.Background())
@@ -304,6 +305,7 @@ func (a *app) cohortDetailPage(p uiPalette) {
 							if lbl == nextLabel {
 								a.selectedStageID = ids[idx]
 								a.selectedRosterKey = ""
+								a.selectedRosterKeyExplicit = false
 								a.stageBackfillUnlocked = false
 								a.dataClassFilter = 0
 								a.baselineClassFilter = 0

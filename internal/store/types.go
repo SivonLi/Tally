@@ -811,8 +811,10 @@ type StageImportRequest struct {
 	Report  ImportReport
 	Mapping map[string]string
 	Issues  []ImportIssue
-	// RosterKey 指定写入的分班分期（"" 为默认分期，"post_split" 为高一分科后）；留空时默认取该阶段当前激活分期。
+	// RosterKey 指定写入的分班分期（"" 为默认分期，"post_split" 为高一分科后）；留空且未显式指定时默认取该阶段当前激活分期。
 	RosterKey string
+	// UseExplicitRosterKey 为 true 时严格按 RosterKey 写入（即便为空串 "" 也写入分科前分期，不自动重定向到活跃分期）。
+	UseExplicitRosterKey bool
 	// Term 指定任课关系的学期维度（"" | "autumn" | "spring"）。
 	Term string
 	// HistoricalBackfill 为 true（或目标阶段非当前在读阶段）时，导入学生只写该分期的 student_period_memberships，不覆盖 students.current_*。

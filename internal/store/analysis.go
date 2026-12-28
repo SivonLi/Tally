@@ -613,7 +613,9 @@ func (s *Store) QueryStudentTracking(ctx context.Context, cohortID int64, studen
 		JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
 		JOIN exams e ON e.id = ec.exam_id
 		WHERE ep.student_id = ?
-		ORDER BY e.academic_year_start ASC, e.exam_date ASC, e.sequence ASC, e.id ASC`, sid)
+		ORDER BY e.academic_year_start ASC,
+			CASE WHEN e.term = 'autumn' THEN 1 WHEN e.term = 'spring' THEN 2 ELSE 3 END ASC,
+			e.exam_date ASC, e.sequence ASC, e.id ASC`, sid)
 	if err != nil {
 		return StudentTrackResult{}, err
 	}

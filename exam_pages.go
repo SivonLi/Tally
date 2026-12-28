@@ -1529,10 +1529,18 @@ func (a *app) newExamModal(p uiPalette) {
 					if a.newExamCohorts == nil {
 						a.newExamCohorts = map[int64]bool{}
 					}
+					examStageIdx := school.StageIndex(cohort.EnrollmentYear, int(a.newExamYear))
+					if examStageIdx < 1 {
+						continue
+					}
 					checked := a.newExamCohorts[cohort.ID]
-					label := fmt.Sprintf(locales.LabelQualifier(),
-						a.sidebarCohortLabel(cohort), a.classOfName(cohort.GraduationYear))
-					if cohort.CurrentPhase == store.PhaseGraduated {
+					examPhase := school.StageKey(examStageIdx)
+					var label string
+					if examPhase != "" {
+						label = fmt.Sprintf(locales.LabelQualifier(),
+							fmt.Sprintf(locales.SidebarCohortLabel(), a.stageName(examPhase), cohort.EnrollmentYear),
+							a.classOfName(cohort.GraduationYear))
+					} else {
 						label = fmt.Sprintf(locales.LabelQualifier(),
 							a.cohortName(cohort.EnrollmentYear), a.classOfName(cohort.GraduationYear))
 					}
@@ -1541,7 +1549,6 @@ func (a *app) newExamModal(p uiPalette) {
 						a.bump()
 					}).Key("new-exam-cohort-" + strconv.FormatInt(cohort.ID, 10))
 					if checked && a.store != nil {
-						examPhase := school.StageKey(school.StageIndex(cohort.EnrollmentYear, int(a.newExamYear)))
 						if periods, pErr := a.store.ListCohortRosterPeriods(context.Background(), cohort.ID, examPhase); pErr == nil && len(periods) > 1 {
 							perLabels := make([]string, 0, len(periods))
 							perKeys := make([]string, 0, len(periods))

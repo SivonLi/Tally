@@ -973,13 +973,19 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 	}
 	out := make([]ExamCutoffImpact, 0, len(tierCutoffs)+len(subjCutoffs))
 	for _, c := range tierCutoffs {
+		trackCond := `ep.track_snapshot = ?`
+		args := []any{c.Value, ec.ID, c.Track}
+		if c.Track == "common" {
+			trackCond = `(ep.track_snapshot = '' OR ep.track_snapshot = 'common')`
+			args = []any{c.Value, ec.ID}
+		}
 		rows, err := s.db.Query(ctx, `SELECT
 			COUNT(*),
 			COALESCE(SUM(CASE WHEN ep.total_score >= ? THEN 1 ELSE 0 END), 0)
 			FROM exam_participants ep
-			WHERE ep.exam_cohort_id = ? AND ep.track_snapshot = ?
+			WHERE ep.exam_cohort_id = ? AND `+trackCond+`
 			AND ep.is_valid_for_calc = 1 AND ep.total_score IS NOT NULL AND ep.total_score > 0`,
-			c.Value, ec.ID, c.Track)
+			args...)
 		if err != nil {
 			return nil, err
 		}
@@ -1004,14 +1010,20 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 		})
 	}
 	for _, c := range subjCutoffs {
+		trackCond := `ep.track_snapshot = ?`
+		args := []any{c.Value, ec.ID, c.Subject, c.Track}
+		if c.Track == "common" {
+			trackCond = `(ep.track_snapshot = '' OR ep.track_snapshot = 'common')`
+			args = []any{c.Value, ec.ID, c.Subject}
+		}
 		rows, err := s.db.Query(ctx, `SELECT
 			COUNT(*),
 			COALESCE(SUM(CASE WHEN es.score >= ? THEN 1 ELSE 0 END), 0)
 			FROM exam_scores es
 			JOIN exam_participants ep ON ep.id = es.exam_participant_id
-			WHERE ep.exam_cohort_id = ? AND es.subject = ? AND ep.track_snapshot = ?
+			WHERE ep.exam_cohort_id = ? AND es.subject = ? AND `+trackCond+`
 			AND ep.is_valid_for_calc = 1 AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''`,
-			c.Value, ec.ID, c.Subject, c.Track)
+			args...)
 		if err != nil {
 			return nil, err
 		}
