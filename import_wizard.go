@@ -14,6 +14,7 @@ import (
 
 	"tally/internal/excel"
 	"tally/internal/importer"
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -54,6 +55,9 @@ type importWizardState struct {
 	SchoolRosterSummary      *store.SchoolRosterSummary
 	CreateMissingCohorts     bool
 	TypoMergeDecisions       map[string]string
+	RosterAcademicYear       int
+	RosterTerm               string
+	RosterPeriodMode         string
 	WorkbookRemarks          store.WorkbookRemarks
 	SelectedMergeSuggestions map[int]bool
 	AppliedMergesCount       int
@@ -135,6 +139,9 @@ func (a *app) wizardSelectKind(kind string) {
 	a.importWizard.SchoolRosterSummary = nil
 	a.importWizard.CreateMissingCohorts = true
 	a.importWizard.TypoMergeDecisions = map[string]string{}
+	a.importWizard.RosterAcademicYear = 0
+	a.importWizard.RosterTerm = ""
+	a.importWizard.RosterPeriodMode = ""
 	a.importWizard.WorkbookRemarks = store.WorkbookRemarks{}
 	a.importWizard.SelectedMergeSuggestions = map[int]bool{}
 	a.importWizard.AppliedMergesCount = 0
@@ -157,6 +164,10 @@ func (a *app) wizardContinueKind(kind string) {
 	}
 	defer a.bump()
 	wizard.Kind = kind
+	st := a.importCenterState()
+	st.modalKind = kind
+	st.modalTab = 0
+	a.reloadImportModalContext(context.Background())
 	wizard.Step = wizardStepSheet
 	wizard.Data = store.ImportData{}
 	wizard.Preview = store.ImportPreview{}
@@ -179,12 +190,21 @@ func (a *app) wizardContinueKind(kind string) {
 	}
 	wizard.Sheet = importer.BestSheet(kind, wizard.Workbook)
 	if wizard.Sheet == "" {
+		// 上一份工作簿中不包含下一类数据的工作表（例如成绩单里没有分数线表），重置文件并回到选文件步骤。
+		wizard.Workbook = nil
+		wizard.FilePath = ""
+		wizard.FileName = ""
 		wizard.Mapping = nil
+		wizard.Step = wizardStepFile
 		return
 	}
 	table, ok := wizard.Workbook.Sheet(wizard.Sheet)
 	if !ok {
+		wizard.Workbook = nil
+		wizard.FilePath = ""
+		wizard.FileName = ""
 		wizard.Mapping = nil
+		wizard.Step = wizardStepFile
 		return
 	}
 	wizard.Mapping = importer.AutoMappingFor(kind, table, a.subjects, a.wizardTierKeys())
@@ -387,10 +407,20 @@ func (a *app) applyWizardWorkbook(wizard *importWizardState, path string, workbo
 	wizard.SelectedMergeSuggestions = map[int]bool{}
 	wizard.AppliedMergesCount = 0
 	wizard.ConfirmedWarnings = false
+	if len(workbook.SheetNames()) == 0 {
+		wizard.Workbook = nil
+		wizard.Sheet = ""
+		wizard.Error = locales.ImportWizardEmptyWorkbook()
+		wizard.Step = wizardStepFile
+		return
+	}
 	if wizard.Sheet != "" {
+		wizard.Error = ""
 		if table, ok := workbook.Sheet(wizard.Sheet); ok {
 			wizard.Mapping = importer.AutoMappingFor(wizard.Kind, table, a.subjects, a.wizardTierKeys())
 		}
+	} else {
+		wizard.Error = fmt.Sprintf(locales.ImportWizardNoMatchingSheet(), importKindName(wizard.Kind))
 	}
 	wizard.Step = wizardStepSheet
 }
@@ -473,6 +503,10 @@ func (a *app) wizardValidate() {
 	}
 	cohort := a.selectedCohort()
 	stage := a.selectedStage()
+	rosterKey := a.selectedRosterKey
+	useExplicitRoster := len(a.stageRosterPeriods) > 0
+	assignTerm := a.cohortAssignTermFilter
+	histBackfill := a.isHistoricalBackfillStage()
 	sheetMissingMsg := locales.ImportWizardSheetMissing()
 	noStageMsg := locales.ImportNoStage()
 
@@ -515,8 +549,15 @@ func (a *app) wizardValidate() {
 			}
 			preview, err = st.ValidateStageImport(context.Background(), cohort.ID, stage.ID,
 				store.StageImportRequest{
-					Kind: kind, Data: data, Report: report,
-					Mapping: mapping, Issues: issues,
+					Kind:                 kind,
+					Data:                 data,
+					Report:               report,
+					Mapping:              mapping,
+					Issues:               issues,
+					RosterKey:            rosterKey,
+					UseExplicitRosterKey: useExplicitRoster,
+					Term:                 assignTerm,
+					HistoricalBackfill:   histBackfill,
 				})
 		}
 		return data, report, issues, preview, remarks, err
@@ -583,17 +624,41 @@ func (a *app) wizardValidateSchoolRoster(wizard *importWizardState) {
 	createMissing := wizard.CreateMissingCohorts
 	decisions := cloneStringMap(wizard.TypoMergeDecisions)
 	academicYearStart := a.academicYearStart
+	initYear := wizard.RosterAcademicYear
+	initTerm := wizard.RosterTerm
+	initPeriodMode := wizard.RosterPeriodMode
 	sheetMissingMsg := locales.ImportWizardSheetMissing()
 
-	work := func() (store.SchoolRosterData, store.ImportReport, []store.ImportIssue, store.SchoolRosterPreview, error) {
+	work := func() (store.SchoolRosterData, store.ImportReport, []store.ImportIssue, store.SchoolRosterPreview, int, string, string, error) {
 		table, ok := wb.Sheet(sheet)
 		if !ok {
-			return store.SchoolRosterData{}, store.ImportReport{}, nil, store.SchoolRosterPreview{}, errors.New(sheetMissingMsg)
+			return store.SchoolRosterData{}, store.ImportReport{}, nil, store.SchoolRosterPreview{}, 0, "", "", errors.New(sheetMissingMsg)
 		}
 		rosterData, parseIssues, err := importer.ParseSchoolRosterSheet(wb, sheet, mapping, subjects, defaultGrade)
 		if err != nil {
-			return store.SchoolRosterData{}, store.ImportReport{}, nil, store.SchoolRosterPreview{}, err
+			return store.SchoolRosterData{}, store.ImportReport{}, nil, store.SchoolRosterPreview{}, 0, "", "", err
 		}
+		effYear := initYear
+		if effYear <= 0 {
+			if rosterData.SuggestedAcademicYr > 0 {
+				effYear = rosterData.SuggestedAcademicYr
+			} else {
+				effYear = academicYearStart
+			}
+		}
+		effTerm := initTerm
+		if effTerm == "" && rosterData.SuggestedTerm != "" {
+			effTerm = rosterData.SuggestedTerm
+		}
+		effPeriodMode := initPeriodMode
+		if effPeriodMode == "" {
+			if rosterData.SuggestedUnsplitHint {
+				effPeriodMode = "default"
+			} else {
+				effPeriodMode = "auto"
+			}
+		}
+		targetRosterKey, useExplicitRoster := rosterPeriodModeToRequest(effPeriodMode)
 		report := store.ImportReport{
 			FileHash: wb.FileHash,
 			Path:     filePath,
@@ -609,16 +674,20 @@ func (a *app) wizardValidateSchoolRoster(wizard *importWizardState) {
 			report.Conversion = wb.Conversion
 		}
 		rp, valErr := st.ValidateSchoolRosterImport(context.Background(), academicYearStart, store.SchoolRosterImportRequest{
-			Data:                 rosterData,
-			Report:               report,
-			Mapping:              mapping,
-			Issues:               parseIssues,
-			CreateMissingCohorts: createMissing,
-			TypoMergeDecisions:   decisions,
+			Data:                    rosterData,
+			Report:                  report,
+			Mapping:                 mapping,
+			Issues:                  parseIssues,
+			CreateMissingCohorts:    createMissing,
+			TypoMergeDecisions:      decisions,
+			TargetAcademicYearStart: effYear,
+			TargetTerm:              effTerm,
+			TargetRosterKey:         targetRosterKey,
+			UseExplicitRosterKey:    useExplicitRoster,
 		})
-		return rosterData, report, parseIssues, rp, valErr
+		return rosterData, report, parseIssues, rp, effYear, effTerm, effPeriodMode, valErr
 	}
-	finish := func(rosterData store.SchoolRosterData, report store.ImportReport, parseIssues []store.ImportIssue, rp store.SchoolRosterPreview, err error) {
+	finish := func(rosterData store.SchoolRosterData, report store.ImportReport, parseIssues []store.ImportIssue, rp store.SchoolRosterPreview, effYear int, effTerm, effPeriodMode string, err error) {
 		defer a.bump()
 		wizard.Busy = false
 		if err != nil {
@@ -627,6 +696,9 @@ func (a *app) wizardValidateSchoolRoster(wizard *importWizardState) {
 		}
 		wizard.SchoolRosterData = rosterData
 		wizard.SchoolRosterParseIssues = append([]store.ImportIssue(nil), parseIssues...)
+		wizard.RosterAcademicYear = effYear
+		wizard.RosterTerm = effTerm
+		wizard.RosterPeriodMode = effPeriodMode
 		rpCopy := rp
 		wizard.SchoolRosterPreview = &rpCopy
 		wizard.Report = report
@@ -640,23 +712,34 @@ func (a *app) wizardValidateSchoolRoster(wizard *importWizardState) {
 		wizard.Step = wizardStepValidate
 	}
 	if win == nil {
-		rosterData, report, parseIssues, rp, err := work()
-		finish(rosterData, report, parseIssues, rp, err)
+		rosterData, report, parseIssues, rp, effYear, effTerm, effPeriodMode, err := work()
+		finish(rosterData, report, parseIssues, rp, effYear, effTerm, effPeriodMode, err)
 		return
 	}
 	wizard.Busy = true
 	wizard.Error = ""
 	a.bump()
 	go func() {
-		rosterData, report, parseIssues, rp, err := work()
+		rosterData, report, parseIssues, rp, effYear, effTerm, effPeriodMode, err := work()
 		win.Update(func() {
 			if a.importWizard != wizard {
 				return
 			}
-			finish(rosterData, report, parseIssues, rp, err)
+			finish(rosterData, report, parseIssues, rp, effYear, effTerm, effPeriodMode, err)
 			a.bump()
 		})
 	}()
+}
+
+func rosterPeriodModeToRequest(mode string) (rosterKey string, explicit bool) {
+	switch mode {
+	case "default":
+		return store.RosterKeyDefault, true
+	case "post_split":
+		return store.RosterKeyPostSplit, true
+	default:
+		return "", false
+	}
 }
 
 func (a *app) wizardRevalidateSchoolRoster(wizard *importWizardState) {
@@ -665,13 +748,18 @@ func (a *app) wizardRevalidateSchoolRoster(wizard *importWizardState) {
 	}
 	win := a.win
 	st := a.store
+	targetRosterKey, useExplicitRoster := rosterPeriodModeToRequest(wizard.RosterPeriodMode)
 	req := store.SchoolRosterImportRequest{
-		Data:                 wizard.SchoolRosterData,
-		Report:               wizard.Report,
-		Mapping:              cloneStringMap(wizard.Mapping),
-		Issues:               append([]store.ImportIssue(nil), wizard.SchoolRosterParseIssues...),
-		CreateMissingCohorts: wizard.CreateMissingCohorts,
-		TypoMergeDecisions:   cloneStringMap(wizard.TypoMergeDecisions),
+		Data:                    wizard.SchoolRosterData,
+		Report:                  wizard.Report,
+		Mapping:                 cloneStringMap(wizard.Mapping),
+		Issues:                  append([]store.ImportIssue(nil), wizard.SchoolRosterParseIssues...),
+		CreateMissingCohorts:    wizard.CreateMissingCohorts,
+		TypoMergeDecisions:      cloneStringMap(wizard.TypoMergeDecisions),
+		TargetAcademicYearStart: wizard.RosterAcademicYear,
+		TargetTerm:              wizard.RosterTerm,
+		TargetRosterKey:         targetRosterKey,
+		UseExplicitRosterKey:    useExplicitRoster,
 	}
 	academicYearStart := a.academicYearStart
 
@@ -737,7 +825,7 @@ func (a *app) wizardExportIssues(wizard *importWizardState) {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       title,
-			DefaultPath: "tally-import-issues.xlsx",
+			DefaultPath: defaultSaveDialogPath("tally-import-issues.xlsx"),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -812,6 +900,10 @@ func (a *app) wizardApply() {
 	issues := wizard.Issues
 	cohort := a.selectedCohort()
 	stage := a.selectedStage()
+	rosterKey := a.selectedRosterKey
+	useExplicitRoster := len(a.stageRosterPeriods) > 0
+	assignTerm := a.cohortAssignTermFilter
+	histBackfill := a.isHistoricalBackfillStage()
 	noStageMsg := locales.ImportNoStage()
 	var selectedMerges []store.BaselineMergeSuggestion
 	if kind == importer.KindStudents && examID == 0 {
@@ -842,8 +934,15 @@ func (a *app) wizardApply() {
 		ctx := context.Background()
 		sum, applyErr := st.ApplyStageImport(ctx, cohort.ID, stage.ID,
 			store.StageImportRequest{
-				Kind: kind, Data: data, Report: reqReport,
-				Mapping: mapping, Issues: issues,
+				Kind:                 kind,
+				Data:                 data,
+				Report:               reqReport,
+				Mapping:              mapping,
+				Issues:               issues,
+				RosterKey:            rosterKey,
+				UseExplicitRosterKey: useExplicitRoster,
+				Term:                 assignTerm,
+				HistoricalBackfill:   histBackfill,
 			})
 		if applyErr != nil {
 			return sum, stored, 0, applyErr
@@ -887,6 +986,8 @@ func (a *app) wizardApply() {
 		wizard.AppliedMergesCount = appliedMerges
 		wizard.Error = ""
 		wizard.Step = wizardStepResult
+		a.dataMessage = ""
+		a.dataError = ""
 		ctx := context.Background()
 		a.reloadCohorts(ctx)
 		if examID != 0 {
@@ -927,6 +1028,9 @@ func (a *app) wizardApplySchoolRoster(wizard *importWizardState) {
 	createMissing := wizard.CreateMissingCohorts
 	decisions := cloneStringMap(wizard.TypoMergeDecisions)
 	academicYearStart := a.academicYearStart
+	targetYear := wizard.RosterAcademicYear
+	targetTerm := wizard.RosterTerm
+	targetRosterKey, useExplicitRoster := rosterPeriodModeToRequest(wizard.RosterPeriodMode)
 
 	work := func() (store.SchoolRosterSummary, string, error) {
 		stored, err := st.StoreImportFile(filePath, report.FileHash)
@@ -936,12 +1040,16 @@ func (a *app) wizardApplySchoolRoster(wizard *importWizardState) {
 		reqReport := report
 		reqReport.StoredPath = stored
 		sum, applyErr := st.ApplySchoolRosterImport(context.Background(), academicYearStart, store.SchoolRosterImportRequest{
-			Data:                 rosterData,
-			Report:               reqReport,
-			Mapping:              mapping,
-			Issues:               issues,
-			CreateMissingCohorts: createMissing,
-			TypoMergeDecisions:   decisions,
+			Data:                    rosterData,
+			Report:                  reqReport,
+			Mapping:                 mapping,
+			Issues:                  issues,
+			CreateMissingCohorts:    createMissing,
+			TypoMergeDecisions:      decisions,
+			TargetAcademicYearStart: targetYear,
+			TargetTerm:              targetTerm,
+			TargetRosterKey:         targetRosterKey,
+			UseExplicitRosterKey:    useExplicitRoster,
 		})
 		return sum, stored, applyErr
 	}
@@ -963,6 +1071,8 @@ func (a *app) wizardApplySchoolRoster(wizard *importWizardState) {
 		wizard.SchoolRosterSummary = &sumCopy
 		wizard.Error = ""
 		wizard.Step = wizardStepResult
+		a.dataMessage = ""
+		a.dataError = ""
 		ctx := context.Background()
 		a.reloadCohorts(ctx)
 		if a.selectedCohort() == nil && len(a.cohorts) > 0 {
@@ -1089,7 +1199,7 @@ func (a *app) wizardDownloadTemplate() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       title,
-			DefaultPath: defaultPath,
+			DefaultPath: defaultSaveDialogPath(defaultPath),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -1200,7 +1310,7 @@ func (a *app) wizardSteps(p uiPalette, step int) {
 		idx = len(labels) - 1
 	}
 	ui.Textf("%d / %d · %s", idx+1, len(labels), labels[idx]).
-		Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+		Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
 }
 
 func (a *app) wizardItemStep(p uiPalette) {
@@ -1442,7 +1552,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					} else {
 						ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 							for _, issue := range wizard.Issues {
-								tone := p.warning
+								tone := p.accent
 								if issue.Severity == "blocking" {
 									tone = p.danger
 								}
@@ -1481,7 +1591,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 						for i := 0; i < limit; i++ {
 							issue := wizard.Issues[i]
-							tone := p.warning
+							tone := p.accent
 							if issue.Severity == "blocking" {
 								tone = p.danger
 							}
@@ -1490,8 +1600,8 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 								ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(0)).Children(func() {
 									ui.Text(a.importIssueText(issue)).Style(style.FontSize(bodySize(t)), style.Pretty(true))
 									if issue.Row > 0 {
-										ui.Textf(locales.ImportIssueLocation(), issue.Row,
-											a.importColumnName(issue.Column)).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+										ui.Text(a.formatImportIssueLocation(issue.Row, issue.Column)).
+											Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
 									}
 								})
 							})
@@ -1510,7 +1620,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 						return fmt.Sprintf("%d:%s:%d:%s", it.index, it.issue.Code, it.issue.Row, it.issue.Column)
 					}, func(it indexedImportIssue, _ ui.ListRow) {
 						issue := it.issue
-						tone := p.warning
+						tone := p.accent
 						if issue.Severity == "blocking" {
 							tone = p.danger
 						}
@@ -1582,14 +1692,22 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 func (a *app) wizardPreviewCountBadges(p uiPalette, wizard *importWizardState) {
 	t := p.theme
 	ui.Row().Style(style.Gap(t.Space(2)), style.Wrap(true)).Children(func() {
-		badge(p, fmt.Sprintf(locales.ImportWizardNew(), formatInt(wizard.Preview.New)), toneAccent)
-		badge(p, fmt.Sprintf(locales.ImportWizardUpdate(), formatInt(wizard.Preview.Update)), toneSuccess)
+		newTone := toneAccent
+		if wizard.Preview.New == 0 {
+			newTone = toneNeutral
+		}
+		updateTone := toneSuccess
+		if wizard.Preview.Update == 0 {
+			updateTone = toneNeutral
+		}
+		badge(p, fmt.Sprintf(locales.ImportWizardNew(), formatInt(wizard.Preview.New)), newTone)
+		badge(p, fmt.Sprintf(locales.ImportWizardUpdate(), formatInt(wizard.Preview.Update)), updateTone)
 		badge(p, fmt.Sprintf(locales.ImportWizardSkip(), formatInt(wizard.Preview.Skip)), toneNeutral)
 		blockingTone := toneDanger
 		if wizard.Preview.Blocking == 0 {
 			blockingTone = toneNeutral
 		}
-		warningTone := toneWarning
+		warningTone := toneAccent
 		if wizard.Preview.Warnings == 0 {
 			warningTone = toneNeutral
 		}
@@ -1742,6 +1860,72 @@ func (a *app) wizardStudentSummaryAndRemarks(p uiPalette, wizard *importWizardSt
 func (a *app) schoolRosterPreviewPanel(p uiPalette, wizard *importWizardState, rp *store.SchoolRosterPreview) {
 	t := p.theme
 	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
+		// 0. 目标学年 / 学期 / 分期配置（支持每学期替换任课与历史学年补录）
+		ui.Box().Style(style.Width(style.Fill), style.Columns(style.Tracks(style.Fr(1), style.Fr(1), style.Fr(1))), style.Gap(t.Space(3))).Children(func() {
+			a.dialogField("roster-target-year", locales.SchoolRosterTargetYearLabel(), "", func() {
+				yr := wizard.RosterAcademicYear
+				if yr <= 0 {
+					yr = a.academicYearStart
+				}
+				intField(&yr, school.MinAcademicYear, school.MaxAcademicYear, locales.SchoolRosterTargetYearLabel(), func() {
+					if yr != wizard.RosterAcademicYear {
+						wizard.RosterAcademicYear = yr
+						a.wizardRevalidateSchoolRoster(wizard)
+					}
+				})
+			})
+			a.dialogField("roster-target-term", locales.SchoolRosterTargetTermLabel(), "", func() {
+				termLabels := []string{
+					locales.SchoolRosterTargetTermAny(),
+					locales.ExamTermFirst(),
+					locales.ExamTermSecond(),
+				}
+				termCodes := []string{"", store.ExamTermFirst, store.ExamTermSecond}
+				chosen := termLabels[0]
+				for idx, code := range termCodes {
+					if code == wizard.RosterTerm {
+						chosen = termLabels[idx]
+						break
+					}
+				}
+				next := chosen
+				selectField("school-roster-term", &next, termLabels, locales.SchoolRosterTargetTermLabel(), func() {
+					for idx, lbl := range termLabels {
+						if lbl == next && termCodes[idx] != wizard.RosterTerm {
+							wizard.RosterTerm = termCodes[idx]
+							a.wizardRevalidateSchoolRoster(wizard)
+							break
+						}
+					}
+				})
+			})
+			a.dialogField("roster-target-period", locales.SchoolRosterTargetPeriodLabel(), "", func() {
+				perLabels := []string{
+					locales.SchoolRosterPeriodAuto(),
+					locales.SchoolRosterPeriodPreSplit(),
+					locales.SchoolRosterPeriodPostSplit(),
+				}
+				perCodes := []string{"auto", "default", "post_split"}
+				chosen := perLabels[0]
+				for idx, code := range perCodes {
+					if code == wizard.RosterPeriodMode {
+						chosen = perLabels[idx]
+						break
+					}
+				}
+				next := chosen
+				selectField("school-roster-period", &next, perLabels, locales.SchoolRosterTargetPeriodLabel(), func() {
+					for idx, lbl := range perLabels {
+						if lbl == next && perCodes[idx] != wizard.RosterPeriodMode {
+							wizard.RosterPeriodMode = perCodes[idx]
+							a.wizardRevalidateSchoolRoster(wizard)
+							break
+						}
+					}
+				})
+			})
+		})
+
 		// 1. 顶部汇总指标
 		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 			ui.Text(locales.SchoolRosterPreviewTitle()).Style(style.FontSize(bodySize(t)), style.FontWeight(600), style.TextColor(p.ink))
@@ -1994,6 +2178,10 @@ func (a *app) wizardResultStep(p uiPalette, wizard *importWizardState) {
 					formatInt(s.TeachersCreated), formatInt(s.TeachersUpdated),
 					formatInt(s.AssignmentsAdded)).
 					Style(style.FontSize(bodySize(t)), style.Pretty(true))
+				if s.AssignmentsReplaced > 0 {
+					ui.Textf(locales.SchoolRosterReplacedCount(), formatInt(s.AssignmentsReplaced)).
+						Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"))
+				}
 			} else if wizard.ArchiveSummary != nil {
 				ui.Textf(locales.ImportResultArchived(),
 					formatInt(wizard.ArchiveSummary.ResultRows),
@@ -2049,13 +2237,11 @@ func (a *app) wizardResultStep(p uiPalette, wizard *importWizardState) {
 						a.wizardContinueKind(next)
 					})
 				}
-				plainButton(locales.ImportWizardDone()).OnClick(func() {
-					if a.importReturn != nil {
-						a.returnFromImport()
-						return
-					}
-					a.closeImportWizard()
-				})
+				if a.importReturn == nil {
+					plainButton(locales.ImportWizardDone()).OnClick(func() {
+						a.closeImportWizard()
+					})
+				}
 			})
 		})
 	})
@@ -2205,6 +2391,9 @@ func (a *app) importFieldLabel(key string) string {
 	case importer.FieldStatus:
 		return locales.ImportFieldStatus()
 	case importer.FieldTotalScore:
+		if a.importWizard != nil && a.importWizard.Kind == importer.KindScores {
+			return locales.ColumnTotal()
+		}
 		return locales.ImportFieldTotalScore()
 	case importer.FieldNote:
 		return locales.ImportFieldNote()
@@ -2306,6 +2495,14 @@ func (a *app) importColumnName(column string) string {
 	return a.importFieldLabel(column)
 }
 
+func (a *app) formatImportIssueLocation(row int, column string) string {
+	colName := strings.TrimSpace(a.importColumnName(column))
+	if colName == "" {
+		return fmt.Sprintf(locales.ImportIssueRowOnly(), row)
+	}
+	return fmt.Sprintf(locales.ImportIssueLocation(), row, colName)
+}
+
 func importFieldSample(key string, table excel.Table, mapping map[string]string, subjects []store.Subject) string {
 	header := mapping[key]
 	if header == "" {
@@ -2361,6 +2558,18 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 		return fmt.Sprintf(locales.ImportIssueInvalidNumber(), arg(0))
 	case "no_rows":
 		return locales.ImportIssueNoRows()
+	case "no_rows_grade_mismatch":
+		rawSeen := strings.Split(arg(1), ",")
+		seenNames := make([]string, 0, len(rawSeen))
+		for _, code := range rawSeen {
+			if code = strings.TrimSpace(code); code != "" {
+				seenNames = append(seenNames, a.stageName(code))
+			}
+		}
+		return fmt.Sprintf(locales.ImportIssueNoRowsGradeMismatch(),
+			a.stageName(arg(0)), strings.Join(seenNames, locales.ListSeparator()))
+	case "teacher_cross_grade":
+		return fmt.Sprintf(locales.ImportIssueTeacherCrossGrade(), arg(0), arg(1))
 	case "duplicate_teacher_no":
 		return fmt.Sprintf(locales.ImportIssueDuplicateTeacherNo(), arg(0))
 	case "teacher_name_conflict":
@@ -2409,6 +2618,8 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 		return fmt.Sprintf(locales.ImportIssueCutoffZero(), arg(0), a.trackName(arg(1), arg(1)))
 	case "cutoff_subject_skipped":
 		return fmt.Sprintf(locales.ImportIssueCutoffSubjectSkipped(), arg(0))
+	case "cutoff_subject_variants":
+		return fmt.Sprintf(locales.ImportIssueCutoffSubjectVariants(), a.subjectName(arg(0), arg(0)), arg(1))
 	case "unknown_tier":
 		return fmt.Sprintf(locales.ImportIssueUnknownTier(), a.tierLabel(arg(0)))
 	case "negative_target":
@@ -2430,7 +2641,10 @@ func (a *app) importIssueText(issue store.ImportIssue) string {
 	case "archive_personal_duplicate":
 		return fmt.Sprintf(locales.ImportIssueArchivePersonalDup(), arg(0), a.subjectName(arg(1), arg(1)))
 	case "head_teacher_typo_candidate":
-		return fmt.Sprintf(locales.ImportIssueHeadTeacherTypo(), arg(0), arg(1), arg(2), arg(3))
+		if a.importWizard != nil && a.importWizard.Kind == importer.KindSchoolRoster {
+			return fmt.Sprintf(locales.ImportIssueHeadTeacherTypo(), arg(0), arg(1), arg(2), arg(3))
+		}
+		return fmt.Sprintf(locales.ImportIssueHeadTeacherTypoSingle(), arg(0), arg(1), arg(2), arg(3))
 	case "cohort_enrollment_conflict":
 		return fmt.Sprintf(locales.ImportIssueCohortEnrollmentConflict(), a.stageName(arg(0)), arg(1), a.stageName(arg(2)))
 	case "missing_cohort":

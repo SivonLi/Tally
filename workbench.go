@@ -423,6 +423,9 @@ func (a *app) assessmentResults(p uiPalette) {
 	})
 	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 		a.assessmentResultsHeader(p)
+		if a.assessmentError != "" {
+			notice(p, noticeDanger, a.assessmentError)
+		}
 		if len(a.assessmentRows) == 0 {
 			smallEmptyState(p, locales.AssessmentNoResults())
 			return
@@ -1299,6 +1302,10 @@ func (a *app) finishAssessmentCalculate(reqID uint64, result calc.Result, err er
 		if stale, ok := err.(*calc.BoundaryStaleError); ok {
 			a.setBoundaryStaleIssues(stale.Issues)
 		}
+		if valErr, ok := err.(*pipeline.ValidationError); ok {
+			a.assessmentError = a.localizePipelineValidationError(valErr)
+			return
+		}
 		a.assessmentError = localizeErrorMessage(err.Error())
 		return
 	}
@@ -1320,6 +1327,35 @@ func (a *app) finishAssessmentCalculate(reqID uint64, result calc.Result, err er
 	a.reloadWorkspaceSummary(ctx)
 }
 
+func (a *app) localizePipelineValidationError(valErr *pipeline.ValidationError) string {
+	if valErr == nil || len(valErr.Issues) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(valErr.Issues))
+	for _, issue := range valErr.Issues {
+		switch issue.Kind {
+		case "missing_grade_baseline":
+			subj := a.subjectName(issue.Subject, issue.Subject)
+			parts = append(parts, fmt.Sprintf(locales.PipelineIssueMissingBaseline(), subj))
+		case "missing_subject_cutoff":
+			subj := a.subjectName(issue.Subject, issue.Subject)
+			if issue.Track != "" {
+				tr := a.trackName(issue.Track, issue.Track)
+				parts = append(parts, fmt.Sprintf(locales.PipelineIssueMissingTrackCutoff(), subj, tr))
+			} else {
+				parts = append(parts, fmt.Sprintf(locales.PipelineIssueMissingCutoff(), subj))
+			}
+		case "missing_teaching_groups":
+			parts = append(parts, locales.PipelineIssueMissingTeachingGroups())
+		case "missing_students":
+			parts = append(parts, locales.PipelineIssueMissingStudents())
+		default:
+			parts = append(parts, localizeErrorMessage(issue.Message))
+		}
+	}
+	return fmt.Sprintf(locales.PipelineValidationPrefix(), strings.Join(parts, locales.ListSeparator()))
+}
+
 func (a *app) chooseAssessmentExport() {
 	name := "Tally.xlsx"
 	if overview := a.selectedAssessmentOverview(); overview != nil {
@@ -1328,7 +1364,7 @@ func (a *app) chooseAssessmentExport() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.AssessmentExport(),
-			DefaultPath: name,
+			DefaultPath: defaultSaveDialogPath(name),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -1379,6 +1415,7 @@ func (a *app) finishAssessmentExport(reqID uint64, path string, err error) {
 	a.assessmentBusy = false
 	if err != nil {
 		a.assessmentError = localizeErrorMessage(err.Error())
+		a.notifyMainError(a.assessmentError)
 		return
 	}
 	a.assessmentError = ""
@@ -1839,8 +1876,15 @@ func (a *app) finishZeroWork(reqID uint64, result calc.Result, err error) {
 			a.zeroError = ""
 			return
 		}
-		a.zeroError = err.Error()
-		a.assessmentError = localizeErrorMessage(err.Error())
+		if valErr, ok := err.(*pipeline.ValidationError); ok {
+			msg := a.localizePipelineValidationError(valErr)
+			a.zeroError = msg
+			a.assessmentError = msg
+			return
+		}
+		msg := localizeErrorMessage(err.Error())
+		a.zeroError = msg
+		a.assessmentError = msg
 		return
 	}
 	a.zeroOpen = false

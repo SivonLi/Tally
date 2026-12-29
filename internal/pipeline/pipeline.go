@@ -23,6 +23,8 @@ import (
 type Issue struct {
 	Kind    string
 	Message string
+	Subject string
+	Track   string
 }
 
 // ValidationError 汇总一次核算前的数据问题。
@@ -199,9 +201,24 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	if len(data.TeachingGroups) == 0 {
 		add("missing_teaching_groups", "批次没有教学班")
 	}
+	hasCommonCutoff := false
+	for _, item := range data.SubjectCutoffs {
+		if item.Track == "common" {
+			hasCommonCutoff = true
+			break
+		}
+	}
+	if !hasCommonCutoff {
+		for _, item := range data.TierCutoffs {
+			if item.Track == "common" {
+				hasCommonCutoff = true
+				break
+			}
+		}
+	}
 	validStudents := make([]store.Student, 0, len(data.Students))
 	for _, student := range data.Students {
-		converted := toCalcStudent(student)
+		converted := toCalcStudent(student, hasCommonCutoff)
 		if calc.IsValidStudent(converted, plan.Data) {
 			validStudents = append(validStudents, student)
 		}
@@ -209,8 +226,8 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	if len(validStudents) == 0 {
 		add("missing_students", "批次没有有效考生")
 	}
-	gradeAverages := gradeAverages(validStudents)
-	subjectTracks := subjectTracks(data)
+	gradeAverages := gradeAverages(validStudents, plan.Data, hasCommonCutoff)
+	subjectTracks := subjectTracks(validStudents, hasCommonCutoff)
 	references := map[string]calc.SubjectReference{}
 	for subject, average := range gradeAverages {
 		baseline := data.GradeBaselines[subject]
@@ -218,20 +235,46 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			baseline = weightedGradeBaseline(data, subject)
 		}
 		if baseline <= 0 {
-			add("missing_grade_baseline", fmt.Sprintf("学科 %s 缺少年级基数均分", subject))
+			issues = append(issues, Issue{
+				Kind:    "missing_grade_baseline",
+				Subject: subject,
+				Message: fmt.Sprintf("学科 %s 缺少年级基数均分", pipelineSubjectDisplayName(data, subject)),
+			})
 			continue
 		}
 		cutoffs := map[string]float64{}
+		variantCutoffs := map[string]map[string]float64{}
 		for _, item := range data.SubjectCutoffs {
 			if item.Subject != subject {
 				continue
 			}
-			cutoffs[item.Track] = item.Value
+			variant := strings.TrimSpace(item.Variant)
+			if variant == "" {
+				cutoffs[item.Track] = item.Value
+			} else {
+				if variantCutoffs[item.Track] == nil {
+					variantCutoffs[item.Track] = map[string]float64{}
+				}
+				variantCutoffs[item.Track][variant] = item.Value
+			}
+		}
+		// 若某学科仅有带教材版本的分数线（如地理湘教/地理人教），按字典序取首条作为默认统一线（并保留 variantCutoffs 供按版本开关使用）。
+		for track, vMap := range variantCutoffs {
+			if _, exists := cutoffs[track]; exists || len(vMap) == 0 {
+				continue
+			}
+			var keys []string
+			for vk := range vMap {
+				keys = append(keys, vk)
+			}
+			sort.Strings(keys)
+			cutoffs[track] = vMap[keys[0]]
 		}
 		reference := calc.SubjectReference{
 			GradeAverage:         average,
 			GradeBaselineAverage: baseline,
 			Cutoffs:              cutoffs,
+			VariantCutoffs:       variantCutoffs,
 		}
 		if len(cutoffs) == 1 {
 			for _, value := range cutoffs {
@@ -239,7 +282,11 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			}
 		}
 		if len(cutoffs) == 0 {
-			add("missing_subject_cutoff", fmt.Sprintf("学科 %s 缺少分数线", subject))
+			issues = append(issues, Issue{
+				Kind:    "missing_subject_cutoff",
+				Subject: subject,
+				Message: fmt.Sprintf("学科 %s 缺少分数线", pipelineSubjectDisplayName(data, subject)),
+			})
 			continue
 		}
 		for _, track := range subjectTracks[subject] {
@@ -247,7 +294,12 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 				continue
 			}
 			if _, ok := cutoffs[track]; !ok {
-				add("missing_subject_cutoff", fmt.Sprintf("学科 %s 缺少 %s 类分数线", subject, track))
+				issues = append(issues, Issue{
+					Kind:    "missing_subject_cutoff",
+					Subject: subject,
+					Track:   track,
+					Message: fmt.Sprintf("学科 %s 缺少 %s 类分数线", pipelineSubjectDisplayName(data, subject), pipelineTrackDisplayName(track)),
+				})
 			}
 		}
 		references[subject] = reference
@@ -258,6 +310,37 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			tierCutoffs[item.TierKey] = map[string]float64{}
 		}
 		tierCutoffs[item.TierKey][item.Track] = item.Value
+	}
+	// 当方案为高档位（如清北/C9/985/211）配置了相对基准档位（如特控线）的加分偏移，且该档位完全未导入总分线时，按方案规则自动推导。
+	// 若用户已手工导入了该档位某选科的分数线但漏掉另一选科，保留原样以触发缺线校验提醒。
+	for _, tier := range plan.Tiers {
+		if len(tierCutoffs[tier.Key]) > 0 {
+			continue
+		}
+		baseKey := strings.TrimSpace(tier.CutoffBaseTier)
+		if baseKey == "" || len(tier.CutoffOffsetByTrack) == 0 {
+			continue
+		}
+		baseMap := tierCutoffs[baseKey]
+		if len(baseMap) == 0 {
+			continue
+		}
+		derived := map[string]float64{}
+		for track, baseVal := range baseMap {
+			if baseVal <= 0 {
+				continue
+			}
+			offset, ok := tier.CutoffOffsetByTrack[track]
+			if !ok && track == "common" {
+				offset, ok = tier.CutoffOffsetByTrack["physics"]
+			}
+			if ok && baseVal+offset > 0 {
+				derived[track] = baseVal + offset
+			}
+		}
+		if len(derived) > 0 {
+			tierCutoffs[tier.Key] = derived
+		}
 	}
 	hasAnyTierCutoff := false
 	for _, tier := range plan.Tiers {
@@ -297,7 +380,7 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	}
 	studentTracks := map[string]bool{}
 	for _, student := range validStudents {
-		studentTracks[normalizeTrack(student)] = true
+		studentTracks[normalizeTrack(student, hasCommonCutoff)] = true
 	}
 	for _, tier := range plan.Tiers {
 		if len(tierCutoffs[tier.Key]) == 0 && hasAnyTierCutoff && !hasNonZeroTarget(tier.Key) {
@@ -312,13 +395,14 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 			}
 		}
 	}
-	actualCounts := actualTierCounts(data, plan, tierCutoffs, &issues)
+	actualCounts := actualTierCounts(data, plan, tierCutoffs, hasCommonCutoff, &issues)
 	classes := make([]calc.AdminClass, 0, len(data.Classes))
 	for _, class := range data.Classes {
 		classes = append(classes, calc.AdminClass{
-			ID:    strconv.FormatInt(class.ID, 10),
-			Name:  class.Name,
-			Grade: data.Batch.Grade,
+			ID:              strconv.FormatInt(class.ID, 10),
+			Name:            class.Name,
+			Grade:           data.Batch.Grade,
+			SubjectVariants: class.SubjectVariants,
 		})
 	}
 	teachingGroups := make([]calc.TeachingGroup, 0, len(data.TeachingGroups))
@@ -336,7 +420,7 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 		if !participates {
 			continue
 		}
-		if !teachingGroupHasStudents(data, group, plan.Data) {
+		if !teachingGroupHasStudents(data, group, plan.Data, hasCommonCutoff) {
 			continue
 		}
 		baseline := group.BaselineAverage
@@ -370,7 +454,7 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	}
 	students := make([]calc.Student, 0, len(validStudents))
 	for _, student := range validStudents {
-		cs := toCalcStudent(student)
+		cs := toCalcStudent(student, hasCommonCutoff)
 		if len(cs.TeachingGroups) > 0 {
 			filtered := make(map[string]string, len(cs.TeachingGroups))
 			for subject, id := range student.TeachingGroups {
@@ -426,11 +510,15 @@ func build(data store.BatchData, plan assessment.Config) (calc.Input, []Issue) {
 	}, issues
 }
 
-func toCalcStudent(student store.Student) calc.Student {
-	flags := make([]string, 0, len(student.ScoreFlags))
-	for _, flag := range student.ScoreFlags {
-		if flag != "" {
-			flags = append(flags, flag)
+func toCalcStudent(student store.Student, preferCommon bool) calc.Student {
+	var flags []string
+	if totalFlag := strings.TrimSpace(student.ScoreFlags["total"]); totalFlag != "" {
+		flags = append(flags, totalFlag)
+	}
+	subjectFlags := make(map[string]string, len(student.ScoreFlags))
+	for subj, flag := range student.ScoreFlags {
+		if subj != "total" && strings.TrimSpace(flag) != "" {
+			subjectFlags[subj] = strings.TrimSpace(flag)
 		}
 	}
 	teachingGroups := make(map[string]string, len(student.TeachingGroups))
@@ -445,20 +533,23 @@ func toCalcStudent(student store.Student) calc.Student {
 		ID:             studentID,
 		Name:           student.Name,
 		AdminClassID:   strconv.FormatInt(student.ClassID, 10),
-		Track:          normalizeTrack(student),
+		Track:          normalizeTrack(student, preferCommon),
 		Status:         student.Status,
+		Japanese:       student.Japanese,
 		Flags:          flags,
+		SubjectFlags:   subjectFlags,
 		Scores:         student.Scores,
 		TeachingGroups: teachingGroups,
 	}
 }
 
-func gradeAverages(students []store.Student) map[string]float64 {
+func gradeAverages(students []store.Student, dataCfg assessment.DataConfig, preferCommon bool) map[string]float64 {
 	sums := map[string]float64{}
 	counts := map[string]int{}
 	for _, student := range students {
+		cs := toCalcStudent(student, preferCommon)
 		for subject, score := range student.Scores {
-			if score <= 0 {
+			if !calc.IsValidStudentForSubject(cs, subject, dataCfg) {
 				continue
 			}
 			sums[subject] += score
@@ -497,12 +588,10 @@ func weightedGradeBaseline(data store.BatchData, subject string) float64 {
 	return total / float64(count)
 }
 
-func teachingGroupHasStudents(data store.BatchData, group store.TeachingGroup, config assessment.DataConfig) bool {
+func teachingGroupHasStudents(data store.BatchData, group store.TeachingGroup, config assessment.DataConfig, preferCommon bool) bool {
 	for _, student := range data.Students {
-		if !calc.IsValidStudent(toCalcStudent(student), config) {
-			continue
-		}
-		if score, ok := student.Scores[group.Subject]; !ok || score <= 0 {
+		cs := toCalcStudent(student, preferCommon)
+		if !calc.IsValidStudentForSubject(cs, group.Subject, config) {
 			continue
 		}
 		if student.TeachingGroups[group.Subject] == group.ID {
@@ -512,11 +601,14 @@ func teachingGroupHasStudents(data store.BatchData, group store.TeachingGroup, c
 	return false
 }
 
-func subjectTracks(data store.BatchData) map[string][]string {
+func subjectTracks(students []store.Student, preferCommon bool) map[string][]string {
 	tracks := map[string]map[string]bool{}
-	for _, student := range data.Students {
-		track := normalizeTrack(student)
-		for subject := range student.Scores {
+	for _, student := range students {
+		track := normalizeTrack(student, preferCommon)
+		for subject, score := range student.Scores {
+			if score <= 0 {
+				continue
+			}
 			if tracks[subject] == nil {
 				tracks[subject] = map[string]bool{}
 			}
@@ -535,7 +627,7 @@ func subjectTracks(data store.BatchData) map[string][]string {
 	return result
 }
 
-func actualTierCounts(data store.BatchData, plan assessment.Config, cutoffs map[string]map[string]float64, issues *[]Issue) map[string]map[string]float64 {
+func actualTierCounts(data store.BatchData, plan assessment.Config, cutoffs map[string]map[string]float64, preferCommon bool, issues *[]Issue) map[string]map[string]float64 {
 	hasExplicitActuals := false
 	for _, target := range data.ClassTargets {
 		if len(target.ActualCounts) > 0 {
@@ -560,7 +652,7 @@ func actualTierCounts(data store.BatchData, plan assessment.Config, cutoffs map[
 	}
 	valid := map[int64]bool{}
 	for _, student := range data.Students {
-		if calc.IsValidStudent(toCalcStudent(student), plan.Data) {
+		if calc.IsValidStudent(toCalcStudent(student, preferCommon), plan.Data) {
 			valid[student.ID] = true
 		}
 	}
@@ -574,7 +666,7 @@ func actualTierCounts(data store.BatchData, plan assessment.Config, cutoffs map[
 			result[classID] = map[string]float64{}
 		}
 		for _, tier := range plan.Tiers {
-			track := normalizeTrack(student)
+			track := normalizeTrack(student, preferCommon)
 			cutoff := cutoffs[tier.Key][track]
 			if cutoff <= 0 {
 				continue
@@ -588,8 +680,13 @@ func actualTierCounts(data store.BatchData, plan assessment.Config, cutoffs map[
 	return result
 }
 
-func normalizeTrack(student store.Student) string {
-	if student.Track == "physics" || student.Track == "history" {
+func normalizeTrack(student store.Student, preferCommon bool) string {
+	if preferCommon && student.Track != "physics" && student.Track != "history" &&
+		!strings.Contains(student.Elective, "物理") && !strings.Contains(student.Elective, "物") &&
+		!strings.Contains(student.Elective, "历史") && !strings.Contains(student.Elective, "史") && !strings.Contains(student.Elective, "历") {
+		return "common"
+	}
+	if student.Track == "physics" || student.Track == "history" || student.Track == "common" {
 		return student.Track
 	}
 	if strings.Contains(student.Elective, "历史") || strings.Contains(student.Elective, "史") || strings.Contains(student.Elective, "历") {
@@ -602,4 +699,38 @@ func normalizeTrack(student store.Student) string {
 		return student.Track
 	}
 	return "physics"
+}
+
+var defaultPipelineSubjectNames = map[string]string{
+	"chinese":   "语文",
+	"math":      "数学",
+	"english":   "英语",
+	"japanese":  "日语",
+	"physics":   "物理",
+	"chemistry": "化学",
+	"biology":   "生物",
+	"politics":  "政治",
+	"history":   "历史",
+	"geography": "地理",
+	"total":     "总分",
+}
+
+func pipelineSubjectDisplayName(_ store.BatchData, key string) string {
+	if name, ok := defaultPipelineSubjectNames[strings.TrimSpace(key)]; ok {
+		return name
+	}
+	return key
+}
+
+func pipelineTrackDisplayName(track string) string {
+	switch strings.TrimSpace(track) {
+	case "physics":
+		return "物理"
+	case "history":
+		return "历史"
+	case "common":
+		return "未分科"
+	default:
+		return track
+	}
 }

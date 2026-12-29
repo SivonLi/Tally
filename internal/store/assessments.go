@@ -111,7 +111,8 @@ func (s *Store) LoadAssessmentContext(ctx context.Context, assessmentID int64) (
 		e.id, e.academic_year_start, e.term, e.exam_type, e.name, e.exam_date, e.sequence, e.status, e.created_at,
 		ec.id, ec.cohort_id, ec.phase_at_exam,
 		c.id, c.enrollment_year, c.graduation_year, c.current_phase, c.current_academic_year_start, c.graduated_at, c.created_at,
-		EXISTS(SELECT 1 FROM archived_assessments aa WHERE aa.assessment_id = a.id)
+		EXISTS(SELECT 1 FROM archived_assessments aa WHERE aa.assessment_id = a.id),
+		ec.roster_key
 		FROM assessments a
 		JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
 		JOIN exams e ON e.id = ec.exam_id
@@ -179,6 +180,7 @@ func (s *Store) LoadAssessmentContext(ctx context.Context, assessmentID int64) (
 			CohortID:          intValue(r[17]),
 			StageID:           EncodeStageID(cohortID, stagePhase),
 			GradeLevelAtExam:  phaseAtExam,
+			RosterKey:         stringValue(r[27]),
 			CohortName:        formatCohortLabel(int(intValue(r[20]))),
 			EnrollmentYear:    int(intValue(r[20])),
 			GraduationYear:    int(intValue(r[21])),
@@ -215,6 +217,8 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	}
 	cohortID := ac.ExamCohort.CohortID
 	phase := phaseForStage(ac.ExamCohort.GradeLevelAtExam)
+	rosterKey := ac.ExamCohort.RosterKey
+	examTerm := strings.TrimSpace(ac.Exam.Term)
 
 	data := BatchData{
 		Batch: Batch{
@@ -234,16 +238,20 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		ExcludedCompletionClasses: map[int64]bool{},
 	}
 
-	// 1. 行政班列表（按考试所在阶段 + 参试快照中引用的班级）。
-	classRows, err := s.db.Query(ctx, `SELECT id, name FROM classes
-		WHERE cohort_id = ? AND (phase = ? OR id IN (
+	// 1. 行政班列表（按考试所在阶段与分期 + 参试快照中引用的班级，同时读取教材/试卷版本配置）。
+	classRows, err := s.db.Query(ctx, `SELECT id, name, subject_variants_json FROM classes
+		WHERE cohort_id = ? AND ((phase = ? AND roster_key = ?) OR id IN (
 			SELECT DISTINCT class_id FROM exam_participants WHERE exam_cohort_id = ? AND class_id IS NOT NULL
-		)) ORDER BY name`, cohortID, phase, ac.ExamCohort.ID)
+		)) ORDER BY name`, cohortID, phase, rosterKey, ac.ExamCohort.ID)
 	if err != nil {
 		return BatchData{}, err
 	}
 	for _, r := range classRows.Values {
-		data.Classes = append(data.Classes, Class{ID: intValue(r[0]), Name: stringValue(r[1])})
+		var variants map[string]string
+		if raw := strings.TrimSpace(stringValue(r[2])); raw != "" && raw != "{}" {
+			_ = json.Unmarshal([]byte(raw), &variants)
+		}
+		data.Classes = append(data.Classes, Class{ID: intValue(r[0]), Name: stringValue(r[1]), SubjectVariants: variants})
 	}
 
 	// 2. 参试学生与考务快照（无学号学生优先使用本次考试考号/考生号作为展示与核算标识）。
@@ -293,8 +301,8 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		) ELSE 0 END
 		FROM teaching_groups g
 		LEFT JOIN subjects subj ON subj."key" = g.subject
-		WHERE g.cohort_id = ? AND g.phase = ? AND COALESCE(subj.assessed, 1) = 1
-		ORDER BY g.subject, g.name`, cohortID, phase)
+		WHERE g.cohort_id = ? AND g.phase = ? AND g.roster_key = ? AND COALESCE(subj.assessed, 1) = 1
+		ORDER BY g.subject, g.name`, cohortID, phase, rosterKey)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -333,7 +341,7 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	walkRows, err := s.db.Query(ctx, `SELECT tgs.student_id, tgs.subject, tgs.teaching_group_id
 		FROM teaching_group_students tgs
 		LEFT JOIN subjects subj ON subj."key" = tgs.subject
-		WHERE tgs.cohort_id = ? AND tgs.phase = ? AND tgs.ended_at IS NULL AND COALESCE(subj.assessed, 1) = 1`, cohortID, phase)
+		WHERE tgs.cohort_id = ? AND tgs.phase = ? AND tgs.roster_key = ? AND tgs.ended_at IS NULL AND COALESCE(subj.assessed, 1) = 1`, cohortID, phase, rosterKey)
 	if err != nil {
 		return BatchData{}, err
 	}
@@ -363,39 +371,90 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 			data.Students[idx].TeachingGroups[subj] = snapTG
 		}
 		val, present := nullableFloat(r[2])
+		flag := strings.TrimSpace(stringValue(r[3]))
+		if flag != "" {
+			data.Students[idx].ScoreFlags[subj] = flag
+		}
 		if present && val != nil {
 			data.Students[idx].Scores[subj] = *val
-			data.Students[idx].ScoreFlags[subj] = stringValue(r[3])
 		}
 	}
 
-	// 5. 任课关系。
-	assignRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, t.name, ta.teaching_group_id
+	// 5. 任课关系（按考试所在分期 roster_key 与学期 term 精准匹配：
+	//    优先取 ta.term == exam.Term，缺失时依次回退上一学期（如春季回退秋季）与未分学期通用任课 ""）。
+	assignRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, t.name, ta.teaching_group_id, ta.term
 		FROM teaching_assignments ta
 		JOIN teachers t ON t.id = ta.teacher_id
 		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
 		LEFT JOIN subjects subj ON subj."key" = tg.subject
-		WHERE ta.cohort_id = ? AND ta.phase = ?
-		AND (ta.status = 'active' OR ta.end_reason = 'promoted' OR ta.end_reason = 'graduated')
+		WHERE ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ?
+		AND (ta.status = 'active' OR ta.end_reason IN ('promoted','split','graduated'))
 		AND COALESCE(subj.assessed, 1) = 1
-		ORDER BY ta.id`, cohortID, phase)
+		ORDER BY ta.id`, cohortID, phase, rosterKey)
 	if err != nil {
 		return BatchData{}, err
 	}
-	seenAssign := map[string]bool{}
+	type rawAssign struct {
+		teacherID   int64
+		teacherName string
+		tgID        int64
+		term        string
+	}
+	byGroup := map[int64][]rawAssign{}
+	var groupOrder []int64
 	for _, r := range assignRows.Values {
-		tid := intValue(r[0])
-		tgID := intValue(r[2])
-		key := fmt.Sprintf("%d\x00%d", tid, tgID)
-		if seenAssign[key] {
-			continue
+		item := rawAssign{
+			teacherID:   intValue(r[0]),
+			teacherName: stringValue(r[1]),
+			tgID:        intValue(r[2]),
+			term:        strings.TrimSpace(stringValue(r[3])),
 		}
-		seenAssign[key] = true
-		data.Assignments = append(data.Assignments, Assignment{
-			TeacherID:       tid,
-			TeacherName:     stringValue(r[1]),
-			TeachingGroupID: tgID,
-		})
+		if _, exists := byGroup[item.tgID]; !exists {
+			groupOrder = append(groupOrder, item.tgID)
+		}
+		byGroup[item.tgID] = append(byGroup[item.tgID], item)
+	}
+	seenAssign := map[string]bool{}
+	for _, tgID := range groupOrder {
+		items := byGroup[tgID]
+		// 按优先级筛选当前教学班对本场考试生效的学期记录。
+		var candidates []rawAssign
+		if examTerm != "" {
+			for _, it := range items {
+				if it.term == examTerm {
+					candidates = append(candidates, it)
+				}
+			}
+			if len(candidates) == 0 && examTerm == ExamTermSecond {
+				for _, it := range items {
+					if it.term == ExamTermFirst {
+						candidates = append(candidates, it)
+					}
+				}
+			}
+		}
+		if len(candidates) == 0 {
+			for _, it := range items {
+				if it.term == "" {
+					candidates = append(candidates, it)
+				}
+			}
+		}
+		if len(candidates) == 0 {
+			candidates = items
+		}
+		for _, it := range candidates {
+			key := fmt.Sprintf("%d\x00%d", it.teacherID, it.tgID)
+			if seenAssign[key] {
+				continue
+			}
+			seenAssign[key] = true
+			data.Assignments = append(data.Assignments, Assignment{
+				TeacherID:       it.teacherID,
+				TeacherName:     it.teacherName,
+				TeachingGroupID: it.tgID,
+			})
+		}
 	}
 
 	// 6. 班级目标及微调、剔除。
@@ -458,7 +517,7 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	// 7. 基数（student_entry_scores 聚合 + cohort_walking_merges + cohort_baseline_overrides），
 	// 并为每个教学班填充单科目标与入口基数。
 	// 走班教学班（kind='walking'）默认使用分班时该科目走班在册总人数作为单科目标，支持 assessment_walking_targets 手动微调覆盖。
-	if err := s.fillCohortBaselines(ctx, cohortID, phase, &data); err != nil {
+	if err := s.fillCohortBaselines(ctx, cohortID, phase, rosterKey, &data); err != nil {
 		return BatchData{}, err
 	}
 	classSingleTargets := make(map[int64]float64, len(data.ClassTargets))
@@ -501,29 +560,30 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 		}
 	}
 
-	// 8. 学科线与总分档位线（单科多档位时优先采用本科线 undergraduate，缺本科线时回退该科已录档位）。
-	cRows, err := s.db.Query(ctx, `SELECT ec.kind, ec."key", ec.tier_key, ec.track, ec.cutoff FROM exam_cutoffs ec
+	// 8. 学科线与总分档位线（单科多档位时优先采用本科线 undergraduate；同时保留教材版本 variant）。
+	cRows, err := s.db.Query(ctx, `SELECT ec.kind, ec."key", ec.tier_key, ec.track, ec.variant, ec.cutoff FROM exam_cutoffs ec
 		LEFT JOIN subjects subj ON ec.kind = 'subject' AND subj."key" = ec."key"
 		WHERE ec.exam_cohort_id = ? AND (ec.kind <> 'subject' OR COALESCE(subj.assessed, 1) = 1)
-		ORDER BY ec.kind, ec."key", CASE WHEN ec.tier_key = 'undergraduate' THEN 0 ELSE 1 END, ec.tier_key, ec.track`, ac.ExamCohort.ID)
+		ORDER BY ec.kind, ec."key", CASE WHEN ec.tier_key = 'undergraduate' THEN 0 ELSE 1 END, ec.tier_key, ec.track, ec.variant`, ac.ExamCohort.ID)
 	if err != nil {
 		return BatchData{}, err
 	}
-	seenSubjTrack := map[string]bool{}
+	seenSubjTrackVar := map[string]bool{}
 	for _, r := range cRows.Values {
 		kind := stringValue(r[0])
 		key := stringValue(r[1])
 		tierKey := stringValue(r[2])
 		track := stringValue(r[3])
-		val := floatValue(r[4])
+		variant := stringValue(r[4])
+		val := floatValue(r[5])
 		switch kind {
 		case "subject":
-			stKey := key + "\x00" + track
-			if seenSubjTrack[stKey] {
+			stKey := key + "\x00" + track + "\x00" + variant
+			if seenSubjTrackVar[stKey] {
 				continue
 			}
-			seenSubjTrack[stKey] = true
-			data.SubjectCutoffs = append(data.SubjectCutoffs, SubjectCutoff{Subject: key, TierKey: tierKey, Track: track, Value: val, Cutoff: val})
+			seenSubjTrackVar[stKey] = true
+			data.SubjectCutoffs = append(data.SubjectCutoffs, SubjectCutoff{Subject: key, TierKey: tierKey, Track: track, Variant: variant, Value: val, Cutoff: val})
 		case "tier":
 			data.TierCutoffs = append(data.TierCutoffs, TierCutoff{TierKey: key, Track: track, Value: val, Cutoff: val})
 		}
@@ -538,8 +598,8 @@ func (s *Store) LoadAssessmentData(ctx context.Context, assessmentID int64) (Bat
 	return data, nil
 }
 
-func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase string, data *BatchData) error {
-	summary, err := s.ComputeCohortBaselines(ctx, cohortID, phase)
+func (s *Store) fillCohortBaselines(ctx context.Context, cohortID int64, phase, rosterKey string, data *BatchData) error {
+	summary, err := s.ComputeCohortBaselinesForPeriod(ctx, cohortID, phase, rosterKey)
 	if err != nil {
 		return err
 	}
@@ -1572,8 +1632,8 @@ func (s *Store) FindPreviousAssessmentWithTargets(ctx context.Context, assessmen
 		JOIN exams e ON e.id = ec.exam_id
 		WHERE ec.cohort_id = ? AND a.id <> ?
 		AND EXISTS (SELECT 1 FROM assessment_class_targets act WHERE act.assessment_id = a.id)
-		ORDER BY e.academic_year_start DESC, e.exam_date DESC, a.id DESC LIMIT 1`,
-		ac.Cohort.ID, assessmentID)
+		ORDER BY CASE WHEN ec.phase_at_exam = ? THEN 0 ELSE 1 END, e.academic_year_start DESC, e.exam_date DESC, a.id DESC LIMIT 1`,
+		ac.Cohort.ID, assessmentID, ac.ExamCohort.GradeLevelAtExam)
 	if err != nil {
 		return 0, err
 	}
@@ -1584,20 +1644,88 @@ func (s *Store) FindPreviousAssessmentWithTargets(ctx context.Context, assessmen
 }
 
 // CopyAssessmentTargets 从另一次考核复制同一批班级的分档目标。
+// 若来源考核与目标考核处于不同阶段（如高二与高三），自动通过班级延续链（continued_from_class_id）或同名班级映射，不写入非目标阶段的班级。
 func (s *Store) CopyAssessmentTargets(ctx context.Context, fromAssessmentID, toAssessmentID int64) (int, error) {
-	rows, err := s.db.Query(ctx, `SELECT class_id, tier_key, target_count FROM assessment_class_targets
-		WHERE assessment_id = ?`, fromAssessmentID)
+	targetRows, err := s.db.Query(ctx, `SELECT ec.cohort_id, ec.phase_at_exam, COALESCE(ec.roster_key, '')
+		FROM assessments a
+		JOIN exam_cohorts ec ON ec.id = a.exam_cohort_id
+		WHERE a.id = ? LIMIT 1`, toAssessmentID)
+	if err != nil {
+		return 0, err
+	}
+	if len(targetRows.Values) == 0 {
+		return 0, ErrNotFound
+	}
+	targetCohortID := intValue(targetRows.Values[0][0])
+	targetPhase := stringValue(targetRows.Values[0][1])
+	if targetPhase == "gaokao" {
+		targetPhase = PhaseG3
+	}
+	targetRosterKey := stringValue(targetRows.Values[0][2])
+
+	clsRows, err := s.db.Query(ctx, `SELECT id, name, COALESCE(continued_from_class_id, 0)
+		FROM classes
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ?
+		ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, id ASC`,
+		targetCohortID, targetPhase, targetRosterKey)
+	if err != nil {
+		return 0, err
+	}
+	targetByID := make(map[int64]bool, len(clsRows.Values))
+	targetByContinuedFrom := make(map[int64]int64, len(clsRows.Values))
+	targetByName := make(map[string]int64, len(clsRows.Values))
+	for _, r := range clsRows.Values {
+		cid := intValue(r[0])
+		cname := stringValue(r[1])
+		contID := intValue(r[2])
+		targetByID[cid] = true
+		if contID > 0 {
+			targetByContinuedFrom[contID] = cid
+		}
+		if key := ClassNameMatchKey(cname); key != "" {
+			if _, exists := targetByName[key]; !exists {
+				targetByName[key] = cid
+			}
+		}
+	}
+
+	rows, err := s.db.Query(ctx, `SELECT act.class_id, COALESCE(c.name, ''), COALESCE(c.continued_from_class_id, 0), act.tier_key, act.target_count
+		FROM assessment_class_targets act
+		LEFT JOIN classes c ON c.id = act.class_id
+		WHERE act.assessment_id = ?`, fromAssessmentID)
 	if err != nil {
 		return 0, err
 	}
 	var statements []sqlite.Statement
 	copied := 0
 	for _, r := range rows.Values {
+		srcClassID := intValue(r[0])
+		srcName := stringValue(r[1])
+		srcContinuedFrom := intValue(r[2])
+		tierKey := stringValue(r[3])
+		val, _ := nullableFloat(r[4])
+
+		var destClassID int64
+		switch {
+		case targetByID[srcClassID]:
+			destClassID = srcClassID
+		case targetByContinuedFrom[srcClassID] > 0:
+			destClassID = targetByContinuedFrom[srcClassID]
+		case srcContinuedFrom > 0 && targetByID[srcContinuedFrom]:
+			destClassID = srcContinuedFrom
+		default:
+			if key := ClassNameMatchKey(srcName); key != "" {
+				destClassID = targetByName[key]
+			}
+		}
+		if destClassID == 0 {
+			continue
+		}
 		statements = append(statements, sqlite.Statement{
 			SQL: `INSERT INTO assessment_class_targets(assessment_id, class_id, tier_key, target_count)
 				VALUES (?, ?, ?, ?)
 				ON CONFLICT(assessment_id, class_id, tier_key) DO UPDATE SET target_count = excluded.target_count`,
-			Args: []any{toAssessmentID, intValue(r[0]), stringValue(r[1]), optionalFloat(func() *float64 { v, _ := nullableFloat(r[2]); return v }())},
+			Args: []any{toAssessmentID, destClassID, tierKey, optionalFloat(val)},
 		})
 		copied++
 	}

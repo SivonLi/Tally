@@ -50,9 +50,10 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 	}
 
 	type cohortPrep struct {
-		cohortID int64
-		phase    string
-		subJSON  string
+		cohortID  int64
+		phase     string
+		rosterKey string
+		subJSON   string
 	}
 	seenCohort := map[int64]bool{}
 	var preps []cohortPrep
@@ -73,6 +74,20 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 				phase = ExamGaokao
 			} else {
 				phase = PhaseG3
+			}
+		}
+		rk := RosterKeyDefault
+		if input.RosterKeys != nil {
+			if explicit, ok := input.RosterKeys[cid]; ok {
+				rk = strings.TrimSpace(explicit)
+			} else if ValidSchoolPhase(phase) {
+				if activeRK, rkErr := s.ActiveRosterKey(ctx, cid, phase); rkErr == nil {
+					rk = activeRK
+				}
+			}
+		} else if ValidSchoolPhase(phase) {
+			if activeRK, rkErr := s.ActiveRosterKey(ctx, cid, phase); rkErr == nil {
+				rk = activeRK
 			}
 		}
 		var list []ExamSubject
@@ -101,9 +116,10 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 			return Exam{}, err
 		}
 		preps = append(preps, cohortPrep{
-			cohortID: cid,
-			phase:    phase,
-			subJSON:  string(rawSubs),
+			cohortID:  cid,
+			phase:     phase,
+			rosterKey: rk,
+			subJSON:   string(rawSubs),
 		})
 	}
 
@@ -128,8 +144,8 @@ func (s *Store) CreateExam(ctx context.Context, input CreateExamInput) (Exam, er
 	var statements []sqlite.Statement
 	for _, prep := range preps {
 		statements = append(statements, sqlite.Statement{
-			SQL:  `INSERT INTO exam_cohorts(exam_id, cohort_id, phase_at_exam, subjects_json) VALUES (?, ?, ?, ?)`,
-			Args: []any{examID, prep.cohortID, prep.phase, prep.subJSON},
+			SQL:  `INSERT INTO exam_cohorts(exam_id, cohort_id, phase_at_exam, roster_key, subjects_json) VALUES (?, ?, ?, ?, ?)`,
+			Args: []any{examID, prep.cohortID, prep.phase, prep.rosterKey, prep.subJSON},
 		})
 		if input.ExamType != ExamMonthly {
 			statements = append(statements, sqlite.Statement{
@@ -212,9 +228,15 @@ func (s *Store) AddExamCohorts(ctx context.Context, examID int64, cohortIDs []in
 		if err != nil {
 			return Exam{}, err
 		}
+		rk := RosterKeyDefault
+		if ValidSchoolPhase(phase) {
+			if activeRK, rkErr := s.ActiveRosterKey(ctx, cid, phase); rkErr == nil {
+				rk = activeRK
+			}
+		}
 		statements = append(statements, sqlite.Statement{
-			SQL:  `INSERT INTO exam_cohorts(exam_id, cohort_id, phase_at_exam, subjects_json) VALUES (?, ?, ?, ?)`,
-			Args: []any{exam.ID, cid, phase, string(rawSubs)},
+			SQL:  `INSERT INTO exam_cohorts(exam_id, cohort_id, phase_at_exam, roster_key, subjects_json) VALUES (?, ?, ?, ?, ?)`,
+			Args: []any{exam.ID, cid, phase, rk, string(rawSubs)},
 		})
 		if exam.ExamType != ExamMonthly {
 			statements = append(statements, sqlite.Statement{
@@ -283,7 +305,8 @@ func (s *Store) ListExams(ctx context.Context) ([]Exam, error) {
 		cRows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 			c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
 			(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-			COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+			COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
+			ec.roster_key
 			FROM exam_cohorts ec
 			JOIN cohorts c ON c.id = ec.cohort_id
 			JOIN exams e ON e.id = ec.exam_id
@@ -319,7 +342,8 @@ func (s *Store) GetExamCohort(ctx context.Context, examID, cohortID int64) (Exam
 	rows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 		c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
 		(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
+		ec.roster_key
 		FROM exam_cohorts ec
 		JOIN cohorts c ON c.id = ec.cohort_id
 		JOIN exams e ON e.id = ec.exam_id
@@ -337,7 +361,8 @@ func (s *Store) loadExamCohorts(ctx context.Context, examID int64, academicYearS
 	rows, err := s.db.Query(ctx, `SELECT ec.id, ec.exam_id, ec.cohort_id, ec.phase_at_exam,
 		c.enrollment_year, c.graduation_year, ec.subjects_json, e.academic_year_start,
 		(SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ec.id),
-		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0)
+		COALESCE((SELECT COUNT(*) FROM assessment_class_targets act JOIN assessments a ON a.id = act.assessment_id WHERE a.exam_cohort_id = ec.id), 0),
+		ec.roster_key
 		FROM exam_cohorts ec
 		JOIN cohorts c ON c.id = ec.cohort_id
 		JOIN exams e ON e.id = ec.exam_id
@@ -393,12 +418,17 @@ func examCohortFromRow(row []any) (ExamCohort, error) {
 			enabledCnt++
 		}
 	}
+	rosterKey := ""
+	if len(row) > 10 {
+		rosterKey = stringValue(row[10])
+	}
 	return ExamCohort{
 		ID:                intValue(row[0]),
 		ExamID:            intValue(row[1]),
 		CohortID:          cohortID,
 		StageID:           EncodeStageID(cohortID, phaseForStage(phase)),
 		GradeLevelAtExam:  phase,
+		RosterKey:         rosterKey,
 		CohortName:        formatCohortLabel(enrollYear),
 		EnrollmentYear:    enrollYear,
 		GraduationYear:    int(intValue(row[5])),
@@ -807,21 +837,22 @@ func (s *Store) ListExamSubjectCutoffs(ctx context.Context, examID, cohortID int
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT ec."key", ec.tier_key, ec.track, ec.cutoff
+	rows, err := s.db.Query(ctx, `SELECT ec."key", ec.tier_key, ec.track, ec.variant, ec.cutoff
 		FROM exam_cutoffs ec
 		LEFT JOIN subjects subj ON subj."key" = ec."key"
 		WHERE ec.exam_cohort_id = ? AND ec.kind = 'subject' AND COALESCE(subj.assessed, 1) = 1
-		ORDER BY ec."key", ec.tier_key, ec.track`, ec.ID)
+		ORDER BY ec."key", ec.tier_key, ec.track, ec.variant`, ec.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]SubjectCutoff, 0, len(rows.Values))
 	for _, r := range rows.Values {
-		v := floatValue(r[3])
+		v := floatValue(r[4])
 		out = append(out, SubjectCutoff{
 			Subject: stringValue(r[0]),
 			TierKey: stringValue(r[1]),
 			Track:   stringValue(r[2]),
+			Variant: stringValue(r[3]),
 			Value:   v,
 			Cutoff:  v,
 		})
@@ -880,9 +911,9 @@ func (s *Store) SaveExamCutoffs(ctx context.Context, examID, cohortID int64, sub
 			continue
 		}
 		stmts = append(stmts, sqlite.Statement{
-			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
-				VALUES (?, 'tier', ?, ?, ?, ?)
-				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
+			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, variant, cutoff)
+				VALUES (?, 'tier', ?, ?, ?, '', ?)
+				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track, variant) DO UPDATE SET cutoff = excluded.cutoff`,
 			Args: []any{ec.ID, tierKey, tierKey, track, val},
 		})
 	}
@@ -911,10 +942,10 @@ func (s *Store) SaveExamCutoffs(ctx context.Context, examID, cohortID int64, sub
 			continue
 		}
 		stmts = append(stmts, sqlite.Statement{
-			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, cutoff)
-				VALUES (?, 'subject', ?, ?, ?, ?)
-				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track) DO UPDATE SET cutoff = excluded.cutoff`,
-			Args: []any{ec.ID, subj, tierKey, track, val},
+			SQL: `INSERT INTO exam_cutoffs(exam_cohort_id, kind, "key", tier_key, track, variant, cutoff)
+				VALUES (?, 'subject', ?, ?, ?, ?, ?)
+				ON CONFLICT(exam_cohort_id, kind, "key", tier_key, track, variant) DO UPDATE SET cutoff = excluded.cutoff`,
+			Args: []any{ec.ID, subj, tierKey, track, strings.TrimSpace(c.Variant), val},
 		})
 	}
 	if _, err := s.db.Transaction(ctx, stmts); err != nil {
@@ -942,13 +973,19 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 	}
 	out := make([]ExamCutoffImpact, 0, len(tierCutoffs)+len(subjCutoffs))
 	for _, c := range tierCutoffs {
+		trackCond := `ep.track_snapshot = ?`
+		args := []any{c.Value, ec.ID, c.Track}
+		if c.Track == "common" {
+			trackCond = `(ep.track_snapshot = '' OR ep.track_snapshot = 'common')`
+			args = []any{c.Value, ec.ID}
+		}
 		rows, err := s.db.Query(ctx, `SELECT
 			COUNT(*),
 			COALESCE(SUM(CASE WHEN ep.total_score >= ? THEN 1 ELSE 0 END), 0)
 			FROM exam_participants ep
-			WHERE ep.exam_cohort_id = ? AND ep.track_snapshot = ?
+			WHERE ep.exam_cohort_id = ? AND `+trackCond+`
 			AND ep.is_valid_for_calc = 1 AND ep.total_score IS NOT NULL AND ep.total_score > 0`,
-			c.Value, ec.ID, c.Track)
+			args...)
 		if err != nil {
 			return nil, err
 		}
@@ -973,14 +1010,20 @@ func (s *Store) ExamCutoffImpacts(ctx context.Context, examID, cohortID int64) (
 		})
 	}
 	for _, c := range subjCutoffs {
+		trackCond := `ep.track_snapshot = ?`
+		args := []any{c.Value, ec.ID, c.Subject, c.Track}
+		if c.Track == "common" {
+			trackCond = `(ep.track_snapshot = '' OR ep.track_snapshot = 'common')`
+			args = []any{c.Value, ec.ID, c.Subject}
+		}
 		rows, err := s.db.Query(ctx, `SELECT
 			COUNT(*),
 			COALESCE(SUM(CASE WHEN es.score >= ? THEN 1 ELSE 0 END), 0)
 			FROM exam_scores es
 			JOIN exam_participants ep ON ep.id = es.exam_participant_id
-			WHERE ep.exam_cohort_id = ? AND es.subject = ? AND ep.track_snapshot = ?
+			WHERE ep.exam_cohort_id = ? AND es.subject = ? AND `+trackCond+`
 			AND ep.is_valid_for_calc = 1 AND es.score IS NOT NULL AND es.score > 0 AND es.flag = ''`,
-			c.Value, ec.ID, c.Subject, c.Track)
+			args...)
 		if err != nil {
 			return nil, err
 		}
@@ -1348,13 +1391,29 @@ func (s *Store) ExamPrep(ctx context.Context, examID, cohortID int64) (ExamPrepS
 		return ExamPrepSummary{}, nil, err
 	}
 	phase := phaseForStage(ec.GradeLevelAtExam)
-	classCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, phase)
+	classCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ?`, cohortID, phase, ec.RosterKey)
 	if err != nil {
 		return ExamPrepSummary{}, nil, err
 	}
-	missingTrack, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ? AND track_snapshot = ''`, ec.ID)
+	hasCommonCutoff, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_cutoffs WHERE exam_cohort_id = ? AND track = 'common'`, ec.ID)
 	if err != nil {
 		return ExamPrepSummary{}, nil, err
+	}
+	splitClasses, err := s.countQuery(ctx, `SELECT COUNT(*) FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND elective_hint <> ''`, cohortID, phase, ec.RosterKey)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
+	splitParticipants, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ? AND track_snapshot IN ('physics','history')`, ec.ID)
+	if err != nil {
+		return ExamPrepSummary{}, nil, err
+	}
+	isUnsplitExam := hasCommonCutoff > 0 || (phase == PhaseG1 && ec.RosterKey == RosterKeyDefault && splitClasses == 0 && splitParticipants == 0)
+	missingTrack := 0
+	if !isUnsplitExam {
+		missingTrack, err = s.countQuery(ctx, `SELECT COUNT(*) FROM exam_participants WHERE exam_cohort_id = ? AND track_snapshot = ''`, ec.ID)
+		if err != nil {
+			return ExamPrepSummary{}, nil, err
+		}
 	}
 	scoreCnt, err := s.countQuery(ctx, `SELECT COUNT(*) FROM exam_scores es JOIN exam_participants ep ON ep.id = es.exam_participant_id WHERE ep.exam_cohort_id = ?`, ec.ID)
 	if err != nil {
@@ -1560,6 +1619,7 @@ type examParticipantRef struct {
 
 type participantIndex struct {
 	byStudentNo map[string]examParticipantRef
+	byExamNo    map[string]examParticipantRef
 	byCandCode  map[string]examParticipantRef
 	byNameClass map[string]examParticipantRef
 	ambigName   map[string]bool
@@ -1570,6 +1630,9 @@ type participantIndex struct {
 func (r participantIndex) findMulti(studentNo, candidateCode, name, className string) (examParticipantRef, bool) {
 	if s := strings.TrimSpace(studentNo); s != "" {
 		if e, ok := r.byStudentNo[s]; ok {
+			return e, true
+		}
+		if e, ok := r.byExamNo[s]; ok {
 			return e, true
 		}
 	}
@@ -1594,6 +1657,7 @@ func (r participantIndex) findMulti(studentNo, candidateCode, name, className st
 func (s *Store) examParticipantUserIndex(ctx context.Context, ec ExamCohort) (participantIndex, error) {
 	idx := participantIndex{
 		byStudentNo: map[string]examParticipantRef{},
+		byExamNo:    map[string]examParticipantRef{},
 		byCandCode:  map[string]examParticipantRef{},
 		byNameClass: map[string]examParticipantRef{},
 		ambigName:   map[string]bool{},
@@ -1622,6 +1686,9 @@ func (s *Store) examParticipantUserIndex(ctx context.Context, ec ExamCohort) (pa
 		}
 		if entry.StudentNo != "" {
 			idx.byStudentNo[entry.StudentNo] = entry
+		}
+		if entry.ExamNo != "" {
+			idx.byExamNo[entry.ExamNo] = entry
 		}
 		if entry.CandidateNo != "" {
 			idx.byCandCode[entry.CandidateNo] = entry
@@ -1670,7 +1737,15 @@ func (s *Store) resolveStudentSubjectTeachingGroup(ctx context.Context, cohortID
 }
 
 func (s *Store) phaseClassIDMap(ctx context.Context, cohortID int64, phase string) (map[string]int64, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, name FROM classes WHERE cohort_id = ? AND phase = ?`, cohortID, phase)
+	rosterKey, err := s.ActiveRosterKey(ctx, cohortID, phase)
+	if err != nil {
+		return nil, err
+	}
+	return s.phaseClassIDMapForPeriod(ctx, cohortID, phase, rosterKey)
+}
+
+func (s *Store) phaseClassIDMapForPeriod(ctx context.Context, cohortID int64, phase, rosterKey string) (map[string]int64, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, name FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ?`, cohortID, phase, rosterKey)
 	if err != nil {
 		return nil, err
 	}

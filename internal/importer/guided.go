@@ -394,6 +394,8 @@ func FieldsFor(kind string, subjects []store.Subject, tiers []string) []Field {
 			{Key: FieldClassName},
 			{Key: FieldTrack},
 			{Key: FieldElective},
+			{Key: FieldJapanese},
+			{Key: FieldTotalScore},
 		}
 		for _, subject := range subjects {
 			if !subject.Enabled || !isAssessedSubjectForImport(subjects, subject) || subject.Key == "japanese" {
@@ -1069,6 +1071,8 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 	seen := map[string]bool{}
 	foundSubjectColumn := false
 	gradeColumn := gradeColumnIndex(table)
+	seenGradesMap := map[string]bool{}
+	var seenGrades []string
 	for _, subject := range subjects {
 		if !subject.Enabled {
 			continue
@@ -1083,6 +1087,10 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 			if gradeColumn >= 0 {
 				if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
 					curGrade = parsed
+					if !seenGradesMap[parsed] {
+						seenGradesMap[parsed] = true
+						seenGrades = append(seenGrades, parsed)
+					}
 				}
 			}
 			if grade != "" && gradeColumn >= 0 && curGrade != grade {
@@ -1108,10 +1116,17 @@ func parseWideTeacherSheet(table excel.Table, subjects []store.Subject, grade st
 		}
 	}
 	if !foundSubjectColumn || len(data.TeacherList) == 0 {
-		issues = append(issues, store.ImportIssue{
-			Severity: "blocking", Row: table.HeaderRow, Column: FieldTeacherName,
-			Code: "no_rows",
-		})
+		if foundSubjectColumn && grade != "" && gradeColumn >= 0 && len(seenGrades) > 0 {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: table.Headers[gradeColumn],
+				Code: "no_rows_grade_mismatch", Args: []string{grade, strings.Join(seenGrades, ",")},
+			})
+		} else {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: FieldTeacherName,
+				Code: "no_rows",
+			})
+		}
 	}
 	return data, issues, nil
 }
@@ -1196,6 +1211,10 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 缺少行政班列", table.Sheet)
 	}
 	gradeColumn := gradeColumnIndex(table)
+	headColumn := columnIndex(table, mapping, FieldHeadTeacher)
+	if headColumn < 0 {
+		headColumn = findHeader(table.Headers, "班主任", "Head Teacher")
+	}
 	type subjectColumn struct {
 		subject string
 		column  int
@@ -1209,20 +1228,31 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		if column < 0 {
 			continue
 		}
+		if column == headColumn {
+			continue
+		}
 		columns = append(columns, subjectColumn{subject: subject.Key, column: column})
 	}
-	if len(columns) == 0 {
+	if len(columns) == 0 && headColumn < 0 {
 		return store.ImportData{}, nil, fmt.Errorf("工作表 %s 没有可识别的学科列", table.Sheet)
 	}
 	data := store.ImportData{}
 	var issues []store.ImportIssue
 	seen := map[string]bool{}
+	seenHead := map[string]bool{}
+	seenTypoKeys := map[string]bool{}
 	teacherSeen := map[string]bool{}
+	seenGradesMap := map[string]bool{}
+	var seenGrades []string
 	curGrade := ""
 	for _, row := range table.Rows {
 		if gradeColumn >= 0 {
 			if parsed := parseGradeText(valueAt(row.Values, gradeColumn)); parsed != "" {
 				curGrade = parsed
+				if !seenGradesMap[parsed] {
+					seenGradesMap[parsed] = true
+					seenGrades = append(seenGrades, parsed)
+				}
 			}
 		}
 		if grade != "" && gradeColumn >= 0 && curGrade != grade {
@@ -1232,11 +1262,18 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 		if className == "" || skipSummaryRow(className) {
 			continue
 		}
+		type rowTeacher struct {
+			subject string
+			name    string
+			alias   string
+		}
+		var rowTeachers []rowTeacher
 		for _, column := range columns {
 			teacher, alias, _ := NormalizeRosterTeacherCell(valueAt(row.Values, column.column), column.subject)
 			if teacher == "" {
 				continue
 			}
+			rowTeachers = append(rowTeachers, rowTeacher{subject: column.subject, name: teacher, alias: alias})
 			key := teacher + "\x00" + className + "\x00" + column.subject
 			if seen[key] {
 				issues = append(issues, store.ImportIssue{
@@ -1264,13 +1301,84 @@ func parseWideAssignmentSheet(table excel.Table, mapping map[string]string, subj
 				})
 			}
 		}
+		if headColumn >= 0 {
+			headName := store.NormalizeTeacherName(valueAt(row.Values, headColumn))
+			if isBlankRosterCell(headName) {
+				headName = ""
+			}
+			if headName != "" {
+				headSubject := ""
+				headAlias := ""
+				var exactMatches []rowTeacher
+				for _, rt := range rowTeachers {
+					if rt.name == headName || (rt.alias != "" && rt.alias == headName) {
+						exactMatches = append(exactMatches, rt)
+					}
+				}
+				if len(exactMatches) > 0 {
+					uniqueSubj := map[string]rowTeacher{}
+					for _, m := range exactMatches {
+						uniqueSubj[m.subject] = m
+					}
+					if len(uniqueSubj) == 1 {
+						for _, m := range uniqueSubj {
+							headName = m.name
+							headSubject = m.subject
+							headAlias = m.alias
+						}
+					}
+				} else if len([]rune(headName)) >= 2 {
+					headHeader := FieldHeadTeacher
+					if headColumn < len(table.Headers) && strings.TrimSpace(table.Headers[headColumn]) != "" {
+						headHeader = strings.TrimSpace(table.Headers[headColumn])
+					}
+					for _, rt := range rowTeachers {
+						if !isHeadTeacherTypoCandidate(headName, rt.name) {
+							continue
+						}
+						candKey := fmt.Sprintf("%s|%s|%s|%s", store.ClassNameMatchKey(className), headName, rt.subject, rt.name)
+						if seenTypoKeys[candKey] {
+							continue
+						}
+						seenTypoKeys[candKey] = true
+						issues = append(issues, store.ImportIssue{
+							Severity: "warning",
+							Row:      row.Number,
+							Column:   headHeader,
+							Code:     "head_teacher_typo_candidate",
+							Args:     []string{className, headName, subjectLabel(subjects, rt.subject), rt.name},
+						})
+					}
+				}
+				headClassKey := store.ClassNameMatchKey(className)
+				if !seenHead[headClassKey] {
+					seenHead[headClassKey] = true
+					data.HeadTeachers = append(data.HeadTeachers, store.ImportHeadTeacher{
+						ClassName:   className,
+						TeacherName: headName,
+						SubjectHint: headSubject,
+						Alias:       headAlias,
+						SourceSheet: table.Sheet,
+						SourceRow:   row.Number,
+					})
+					data.Classes = append(data.Classes, className)
+				}
+			}
+		}
 	}
 	data.Classes = uniqueStrings(data.Classes)
-	if len(data.Assignments) == 0 {
-		issues = append(issues, store.ImportIssue{
-			Severity: "blocking", Row: table.HeaderRow, Column: mapping[FieldClassName],
-			Code: "no_rows",
-		})
+	if len(data.Assignments) == 0 && len(data.HeadTeachers) == 0 {
+		if grade != "" && gradeColumn >= 0 && len(seenGrades) > 0 {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: table.Headers[gradeColumn],
+				Code: "no_rows_grade_mismatch", Args: []string{grade, strings.Join(seenGrades, ",")},
+			})
+		} else {
+			issues = append(issues, store.ImportIssue{
+				Severity: "blocking", Row: table.HeaderRow, Column: mapping[FieldClassName],
+				Code: "no_rows",
+			})
+		}
 	}
 	return data, issues, nil
 }
@@ -1386,6 +1494,8 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 	classColumn := columnIndex(table, mapping, FieldClassName)
 	trackColumn := columnIndex(table, mapping, FieldTrack)
 	electiveColumn := columnIndex(table, mapping, FieldElective)
+	japaneseColumn := columnIndex(table, mapping, FieldJapanese)
+	totalColumn := columnIndex(table, mapping, FieldTotalScore)
 	type subjectColumn struct {
 		subject string
 		index   int
@@ -1410,7 +1520,12 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 		idCol := mapping[FieldStudentNo]
 		if idValue == "" {
 			idValue = examNo
-			idCol = mapping[FieldExamNo]
+			if mapping[FieldExamNo] != "" {
+				idCol = mapping[FieldExamNo]
+			}
+		}
+		if idCol == "" {
+			idCol = FieldStudentNo
 		}
 		name := store.NormalizePersonName(valueAt(row.Values, nameColumn))
 		className := normalizeClassName(valueAt(row.Values, classColumn))
@@ -1445,6 +1560,15 @@ func parseExamScoreSheet(table excel.Table, mapping map[string]string, subjects 
 		}
 		if student.Track == "" {
 			student.Track = trackFromElective(student.Elective)
+		}
+		if japaneseColumn >= 0 {
+			student.Japanese = flagValue(valueAt(row.Values, japaneseColumn))
+		}
+		if totalColumn >= 0 {
+			totalText := valueAt(row.Values, totalColumn)
+			if number, status := parseNumber(totalText); status == numberOK && number > 0 {
+				student.TotalScore = &number
+			}
 		}
 		for _, column := range subjectColumns {
 			text := valueAt(row.Values, column.index)
@@ -1564,7 +1688,7 @@ func parseExamCutoffSheet(table excel.Table, mapping map[string]string, subjects
 	return data, issues, nil
 }
 
-// wideCutoffTable 判断是不是横向排列的分数线表：多个「科目」列，每组后面跟本组各条线。
+// wideCutoffTable 判断是不是横向排列的分数线表：1 个或多个「科目」列，每组后面跟本组各条线（兼容分科后双栏与分科前单栏）。
 func wideCutoffTable(table excel.Table) bool {
 	subjectColumns := 0
 	lineColumns := 0
@@ -1572,11 +1696,11 @@ func wideCutoffTable(table excel.Table) bool {
 		switch strings.TrimSpace(header) {
 		case "科目":
 			subjectColumns++
-		case "本科线", "特控线", "分数线", "总分线", "985线", "211线", "清北线", "C9线":
+		case "本科线", "特控线", "分数线", "总分线", "985线", "211线", "清北线", "C9线", "本科", "特控", "985", "211", "清北", "C9":
 			lineColumns++
 		}
 	}
-	return subjectColumns >= 2 && lineColumns >= 1
+	return subjectColumns >= 1 && lineColumns >= 1
 }
 
 // tierKeyFromHeaderText 从「特控线」这类列名读出档位。
@@ -1617,16 +1741,18 @@ func wideCutoffGroupTrack(table excel.Table, start, end int) string {
 	for _, row := range table.Rows {
 		seen[strings.TrimSpace(valueAt(row.Values, start))] = true
 	}
-	track := ""
-	for name := range seen {
-		if name == "历史" {
-			track = "history"
-		}
-		if name == "物理" {
-			track = "physics"
-		}
+	hasPhysics := seen["物理"]
+	hasHistory := seen["历史"]
+	if hasPhysics && hasHistory {
+		return "common"
 	}
-	return track
+	if hasPhysics {
+		return "physics"
+	}
+	if hasHistory {
+		return "history"
+	}
+	return ""
 }
 
 func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.ImportData, []store.ImportIssue, error) {
@@ -1665,7 +1791,11 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 		}
 		group.track = wideCutoffGroupTrack(table, start, end)
 		if group.track == "" {
-			return store.ImportData{}, nil, fmt.Errorf("工作表 %s 的分组没有标注类别，需要「总分(物理)」这样的分组行", table.Sheet)
+			if len(subjectPositions) == 1 {
+				group.track = "common"
+			} else {
+				return store.ImportData{}, nil, fmt.Errorf("工作表 %s 的分组没有标注类别，需要「总分(物理)」这样的分组行", table.Sheet)
+			}
 		}
 		groups = append(groups, group)
 	}
@@ -1676,6 +1806,8 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 	var issues []store.ImportIssue
 	seenSubject := map[string]bool{}
 	seenTier := map[string]bool{}
+	seenSkipped := map[string]bool{}
+	variantsBySubject := map[string]map[string]bool{}
 	enabledSubjects := map[string]bool{}
 	for _, subject := range subjects {
 		if subject.Enabled && isAssessedSubjectForImport(subjects, subject) {
@@ -1694,15 +1826,16 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					continue
 				}
 				value, status := parseNumber(text)
+				if status == numberFlag || status == numberEmpty {
+					// 真实分数线表中常用 "/" 或 "-" 占位表示该类别该档位不划线，跳过而不阻断。
+					continue
+				}
 				if status != numberOK {
 					issues = append(issues, invalidNumberIssue(row.Number, line.header, text))
 					continue
 				}
 				if value <= 0 {
-					issues = append(issues, store.ImportIssue{
-						Severity: "blocking", Row: row.Number, Column: line.header,
-						Code: "cutoff_not_positive", Args: []string{subjectText, group.track},
-					})
+					// 真实分数线表中常用 0 表示该组合该档位无对应人数/不划线（如历史类化学线），跳过而不阻断。
 					continue
 				}
 				if subjectText == "总分" {
@@ -1720,15 +1853,19 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					})
 					continue
 				}
-				subject, ok := subjectByName(subjects, subjectText)
+				subject, variant, ok := subjectAndVariantByName(subjects, subjectText)
 				if !ok || !enabledSubjects[subject] {
-					issues = append(issues, store.ImportIssue{
-						Severity: "warning", Row: row.Number, Column: table.Headers[group.subjectColumn],
-						Code: "cutoff_subject_skipped", Args: []string{subjectText},
-					})
+					skipKey := fmt.Sprintf("%d\x00%s", row.Number, subjectText)
+					if !seenSkipped[skipKey] {
+						seenSkipped[skipKey] = true
+						issues = append(issues, store.ImportIssue{
+							Severity: "warning", Row: row.Number, Column: table.Headers[group.subjectColumn],
+							Code: "cutoff_subject_skipped", Args: []string{subjectText},
+						})
+					}
 					continue
 				}
-				key := subject + "\x00" + line.tier + "\x00" + group.track
+				key := subject + "\x00" + line.tier + "\x00" + group.track + "\x00" + variant
 				if seenSubject[key] {
 					issues = append(issues, store.ImportIssue{
 						Severity: "blocking", Row: row.Number, Column: table.Headers[group.subjectColumn],
@@ -1737,10 +1874,29 @@ func parseWideCutoffSheet(table excel.Table, subjects []store.Subject) (store.Im
 					continue
 				}
 				seenSubject[key] = true
+				if variant != "" {
+					if variantsBySubject[subject] == nil {
+						variantsBySubject[subject] = map[string]bool{}
+					}
+					variantsBySubject[subject][variant] = true
+				}
 				data.SubjectCutoffs = append(data.SubjectCutoffs, store.ImportSubjectCutoff{
-					Subject: subject, TierKey: line.tier, Track: group.track, Value: value,
+					Subject: subject, TierKey: line.tier, Track: group.track, Variant: variant, Value: value,
 				})
 			}
+		}
+	}
+	for subj, vars := range variantsBySubject {
+		if len(vars) > 1 {
+			names := make([]string, 0, len(vars))
+			for v := range vars {
+				names = append(names, v)
+			}
+			sort.Strings(names)
+			issues = append(issues, store.ImportIssue{
+				Severity: "warning", Row: table.HeaderRow, Column: "科目",
+				Code: "cutoff_subject_variants", Args: []string{subjectLabel(subjects, subj), strings.Join(names, "/")},
+			})
 		}
 	}
 	if len(data.SubjectCutoffs) == 0 && len(data.TierCutoffs) == 0 {
@@ -1844,6 +2000,36 @@ func parseExamTargetSheet(table excel.Table, mapping map[string]string, tiers []
 		})
 	}
 	return data, issues, nil
+}
+
+func subjectAndVariantByName(subjects []store.Subject, text string) (subjectKey, variant string, ok bool) {
+	clean := strings.TrimSpace(text)
+	if clean == "" {
+		return "", "", false
+	}
+	if key, found := subjectByName(subjects, clean); found {
+		return key, "", true
+	}
+	// 支持带教材/试卷版本后缀的科目名（如「地理湘教」「地理人教」「地理（湘教版）」）。
+	for _, s := range subjects {
+		if s.Name != "" && strings.HasPrefix(clean, s.Name) {
+			suffix := strings.TrimSpace(strings.TrimPrefix(clean, s.Name))
+			suffix = strings.Trim(suffix, "()（）-—· ")
+			if suffix != "" {
+				return s.Key, suffix, true
+			}
+		}
+	}
+	for alias, key := range subjectAliases {
+		if strings.HasPrefix(clean, alias) {
+			suffix := strings.TrimSpace(strings.TrimPrefix(clean, alias))
+			suffix = strings.Trim(suffix, "()（）-—· ")
+			if suffix != "" {
+				return key, suffix, true
+			}
+		}
+	}
+	return "", "", false
 }
 
 func tierKeyFromText(text string) string {

@@ -383,9 +383,9 @@ func (s *Store) ApplyArchivedResultImport(ctx context.Context, req ArchivedResul
 	// 归档结果涉及的班级与教师在工作簿里只有名称，需要先补建档案再按名称回填关联。
 	for _, name := range newClassNames {
 		statements = append(statements, sqlite.Statement{
-			SQL: `INSERT INTO classes(cohort_id, phase, name, status, import_run_id, created_at)
-				VALUES (?, ?, ?, 'active', ?, ?)
-				ON CONFLICT(cohort_id, phase, name) DO NOTHING`,
+			SQL: `INSERT INTO classes(cohort_id, phase, roster_key, name, status, import_run_id, created_at)
+				VALUES (?, ?, '', ?, 'active', ?, ?)
+				ON CONFLICT(cohort_id, phase, roster_key, name) DO NOTHING`,
 			Args: []any{scope.CohortID, scope.Phase, name, runID, now},
 		})
 		changes = append(changes, importChange{

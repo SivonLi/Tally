@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/xuri/excelize/v2"
 
+	"tally/internal/school"
 	"tally/internal/store"
 	"tally/locales"
 )
@@ -75,6 +76,7 @@ func (a *app) setExamSelectionState(id, cohortID int64) {
 	a.examScoreSortAsc = false
 	a.examScoreClass = 0
 	a.examScorePage = 0
+	a.examCutoffTrack = ""
 }
 
 func (a *app) smartDefaultExamTab() int {
@@ -127,6 +129,7 @@ func (a *app) clearExamLoadedData() {
 	a.examSubjectCutoffs = nil
 	a.examTierCutoffs = nil
 	a.examTargets = nil
+	a.examTargetDrafts = nil
 	a.examWalkingTargets = nil
 	a.examWalkingTargetDrafts = nil
 	a.examQuality = nil
@@ -250,6 +253,7 @@ func (a *app) reloadExamData(ctx context.Context) {
 		a.examError = err.Error()
 		return
 	}
+	a.syncExamCutoffTrack()
 	a.examTargets, err = a.store.ListClassTargets(ctx, assessment.ID)
 	if err != nil {
 		a.examError = err.Error()
@@ -319,7 +323,7 @@ func examTargetKey(classID int64, tier string) string {
 
 // examTargetsDirty 判断当前考试的目标草稿相对已保存目标是否有未保存的变动。
 func (a *app) examTargetsDirty() bool {
-	if a.exam.ID == 0 || a.examAssessment.Archived || len(a.examTargetDrafts) == 0 {
+	if a.selectedExamID == 0 || a.exam.ID == 0 || a.examAssessment.Archived || len(a.examTargetDrafts) == 0 {
 		return false
 	}
 	existing := make(map[string]float64, len(a.examTargets))
@@ -373,6 +377,7 @@ func (a *app) openNewExam() {
 	now := a.nowValue()
 	a.newExamDate = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	a.newExamCohorts = map[int64]bool{}
+	a.newExamRosterKeys = map[int64]string{}
 	a.newExamMarks = nil
 	if cohort := a.selectedCohort(); cohort != nil {
 		a.newExamCohorts[cohort.ID] = true
@@ -398,10 +403,18 @@ func (a *app) createExam() {
 		return
 	}
 	var cohortIDs []int64
+	cohortByID := make(map[int64]store.Cohort, len(a.cohorts))
+	for _, co := range a.cohorts {
+		cohortByID[co.ID] = co
+	}
 	for id, selected := range a.newExamCohorts {
-		if selected {
-			cohortIDs = append(cohortIDs, id)
+		if !selected {
+			continue
 		}
+		if co, ok := cohortByID[id]; ok && school.StageIndex(co.EnrollmentYear, int(a.newExamYear)) < 1 {
+			continue
+		}
+		cohortIDs = append(cohortIDs, id)
 	}
 	if len(cohortIDs) == 0 {
 		a.examError = locales.ExamCohortRequired()
@@ -437,6 +450,7 @@ func (a *app) createExam() {
 		Name:              name,
 		ExamDate:          a.newExamDate.Format("2006-01-02"),
 		CohortIDs:         cohortIDs,
+		RosterKeys:        a.newExamRosterKeys,
 		SubjectMarks:      nil,
 	})
 created:
@@ -449,6 +463,15 @@ created:
 	a.examMessage = ""
 	a.notifyMain(locales.ExamCreated())
 	a.reloadExams(ctx)
+	a.reloadSchoolOverview(ctx)
+	if co := a.selectedCohort(); co != nil {
+		if cExams, eErr := a.store.ListExamsByCohort(ctx, co.ID); eErr == nil {
+			a.cohortExams = cExams
+		}
+		if cAssess, ovErr := a.store.ListAssessmentOverviewByCohort(ctx, co.ID); ovErr == nil {
+			a.cohortAssessments = cAssess
+		}
+	}
 	if targetCohortID != 0 {
 		a.selectExamForCohortWithTab(exam.ID, targetCohortID, -1)
 	} else {
@@ -711,6 +734,44 @@ func (a *app) enabledTrackKeys() []string {
 	return keys
 }
 
+// syncExamCutoffTrack 确保分数线页签默认选中当前考试确有数据的选科类别，避免切换未分科/分科考试后停留在空类别。
+func (a *app) syncExamCutoffTrack() {
+	tracks := a.enabledTrackKeys()
+	if len(tracks) == 0 {
+		return
+	}
+	hasTrack := map[string]bool{}
+	for _, tc := range a.examTierCutoffs {
+		if tc.Cutoff > 0 && tc.Track != "" {
+			hasTrack[tc.Track] = true
+		}
+	}
+	for _, sc := range a.examSubjectCutoffs {
+		if sc.Cutoff > 0 && sc.Track != "" {
+			hasTrack[sc.Track] = true
+		}
+	}
+	if a.examCutoffTrack != "" {
+		inEnabled := false
+		for _, k := range tracks {
+			if k == a.examCutoffTrack {
+				inEnabled = true
+				break
+			}
+		}
+		if inEnabled && (len(hasTrack) == 0 || hasTrack[a.examCutoffTrack]) {
+			return
+		}
+	}
+	for _, k := range tracks {
+		if hasTrack[k] {
+			a.examCutoffTrack = k
+			return
+		}
+	}
+	a.examCutoffTrack = tracks[0]
+}
+
 func (a *app) openCutoffModal() {
 	tracks := a.enabledTrackKeys()
 	if a.examCutoffTrack == "" {
@@ -813,7 +874,7 @@ func (a *app) exportExamScoreSheetDialog() {
 	go func() {
 		dst, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.ExamScoreSheetExport(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Parent:      win,
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
@@ -833,7 +894,8 @@ func (a *app) exportExamScoreSheetDialog() {
 		}
 		apply := func() {
 			if writeErr != nil {
-				a.examError = writeErr.Error()
+				a.examError = localizeErrorMessage(writeErr.Error())
+				a.notifyMainError(a.examError)
 			} else {
 				a.examError = ""
 				a.notifyMain(fmt.Sprintf("%s · %s", locales.ExamScoreSheetExport(), filepath.Base(dst)))
@@ -973,4 +1035,81 @@ func (a *app) examCohortStageName() string {
 
 func (a *app) examBatchLabel(exam store.Exam) string {
 	return fmt.Sprintf(locales.LabelQualifier(), exam.Name, a.examTypeName(exam.ExamType))
+}
+
+func (a *app) openAutoTargetModal() {
+	def := store.DefaultTargetGenRule()
+	a.autoTargetQingbei = 0
+	a.autoTargetC9 = 2
+	a.autoTarget985 = 3
+	a.autoTarget211 = 7
+	a.autoTargetSpecial = 27
+	a.autoTargetUndergrad = 70
+	a.autoTargetIncludeTies = def.IncludeTies
+	for _, tr := range def.Tiers {
+		switch tr.TierKey {
+		case "qingbei":
+			a.autoTargetQingbei = tr.Value
+		case "c9":
+			a.autoTargetC9 = tr.Value * 100
+		case "project985":
+			a.autoTarget985 = tr.Value * 100
+		case "project211":
+			a.autoTarget211 = tr.Value * 100
+		case "special_control":
+			a.autoTargetSpecial = tr.Value * 100
+		case "undergraduate":
+			a.autoTargetUndergrad = tr.Value * 100
+		}
+	}
+	a.autoTargetError = ""
+	a.autoTargetOpen = true
+	a.refreshAutoTargetPreview()
+}
+
+func (a *app) buildAutoTargetRule() store.TargetGenRule {
+	return store.TargetGenRule{
+		IncludeTies: a.autoTargetIncludeTies,
+		Tiers: []store.TargetGenTierRule{
+			{TierKey: "qingbei", Mode: "count", Value: a.autoTargetQingbei},
+			{TierKey: "c9", Mode: "incremental_ratio", Value: a.autoTargetC9 / 100.0},
+			{TierKey: "project985", Mode: "incremental_ratio", Value: a.autoTarget985 / 100.0},
+			{TierKey: "project211", Mode: "incremental_ratio", Value: a.autoTarget211 / 100.0},
+			{TierKey: "special_control", Mode: "cumulative_ratio", Value: a.autoTargetSpecial / 100.0},
+			{TierKey: "undergraduate", Mode: "cumulative_ratio", Value: a.autoTargetUndergrad / 100.0},
+		},
+	}
+}
+
+func (a *app) refreshAutoTargetPreview() {
+	if a.store == nil || a.examAssessment.ID == 0 {
+		a.autoTargetPreview = nil
+		return
+	}
+	rows, err := a.store.PreviewGeneratedTargets(context.Background(), a.examAssessment.ID, a.buildAutoTargetRule())
+	if err != nil {
+		a.autoTargetError = err.Error()
+		a.autoTargetPreview = nil
+		return
+	}
+	a.autoTargetError = ""
+	a.autoTargetPreview = rows
+}
+
+func (a *app) applyAutoGeneratedTargets() {
+	if a.store == nil || a.examAssessment.ID == 0 {
+		return
+	}
+	ctx := context.Background()
+	rows, err := a.store.ApplyGeneratedTargets(ctx, a.examAssessment.ID, a.buildAutoTargetRule())
+	if err != nil {
+		a.autoTargetError = err.Error()
+		return
+	}
+	a.autoTargetOpen = false
+	a.autoTargetError = ""
+	a.reloadExamData(ctx)
+	a.reloadAssessments(ctx)
+	a.reloadWorkspaceSummary(ctx)
+	a.notifyMain(fmt.Sprintf(locales.ExamTargetsAutoGenDone(), formatInt(len(rows))))
 }

@@ -235,6 +235,20 @@ func (a *app) cohortDetailPage(p uiPalette) {
 			})
 
 			ui.Row().Style(style.Align(style.Center), style.Gap(t.Space(2)), style.NoShrink(true)).Children(func() {
+				if cohort.CurrentPhase == store.PhaseG1 && a.selectedStage() != nil && a.selectedStage().GradeLevel == store.PhaseG1 {
+					hasPostSplit := false
+					for _, per := range a.stageRosterPeriods {
+						if per.RosterKey == store.RosterKeyPostSplit {
+							hasPostSplit = true
+							break
+						}
+					}
+					if !hasPostSplit {
+						plainButton(locales.CohortSplitPhaseAction()).OnClick(func() {
+							a.openSplitPhaseModal()
+						})
+					}
+				}
 				if cohort.CurrentPhase == store.PhaseG1 || cohort.CurrentPhase == store.PhaseG2 {
 					labelledButton(locales.CohortPromoteAction(), iconArrowRight, false).OnClick(func() {
 						a.openPromoteCohortModal(cohort)
@@ -245,6 +259,36 @@ func (a *app) cohortDetailPage(p uiPalette) {
 						a.openGraduateCohortModal(cohort)
 						a.bump()
 					})
+				}
+				if len(a.stageRosterPeriods) > 1 {
+					periodLabels := make([]string, 0, len(a.stageRosterPeriods))
+					periodKeys := make([]string, 0, len(a.stageRosterPeriods))
+					chosenPeriod := ""
+					for _, per := range a.stageRosterPeriods {
+						lbl := a.rosterPeriodLabel(per)
+						periodLabels = append(periodLabels, lbl)
+						periodKeys = append(periodKeys, per.RosterKey)
+						if per.RosterKey == a.selectedRosterKey {
+							chosenPeriod = lbl
+						}
+					}
+					if chosenPeriod == "" && len(periodLabels) > 0 {
+						chosenPeriod = periodLabels[0]
+					}
+					nextPeriod := chosenPeriod
+					selectField("cohort-period-switch", &nextPeriod, periodLabels, locales.CohortPeriodSwitcher(), func() {
+						for idx, lbl := range periodLabels {
+							if lbl == nextPeriod {
+								a.selectedRosterKey = periodKeys[idx]
+								a.selectedRosterKeyExplicit = true
+								a.dataClassFilter = 0
+								a.baselineClassFilter = 0
+								a.reloadSelectedCohort(context.Background())
+								a.bump()
+								break
+							}
+						}
+					}).Style(style.Width(t.Space(34)), style.NoShrink(true))
 				}
 				if len(a.cohortStages) > 0 {
 					labels, ids := a.stageOptions()
@@ -260,6 +304,9 @@ func (a *app) cohortDetailPage(p uiPalette) {
 						for idx, lbl := range labels {
 							if lbl == nextLabel {
 								a.selectedStageID = ids[idx]
+								a.selectedRosterKey = ""
+								a.selectedRosterKeyExplicit = false
+								a.stageBackfillUnlocked = false
 								a.dataClassFilter = 0
 								a.baselineClassFilter = 0
 								a.reloadSelectedCohort(context.Background())
@@ -274,8 +321,28 @@ func (a *app) cohortDetailPage(p uiPalette) {
 
 		if cohort.CurrentPhase == store.PhaseGraduated {
 			notice(p, noticeInfo, locales.CohortArchiveNotice())
-		} else if a.selectedStage() != nil && !a.stageEditable() {
-			notice(p, noticeInfo, locales.StageReadOnly())
+		} else if a.selectedStage() != nil && a.selectedStage().GradeLevel != cohort.CurrentPhase {
+			if !a.stageBackfillUnlocked {
+				panel(p).Style(style.Width(style.Fill), style.Radius(uiRadiusXL), style.Padding(t.Space(2), t.Space(4))).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
+						ui.Text(locales.StageReadOnly()).Style(style.FontSize(bodySize(t)), style.TextColor(p.inkSecondary), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
+						plainButton(locales.StageUnlockBackfillBtn()).OnClick(func() {
+							a.stageBackfillUnlocked = true
+							a.bump()
+						})
+					})
+				})
+			} else {
+				panel(p).Style(style.Width(style.Fill), style.Radius(uiRadiusXL), style.Padding(t.Space(2), t.Space(4)), style.BorderColor(p.warning)).Children(func() {
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
+						ui.Text(locales.StageBackfillActiveNotice()).Style(style.FontSize(bodySize(t)), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Pretty(true))
+						plainButton(locales.StageLockBackfillBtn()).OnClick(func() {
+							a.stageBackfillUnlocked = false
+							a.bump()
+						})
+					})
+				})
+			}
 		}
 
 		if st := a.cohortDangerState(); st.reclassifyBannerCohort == cohort.ID && a.stageEditable() {
@@ -530,6 +597,38 @@ func (a *app) cohortClassesGroupsTab(p uiPalette, cohort *store.Cohort, mode int
 					a.bump()
 				})
 			} else {
+				if mode == 1 {
+					termOptions := []string{
+						locales.CohortAssignTermAll(),
+						locales.CohortAssignTermAutumn(),
+						locales.CohortAssignTermSpring(),
+					}
+					termCodes := []string{"", store.ExamTermFirst, store.ExamTermSecond}
+					chosenTerm := termOptions[0]
+					for idx, code := range termCodes {
+						if code == a.cohortAssignTermFilter {
+							chosenTerm = termOptions[idx]
+							break
+						}
+					}
+					nextTerm := chosenTerm
+					selectField("cohort-assign-term-filter", &nextTerm, termOptions, locales.CohortAssignTermFilterLabel(), func() {
+						for idx, lbl := range termOptions {
+							if lbl == nextTerm {
+								a.cohortAssignTermFilter = termCodes[idx]
+								a.reloadSelectedCohort(context.Background())
+								a.bump()
+								break
+							}
+						}
+					}).Style(style.Width(t.Space(32)))
+					copyTermBtn := plainButton(locales.CohortCopyAutumnToSpringBtn())
+					copyTermBtn.Disabled(!editable)
+					copyTermBtn.OnClick(func() {
+						a.copyCohortTermAssignments(store.ExamTermFirst, store.ExamTermSecond)
+						a.bump()
+					})
+				}
 				impAssignBtn := plainButton(locales.ImportAssignments())
 				impAssignBtn.Disabled(!editable)
 				impAssignBtn.OnClick(func() {
@@ -839,7 +938,12 @@ func (a *app) cohortClassAssignmentMatrix(p uiPalette, classSubjectTeachers map[
 					return
 				}
 				names := make([]string, 0, len(rows))
+				seenName := make(map[string]bool, len(rows))
 				for _, r := range rows {
+					if seenName[r.TeacherName] {
+						continue
+					}
+					seenName[r.TeacherName] = true
 					names = append(names, r.TeacherName)
 				}
 				cellText(p, strings.Join(names, locales.ListSeparator()))
@@ -1163,6 +1267,64 @@ func (a *app) cohortClassDetailDrawer(p uiPalette, cohort *store.Cohort) {
 								})
 							})
 					}
+				}
+			})
+
+			// 2.5 学科教材版本配置（用于同科多版本分数线按班级区分）
+			ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
+				sectionHeading(p, locales.CohortClassVariantsTitle(), len(clsCopy.SubjectVariants))
+				rule()
+				if len(clsCopy.SubjectVariants) == 0 {
+					ui.Text(locales.CohortClassVariantsEmpty()).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted))
+				} else {
+					var varKeys []string
+					for sk := range clsCopy.SubjectVariants {
+						varKeys = append(varKeys, sk)
+					}
+					sort.Strings(varKeys)
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						for _, sk := range varKeys {
+							sk := sk
+							vName := clsCopy.SubjectVariants[sk]
+							badge(p, a.subjectName(sk, sk)+" · "+vName, toneAccent)
+							if editable {
+								textButton(locales.CohortClassVariantClear()).Key("drw-var-clr-" + sk).OnClick(func() {
+									a.saveClassSubjectVariant(clsCopy, sk, "")
+									a.bump()
+								})
+							}
+						}
+					})
+				}
+				if editable {
+					varSubjLabels := make([]string, 0, len(coreOrder))
+					for _, sk := range coreOrder {
+						varSubjLabels = append(varSubjLabels, a.subjectName(sk, sk))
+					}
+					if a.classVariantSubject == "" {
+						a.classVariantSubject = "geography"
+					}
+					chosenSubj := a.subjectName(a.classVariantSubject, a.classVariantSubject)
+					nextSubj := chosenSubj
+					ui.Row().Style(style.Width(style.Fill), style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						selectField("drw-var-subj", &nextSubj, varSubjLabels, locales.ImportFieldSubject(), func() {
+							for idx, lbl := range varSubjLabels {
+								if lbl == nextSubj {
+									a.classVariantSubject = coreOrder[idx]
+									a.classVariantValue = clsCopy.SubjectVariants[a.classVariantSubject]
+									a.bump()
+									break
+								}
+							}
+						}).Style(style.Width(t.Space(28)))
+						ui.Box().Style(style.Grow(1), style.MinWidth(120)).Children(func() {
+							textField(&a.classVariantValue, locales.CohortClassVariantsTitle(), locales.CohortClassVariantPlaceholder(), a.bump)
+						})
+						plainButton(locales.CohortClassVariantSave()).OnClick(func() {
+							a.saveClassSubjectVariant(clsCopy, a.classVariantSubject, strings.TrimSpace(a.classVariantValue))
+							a.bump()
+						})
+					})
 				}
 			})
 
@@ -1605,7 +1767,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 				if hasTotalCol {
 					columns = append(columns, ui.TableColumn{
 						Title: locales.CohortClassEntryTotalLabel(),
-						Width: tableColWidth(t.Space(24), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(3)),
+						Width: tableColWidth(t.Space(32), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(6)),
 						Align: style.End,
 					})
 				}
@@ -1613,7 +1775,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 					lbl := a.subjectName(sKey, sKey)
 					columns = append(columns, ui.TableColumn{
 						Title: lbl,
-						Width: tableColWidth(t.Space(23), lbl, "106.7 (1.18)", t.Space(3)),
+						Width: tableColWidth(t.Space(28), lbl, "106.7 (1.18)", t.Space(6)),
 						Align: style.End,
 					})
 				}
@@ -1713,7 +1875,19 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 
 		tableFooterBar(p, "cohort-baselines-footer", func() {
 			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
-				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
+				srcText := fmt.Sprintf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents))
+				subjSet := map[string]bool{}
+				for _, bc := range allClasses {
+					for subj, m := range bc.Metrics {
+						if subj != "total" && (m.ValidCount > 0 || m.IsOverridden) {
+							subjSet[subj] = true
+						}
+					}
+				}
+				if len(subjSet) > 6 {
+					srcText += " · " + locales.BaselineScrollHint()
+				}
+				ui.Text(srcText).
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			}
 		}, func() {
@@ -1797,9 +1971,12 @@ func (a *app) cohortBaselineWalkingView(p uiPalette, cohort *store.Cohort, walki
 										hasMetric = true
 										if g.Students != m.ValidCount {
 											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassStudentCount(), formatInt(g.Students)))
+											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineValidMetric(),
+												formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
+										} else {
+											metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineMetric(),
+												formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
 										}
-										metaParts = append(metaParts, fmt.Sprintf(locales.CohortClassBaselineMetric(),
-											formatScore(m.EffectiveAvg), formatBaselineRatio(m.EffectiveRatio), formatInt(m.ValidCount)))
 									}
 								}
 								if !hasMetric {
@@ -3900,4 +4077,35 @@ func (a *app) teacherDutiesSummary(occ store.TeacherOccupancy) string {
 		return fmt.Sprintf("%s %s", a.cohortName(occ.LastRelease.EnrollmentYear), occ.LastRelease.ClassName)
 	}
 	return "-"
+}
+
+func (a *app) splitPhaseModal(p uiPalette) {
+	t := p.theme
+	modal(&a.splitPhaseOpen, modalProps{
+		Key:        "split-g1-phase",
+		Title:      locales.CohortSplitPhaseTitle(),
+		Width:      460,
+		OkText:     locales.CohortSplitPhaseConfirm(),
+		CancelText: locales.PlanCancel(),
+		OnOk: func() {
+			a.confirmSplitPhase()
+			a.bump()
+		},
+		OnClose: func() {
+			a.splitPhaseError = ""
+			a.bump()
+		},
+	}, func() {
+		ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(3))).Children(func() {
+			ui.Text(locales.CohortSplitPhaseHint()).Style(style.FontSize(bodySize(t)), style.TextColor(p.inkSecondary), style.Pretty(true))
+			a.dialogForm(func() {
+				a.dialogField("split-phase-label", locales.CohortSplitPhaseLabelField(), "", func() {
+					textField(&a.splitPhaseLabel, locales.CohortSplitPhaseLabelField(), locales.CohortSplitPhaseDefaultLabel(), a.bump)
+				})
+			})
+			if a.splitPhaseError != "" {
+				notice(p, noticeDanger, a.splitPhaseError)
+			}
+		})
+	})
 }

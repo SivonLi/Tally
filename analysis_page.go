@@ -96,8 +96,13 @@ func (a *app) analysisFilterBar(p uiPalette) {
 
 	ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3)), style.Padding(t.Space(2), 0)).Children(func() {
 		if len(a.cohorts) > 0 {
-			cohortOptions := make([]string, 0, len(a.cohorts))
+			st := a.analysisState()
+			allGradesLabel := locales.ExamListGradeAll()
+			cohortOptions := make([]string, 0, len(a.cohorts)+1)
 			cohortByLabel := make(map[string]int64, len(a.cohorts))
+			if a.analysisTabIndex == 4 {
+				cohortOptions = append(cohortOptions, allGradesLabel)
+			}
 			currentCohort := ""
 			cur := a.selectedCohort()
 			for _, co := range a.cohorts {
@@ -108,10 +113,26 @@ func (a *app) analysisFilterBar(p uiPalette) {
 					currentCohort = lbl
 				}
 			}
+			if a.analysisTabIndex == 4 && st.comparisonAllCohorts {
+				currentCohort = allGradesLabel
+			}
 			nextCohort := currentCohort
 			selectField("analysis-filter-cohort", &nextCohort, cohortOptions, locales.AnalysisCohortLabel(), func() {
 				if nextCohort != currentCohort {
+					if a.analysisTabIndex == 4 && nextCohort == allGradesLabel {
+						st.comparisonAllCohorts = true
+						st.comparisonScopeExplicit = true
+						a.analysisComparisonAssessmentIDs = map[int64]bool{}
+						a.reloadAnalysis(ctx)
+						a.bump()
+						return
+					}
 					if id, ok := cohortByLabel[nextCohort]; ok {
+						if a.analysisTabIndex == 4 {
+							st.comparisonAllCohorts = false
+							st.comparisonScopeExplicit = true
+							a.analysisComparisonAssessmentIDs = map[int64]bool{}
+						}
 						a.switchWorkspaceCohort(id)
 						a.reloadAnalysis(ctx)
 						a.bump()
@@ -291,13 +312,15 @@ func (a *app) analysisTeacherTrendTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisTabTeacherTrend(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.PersonalScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel(a.stageName(pt.GradeLevel), pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.PersonalScore,
+				})
 			}
-			a.analysisBars(p, labels, values, res.AveragePersonalScore)
+			a.analysisBars(p, items, res.AveragePersonalScore)
 		})
 	}
 
@@ -385,13 +408,15 @@ func (a *app) analysisClassTrendTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisCompletionScore(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.CompletionScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel("", pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.CompletionScore,
+				})
 			}
-			a.analysisBars(p, labels, values, res.AverageCompletionScore)
+			a.analysisBars(p, items, res.AverageCompletionScore)
 		})
 	}
 
@@ -508,8 +533,7 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 	// 柱状图横向对比
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisByClass(), -1)
-		labels := make([]string, 0, len(groups))
-		values := make([]float64, 0, len(groups))
+		items := make([]analysisBarItem, 0, len(groups))
 		for _, g := range groups {
 			lbl := g.ClassName
 			if res.Subject == "" {
@@ -522,10 +546,13 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 				}
 				lbl = strings.Join(parts, " · ")
 			}
-			labels = append(labels, lbl)
-			values = append(values, g.Total)
+			items = append(items, analysisBarItem{
+				label:   lbl,
+				tooltip: lbl,
+				value:   g.Total,
+			})
 		}
-		a.analysisBars(p, labels, values, res.AverageScore)
+		a.analysisBars(p, items, res.AverageScore)
 	})
 
 	// 详细排名列表（两行结构：主行展示排名/班级/教师/总分，次行 Wrap 展示指标明细）
@@ -609,18 +636,20 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisStudentScore(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			overall := 0.0
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.TotalScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel(a.stageName(pt.PhaseAtExam), pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.TotalScore,
+				})
 				overall += pt.TotalScore
 			}
 			if len(res.Points) > 0 {
 				overall /= float64(len(res.Points))
 			}
-			a.analysisBars(p, labels, values, overall)
+			a.analysisBars(p, items, overall)
 		})
 	} else {
 		notice(p, noticeInfo, locales.AnalysisSingleExamHint())
@@ -669,14 +698,23 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 	ctx := context.Background()
 	res := a.analysisComparisonResult
 
-	// 顶部多选框供用户勾选要对比的考核批次
+	// 顶部多选框供用户勾选要对比的考核批次；若存在同名批次（如不同学年同届期中），附加学年学期消歧。
+	pool := a.analysisComparisonAssessments()
+	labelCounts := map[string]int{}
+	for _, item := range pool {
+		labelCounts[a.assessmentOverviewLabel(item)]++
+	}
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisSelectExamHint(), -1)
 		ui.Row().Style(style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
-			for _, item := range a.assessments {
+			for _, item := range pool {
 				item := item
 				checked := a.analysisComparisonAssessmentIDs[item.AssessmentID]
 				label := a.assessmentOverviewLabel(item)
+				if labelCounts[label] > 1 {
+					ay := fmt.Sprintf("%d-%d", item.AcademicYearStart, item.AcademicYearStart+1)
+					label = fmt.Sprintf("%s · %s %s", label, ay, a.semesterLabel(item.Term))
+				}
 				checkboxField(&checked, label, func() {
 					if a.analysisComparisonAssessmentIDs == nil {
 						a.analysisComparisonAssessmentIDs = map[int64]bool{}
@@ -705,7 +743,12 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 			for _, item := range res.Items {
 				item := item
 				panel(p).Style(style.Grow(1), style.Shrink(1), style.MinWidth(t.Space(56)), style.Padding(t.Space(4)), style.Gap(t.Space(2))).Children(func() {
-					ui.Text(item.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(item.ExamName)
+					ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(2))).Children(func() {
+						if item.CohortEntryYear > 0 {
+							badge(p, a.cohortName(item.CohortEntryYear), toneAccent)
+						}
+						ui.Text(item.ExamName).Style(style.FontSize(sectionSize(t)), style.FontWeight(500), style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.Shrink(1)).Tooltip(item.ExamName)
+					})
 					meta := item.ExamDate + " · " + item.AcademicYear + " " + a.semesterLabel(item.Semester)
 					ui.Text(meta).Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.SingleLine(true), style.MinWidth(0), style.Shrink(1)).Tooltip(meta)
 					rule()
@@ -779,10 +822,23 @@ func (a *app) allSubjectKeys() []string {
 func (a *app) analysisAssessmentSelect(p uiPalette) {
 	t := p.theme
 	ctx := context.Background()
-	labels := make([]string, 0, len(a.assessments))
+	cohortItems := a.analysisCohortAssessments()
+	labelCounts := map[string]int{}
+	for _, item := range cohortItems {
+		labelCounts[a.assessmentOverviewLabel(item)]++
+	}
+	formatItemLabel := func(item store.AssessmentOverview) string {
+		lbl := a.assessmentOverviewLabel(item)
+		if labelCounts[lbl] > 1 {
+			ay := fmt.Sprintf("%d-%d", item.AcademicYearStart, item.AcademicYearStart+1)
+			lbl = fmt.Sprintf("%s · %s %s", lbl, ay, a.semesterLabel(item.Term))
+		}
+		return lbl
+	}
+	labels := make([]string, 0, len(cohortItems))
 	chosen := ""
-	for _, item := range a.assessments {
-		label := a.assessmentOverviewLabel(item)
+	for _, item := range cohortItems {
+		label := formatItemLabel(item)
 		labels = append(labels, label)
 		if item.AssessmentID == a.selectedAssessmentID {
 			chosen = label
@@ -799,8 +855,8 @@ func (a *app) analysisAssessmentSelect(p uiPalette) {
 	next := chosen
 	selectField("analysis-results", &next, labels, locales.AssessmentResultsSelect(), func() {
 		if next != chosen {
-			for _, item := range a.assessments {
-				if a.assessmentOverviewLabel(item) == next {
+			for _, item := range cohortItems {
+				if formatItemLabel(item) == next {
 					a.selectAssessment(item.AssessmentID)
 					a.reloadAnalysis(ctx)
 					a.bump()
@@ -819,17 +875,27 @@ func (a *app) analysisMetric(p uiPalette, label, value string) {
 	})
 }
 
-func (a *app) analysisBars(p uiPalette, labels []string, values []float64, mean float64) {
+type analysisBarItem struct {
+	label   string
+	tooltip string
+	value   float64
+}
+
+func (a *app) analysisBars(p uiPalette, items []analysisBarItem, mean float64) {
 	t := p.theme
 	maxVal := mean
-	for _, value := range values {
-		if value > maxVal {
-			maxVal = value
+	for _, item := range items {
+		if item.value > maxVal {
+			maxVal = item.value
 		}
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-		for index, label := range labels {
-			value := values[index]
+		for _, item := range items {
+			value := item.value
+			tip := item.tooltip
+			if tip == "" {
+				tip = item.label
+			}
 			width := float32(0)
 			if maxVal > 0 && value > 0 {
 				width = float32(value / maxVal * 100)
@@ -838,7 +904,7 @@ func (a *app) analysisBars(p uiPalette, labels []string, values []float64, mean 
 				}
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-				ui.Text(dashOr(label)).Style(style.FontSize(bodySize(t)), style.Width(t.Space(28)), style.NoShrink(true), style.SingleLine(true)).Tooltip(label)
+				ui.Text(dashOr(item.label)).Style(style.FontSize(bodySize(t)), style.Width(t.Space(40)), style.NoShrink(true), style.SingleLine(true)).Tooltip(tip)
 				ui.Box().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(t.Space(1.5)), style.Radius(t.Space(1)), style.Background(p.fill)).Children(func() {
 					ui.Box().Style(style.Width(style.Percent(width)), style.MaxWidth(style.Percent(100)), style.Height(style.Fill), style.Radius(t.Space(1)), style.Background(p.info))
 				})

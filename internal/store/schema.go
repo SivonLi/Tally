@@ -1,6 +1,34 @@
 package store
 
-import "github.com/egoist/mygo/plugins/sqlite"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/plugins/sqlite"
+)
+
+func schemaV2TableStatements() []sqlite.Statement {
+	all := schemaV2Statements()
+	out := make([]sqlite.Statement, 0, len(all))
+	for _, st := range all {
+		upper := strings.ToUpper(strings.TrimSpace(st.SQL))
+		if !strings.HasPrefix(upper, "CREATE INDEX") && !strings.HasPrefix(upper, "CREATE UNIQUE INDEX") {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func schemaV2IndexStatements() []sqlite.Statement {
+	all := schemaV2Statements()
+	out := make([]sqlite.Statement, 0, len(all))
+	for _, st := range all {
+		upper := strings.ToUpper(strings.TrimSpace(st.SQL))
+		if strings.HasPrefix(upper, "CREATE INDEX") || strings.HasPrefix(upper, "CREATE UNIQUE INDEX") {
+			out = append(out, st)
+		}
+	}
+	return out
+}
 
 func schemaV2Statements() []sqlite.Statement {
 	return []sqlite.Statement{
@@ -95,23 +123,37 @@ func schemaV2Statements() []sqlite.Statement {
 			graduated_at TEXT,
 			created_at TEXT NOT NULL
 		)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS cohort_roster_periods (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
+			label TEXT NOT NULL DEFAULT '',
+			split_mode TEXT NOT NULL DEFAULT 'split' CHECK(split_mode IN ('unsplit','split')),
+			is_active INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL,
+			archived_at TEXT,
+			UNIQUE(cohort_id, phase, roster_key)
+		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS classes (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
 			name TEXT NOT NULL,
 			continued_from_class_id INTEGER REFERENCES classes(id),
 			track_hint TEXT NOT NULL DEFAULT '',
 			class_type TEXT NOT NULL DEFAULT '',
 			elective_hint TEXT NOT NULL DEFAULT '',
 			walking_hint INTEGER NOT NULL DEFAULT 0,
+			subject_variants_json TEXT NOT NULL DEFAULT '{}',
 			room TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','graduated')),
 			import_run_id INTEGER,
 			source_sheet TEXT NOT NULL DEFAULT '',
 			source_row INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL,
-			UNIQUE(cohort_id, phase, name)
+			UNIQUE(cohort_id, phase, roster_key, name)
 		)`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_classes_continued
 			ON classes(continued_from_class_id)`},
@@ -121,19 +163,21 @@ func schemaV2Statements() []sqlite.Statement {
 			teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			term TEXT NOT NULL DEFAULT '' CHECK(term IN ('','autumn','spring')),
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','ended')),
 			started_at TEXT NOT NULL,
 			ended_at TEXT,
 			end_reason TEXT NOT NULL DEFAULT ''
 		)`},
 		{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_class_head_teachers_active
-			ON class_head_teachers(class_id) WHERE status = 'active'`},
+			ON class_head_teachers(class_id, term) WHERE status = 'active'`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_class_head_teachers_teacher
 			ON class_head_teachers(teacher_id, status)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS teaching_groups (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
 			subject TEXT NOT NULL,
 			name TEXT NOT NULL,
 			kind TEXT NOT NULL DEFAULT 'admin' CHECK(kind IN ('admin','walking')),
@@ -143,7 +187,7 @@ func schemaV2Statements() []sqlite.Statement {
 			source_sheet TEXT NOT NULL DEFAULT '',
 			source_row INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL,
-			UNIQUE(cohort_id, phase, subject, name)
+			UNIQUE(cohort_id, phase, roster_key, subject, name)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS students (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -174,24 +218,45 @@ func schemaV2Statements() []sqlite.Statement {
 			ON students(cohort_id, current_class_id)`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_students_previous
 			ON students(previous_student_id)`},
+		{SQL: `CREATE TABLE IF NOT EXISTS student_period_memberships (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
+			student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+			class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+			track TEXT NOT NULL DEFAULT '' CHECK(track IN ('','physics','history','common')),
+			elective_combo TEXT NOT NULL DEFAULT '',
+			foreign_lang TEXT NOT NULL DEFAULT 'english',
+			status TEXT NOT NULL DEFAULT 'active',
+			import_run_id INTEGER,
+			updated_at TEXT NOT NULL,
+			UNIQUE(cohort_id, phase, roster_key, student_id)
+		)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_spm_cohort_phase_roster_class
+			ON student_period_memberships(cohort_id, phase, roster_key, class_id)`},
+		{SQL: `CREATE INDEX IF NOT EXISTS idx_spm_student
+			ON student_period_memberships(student_id)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS teaching_group_students (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
 			student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
 			subject TEXT NOT NULL,
 			started_at TEXT NOT NULL,
 			ended_at TEXT,
 			UNIQUE(teaching_group_id, student_id)
 		)`},
 		{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_tgs_active_student_subject
-			ON teaching_group_students(student_id, cohort_id, phase, subject) WHERE ended_at IS NULL`},
+			ON teaching_group_students(student_id, cohort_id, phase, roster_key, subject) WHERE ended_at IS NULL`},
 		{SQL: `CREATE TABLE IF NOT EXISTS teaching_assignments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			term TEXT NOT NULL DEFAULT '' CHECK(term IN ('','autumn','spring')),
 			teaching_group_id INTEGER NOT NULL REFERENCES teaching_groups(id) ON DELETE CASCADE,
 			role TEXT NOT NULL DEFAULT 'primary' CHECK(role IN ('primary','assistant')),
 			status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','ended')),
@@ -203,7 +268,7 @@ func schemaV2Statements() []sqlite.Statement {
 			source_row INTEGER NOT NULL DEFAULT 0
 		)`},
 		{SQL: `CREATE UNIQUE INDEX IF NOT EXISTS idx_teaching_assignments_active
-			ON teaching_assignments(teacher_id, teaching_group_id, role) WHERE status = 'active'`},
+			ON teaching_assignments(teacher_id, teaching_group_id, term, role) WHERE status = 'active'`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_teaching_assignments_teacher_status
 			ON teaching_assignments(teacher_id, status)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS student_entry_scores (
@@ -220,6 +285,7 @@ func schemaV2Statements() []sqlite.Statement {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL DEFAULT '',
+			roster_key TEXT NOT NULL DEFAULT '',
 			scope_type TEXT NOT NULL CHECK(scope_type IN ('class','grade')),
 			scope_id INTEGER NOT NULL DEFAULT 0,
 			subject TEXT NOT NULL,
@@ -230,18 +296,19 @@ func schemaV2Statements() []sqlite.Statement {
 			import_run_id INTEGER,
 			source_sheet TEXT NOT NULL DEFAULT '',
 			source_row INTEGER NOT NULL DEFAULT 0,
-			UNIQUE(cohort_id, phase, scope_type, scope_id, subject)
+			UNIQUE(cohort_id, phase, roster_key, scope_type, scope_id, subject)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS cohort_walking_merges (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase TEXT NOT NULL CHECK(phase IN ('g1','g2','g3')),
+			roster_key TEXT NOT NULL DEFAULT '',
 			subject TEXT NOT NULL,
 			lead_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
 			member_class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
 			note TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL,
-			UNIQUE(cohort_id, phase, subject, lead_class_id, member_class_id)
+			UNIQUE(cohort_id, phase, roster_key, subject, lead_class_id, member_class_id)
 		)`},
 		{SQL: `CREATE INDEX IF NOT EXISTS idx_cohort_walking_merges_cohort_phase
 			ON cohort_walking_merges(cohort_id, phase)`},
@@ -278,6 +345,7 @@ func schemaV2Statements() []sqlite.Statement {
 			exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
 			cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
 			phase_at_exam TEXT NOT NULL CHECK(phase_at_exam IN ('g1','g2','g3','gaokao')),
+			roster_key TEXT NOT NULL DEFAULT '',
 			subjects_json TEXT NOT NULL DEFAULT '[]',
 			UNIQUE(exam_id, cohort_id)
 		)`},
@@ -335,8 +403,9 @@ func schemaV2Statements() []sqlite.Statement {
 			"key" TEXT NOT NULL,
 			tier_key TEXT NOT NULL DEFAULT 'undergraduate',
 			track TEXT NOT NULL,
+			variant TEXT NOT NULL DEFAULT '',
 			cutoff REAL NOT NULL,
-			UNIQUE(exam_cohort_id, kind, "key", tier_key, track)
+			UNIQUE(exam_cohort_id, kind, "key", tier_key, track, variant)
 		)`},
 		{SQL: `CREATE TABLE IF NOT EXISTS assessments (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,

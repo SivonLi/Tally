@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"tally/internal/assessment"
 	"tally/internal/calc"
@@ -18,6 +21,7 @@ import (
 	"tally/internal/school"
 	"tally/internal/store"
 	"tally/internal/sync"
+	"tally/internal/updater"
 	"tally/locales"
 )
 
@@ -112,81 +116,91 @@ type app struct {
 	analysisMessage                 string
 	analysisError                   string
 
-	now                      func() time.Time
-	page                     pageID
-	systemAcademicYear       int
-	academicYearStart        int
-	cohorts                  []store.Cohort
-	cohortStages             []store.CohortStage
-	selectedCohortID         string
-	selectedStageID          int64
-	cohortsCollapsed         bool
-	stageCounts              store.StageCounts
-	stageClasses             []string
-	cohortSidebarWidth       float32
-	prevPhaseClasses         map[int64]string
-	newCohortOpen            bool
-	newCohortYear            float64
-	newCohortKeepG3          bool
-	newCohortError           string
-	settingsError            string
-	dataQuery                string
-	dataClassFilter          int64
-	dataTrackFilter          string
-	dataStatusFilter         string
-	teacherQuery             string
-	groupQuery               string
-	groupSubjectFilter       string
-	baselineQuery            string
-	baselineClassFilter      int64
-	importQuery              string
-	dataBusy                 bool
-	dataError                string
-	dataMessage              string
-	classes                  []store.SchoolClass
-	students                 []store.DataStudent
-	studentsTotal            int
-	studentPage              int
-	studentPageSize          int
-	selectedStudentID        int64
-	studentDetail            store.DataStudent
-	studentDetailOpen        bool
-	teachers                 []store.DataTeacher
-	teachingGroups           []store.DataTeachingGroup
-	baselines                []store.BaselineRow
-	importRuns               []store.ImportRun
-	subjects                 []store.Subject
-	tracks                   []store.Track
-	subjectDrafts            []store.Subject
-	trackDrafts              []store.Track
-	facultyTab               int
-	backups                  []store.BackupInfo
-	restoreBackupName        string
-	restoreOpen              bool
-	importDBOpen             bool
-	importDBPath             string
-	resetDBOpen              bool
-	secrets                  secretStore
-	syncSettings             store.SyncSettings
-	syncBaseline             store.SyncSettings
-	syncBaselineSet          bool
-	syncWebDAVPassword       string
-	syncWebDAVPassBase       string
-	syncPackagePassword      string
-	syncPkgPassBase          string
-	syncLoaded               bool
-	syncBusy                 bool
-	syncMessage              string
-	syncError                string
-	syncRemoteStatus         *sync.RemoteStatus
-	syncConflictOpen         bool
-	syncUploadConflictOpen   bool
-	syncUploadConflictDevice string
-	syncUploadConflictTime   string
-	syncUploadForceOverwrite bool
-	importWizard             *importWizardState
-	importRunID              int64
-	importDetail             *store.ImportRunDetail
+	now                       func() time.Time
+	page                      pageID
+	systemAcademicYear        int
+	academicYearStart         int
+	cohorts                   []store.Cohort
+	cohortStages              []store.CohortStage
+	selectedCohortID          string
+	selectedStageID           int64
+	selectedRosterKey         string
+	selectedRosterKeyExplicit bool
+	stageRosterPeriods        []store.RosterPeriod
+	stageBackfillUnlocked     bool
+	splitPhaseOpen            bool
+	splitPhaseLabel           string
+	splitPhaseError           string
+	cohortAssignTermFilter    string
+	classVariantSubject       string
+	classVariantValue         string
+	cohortsCollapsed          bool
+	stageCounts               store.StageCounts
+	stageClasses              []string
+	cohortSidebarWidth        float32
+	prevPhaseClasses          map[int64]string
+	newCohortOpen             bool
+	newCohortYear             float64
+	newCohortKeepG3           bool
+	newCohortError            string
+	settingsError             string
+	dataQuery                 string
+	dataClassFilter           int64
+	dataTrackFilter           string
+	dataStatusFilter          string
+	teacherQuery              string
+	groupQuery                string
+	groupSubjectFilter        string
+	baselineQuery             string
+	baselineClassFilter       int64
+	importQuery               string
+	dataBusy                  bool
+	dataError                 string
+	dataMessage               string
+	classes                   []store.SchoolClass
+	students                  []store.DataStudent
+	studentsTotal             int
+	studentPage               int
+	studentPageSize           int
+	selectedStudentID         int64
+	studentDetail             store.DataStudent
+	studentDetailOpen         bool
+	teachers                  []store.DataTeacher
+	teachingGroups            []store.DataTeachingGroup
+	baselines                 []store.BaselineRow
+	importRuns                []store.ImportRun
+	subjects                  []store.Subject
+	tracks                    []store.Track
+	subjectDrafts             []store.Subject
+	trackDrafts               []store.Track
+	facultyTab                int
+	backups                   []store.BackupInfo
+	restoreBackupName         string
+	restoreOpen               bool
+	importDBOpen              bool
+	importDBPath              string
+	resetDBOpen               bool
+	secrets                   secretStore
+	syncSettings              store.SyncSettings
+	syncBaseline              store.SyncSettings
+	syncBaselineSet           bool
+	syncWebDAVPassword        string
+	syncWebDAVPassBase        string
+	syncPackagePassword       string
+	syncPkgPassBase           string
+	syncLoaded                bool
+	syncBusy                  bool
+	syncMessage               string
+	syncError                 string
+	syncRemoteStatus          *sync.RemoteStatus
+	syncConflictOpen          bool
+	syncUploadConflictOpen    bool
+	syncUploadConflictDevice  string
+	syncUploadConflictTime    string
+	syncUploadForceOverwrite  bool
+	importWizard              *importWizardState
+	importRunID               int64
+	importDetail              *store.ImportRunDetail
 
 	exams                   []store.Exam
 	selectedExamID          int64
@@ -249,9 +263,20 @@ type app struct {
 	newExamName             string
 	newExamDate             time.Time
 	newExamCohorts          map[int64]bool
+	newExamRosterKeys       map[int64]string
 	newExamMarks            map[int64]map[string]float64
 	examDefaultTrack        string
 	examTargetDrafts        map[string]*float64
+	autoTargetOpen          bool
+	autoTargetPreview       []store.GeneratedClassTarget
+	autoTargetError         string
+	autoTargetQingbei       float64
+	autoTargetC9            float64
+	autoTarget985           float64
+	autoTarget211           float64
+	autoTargetSpecial       float64
+	autoTargetUndergrad     float64
+	autoTargetIncludeTies   bool
 	lastPage                pageID
 
 	settingsWin            *mygo.Window
@@ -287,6 +312,13 @@ type app struct {
 	sofficeDraft           string
 	sofficeStatus          excel.SofficeStatus
 	sofficeChecked         bool
+
+	updaterMgr              *updater.Manager
+	updateSnapshot          updater.Snapshot
+	updateNotifiedVersion   string
+	aboutError              string
+	aboutInstallConfirmOpen bool
+	aboutMarkdownOpts       markdown.Options
 
 	// Wave A: 全校统一导航、总览驾驶舱与年级档案生命周期状态
 	schoolOverview                 store.SchoolOverview
@@ -492,6 +524,38 @@ func (a *app) notifyMain(message string) {
 	a.bump()
 }
 
+func (a *app) notifyMainError(message string) {
+	if message == "" {
+		return
+	}
+	a.mainToast = message
+	if a.mainCtx != nil {
+		msg := message
+		a.mainToast = ""
+		a.mainCtx.AddToast(ui.Toast{Title: msg, Type: "error"})
+	}
+	a.bump()
+}
+
+// defaultSaveDialogPath 为文件保存对话框提供默认可写目录（优先下载目录，避免 macOS 退回只读根目录 /）。
+func defaultSaveDialogPath(filename string) string {
+	clean := filepath.Base(strings.TrimSpace(filename))
+	if clean == "" || clean == "." || clean == string(filepath.Separator) {
+		clean = "Tally.xlsx"
+	}
+	for _, kind := range []mygo.PathName{mygo.PathDownloads, mygo.PathDocuments, mygo.PathDesktop} {
+		if dir, err := mygo.App.Path(kind); err == nil && strings.TrimSpace(dir) != "" {
+			if info, statErr := os.Stat(dir); statErr == nil && info.IsDir() {
+				return filepath.Join(dir, clean)
+			}
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, clean)
+	}
+	return clean
+}
+
 func (a *app) notifySettings(message string) {
 	if message == "" {
 		return
@@ -577,6 +641,7 @@ func (a *app) load() {
 	a.sofficePath = soffice
 	a.sofficeDraft = a.sofficePath
 	a.refreshSofficeStatus()
+	a.initUpdater()
 	if a.page == "" {
 		a.page = pageOverview
 	}
@@ -731,10 +796,12 @@ func main() {
 			}
 			a.invalidateSettings()
 		})
+		a.startUpdater()
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+	a.stopUpdater()
 	if a.store != nil {
 		if err := a.store.Close(); err != nil {
 			log.Println(err)

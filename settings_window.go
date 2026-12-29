@@ -20,19 +20,28 @@ const settingsSidebarWidth = 236
 
 // openSettings 打开设置窗口；已打开时把它带到前台。
 func (a *app) openSettings() {
+	a.openSettingsAt("school")
+}
+
+// openSettingsAt 打开设置窗口并定位到指定分类页签。
+func (a *app) openSettingsAt(pageID string) {
+	if pageID == "" {
+		pageID = "school"
+	}
 	if a.win == nil {
 		a.page = pageOverview
-		a.settingsPageID = "school"
+		a.settingsPageID = pageID
 		a.bump()
 		return
 	}
 	if a.settingsWin != nil {
+		a.switchSettingsTab(pageID)
 		a.settingsWin.Show()
 		a.settingsWin.Focus()
 		a.bumpSettings()
 		return
 	}
-	a.settingsPageID = "school"
+	a.settingsPageID = pageID
 	a.sofficeDraft = a.sofficePath
 	a.refreshSofficeStatus()
 	if !a.syncLoaded && a.store != nil {
@@ -46,10 +55,11 @@ func (a *app) openSettings() {
 	a.syncBaselineSet = true
 	a.syncWebDAVPassBase = a.syncWebDAVPassword
 	a.syncPkgPassBase = a.syncPackagePassword
+	a.resetSettingsTransientModals()
 	a.settingsWin = mygo.NewWindow(mygo.WindowOptions{
 		Title:                locales.NavSettings(),
 		Width:                800,
-		Height:               620,
+		Height:               680,
 		MinWidth:             640,
 		MinHeight:            440,
 		TitleBarStyle:        mygo.TitleBarHidden,
@@ -71,7 +81,21 @@ func (a *app) openSettings() {
 	})
 	a.settingsWin.OnClosed(func() {
 		a.settingsWin = nil
+		a.resetSettingsTransientModals()
 	})
+}
+
+// resetSettingsTransientModals 重置设置窗口内的临时子弹窗与未保存守卫状态。
+func (a *app) resetSettingsTransientModals() {
+	a.resetDBOpen = false
+	a.restoreOpen = false
+	a.importDBOpen = false
+	a.settingsGuardOpen = false
+	a.syncConflictOpen = false
+	a.syncUploadConflictOpen = false
+	a.aboutInstallConfirmOpen = false
+	a.settingsPendingTab = ""
+	a.settingsPendingClose = false
 }
 
 func (a *app) settingsWindow() *mygo.Window {
@@ -309,6 +333,7 @@ func (a *app) settingsView() {
 	mountModalSlot(func() bool { return a.resetDBOpen }, a.settingsRev, a.resetDBDialog)
 	mountModalSlot(func() bool { return a.syncConflictOpen }, a.settingsRev, a.syncConflictDialog)
 	mountModalSlot(func() bool { return a.syncUploadConflictOpen }, a.settingsRev, a.syncUploadConflictDialog)
+	mountModalSlot(func() bool { return a.aboutInstallConfirmOpen }, a.settingsRev, a.aboutInstallConfirmDialog)
 	mountModalSlot(func() bool { return a.settingsGuardOpen }, a.settingsRev, a.settingsUnsavedGuard)
 }
 
@@ -434,6 +459,7 @@ func (a *app) settingsPages() []settingsPage {
 		{"data", locales.SettingsData(), locales.SettingsData(), iconDatabase, a.settingsDataSection},
 		{"sync", locales.SettingsSync(), locales.SettingsSync(), iconSync, a.settingsSyncSection},
 		{"appearance", locales.SettingsNavAppearanceShort(), locales.SettingsAppearance(), iconAppearance, a.settingsAppearanceSection},
+		{"about", locales.SettingsAbout(), locales.SettingsAbout(), iconInfo, a.settingsAboutSection},
 	}
 }
 

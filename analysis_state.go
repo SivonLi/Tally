@@ -17,8 +17,10 @@ import (
 )
 
 type analysisRuntimeState struct {
-	cohortID    int64
-	allStudents []store.DataStudent
+	cohortID                int64
+	allStudents             []store.DataStudent
+	comparisonAllCohorts    bool
+	comparisonScopeExplicit bool
 }
 
 var (
@@ -117,6 +119,27 @@ func (a *app) reloadAnalysis(ctx context.Context) {
 	a.bump()
 }
 
+func (a *app) analysisCohortAssessments() []store.AssessmentOverview {
+	cohort := a.selectedCohort()
+	if cohort == nil {
+		return nil
+	}
+	out := make([]store.AssessmentOverview, 0, len(a.assessments))
+	for _, item := range a.assessments {
+		if item.CohortID == cohort.ID {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func (a *app) analysisComparisonAssessments() []store.AssessmentOverview {
+	if a.analysisState().comparisonAllCohorts {
+		return a.assessments
+	}
+	return a.analysisCohortAssessments()
+}
+
 func (a *app) ensureAnalysisDefaults() {
 	if a.analysisTeacherName == "" {
 		if teacherNames := a.uniqueTeacherNames(); len(teacherNames) > 0 {
@@ -150,6 +173,36 @@ func (a *app) ensureAnalysisDefaults() {
 		if !foundStudent {
 			a.analysisStudentID = students[0].ID
 		}
+	}
+	// 学科对比按当前选中年级同步默认考核，避免下拉框显示某年级而内容仍停留在其他年级。
+	cohortAssessments := a.analysisCohortAssessments()
+	if len(cohortAssessments) == 0 {
+		if a.analysisTabIndex == 2 {
+			a.selectedAssessmentID = 0
+		}
+	} else {
+		matched := false
+		for _, item := range cohortAssessments {
+			if item.AssessmentID == a.selectedAssessmentID {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			pick := cohortAssessments[0].AssessmentID
+			for _, item := range cohortAssessments {
+				if item.Status == "calculated" {
+					pick = item.AssessmentID
+					break
+				}
+			}
+			a.selectedAssessmentID = pick
+		}
+	}
+	// 考核对比：当前年级不足 2 场且全校 >= 2 场时，若用户尚未手动限定单年级，自动切为「全部年级」使选择器与勾选项一致。
+	st := a.analysisState()
+	if a.analysisTabIndex == 4 && !st.comparisonScopeExplicit && !st.comparisonAllCohorts && len(cohortAssessments) < 2 && len(a.assessments) >= 2 {
+		st.comparisonAllCohorts = true
 	}
 }
 
@@ -213,20 +266,43 @@ func (a *app) queryStudentTracking(ctx context.Context) {
 }
 
 func (a *app) queryAssessmentComparison(ctx context.Context) {
+	pool := a.analysisComparisonAssessments()
+	allowed := make(map[int64]bool, len(pool))
+	for _, item := range pool {
+		allowed[item.AssessmentID] = true
+	}
 	ids := make([]int64, 0, len(a.analysisComparisonAssessmentIDs))
 	for id, checked := range a.analysisComparisonAssessmentIDs {
-		if checked {
+		if checked && allowed[id] {
 			ids = append(ids, id)
+		} else if checked && !allowed[id] {
+			delete(a.analysisComparisonAssessmentIDs, id)
 		}
 	}
 	if len(ids) == 0 {
-		// 默认挑选最近 2 个考核
-		for i := 0; i < len(a.assessments) && len(ids) < 2; i++ {
-			ids = append(ids, a.assessments[i].AssessmentID)
-			if a.analysisComparisonAssessmentIDs == nil {
-				a.analysisComparisonAssessmentIDs = map[int64]bool{}
+		// 默认在当前范围内挑选最近 2 个已核算考核（不足则补其余考核）
+		if a.analysisComparisonAssessmentIDs == nil {
+			a.analysisComparisonAssessmentIDs = map[int64]bool{}
+		}
+		for _, item := range pool {
+			if item.Status != "calculated" {
+				continue
 			}
-			a.analysisComparisonAssessmentIDs[a.assessments[i].AssessmentID] = true
+			ids = append(ids, item.AssessmentID)
+			a.analysisComparisonAssessmentIDs[item.AssessmentID] = true
+			if len(ids) >= 2 {
+				break
+			}
+		}
+		for _, item := range pool {
+			if len(ids) >= 2 {
+				break
+			}
+			if a.analysisComparisonAssessmentIDs[item.AssessmentID] {
+				continue
+			}
+			ids = append(ids, item.AssessmentID)
+			a.analysisComparisonAssessmentIDs[item.AssessmentID] = true
 		}
 	}
 	if len(ids) == 0 {
@@ -281,7 +357,7 @@ func (a *app) chooseAnalysisExport() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.AnalysisExport(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -313,7 +389,8 @@ func (a *app) performAnalysisExport(path string) {
 		err = exporter.ExportAssessmentComparison(path, a.analysisComparisonResult)
 	}
 	if err != nil {
-		a.analysisError = err.Error()
+		a.analysisError = localizeErrorMessage(err.Error())
+		a.notifyMainError(a.analysisError)
 		return
 	}
 	a.analysisMessage = fmt.Sprintf(locales.AnalysisExportSuccess(), filepath.Base(path))

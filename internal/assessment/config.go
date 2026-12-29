@@ -36,11 +36,31 @@ type AppliesTo struct {
 
 // DataConfig 定义剔除范围、基数来源和走班统计口径。
 type DataConfig struct {
-	ExcludeFlags   []string      `json:"excludeFlags"`
-	ExcludeStatus  []string      `json:"excludeStatus"`
-	BaselineSource string        `json:"baselineSource"`
-	GradeAverage   string        `json:"gradeAverage"`
-	Walking        WalkingConfig `json:"walking"`
+	ExcludeFlags   []string `json:"excludeFlags"`
+	ExcludeStatus  []string `json:"excludeStatus"`
+	BaselineSource string   `json:"baselineSource"`
+	GradeAverage   string   `json:"gradeAverage"`
+	// AbsentScope 控制单科缺考的处理范围："subject"（默认，仅剔除缺考科目，每科只算实考人数）或 "exam"（任一科缺考整人剔除）。
+	AbsentScope string `json:"absentScope,omitempty"`
+	// SubjectVariantCutoff 控制同科多版本分数线（如地理湘教/人教）的处理方式："single"（默认统一用一条线）或 "by_class_variant"（按班级版本分别取线）。
+	SubjectVariantCutoff string        `json:"subjectVariantCutoff,omitempty"`
+	Walking              WalkingConfig `json:"walking"`
+}
+
+// EffectiveAbsentScope 返回生效的单科缺考处理范围，空值默认 "subject"。
+func (d DataConfig) EffectiveAbsentScope() string {
+	if strings.TrimSpace(d.AbsentScope) == "exam" {
+		return "exam"
+	}
+	return "subject"
+}
+
+// EffectiveSubjectVariantCutoff 返回生效的多版本学科分数线模式，空值默认 "single"。
+func (d DataConfig) EffectiveSubjectVariantCutoff() string {
+	if strings.TrimSpace(d.SubjectVariantCutoff) == "by_class_variant" {
+		return "by_class_variant"
+	}
+	return "single"
 }
 
 // WalkingConfig 定义走班学生的统计方式。
@@ -77,11 +97,15 @@ type CapConfig struct {
 	Max *float64 `json:"max"`
 }
 
-// TierConfig 定义完成率档位的代码、显示名称和权重。
+// TierConfig 定义完成率档位的代码、显示名称、权重，以及可选的总分线推导规则。
 type TierConfig struct {
 	Key    string  `json:"key"`
 	Label  string  `json:"label"`
 	Weight float64 `json:"weight"`
+	// CutoffBaseTier 指定该档位总分线未直接导入时，可基于哪个档位的总分线自动加分推导（例如 "special_control"）。
+	CutoffBaseTier string `json:"cutoffBaseTier,omitempty"`
+	// CutoffOffsetByTrack 按分科类型（physics/history/common）配置相对 CutoffBaseTier 的加分值。
+	CutoffOffsetByTrack map[string]float64 `json:"cutoffOffsetByTrack,omitempty"`
 }
 
 // RankingConfig 定义排名组、并列规则、分档边界和赋分。
@@ -243,6 +267,12 @@ func validateData(d DataConfig, add func(string, string)) {
 		stringSet("zhongkao", "placement", "previous_exam", "imported"), add)
 	validateEnum("data.gradeAverage", d.GradeAverage,
 		stringSet("total_row", "class_row"), add)
+	if strings.TrimSpace(d.AbsentScope) != "" {
+		validateEnum("data.absentScope", d.AbsentScope, stringSet("subject", "exam"), add)
+	}
+	if strings.TrimSpace(d.SubjectVariantCutoff) != "" {
+		validateEnum("data.subjectVariantCutoff", d.SubjectVariantCutoff, stringSet("single", "by_class_variant"), add)
+	}
 	validateEnum("data.walking.countIn", d.Walking.CountIn,
 		stringSet("teaching_group", "admin_class"), add)
 	validateEnum("data.walking.japanese.englishStatistics", d.Walking.Japanese.EnglishStatistics,
@@ -328,6 +358,26 @@ func validateTiers(tiers []TierConfig, add func(string, string)) {
 		}
 		if !finitePositive(tier.Weight) {
 			add(field+".weight", "必须大于零")
+		}
+		for track, offset := range tier.CutoffOffsetByTrack {
+			if track != "physics" && track != "history" && track != "common" {
+				add(field+".cutoffOffsetByTrack", fmt.Sprintf("不支持的分科类型 %s", track))
+			}
+			if math.IsNaN(offset) || math.IsInf(offset, 0) {
+				add(field+".cutoffOffsetByTrack", "加分值必须是有限数值")
+			}
+		}
+	}
+	for i, tier := range tiers {
+		base := strings.TrimSpace(tier.CutoffBaseTier)
+		if base == "" {
+			continue
+		}
+		field := fmt.Sprintf("tiers[%d].cutoffBaseTier", i)
+		if base == tier.Key {
+			add(field, "不能指向自身档位")
+		} else if !seen[base] {
+			add(field, fmt.Sprintf("基准档位 %s 不存在", base))
 		}
 	}
 }

@@ -80,6 +80,11 @@ func (a *app) openCohortDetail(cohortID int64) {
 	a.selectedCohortID = idStr
 	if changed {
 		a.selectedStageID = 0
+		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
+		a.stageBackfillUnlocked = false
+		a.dataMessage = ""
+		a.dataError = ""
 		a.dataClassFilter = 0
 		a.baselineClassFilter = 0
 		a.selectedStudentID = 0
@@ -138,11 +143,35 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 	}
 	stage := a.selectedStage()
 	if stage == nil {
+		a.stageRosterPeriods = nil
+		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
 		a.reloadExams(ctx)
 		a.reloadAssessments(ctx)
 		return
 	}
-	counts, err := a.store.StageCounts(ctx, cohort.ID, stage.AcademicYearStart, stage.GradeLevel)
+	periods, _ := a.store.ListCohortRosterPeriods(ctx, cohort.ID, stage.GradeLevel)
+	a.stageRosterPeriods = periods
+	if len(periods) == 0 {
+		a.selectedRosterKey = store.RosterKeyDefault
+		a.selectedRosterKeyExplicit = false
+	} else {
+		foundPeriod := false
+		if a.selectedRosterKeyExplicit {
+			for _, per := range periods {
+				if per.RosterKey == a.selectedRosterKey {
+					foundPeriod = true
+					break
+				}
+			}
+		}
+		if !foundPeriod {
+			activeKey, _ := a.store.ActiveRosterKey(ctx, cohort.ID, stage.GradeLevel)
+			a.selectedRosterKey = activeKey
+			a.selectedRosterKeyExplicit = false
+		}
+	}
+	counts, err := a.store.StageCountsForPeriod(ctx, cohort.ID, stage.AcademicYearStart, stage.GradeLevel, a.selectedRosterKey)
 	if err != nil {
 		a.loadError = err.Error()
 		return
@@ -167,11 +196,11 @@ func (a *app) reloadSelectedCohort(ctx context.Context) {
 		a.prevPhaseClasses = lookup
 	}
 	a.reloadDataPages(ctx)
-	if sum, bErr := a.store.ComputeCohortBaselines(ctx, cohort.ID, stage.GradeLevel); bErr == nil {
+	if sum, bErr := a.store.ComputeCohortBaselinesForPeriod(ctx, cohort.ID, stage.GradeLevel, a.selectedRosterKey); bErr == nil {
 		a.cohortBaselineSummary = sum
 		a.cohortBaselineSummaryLoaded = true
 	}
-	if assigns, aErr := a.store.ListCohortAssignments(ctx, cohort.ID, stage.GradeLevel); aErr == nil {
+	if assigns, aErr := a.store.ListCohortAssignmentsForPeriod(ctx, cohort.ID, stage.GradeLevel, a.selectedRosterKey, a.cohortAssignTermFilter); aErr == nil {
 		a.cohortAssignments = assigns
 	}
 	if cExams, eErr := a.store.ListExamsByCohort(ctx, cohort.ID); eErr == nil {
@@ -233,7 +262,99 @@ func (a *app) selectedStage() *store.CohortStage {
 func (a *app) stageEditable() bool {
 	cohort := a.selectedCohort()
 	stage := a.selectedStage()
-	return cohort != nil && cohort.CurrentPhase != store.PhaseGraduated && stage != nil && stage.GradeLevel == cohort.CurrentPhase
+	if cohort == nil || cohort.CurrentPhase == store.PhaseGraduated || stage == nil {
+		return false
+	}
+	return stage.GradeLevel == cohort.CurrentPhase || a.stageBackfillUnlocked
+}
+
+func (a *app) isHistoricalBackfillStage() bool {
+	cohort := a.selectedCohort()
+	stage := a.selectedStage()
+	return cohort != nil && cohort.CurrentPhase != store.PhaseGraduated &&
+		stage != nil && stage.GradeLevel != cohort.CurrentPhase && a.stageBackfillUnlocked
+}
+
+func (a *app) rosterPeriodLabel(period store.RosterPeriod) string {
+	if period.Label != "" {
+		return period.Label
+	}
+	if period.RosterKey == store.RosterKeyPostSplit {
+		return locales.CohortPeriodPostSplitDefault()
+	}
+	return locales.CohortPeriodUnsplitDefault()
+}
+
+func (a *app) openSplitPhaseModal() {
+	a.splitPhaseOpen = true
+	a.splitPhaseLabel = locales.CohortSplitPhaseDefaultLabel()
+	a.splitPhaseError = ""
+	a.bump()
+}
+
+func (a *app) confirmSplitPhase() {
+	cohort := a.selectedCohort()
+	if cohort == nil || a.store == nil {
+		return
+	}
+	ctx := context.Background()
+	res, err := a.store.SplitCohortPhase(ctx, cohort.ID, store.SplitPhaseInput{
+		Label: a.splitPhaseLabel,
+	})
+	if err != nil {
+		a.splitPhaseError = err.Error()
+		return
+	}
+	a.splitPhaseOpen = false
+	a.splitPhaseError = ""
+	a.selectedRosterKey = res.ToRosterKey
+	a.selectedRosterKeyExplicit = true
+	a.reloadSelectedCohort(ctx)
+	a.notifyMain(fmt.Sprintf(locales.CohortSplitPhaseDone(), formatInt(res.ArchivedClasses)))
+}
+
+func (a *app) copyCohortTermAssignments(fromTerm, toTerm string) {
+	cohort := a.selectedCohort()
+	stage := a.selectedStage()
+	if cohort == nil || stage == nil || a.store == nil {
+		return
+	}
+	ctx := context.Background()
+	copied, err := a.store.CopyTermAssignments(ctx, cohort.ID, stage.GradeLevel, a.selectedRosterKey, fromTerm, toTerm)
+	if err != nil {
+		a.dataError = err.Error()
+		return
+	}
+	a.dataError = ""
+	a.reloadSelectedCohort(ctx)
+	if copied == 0 {
+		a.notifyMain(locales.CohortCopyTermEmpty())
+	} else {
+		a.notifyMain(fmt.Sprintf(locales.CohortCopyTermDone(), formatInt(copied)))
+	}
+}
+
+func (a *app) saveClassSubjectVariant(cls store.SchoolClass, subject, variant string) {
+	if a.store == nil || cls.ID == 0 || subject == "" {
+		return
+	}
+	next := make(map[string]string, len(cls.SubjectVariants)+1)
+	for k, v := range cls.SubjectVariants {
+		next[k] = v
+	}
+	if variant == "" {
+		delete(next, subject)
+	} else {
+		next[subject] = variant
+	}
+	ctx := context.Background()
+	if err := a.store.SetClassSubjectVariants(ctx, cls.ID, next); err != nil {
+		a.dataError = err.Error()
+		return
+	}
+	a.dataError = ""
+	a.reloadSelectedCohort(ctx)
+	a.notifyMain(fmt.Sprintf(locales.CohortClassVariantSaved(), cls.Name))
 }
 
 // displayStage 返回顶栏和总览使用的阶段。没有手工选择历史阶段时按当前学年推导。
@@ -280,6 +401,11 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	}
 	a.selectedCohortID = idStr
 	a.selectedStageID = 0
+	a.selectedRosterKey = ""
+	a.selectedRosterKeyExplicit = false
+	a.stageBackfillUnlocked = false
+	a.dataMessage = ""
+	a.dataError = ""
 	a.dataClassFilter = 0
 	a.baselineClassFilter = 0
 	a.selectedStudentID = 0
@@ -287,6 +413,8 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	a.studentPage = 0
 	a.selectedExamID = 0
 	a.examCohortID = 0
+	a.exam = store.Exam{}
+	a.examAssessment = store.Assessment{}
 	a.clearExamLoadedData()
 	a.selectedAssessmentID = 0
 	a.assessmentRunChosen = false
@@ -312,6 +440,9 @@ func (a *app) selectStage(label string) {
 			continue
 		}
 		a.selectedStageID = ids[index]
+		a.selectedRosterKey = ""
+		a.selectedRosterKeyExplicit = false
+		a.stageBackfillUnlocked = false
 		a.reloadSelectedCohort(context.Background())
 		a.bump()
 		return

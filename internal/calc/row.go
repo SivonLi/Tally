@@ -16,22 +16,30 @@ func calculateRow(input Input, group TeachingGroup, classes map[string]AdminClas
 	var participants []Participant
 	reference := input.References[group.Subject]
 	for _, student := range input.Students {
-		if !studentValid(student, input.Plan.Data) {
+		if !studentValidForSubject(student, group.Subject, input.Plan.Data) {
 			continue
 		}
 		if !studentInTeachingGroup(student, group) {
 			continue
 		}
-		score, ok := student.Scores[group.Subject]
-		if !ok || score <= 0 {
-			continue
-		}
+		score := student.Scores[group.Subject]
 		count++
 		sum += score
 		participants = append(participants, Participant{StudentNo: student.ID, Name: student.Name})
 		cutoff := reference.Cutoff
 		if value, ok := reference.Cutoffs[student.Track]; ok {
 			cutoff = value
+		}
+		if input.Plan.Data.EffectiveSubjectVariantCutoff() == "by_class_variant" {
+			if cls, ok := classes[group.AdminClassID]; ok && len(cls.SubjectVariants) > 0 {
+				if variant := cls.SubjectVariants[group.Subject]; variant != "" {
+					if vMap := reference.VariantCutoffs[student.Track]; vMap != nil {
+						if vCut, ok := vMap[variant]; ok && vCut > 0 {
+							cutoff = vCut
+						}
+					}
+				}
+			}
 		}
 		if cutoff <= 0 {
 			return Row{}, fmt.Errorf("学生 %s 的 %s 类分数线缺失", student.ID, student.Track)
@@ -191,6 +199,18 @@ func calculateRow(input Input, group TeachingGroup, classes map[string]AdminClas
 	return row, nil
 }
 
+func isExcludedFlag(flag string, excludeFlags []string) bool {
+	if flag == "" {
+		return false
+	}
+	for _, excluded := range excludeFlags {
+		if flag == excluded {
+			return true
+		}
+	}
+	return false
+}
+
 func studentValid(student Student, data assessment.DataConfig) bool {
 	for _, status := range data.ExcludeStatus {
 		if student.Status == status {
@@ -198,18 +218,54 @@ func studentValid(student Student, data assessment.DataConfig) bool {
 		}
 	}
 	for _, flag := range student.Flags {
-		for _, excluded := range data.ExcludeFlags {
-			if flag == excluded {
+		if isExcludedFlag(flag, data.ExcludeFlags) {
+			return false
+		}
+	}
+	if data.EffectiveAbsentScope() == "exam" {
+		for _, flag := range student.SubjectFlags {
+			if isExcludedFlag(flag, data.ExcludeFlags) {
+				return false
+			}
+		}
+		for _, score := range student.Scores {
+			if score <= 0 {
 				return false
 			}
 		}
 	}
-	return len(student.Scores) > 0
+	hasPositive := false
+	for subj, score := range student.Scores {
+		if score > 0 && !isExcludedFlag(student.SubjectFlags[subj], data.ExcludeFlags) {
+			hasPositive = true
+			break
+		}
+	}
+	return hasPositive
+}
+
+func studentValidForSubject(student Student, subject string, data assessment.DataConfig) bool {
+	if !studentValid(student, data) {
+		return false
+	}
+	if subject == "english" && student.Japanese && data.Walking.Japanese.EnglishStatistics == "exclude" {
+		return false
+	}
+	if isExcludedFlag(student.SubjectFlags[subject], data.ExcludeFlags) {
+		return false
+	}
+	score, ok := student.Scores[subject]
+	return ok && score > 0
 }
 
 // IsValidStudent 判断一名学生是否进入本批次的有效考生集合。
 func IsValidStudent(student Student, data assessment.DataConfig) bool {
 	return studentValid(student, data)
+}
+
+// IsValidStudentForSubject 判断一名学生是否进入指定学科的有效实考集合。
+func IsValidStudentForSubject(student Student, subject string, data assessment.DataConfig) bool {
+	return studentValidForSubject(student, subject, data)
 }
 
 func studentInTeachingGroup(student Student, group TeachingGroup) bool {

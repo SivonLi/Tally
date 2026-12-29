@@ -758,6 +758,11 @@ func (a *app) importModalTitle() string {
 	}
 	if st.modalKind != importer.KindSchoolRoster && st.modalKind != importer.KindArchivedResults {
 		if co := a.selectedCohort(); co != nil {
+			if stage := a.selectedStage(); stage != nil && stage.GradeLevel != "" && stage.GradeLevel != co.CurrentPhase {
+				stageLabel := fmt.Sprintf(locales.LabelQualifier(),
+					a.stageName(stage.GradeLevel), school.AcademicYearLabel(stage.AcademicYearStart))
+				return fmt.Sprintf("%s · %s · %s", base, stageLabel, a.cohortName(co.EnrollmentYear))
+			}
 			return fmt.Sprintf("%s · %s", base, a.sidebarCohortLabel(*co))
 		}
 	}
@@ -787,7 +792,7 @@ func (a *app) importModalQualityItems() []importModalQualityItem {
 			seen[key] = true
 			loc := colName
 			if issue.Row > 0 {
-				loc = fmt.Sprintf(locales.ImportIssueLocation(), issue.Row, colName)
+				loc = a.formatImportIssueLocation(issue.Row, issue.Column)
 			}
 			sev := "warning"
 			if issue.Severity == "blocking" {
@@ -904,8 +909,11 @@ func (a *app) importModal(p uiPalette) {
 	openFlag := true
 
 	modal(&openFlag, modalProps{
-		Key:       "import-center-modal",
-		Title:     a.importModalTitle(),
+		Key: "import-center-modal",
+		TitleFunc: func() string {
+			a.rev.Get()
+			return a.importModalTitle()
+		},
 		Width:     860,
 		FixedBody: true,
 		NoFooter:  true,

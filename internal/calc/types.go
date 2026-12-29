@@ -21,9 +21,10 @@ type Input struct {
 
 // AdminClass 是一个行政班。
 type AdminClass struct {
-	ID    string
-	Name  string
-	Grade string
+	ID              string
+	Name            string
+	Grade           string
+	SubjectVariants map[string]string
 }
 
 // TeachingGroup 是一个学科教学班，也是单科核算的基本单位。
@@ -44,7 +45,9 @@ type Student struct {
 	AdminClassID   string
 	Track          string
 	Status         string
+	Japanese       bool
 	Flags          []string
+	SubjectFlags   map[string]string
 	Scores         map[string]float64
 	TeachingGroups map[string]string
 }
@@ -74,6 +77,7 @@ type SubjectReference struct {
 	GradeBaselineAverage float64
 	Cutoff               float64
 	Cutoffs              map[string]float64
+	VariantCutoffs       map[string]map[string]float64
 }
 
 // BoundaryOverride 表示单次核算中按学科指定的分档边界覆盖值。

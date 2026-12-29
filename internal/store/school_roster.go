@@ -61,10 +61,13 @@ type SchoolRosterClass struct {
 
 // SchoolRosterData 是全校任课教师一览表的完整解析结果。
 type SchoolRosterData struct {
-	Classes        []SchoolRosterClass
-	AliasNotes     []SchoolRosterAliasNote
-	TypoCandidates []SchoolRosterTypoCandidate
-	IgnoredColumns []string
+	Classes              []SchoolRosterClass
+	AliasNotes           []SchoolRosterAliasNote
+	TypoCandidates       []SchoolRosterTypoCandidate
+	IgnoredColumns       []string
+	SuggestedAcademicYr  int
+	SuggestedTerm        string
+	SuggestedUnsplitHint bool
 }
 
 // SchoolRosterImportRequest 是全校任课表校验与导入的请求参数。
@@ -74,6 +77,17 @@ type SchoolRosterImportRequest struct {
 	Mapping              map[string]string
 	Issues               []ImportIssue
 	CreateMissingCohorts bool
+	// TargetAcademicYearStart 可选指定本任课表对应的学年起始年（例如 2025 表示 2025-2026 学年）；
+	// 设置后会优先按该学年反推对应届与历史阶段，支持在 2026-2027 学年直接补录 2025-2026 春季任课表。
+	TargetAcademicYearStart int
+	// TargetTerm 指定本任课表对应的学期（"" | "autumn" | "spring"）。
+	TargetTerm string
+	// TargetRosterKey 可选显式指定分班分期（如 "" 分科前 / "post_split" 分科后）；未显式指定时按阶段激活分期处理。
+	TargetRosterKey string
+	// UseExplicitRosterKey 为 true 时严格使用 TargetRosterKey（允许显式指定 "" 写入分科前）。
+	UseExplicitRosterKey bool
+	// KeepExistingAssignments 为 true 时仅追加不替换同教学班同学期已有主讲老师；默认 false（自动替换旧老师并记入回滚账本）。
+	KeepExistingAssignments bool
 	// TypoMergeDecisions 按 TypoCandidate.Key 指定错字处理策略："use_subject"、"use_head" 或 "" / "separate"。
 	TypoMergeDecisions map[string]string
 }
@@ -110,17 +124,18 @@ type SchoolRosterPreview struct {
 
 // SchoolRosterSummary 是全校任课表原子导入完成后的结果摘要。
 type SchoolRosterSummary struct {
-	ImportRunID      int64
-	CohortsCreated   int
-	ClassesCreated   int
-	ClassesUpdated   int
-	TeachersCreated  int
-	TeachersUpdated  int
-	HeadTeachersSet  int
-	GroupsCreated    int
-	AssignmentsAdded int
-	Grades           []SchoolRosterGradePreview
-	Warnings         []string
+	ImportRunID         int64
+	CohortsCreated      int
+	ClassesCreated      int
+	ClassesUpdated      int
+	TeachersCreated     int
+	TeachersUpdated     int
+	HeadTeachersSet     int
+	GroupsCreated       int
+	AssignmentsAdded    int
+	AssignmentsReplaced int
+	Grades              []SchoolRosterGradePreview
+	Warnings            []string
 }
 
 type resolvedRosterTeacher struct {
@@ -137,6 +152,9 @@ type resolvedRosterTeacher struct {
 // ValidateSchoolRosterImport 在写入前校验全校/单年级任课教师一览表，返回按年级分组的预检摘要、
 // 缺失届建议年份、去重教师数、跨年级兼任教师、别名说明与疑似错字候选。
 func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStart int, req SchoolRosterImportRequest) (SchoolRosterPreview, error) {
+	if req.TargetAcademicYearStart > 0 {
+		academicYearStart = req.TargetAcademicYearStart
+	}
 	if academicYearStart <= 0 {
 		var err error
 		academicYearStart, err = s.AcademicYear(ctx)
@@ -144,6 +162,7 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 			return SchoolRosterPreview{}, err
 		}
 	}
+	targetTerm := strings.TrimSpace(req.TargetTerm)
 	subjects, err := s.subjectFullMarksMap(ctx)
 	if err != nil {
 		return SchoolRosterPreview{}, err
@@ -161,6 +180,25 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 				activeByPhase[c.CurrentPhase] = c
 			}
 		}
+	}
+
+	resolveCohortForGrade := func(grade string, suggestedYear int) (Cohort, bool) {
+		if req.TargetAcademicYearStart > 0 {
+			if c, ok := byEnrollYear[suggestedYear]; ok {
+				return c, true
+			}
+		}
+		if c, ok := activeByPhase[grade]; ok {
+			return c, true
+		}
+		return Cohort{}, false
+	}
+
+	resolveRosterKeyFor := func(cohortID int64, grade string) (string, error) {
+		if req.UseExplicitRosterKey || strings.TrimSpace(req.TargetRosterKey) != "" {
+			return strings.TrimSpace(req.TargetRosterKey), nil
+		}
+		return s.ActiveRosterKey(ctx, cohortID, grade)
 	}
 
 	classes := applySchoolRosterTypoDecisions(req.Data, req.TypoMergeDecisions)
@@ -197,11 +235,15 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 			Grade:                   grade,
 			SuggestedEnrollmentYear: suggestedYear,
 		}
-		if c, ok := activeByPhase[grade]; ok {
+		if c, ok := resolveCohortForGrade(grade, suggestedYear); ok {
 			gp.CohortID = c.ID
 			gp.CohortName = c.Name
 			gp.MissingCohort = false
-			clsMap, err := s.phaseClassIDMap(ctx, c.ID, grade)
+			rk, rkErr := resolveRosterKeyFor(c.ID, grade)
+			if rkErr != nil {
+				return nil, rkErr
+			}
+			clsMap, err := s.phaseClassIDMapForPeriod(ctx, c.ID, grade, rk)
 			if err != nil {
 				return nil, err
 			}
@@ -211,7 +253,8 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 				JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
 				JOIN teachers t ON t.id = ta.teacher_id
 				LEFT JOIN classes c ON c.id = tg.admin_class_id
-				WHERE ta.cohort_id = ? AND ta.phase = ? AND ta.status = 'active'`, c.ID, grade)
+				WHERE ta.cohort_id = ? AND ta.phase = ? AND tg.roster_key = ? AND ta.term = ? AND ta.status = 'active'`,
+				c.ID, grade, rk, targetTerm)
 			if err != nil {
 				return nil, err
 			}
@@ -261,7 +304,8 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 			})
 			continue
 		}
-		cname := normalizeClassName(cls.ClassName)
+		cleanedCls, _ := NormalizeRosterClassName(cls.ClassName)
+		cname := normalizeClassName(cleanedCls)
 		if cname == "" {
 			out.Preview.Issues = append(out.Preview.Issues, ImportIssue{
 				Severity: "blocking", Row: cls.SourceRow, Column: "class_name", Code: "missing_field",
@@ -404,6 +448,9 @@ func (s *Store) ValidateSchoolRosterImport(ctx context.Context, academicYearStar
 // 可选自动创建缺失届，更新或新建班级、教师（含别名）、班主任、常规教学班与任课关系，
 // 并完整记录 import_runs / import_sheets / import_issues / import_changes 以支持 UndoImportRun 完整回滚。
 func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart int, req SchoolRosterImportRequest) (SchoolRosterSummary, error) {
+	if req.TargetAcademicYearStart > 0 {
+		academicYearStart = req.TargetAcademicYearStart
+	}
 	if academicYearStart <= 0 {
 		var err error
 		academicYearStart, err = s.AcademicYear(ctx)
@@ -411,6 +458,7 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 			return SchoolRosterSummary{}, err
 		}
 	}
+	targetTerm := strings.TrimSpace(req.TargetTerm)
 	preview, err := s.ValidateSchoolRosterImport(ctx, academicYearStart, req)
 	if err != nil {
 		return SchoolRosterSummary{}, err
@@ -639,30 +687,49 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 		summary.TeachersCreated++
 	}
 
-	// 3. 按年级写入行政班、班主任、常规教学班与任课关系。
+	// 3. 按年级写入行政班、班主任、常规教学班与任课关系（支持分期 roster_key 与分学期 term，自动替换同教学班旧主讲老师）。
+	rosterKeyByGrade := map[string]string{}
 	existingClassesCache := map[string]map[string]int64{}
 	seenClass := map[string]int64{}
 	pendingGroups := map[string]int64{}
 	pendingAssign := map[string]bool{}
+	replacedGroups := map[string]bool{}
 	affectedScopes := map[string]bool{}
 
 	for idx, cls := range classes {
 		grade := strings.TrimSpace(cls.Grade)
 		cohortID := cohortIDByGrade[grade]
-		cname := normalizeClassName(cls.ClassName)
+		cleanedCls, clsWalk := NormalizeRosterClassName(cls.ClassName)
+		cname := normalizeClassName(cleanedCls)
+		if clsWalk {
+			cls.WalkingHint = true
+		}
 		if cohortID <= 0 || cname == "" {
 			continue
+		}
+		rk, hasRK := rosterKeyByGrade[grade]
+		if !hasRK {
+			if req.UseExplicitRosterKey || strings.TrimSpace(req.TargetRosterKey) != "" {
+				rk = strings.TrimSpace(req.TargetRosterKey)
+			} else {
+				var rkErr error
+				rk, rkErr = s.ActiveRosterKey(ctx, cohortID, grade)
+				if rkErr != nil {
+					return SchoolRosterSummary{}, rkErr
+				}
+			}
+			rosterKeyByGrade[grade] = rk
 		}
 		affectedScopes[fmt.Sprintf("cohort:%d:%s", cohortID, grade)] = true
 
 		if _, ok := existingClassesCache[grade]; !ok {
-			cm, err := s.phaseClassIDMap(ctx, cohortID, grade)
+			cm, err := s.phaseClassIDMapForPeriod(ctx, cohortID, grade, rk)
 			if err != nil {
 				return SchoolRosterSummary{}, err
 			}
 			existingClassesCache[grade] = cm
 		}
-		classScopeKey := fmt.Sprintf("%d\x00%s\x00%s", cohortID, grade, ClassNameMatchKey(cname))
+		classScopeKey := fmt.Sprintf("%d\x00%s\x00%s\x00%s", cohortID, grade, rk, ClassNameMatchKey(cname))
 		if _, dup := seenClass[classScopeKey]; dup {
 			continue
 		}
@@ -720,11 +787,11 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 			}
 			statements = append(statements, sqlite.Statement{
 				SQL: `INSERT INTO classes(
-					id, cohort_id, phase, name, track_hint, class_type, elective_hint, walking_hint,
+					id, cohort_id, phase, roster_key, name, track_hint, class_type, elective_hint, walking_hint,
 					status, import_run_id, source_sheet, source_row, created_at)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
 				Args: []any{
-					classID, cohortID, grade, cname,
+					classID, cohortID, grade, rk, cname,
 					strings.TrimSpace(cls.TrackHint), strings.TrimSpace(cls.ClassType),
 					strings.TrimSpace(cls.ElectiveHint), boolInt(cls.WalkingHint),
 					runID, cls.SourceSheet, cls.SourceRow, now,
@@ -742,11 +809,11 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 		}
 		seenClass[classScopeKey] = classID
 
-		// 3a. 班主任（如有替换则先结束旧任期，再插入新任期，便于逆序 Undo 时无唯一约束冲突）。
+		// 3a. 班主任（按学期维度检查，如有替换则先结束旧任期，再插入新任期，便于逆序 Undo 时无唯一约束冲突）。
 		if htKey := headTeacherKeyByClass[idx]; htKey != "" {
 			if htTeacherID := teacherIDByKey[htKey]; htTeacherID > 0 {
 				htRows, err := s.db.Query(ctx, `SELECT id, teacher_id, status, ended_at, end_reason
-					FROM class_head_teachers WHERE class_id = ? AND status = 'active' LIMIT 1`, classID)
+					FROM class_head_teachers WHERE class_id = ? AND term = ? AND status = 'active' LIMIT 1`, classID, targetTerm)
 				if err != nil {
 					return SchoolRosterSummary{}, err
 				}
@@ -777,20 +844,20 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 						return SchoolRosterSummary{}, err
 					}
 					statements = append(statements, sqlite.Statement{
-						SQL: `INSERT INTO class_head_teachers(id, class_id, teacher_id, cohort_id, phase, status, started_at)
-							VALUES (?, ?, ?, ?, ?, 'active', ?)`,
-						Args: []any{htID, classID, htTeacherID, cohortID, grade, now},
+						SQL: `INSERT INTO class_head_teachers(id, class_id, teacher_id, cohort_id, phase, term, status, started_at)
+							VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+						Args: []any{htID, classID, htTeacherID, cohortID, grade, targetTerm, now},
 					})
 					changes = append(changes, importChange{
 						TableName: "class_head_teachers", RowID: htID, Action: "insert",
-						Before: map[string]any{"class_id": classID, "teacher_id": htTeacherID},
+						Before: map[string]any{"class_id": classID, "teacher_id": htTeacherID, "term": targetTerm},
 					})
 					summary.HeadTeachersSet++
 				}
 			}
 		}
 
-		// 3b. 常规教学班与任课关系（涵盖全部已启用学科，含音/体/美/信/通）。
+		// 3b. 常规教学班与任课关系（涵盖全部已启用学科，含音/体/美/信/通；自动替换同教学班同学期旧主讲老师）。
 		for _, a := range cls.Assignments {
 			subj := strings.TrimSpace(a.Subject)
 			tname := NormalizeTeacherName(a.TeacherName)
@@ -801,12 +868,12 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 			if tid <= 0 {
 				continue
 			}
-			tgKey := fmt.Sprintf("%d\x00%s\x00%s\x00%d", cohortID, grade, subj, classID)
+			tgKey := fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%d", cohortID, grade, rk, subj, classID)
 			tgID, ok := pendingGroups[tgKey]
 			if !ok {
 				tgRows, err := s.db.Query(ctx, `SELECT id FROM teaching_groups
-					WHERE cohort_id = ? AND phase = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
-					cohortID, grade, subj, classID, cname)
+					WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND subject = ? AND (admin_class_id = ? OR name = ?) LIMIT 1`,
+					cohortID, grade, rk, subj, classID, cname)
 				if err != nil {
 					return SchoolRosterSummary{}, err
 				}
@@ -819,27 +886,60 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 					}
 					statements = append(statements, sqlite.Statement{
 						SQL: `INSERT INTO teaching_groups(
-							id, cohort_id, phase, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
-							VALUES (?, ?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
-						Args: []any{tgID, cohortID, grade, subj, cname, classID, runID, cls.SourceSheet, a.SourceRow, now},
+							id, cohort_id, phase, roster_key, subject, name, kind, admin_class_id, status, import_run_id, source_sheet, source_row, created_at)
+							VALUES (?, ?, ?, ?, ?, ?, 'admin', ?, 'active', ?, ?, ?, ?)`,
+						Args: []any{tgID, cohortID, grade, rk, subj, cname, classID, runID, cls.SourceSheet, a.SourceRow, now},
 					})
 					changes = append(changes, importChange{
 						TableName: "teaching_groups", RowID: tgID, Action: "insert",
-						Before: map[string]any{"cohort_id": cohortID, "phase": grade, "subject": subj, "name": cname},
+						Before: map[string]any{"cohort_id": cohortID, "phase": grade, "roster_key": rk, "subject": subj, "name": cname},
 					})
 					summary.GroupsCreated++
 				}
 				pendingGroups[tgKey] = tgID
 			}
 
-			assignKey := fmt.Sprintf("%d\x00%d\x00primary", tid, tgID)
+			assignKey := fmt.Sprintf("%d\x00%d\x00%s\x00primary", tid, tgID, targetTerm)
 			if pendingAssign[assignKey] {
 				continue
 			}
 			pendingAssign[assignKey] = true
+
+			groupTermKey := fmt.Sprintf("%d\x00%s", tgID, targetTerm)
+			if !req.KeepExistingAssignments && !replacedGroups[groupTermKey] {
+				replacedGroups[groupTermKey] = true
+				prevRows, err := s.db.Query(ctx, `SELECT id, teacher_id, status, ended_at, end_reason
+					FROM teaching_assignments
+					WHERE teaching_group_id = ? AND term = ? AND role = 'primary' AND status = 'active'`,
+					tgID, targetTerm)
+				if err != nil {
+					return SchoolRosterSummary{}, err
+				}
+				for _, pr := range prevRows.Values {
+					prevID := intValue(pr[0])
+					prevTID := intValue(pr[1])
+					if prevTID == tid {
+						continue
+					}
+					changes = append(changes, importChange{
+						TableName: "teaching_assignments", RowID: prevID, Action: "update",
+						Before: map[string]any{
+							"status":     stringValue(pr[2]),
+							"ended_at":   pr[3],
+							"end_reason": stringValue(pr[4]),
+						},
+					})
+					statements = append(statements, sqlite.Statement{
+						SQL:  `UPDATE teaching_assignments SET status = 'ended', ended_at = ?, end_reason = 'replaced' WHERE id = ?`,
+						Args: []any{now, prevID},
+					})
+					summary.AssignmentsReplaced++
+				}
+			}
+
 			exAssign, err := s.db.Query(ctx, `SELECT id FROM teaching_assignments
-				WHERE teacher_id = ? AND teaching_group_id = ? AND role = 'primary' AND status = 'active' LIMIT 1`,
-				tid, tgID)
+				WHERE teacher_id = ? AND teaching_group_id = ? AND term = ? AND role = 'primary' AND status = 'active' LIMIT 1`,
+				tid, tgID, targetTerm)
 			if err != nil {
 				return SchoolRosterSummary{}, err
 			}
@@ -850,14 +950,14 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 				}
 				statements = append(statements, sqlite.Statement{
 					SQL: `INSERT INTO teaching_assignments(
-						id, teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at,
+						id, teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at,
 						import_run_id, source_sheet, source_row)
-						VALUES (?, ?, ?, ?, ?, 'primary', 'active', ?, ?, ?, ?)`,
-					Args: []any{taID, tid, cohortID, grade, tgID, now, runID, cls.SourceSheet, a.SourceRow},
+						VALUES (?, ?, ?, ?, ?, ?, 'primary', 'active', ?, ?, ?, ?)`,
+					Args: []any{taID, tid, cohortID, grade, targetTerm, tgID, now, runID, cls.SourceSheet, a.SourceRow},
 				})
 				changes = append(changes, importChange{
 					TableName: "teaching_assignments", RowID: taID, Action: "insert",
-					Before: map[string]any{"teacher_id": tid, "teaching_group_id": tgID},
+					Before: map[string]any{"teacher_id": tid, "teaching_group_id": tgID, "term": targetTerm},
 				})
 				summary.AssignmentsAdded++
 			}
@@ -888,7 +988,7 @@ func (s *Store) ApplySchoolRosterImport(ctx context.Context, academicYearStart i
 	}
 	for grade, cid := range cohortIDByGrade {
 		if cid > 0 && ValidSchoolPhase(grade) {
-			if err := s.SyncCohortWalkingGroups(ctx, cid, grade); err != nil {
+			if err := s.SyncCohortWalkingGroupsForPeriod(ctx, cid, grade, rosterKeyByGrade[grade]); err != nil {
 				return SchoolRosterSummary{}, err
 			}
 		}

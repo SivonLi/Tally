@@ -2,6 +2,8 @@ package importer
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -222,9 +224,13 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 	if inferredDefaultGrade == "" {
 		inferredDefaultGrade = inferTableGrade(table)
 	}
+	inferredYear, inferredTerm, inferredUnsplit := inferRosterMeta(table)
 
 	data := store.SchoolRosterData{
-		IgnoredColumns: ignoredColumns,
+		IgnoredColumns:       ignoredColumns,
+		SuggestedAcademicYr:  inferredYear,
+		SuggestedTerm:        inferredTerm,
+		SuggestedUnsplitHint: inferredUnsplit,
 	}
 	var issues []store.ImportIssue
 	seenAliasNotes := map[string]bool{}
@@ -247,7 +253,8 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 		if electiveCol >= 0 {
 			rawElective = strings.TrimSpace(valueAt(row.Values, electiveCol))
 		}
-		className := normalizeClassName(valueAt(row.Values, classCol))
+		rawClassName := normalizeClassName(valueAt(row.Values, classCol))
+		className, classWalking := store.NormalizeRosterClassName(rawClassName)
 
 		// 更新向下填充状态：年级变化时清空班型和选科。
 		if rawGrade != "" {
@@ -336,7 +343,7 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 					headHeader = strings.TrimSpace(table.Headers[headCol])
 				}
 				for _, a := range assignments {
-					if runeHammingDistance(headName, a.TeacherName) != 1 {
+					if !isHeadTeacherTypoCandidate(headName, a.TeacherName) {
 						continue
 					}
 					candKey := fmt.Sprintf("%s|%s|%s|%s|%s", curGrade, store.ClassNameMatchKey(className), headName, a.Subject, a.TeacherName)
@@ -372,7 +379,7 @@ func ParseSchoolRosterTable(table excel.Table, mapping map[string]string, subjec
 		}
 
 		electiveHint := curElective
-		walkingHint := strings.Contains(electiveHint, "走班")
+		walkingHint := classWalking || strings.Contains(electiveHint, "走班")
 		trackHint := trackFromElective(electiveHint)
 		if trackHint == "" {
 			trackHint = trackFromText(electiveHint)
@@ -424,13 +431,20 @@ func parseGradeText(text string) string {
 	if clean == "" {
 		return ""
 	}
+	// 去除全角/半角空格与空白字符，兼容学校表格中「高   一」「高   二」「高   三」等居中空格写法。
+	compact := strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, clean)
 	lower := strings.ToLower(clean)
 	switch {
-	case lower == "g1" || strings.Contains(clean, "高一") || lower == "grade 10" || clean == "10":
+	case lower == "g1" || strings.Contains(compact, "高一") || lower == "grade 10" || compact == "10":
 		return store.PhaseG1
-	case lower == "g2" || strings.Contains(clean, "高二") || lower == "grade 11" || clean == "11":
+	case lower == "g2" || strings.Contains(compact, "高二") || lower == "grade 11" || compact == "11":
 		return store.PhaseG2
-	case lower == "g3" || strings.Contains(clean, "高三") || lower == "grade 12" || clean == "12":
+	case lower == "g3" || strings.Contains(compact, "高三") || lower == "grade 12" || compact == "12":
 		return store.PhaseG3
 	default:
 		return ""
@@ -451,6 +465,33 @@ func inferTableGrade(table excel.Table) string {
 	return ""
 }
 
+var rosterYearPattern = regexp.MustCompile(`(20\d{2})\s*年?\s*(秋|春)`)
+
+func inferRosterMeta(table excel.Table) (academicYearStart int, term string, unsplit bool) {
+	texts := []string{table.Sheet}
+	for _, lead := range table.LeadRows {
+		texts = append(texts, lead.Values...)
+	}
+	combined := strings.Join(texts, " ")
+	if strings.Contains(combined, "分科前") || strings.Contains(combined, "未分科") {
+		unsplit = true
+	}
+	if m := rosterYearPattern.FindStringSubmatch(combined); len(m) == 3 {
+		yr, err := strconv.Atoi(m[1])
+		if err == nil && yr >= 2000 && yr <= 2100 {
+			switch m[2] {
+			case "秋":
+				academicYearStart = yr
+				term = store.ExamTermFirst
+			case "春":
+				academicYearStart = yr - 1
+				term = store.ExamTermSecond
+			}
+		}
+	}
+	return academicYearStart, term, unsplit
+}
+
 func runeHammingDistance(a, b string) int {
 	ra := []rune(a)
 	rb := []rune(b)
@@ -464,4 +505,18 @@ func runeHammingDistance(a, b string) int {
 		}
 	}
 	return diff
+}
+
+// isHeadTeacherTypoCandidate 判断两个教师姓名是否同姓且仅差 1 字，
+// 避免「张老师/李老师」「张伟/李伟」等不同姓教师产生误报。
+func isHeadTeacherTypoCandidate(a, b string) bool {
+	ra := []rune(a)
+	rb := []rune(b)
+	if len(ra) < 2 || len(ra) != len(rb) {
+		return false
+	}
+	if ra[0] != rb[0] {
+		return false
+	}
+	return runeHammingDistance(a, b) == 1
 }

@@ -76,7 +76,7 @@ func (s *Store) ValidateStageImport(ctx context.Context, cohortID, stageID int64
 	case "students":
 		err = s.validateRosterImport(ctx, cohort, phase, req, &preview)
 	case "teachers":
-		err = s.validateTeacherImport(ctx, cohort, req, &preview)
+		err = s.validateTeacherImport(ctx, cohort, phase, req, &preview)
 	case "assignments":
 		err = s.validateAssignmentImport(ctx, cohort, phase, req, &preview)
 	case "baselines":
@@ -253,7 +253,7 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 	return nil
 }
 
-func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req StageImportRequest, preview *ImportPreview) error {
+func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, phase string, req StageImportRequest, preview *ImportPreview) error {
 	existingByNo, _, _, err := s.schoolTeacherMaps(ctx)
 	if err != nil {
 		return err
@@ -298,7 +298,7 @@ func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req St
 		if tid <= 0 {
 			continue
 		}
-		if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+		if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "warning", Row: teacher.SourceRow, Column: "teacher_name",
 				Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
@@ -371,11 +371,61 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 		tid := s.lookupTeacherID(ctx, tno, tname, strings.TrimSpace(a.Subject))
 		if tid > 0 && !warnedCrossGrade[tid] {
 			warnedCrossGrade[tid] = true
-			if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+			if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
 				preview.Issues = append(preview.Issues, ImportIssue{
 					Severity: "warning", Row: a.SourceRow, Column: "teacher_name",
 					Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
 				})
+			}
+		}
+	}
+	if len(req.Data.HeadTeachers) > 0 {
+		term := strings.TrimSpace(req.Term)
+		existingHeadRows, err := s.db.Query(ctx, `SELECT c.name, t.name
+			FROM class_head_teachers ht
+			JOIN classes c ON c.id = ht.class_id
+			JOIN teachers t ON t.id = ht.teacher_id
+			WHERE ht.cohort_id = ? AND ht.phase = ? AND ht.term = ? AND ht.status = 'active'`, cohort.ID, phase, term)
+		if err != nil {
+			return err
+		}
+		existingHeads := map[string]string{}
+		for _, r := range existingHeadRows.Values {
+			existingHeads[ClassNameMatchKey(stringValue(r[0]))] = NormalizeTeacherName(stringValue(r[1]))
+		}
+		seenHeads := map[string]bool{}
+		for _, ht := range req.Data.HeadTeachers {
+			cname := normalizeClassName(ht.ClassName)
+			tname := NormalizeTeacherName(ht.TeacherName)
+			if cname == "" || tname == "" {
+				continue
+			}
+			classKey := ClassNameMatchKey(cname)
+			if seenHeads[classKey] {
+				continue
+			}
+			seenHeads[classKey] = true
+			if lookupClassID(classes, cname) == 0 {
+				newClasses[classKey] = true
+			}
+			if prevName, exists := existingHeads[classKey]; exists {
+				if prevName != tname {
+					preview.Update++
+				} else {
+					preview.Skip++
+				}
+			} else {
+				preview.New++
+			}
+			tid := s.lookupTeacherID(ctx, "", tname, strings.TrimSpace(ht.SubjectHint))
+			if tid > 0 && !warnedCrossGrade[tid] {
+				warnedCrossGrade[tid] = true
+				if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
+					preview.Issues = append(preview.Issues, ImportIssue{
+						Severity: "warning", Row: ht.SourceRow, Column: "head_teacher",
+						Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
+					})
+				}
 			}
 		}
 	}
@@ -704,6 +754,18 @@ func (s *Store) undoInsertStatements(tableName string, rowID int64, before map[s
 			return []sqlite.Statement{{SQL: `DELETE FROM cohort_baseline_overrides WHERE id = ?`, Args: []any{rowID}}}
 		}
 		return []sqlite.Statement{{SQL: `DELETE FROM cohort_baseline_overrides WHERE import_run_id = ?`, Args: []any{runID}}}
+	case "student_period_memberships":
+		cid := intValue(before["cohort_id"])
+		ph, _ := before["phase"].(string)
+		rk, _ := before["roster_key"].(string)
+		sid := intValue(before["student_id"])
+		if cid > 0 && sid > 0 {
+			return []sqlite.Statement{{
+				SQL:  `DELETE FROM student_period_memberships WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND student_id = ? AND import_run_id = ?`,
+				Args: []any{cid, ph, rk, sid, runID},
+			}}
+		}
+		return []sqlite.Statement{{SQL: `DELETE FROM student_period_memberships WHERE import_run_id = ?`, Args: []any{runID}}}
 	case "student_entry_scores":
 		sid := intValue(before["student_id"])
 		subj, _ := before["subject"].(string)
@@ -830,6 +892,11 @@ func (s *Store) undoUpdateStatement(tableName string, rowID int64, before map[st
 	case "class_head_teachers":
 		return sqlite.Statement{
 			SQL:  `UPDATE class_head_teachers SET status = ?, ended_at = ?, end_reason = ? WHERE id = ?`,
+			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
+		}, rowID > 0
+	case "teaching_assignments":
+		return sqlite.Statement{
+			SQL:  `UPDATE teaching_assignments SET status = ?, ended_at = ?, end_reason = ? WHERE id = ?`,
 			Args: []any{stringValue(before["status"]), before["ended_at"], stringValue(before["end_reason"]), rowID},
 		}, rowID > 0
 	case "students":

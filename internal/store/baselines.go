@@ -11,8 +11,22 @@ import (
 	"github.com/egoist/mygo/plugins/sqlite"
 )
 
-// ListCohortWalkingMerges 返回指定年级阶段配置的走班基数合并规则。
+// ListCohortWalkingMerges 返回指定年级阶段当前激活分期配置的走班基数合并规则。
 func (s *Store) ListCohortWalkingMerges(ctx context.Context, cohortID int64, phase string) ([]CohortWalkingMerge, error) {
+	cohort, err := s.GetCohort(ctx, cohortID)
+	if err != nil {
+		return nil, err
+	}
+	resolvedPhase := resolveBaselinePhase(cohort, phase)
+	rosterKey, err := s.ActiveRosterKey(ctx, cohortID, resolvedPhase)
+	if err != nil {
+		return nil, err
+	}
+	return s.ListCohortWalkingMergesForPeriod(ctx, cohortID, resolvedPhase, rosterKey)
+}
+
+// ListCohortWalkingMergesForPeriod 返回指定年级阶段及分期配置的走班基数合并规则。
+func (s *Store) ListCohortWalkingMergesForPeriod(ctx context.Context, cohortID int64, phase, rosterKey string) ([]CohortWalkingMerge, error) {
 	cohort, err := s.GetCohort(ctx, cohortID)
 	if err != nil {
 		return nil, err
@@ -21,20 +35,20 @@ func (s *Store) ListCohortWalkingMerges(ctx context.Context, cohortID int64, pha
 	if !ValidSchoolPhase(resolvedPhase) {
 		return nil, fmt.Errorf("无效年级阶段 %q", phase)
 	}
-	rows, err := s.db.Query(ctx, `SELECT m.id, m.cohort_id, m.phase, m.subject,
+	rows, err := s.db.Query(ctx, `SELECT m.id, m.cohort_id, m.phase, m.roster_key, m.subject,
 		m.lead_class_id, COALESCE(lc.name, ''), m.member_class_id, COALESCE(mc.name, ''),
 		m.note, m.created_at
 		FROM cohort_walking_merges m
 		LEFT JOIN classes lc ON lc.id = m.lead_class_id
 		LEFT JOIN classes mc ON mc.id = m.member_class_id
-		WHERE m.cohort_id = ? AND m.phase = ?
-		ORDER BY m.subject, lc.name, mc.name, m.id`, cohortID, resolvedPhase)
+		WHERE m.cohort_id = ? AND m.phase = ? AND m.roster_key = ?
+		ORDER BY m.subject, lc.name, mc.name, m.id`, cohortID, resolvedPhase, rosterKey)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]CohortWalkingMerge, 0, len(rows.Values))
 	for _, r := range rows.Values {
-		createdAt, err := parseTime(r[9])
+		createdAt, err := parseTime(r[10])
 		if err != nil {
 			createdAt = time.Time{}
 		}
@@ -42,12 +56,13 @@ func (s *Store) ListCohortWalkingMerges(ctx context.Context, cohortID int64, pha
 			ID:              intValue(r[0]),
 			CohortID:        intValue(r[1]),
 			Phase:           stringValue(r[2]),
-			Subject:         stringValue(r[3]),
-			LeadClassID:     intValue(r[4]),
-			LeadClassName:   stringValue(r[5]),
-			MemberClassID:   intValue(r[6]),
-			MemberClassName: stringValue(r[7]),
-			Note:            stringValue(r[8]),
+			RosterKey:       stringValue(r[3]),
+			Subject:         stringValue(r[4]),
+			LeadClassID:     intValue(r[5]),
+			LeadClassName:   stringValue(r[6]),
+			MemberClassID:   intValue(r[7]),
+			MemberClassName: stringValue(r[8]),
+			Note:            stringValue(r[9]),
 			CreatedAt:       createdAt,
 		})
 	}
@@ -90,9 +105,9 @@ func (s *Store) UpsertCohortWalkingMerge(ctx context.Context, cohortID int64, ph
 	if _, err := s.db.Transaction(ctx, []sqlite.Statement{
 		{
 			SQL: `INSERT INTO cohort_walking_merges(
-				cohort_id, phase, subject, lead_class_id, member_class_id, note, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT(cohort_id, phase, subject, lead_class_id, member_class_id) DO UPDATE SET
+				cohort_id, phase, roster_key, subject, lead_class_id, member_class_id, note, created_at)
+				VALUES (?, ?, '', ?, ?, ?, ?, ?)
+				ON CONFLICT(cohort_id, phase, roster_key, subject, lead_class_id, member_class_id) DO UPDATE SET
 					note = excluded.note`,
 			Args: []any{cohortID, resolvedPhase, subject, leadClassID, memberClassID, note, now},
 		},
@@ -203,9 +218,24 @@ func (s *Store) ClearCohortBaselineOverrides(ctx context.Context, cohortID int64
 	return err
 }
 
-// ComputeCohortBaselines 按选科过滤、走班合并规则与手工覆盖层统一计算年级与各班入口基数。
+// ComputeCohortBaselines 按选科过滤、走班合并规则与手工覆盖层统一计算年级当前激活分期与各班入口基数。
 func (s *Store) ComputeCohortBaselines(ctx context.Context, cohortID int64, phase string) (CohortBaselineSummary, error) {
-	summary, _, err := s.computeCohortBaselinesDetailed(ctx, cohortID, phase)
+	cohort, err := s.GetCohort(ctx, cohortID)
+	if err != nil {
+		return CohortBaselineSummary{}, err
+	}
+	resolvedPhase := resolveBaselinePhase(cohort, phase)
+	rosterKey, err := s.ActiveRosterKey(ctx, cohortID, resolvedPhase)
+	if err != nil {
+		return CohortBaselineSummary{}, err
+	}
+	summary, _, err := s.computeCohortBaselinesDetailed(ctx, cohortID, resolvedPhase, rosterKey)
+	return summary, err
+}
+
+// ComputeCohortBaselinesForPeriod 按指定阶段与分班分期（如高一分科前 "" / 分科后 "post_split"）计算入口基数。
+func (s *Store) ComputeCohortBaselinesForPeriod(ctx context.Context, cohortID int64, phase, rosterKey string) (CohortBaselineSummary, error) {
+	summary, _, err := s.computeCohortBaselinesDetailed(ctx, cohortID, phase, rosterKey)
 	return summary, err
 }
 
@@ -215,7 +245,7 @@ type baselineMetricMeta struct {
 	SourceRow   int
 }
 
-func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int64, phase string) (CohortBaselineSummary, map[string]baselineMetricMeta, error) {
+func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int64, phase, rosterKey string) (CohortBaselineSummary, map[string]baselineMetricMeta, error) {
 	cohort, err := s.GetCohort(ctx, cohortID)
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
@@ -228,14 +258,15 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 	summary := CohortBaselineSummary{
 		CohortID:      cohortID,
 		Phase:         resolvedPhase,
+		RosterKey:     rosterKey,
 		GradeAverages: map[string]float64{},
 		GradeCounts:   map[string]int{},
 	}
 	metaMap := map[string]baselineMetricMeta{}
 
-	// 1. 查询阶段内全部行政班及其元信息，按统一班级规则排序（物理类优先，小班 -> 精英/重点 -> 普通/平行 -> 自然班号）。
+	// 1. 查询阶段与分期内全部行政班及其元信息，按统一班级规则排序（物理类优先，小班 -> 精英/重点 -> 普通/平行 -> 自然班号）。
 	clsRows, err := s.db.Query(ctx, `SELECT id, name, class_type, elective_hint, track_hint
-		FROM classes WHERE cohort_id = ? AND phase = ? ORDER BY name, id`, cohortID, resolvedPhase)
+		FROM classes WHERE cohort_id = ? AND phase = ? AND roster_key = ? ORDER BY name, id`, cohortID, resolvedPhase, rosterKey)
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
 	}
@@ -290,16 +321,66 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 		baselineSubjects = append(baselineSubjects, k)
 	}
 
-	// 3. 读取本阶段在读或毕业的在籍学生及单科入学成绩。
-	stuRows, err := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(st.current_class_id, 0),
-		st.elective_combo, st.entry_total_score, st.note
-		FROM students st
-		JOIN classes c ON c.id = st.current_class_id
-		WHERE st.cohort_id = ? AND c.cohort_id = ? AND c.phase = ?
-		AND st.status IN ('active', 'graduated')
-		ORDER BY st.id`, cohortID, cohortID, resolvedPhase)
+	hasValidEntryScore := func(values [][]any) bool {
+		for _, r := range values {
+			if _, ok := classIndexByID[intValue(r[2])]; !ok {
+				continue
+			}
+			if tot, hasTot := nullableFloat(r[4]); hasTot && tot != nil && *tot > 0 {
+				return true
+			}
+		}
+		return false
+	}
+
+	// 3. 读取本阶段与分期下的在籍学生及单科入学成绩：
+	//    优先读取 student_period_memberships（历史阶段、高一分科前/后均可精准还原，不因后续升学或重分班丢失）；
+	//    若缺少有效中考总分，平滑回退到 students.current_class_id，再回退到该阶段考试参试快照 exam_participants。
+	stuRows, err := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(spm.class_id, 0),
+		spm.elective_combo, st.entry_total_score, st.note
+		FROM student_period_memberships spm
+		JOIN students st ON st.id = spm.student_id
+		JOIN classes c ON c.id = spm.class_id
+		WHERE spm.cohort_id = ? AND spm.phase = ? AND spm.roster_key = ?
+		AND c.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
+		AND spm.status IN ('active', 'graduated')
+		ORDER BY st.id`, cohortID, resolvedPhase, rosterKey, cohortID, resolvedPhase, rosterKey)
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
+	}
+	if !hasValidEntryScore(stuRows.Values) {
+		curRows, curErr := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(st.current_class_id, 0),
+			st.elective_combo, st.entry_total_score, st.note
+			FROM students st
+			JOIN classes c ON c.id = st.current_class_id
+			WHERE st.cohort_id = ? AND c.cohort_id = ? AND c.phase = ? AND c.roster_key = ?
+			AND st.status IN ('active', 'graduated')
+			ORDER BY st.id`, cohortID, cohortID, resolvedPhase, rosterKey)
+		if curErr != nil {
+			return CohortBaselineSummary{}, nil, curErr
+		}
+		if hasValidEntryScore(curRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = curRows
+		}
+	}
+	if !hasValidEntryScore(stuRows.Values) {
+		epRows, epErr := s.db.Query(ctx, `SELECT st.id, st.name, COALESCE(ep.class_id, 0),
+			ep.elective_snapshot, st.entry_total_score, st.note
+			FROM exam_participants ep
+			JOIN exam_cohorts ec ON ec.id = ep.exam_cohort_id
+			JOIN students st ON st.id = ep.student_id
+			JOIN classes c ON c.id = ep.class_id
+			WHERE ec.cohort_id = ? AND (ec.phase_at_exam = ? OR (ec.phase_at_exam = 'gaokao' AND ? = 'g3'))
+			AND ec.roster_key = ? AND c.phase = ? AND c.roster_key = ?
+			AND ep.status_snapshot IN ('active', 'graduated')
+			GROUP BY st.id
+			ORDER BY st.id`, cohortID, resolvedPhase, resolvedPhase, rosterKey, resolvedPhase, rosterKey)
+		if epErr != nil {
+			return CohortBaselineSummary{}, nil, epErr
+		}
+		if hasValidEntryScore(epRows.Values) || len(stuRows.Values) == 0 {
+			stuRows = epRows
+		}
 	}
 
 	type studentEntry struct {
@@ -512,6 +593,7 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 	}
 
 	// 5. 选科感知的全年级均分与人数（每个学生仅计入一次，不被走班合并重复计数）。
+	//    分科前（学生选科与行政班预设选科均为空）全员参加九科，不对六门选考科目做选科过滤。
 	isEligibleForSubject := func(st *studentEntry, classHint, subj string) bool {
 		if _, ok := studentScore(st, subj); !ok {
 			return false
@@ -519,9 +601,12 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 		if !isElectiveBaselineSubject(subj) {
 			return true
 		}
-		effElective := st.elective
+		effElective := strings.TrimSpace(st.elective)
 		if effElective == "" {
-			effElective = classHint
+			effElective = strings.TrimSpace(classHint)
+		}
+		if effElective == "" {
+			return true
 		}
 		return electiveHasSubject(effElective, subj)
 	}
@@ -553,7 +638,7 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 	}
 
 	// 6. 读取走班合并规则并计算各班各科基数。
-	merges, err := s.ListCohortWalkingMerges(ctx, cohortID, resolvedPhase)
+	merges, err := s.ListCohortWalkingMergesForPeriod(ctx, cohortID, resolvedPhase, rosterKey)
 	if err != nil {
 		return CohortBaselineSummary{}, nil, err
 	}
@@ -637,7 +722,7 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 		return CohortBaselineSummary{}, nil, err
 	}
 	ovRows, err := s.db.Query(ctx, `SELECT ov.scope_type, ov.scope_id, ov.subject, ov.average, ov.ratio,
-		ov.source_name, COALESCE(ov.import_run_id, 0), ov.source_sheet, ov.source_row, ov.phase
+		ov.source_name, COALESCE(ov.import_run_id, 0), ov.source_sheet, ov.source_row, ov.phase, ov.roster_key
 		FROM cohort_baseline_overrides ov
 		LEFT JOIN subjects subj ON subj."key" = ov.subject
 		WHERE ov.cohort_id = ? AND COALESCE(subj.assessed, 1) = 1
@@ -654,7 +739,11 @@ func (s *Store) computeCohortBaselinesDetailed(ctx context.Context, cohortID int
 
 	for _, r := range ovRows.Values {
 		ovPhase := stringValue(r[9])
+		ovRosterKey := stringValue(r[10])
 		if ovPhase != "" && targetPhaseIdx > 0 && PhaseIndex(ovPhase) > targetPhaseIdx {
+			continue
+		}
+		if ovPhase == resolvedPhase && ovRosterKey != rosterKey {
 			continue
 		}
 		scopeType := stringValue(r[0])
@@ -775,19 +864,27 @@ func CompareComputedWithImportedBaselines(computed CohortBaselineSummary, import
 	return diffs
 }
 
-// SyncCohortWalkingGroups 根据行政班主选科与学生个人选科的差异，自动维护走班教学班及走班学生名单。
-// 例如物化生 a 班中有 3 名学生选修物化地，系统自动为 a 班建立地理走班教学班（kind='walking', admin_class_id=a班）
-// 并将这 3 名学生纳入 teaching_group_students；若 a 班该科已有任课教师，同时自动绑定至该走班。
+// SyncCohortWalkingGroups 根据行政班主选科与学生个人选科的差异，自动维护当前激活分期的走班教学班及走班学生名单。
 func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, phase string) error {
 	cohort, resolvedPhase, err := s.resolveCohortPhaseScope(ctx, cohortID, EncodeStageID(cohortID, phase))
 	if err != nil {
 		return err
 	}
-	if cohort.CurrentPhase == PhaseGraduated {
-		return nil
+	rosterKey, err := s.ActiveRosterKey(ctx, cohort.ID, resolvedPhase)
+	if err != nil {
+		return err
+	}
+	return s.SyncCohortWalkingGroupsForPeriod(ctx, cohort.ID, resolvedPhase, rosterKey)
+}
+
+// SyncCohortWalkingGroupsForPeriod 根据指定阶段与分期的行政班主选科与学生个人选科差异，自动维护走班教学班及走班学生名单。
+func (s *Store) SyncCohortWalkingGroupsForPeriod(ctx context.Context, cohortID int64, phase, rosterKey string) error {
+	cohort, resolvedPhase, err := s.resolveCohortPhaseScope(ctx, cohortID, EncodeStageID(cohortID, phase))
+	if err != nil {
+		return err
 	}
 	clsRows, err := s.db.Query(ctx, `SELECT id, name, elective_hint FROM classes
-		WHERE cohort_id = ? AND phase = ? AND status = 'active'`, cohort.ID, resolvedPhase)
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ?`, cohort.ID, resolvedPhase, rosterKey)
 	if err != nil {
 		return err
 	}
@@ -816,11 +913,20 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 		assessedName[stringValue(r[0])] = stringValue(r[1])
 	}
 
-	stuRows, err := s.db.Query(ctx, `SELECT id, COALESCE(current_class_id, 0), elective_combo
-		FROM students
-		WHERE cohort_id = ? AND current_class_id IS NOT NULL AND status = 'active'`, cohort.ID)
+	stuRows, err := s.db.Query(ctx, `SELECT spm.student_id, COALESCE(spm.class_id, 0), spm.elective_combo
+		FROM student_period_memberships spm
+		WHERE spm.cohort_id = ? AND spm.phase = ? AND spm.roster_key = ?
+		AND spm.class_id IS NOT NULL AND spm.status = 'active'`, cohort.ID, resolvedPhase, rosterKey)
 	if err != nil {
 		return err
+	}
+	if len(stuRows.Values) == 0 {
+		stuRows, err = s.db.Query(ctx, `SELECT id, COALESCE(current_class_id, 0), elective_combo
+			FROM students
+			WHERE cohort_id = ? AND current_class_id IS NOT NULL AND status = 'active'`, cohort.ID)
+		if err != nil {
+			return err
+		}
 	}
 	type stuInfo struct {
 		id       int64
@@ -843,7 +949,7 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 	// 读取已有活跃走班成员，尊重用户手动配置的跨班走班归属，不强制覆盖其他走班组。
 	activeWalkRows, err := s.db.Query(ctx, `SELECT student_id, subject, teaching_group_id
 		FROM teaching_group_students
-		WHERE cohort_id = ? AND phase = ? AND ended_at IS NULL`, cohort.ID, resolvedPhase)
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND ended_at IS NULL`, cohort.ID, resolvedPhase, rosterKey)
 	if err != nil {
 		return err
 	}
@@ -855,7 +961,7 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 	// 读取已有的按行政班归属的走班教学班（kind='walking' 且 admin_class_id>0）。
 	walkTGRows, err := s.db.Query(ctx, `SELECT id, subject, COALESCE(admin_class_id, 0), name
 		FROM teaching_groups
-		WHERE cohort_id = ? AND phase = ? AND kind = 'walking' AND admin_class_id IS NOT NULL`, cohort.ID, resolvedPhase)
+		WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND kind = 'walking' AND admin_class_id IS NOT NULL`, cohort.ID, resolvedPhase, rosterKey)
 	if err != nil {
 		return err
 	}
@@ -926,20 +1032,20 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 			if tgID == 0 {
 				tgName := fmt.Sprintf("%s走班%s", cls.name, assessedName[subj])
 				res, insErr := s.db.Execute(ctx, `INSERT INTO teaching_groups(
-					cohort_id, phase, subject, name, kind, admin_class_id, status, created_at)
-					VALUES (?, ?, ?, ?, 'walking', ?, 'active', ?)
-					ON CONFLICT(cohort_id, phase, subject, name) DO UPDATE SET
+					cohort_id, phase, roster_key, subject, name, kind, admin_class_id, status, created_at)
+					VALUES (?, ?, ?, ?, ?, 'walking', ?, 'active', ?)
+					ON CONFLICT(cohort_id, phase, roster_key, subject, name) DO UPDATE SET
 						kind = 'walking',
 						admin_class_id = COALESCE(teaching_groups.admin_class_id, excluded.admin_class_id)`,
-					cohort.ID, resolvedPhase, subj, tgName, cls.id, now)
+					cohort.ID, resolvedPhase, rosterKey, subj, tgName, cls.id, now)
 				if insErr != nil {
 					return insErr
 				}
 				tgID = res.LastInsertID
 				if tgID == 0 {
 					qRows, qErr := s.db.Query(ctx, `SELECT id FROM teaching_groups
-						WHERE cohort_id = ? AND phase = ? AND subject = ? AND name = ?`,
-						cohort.ID, resolvedPhase, subj, tgName)
+						WHERE cohort_id = ? AND phase = ? AND roster_key = ? AND subject = ? AND name = ?`,
+						cohort.ID, resolvedPhase, rosterKey, subj, tgName)
 					if qErr != nil || len(qRows.Values) == 0 {
 						if qErr != nil {
 							return qErr
@@ -957,10 +1063,10 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 					continue
 				}
 				stmts = append(stmts, sqlite.Statement{
-					SQL: `INSERT INTO teaching_group_students(teaching_group_id, student_id, cohort_id, phase, subject, started_at, ended_at)
-						VALUES (?, ?, ?, ?, ?, ?, NULL)
+					SQL: `INSERT INTO teaching_group_students(teaching_group_id, student_id, cohort_id, phase, roster_key, subject, started_at, ended_at)
+						VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
 						ON CONFLICT(teaching_group_id, student_id) DO UPDATE SET ended_at = NULL, started_at = excluded.started_at`,
-					Args: []any{tgID, sid, cohort.ID, resolvedPhase, subj, now},
+					Args: []any{tgID, sid, cohort.ID, resolvedPhase, rosterKey, subj, now},
 				})
 				existingWalkByStuSubj[fmt.Sprintf("%d\x00%s", sid, subj)] = tgID
 			}
@@ -970,28 +1076,27 @@ func (s *Store) SyncCohortWalkingGroups(ctx context.Context, cohortID int64, pha
 				}
 			}
 
-			// 若该走班尚未分配教师，且原行政班同科常规教学班已有活跃任课教师（例如导入任课总表时填在了 a 班地理列），
-			// 自动将该教师同步绑定到该走班，避免遗漏走班老师量化。
+			// 若该走班尚未分配教师，且原行政班同科常规教学班已有活跃任课教师（含各学期），自动同步绑定至该走班。
 			hasTeacher, err := s.countQuery(ctx, `SELECT COUNT(*) FROM teaching_assignments
 				WHERE teaching_group_id = ? AND status = 'active'`, tgID)
 			if err != nil {
 				return err
 			}
 			if hasTeacher == 0 {
-				tRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, ta.role
+				tRows, err := s.db.Query(ctx, `SELECT ta.teacher_id, ta.term, ta.role
 					FROM teaching_assignments ta
 					JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
-					WHERE tg.cohort_id = ? AND tg.phase = ? AND tg.kind = 'admin'
+					WHERE tg.cohort_id = ? AND tg.phase = ? AND tg.roster_key = ? AND tg.kind = 'admin'
 						AND tg.admin_class_id = ? AND tg.subject = ? AND ta.status = 'active'`,
-					cohort.ID, resolvedPhase, cls.id, subj)
+					cohort.ID, resolvedPhase, rosterKey, cls.id, subj)
 				if err != nil {
 					return err
 				}
 				for _, tr := range tRows.Values {
 					if _, err := s.db.Execute(ctx, `INSERT OR IGNORE INTO teaching_assignments(
-						teacher_id, cohort_id, phase, teaching_group_id, role, status, started_at)
-						VALUES (?, ?, ?, ?, ?, 'active', ?)`,
-						intValue(tr[0]), cohort.ID, resolvedPhase, tgID, stringValue(tr[1]), now); err != nil {
+						teacher_id, cohort_id, phase, term, teaching_group_id, role, status, started_at)
+						VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+						intValue(tr[0]), cohort.ID, resolvedPhase, stringValue(tr[1]), tgID, stringValue(tr[2]), now); err != nil {
 						return err
 					}
 				}

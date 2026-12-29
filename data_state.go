@@ -42,7 +42,7 @@ func (a *app) reloadDataPages(ctx context.Context) {
 	if cohort == nil || stage == nil {
 		return
 	}
-	classes, err := a.store.ListClasses(ctx, cohort.ID, stage.ID)
+	classes, err := a.store.ListClassesForPeriod(ctx, cohort.ID, stage.GradeLevel, a.selectedRosterKey)
 	if err != nil {
 		a.dataError = err.Error()
 		return
@@ -463,6 +463,8 @@ func (a *app) trackName(key, fallback string) string {
 		return locales.TrackPhysics()
 	case "history":
 		return locales.TrackHistory()
+	case "common":
+		return locales.TrackCommon()
 	default:
 		if fallback != "" {
 			return fallback

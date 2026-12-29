@@ -13,6 +13,7 @@ import (
 
 	"tally/internal/importer"
 	"tally/internal/store"
+	"tally/internal/updater"
 	"tally/locales"
 )
 
@@ -126,14 +127,6 @@ type sidebarCohortsKey struct {
 	gradCount   int
 }
 
-type modalRenderKey struct {
-	open         bool
-	rev          uint64
-	locale       string
-	textScale    float32
-	highContrast bool
-}
-
 type modalStableKey struct {
 	open         bool
 	locale       string
@@ -143,25 +136,26 @@ type modalStableKey struct {
 
 func mountModalSlot(isOpen func() bool, rev *ui.Signal[uint64], render func(uiPalette)) {
 	c := ui.Current()
-	ui.DynamicOn(func() modalRenderKey {
-		r := rev.Get()
+	ui.DynamicOn(func() modalStableKey {
+		rev.Get()
 		loc := c.Locale()
 		prefs := c.Preferences()
 		if !isOpen() {
-			return modalRenderKey{}
+			return modalStableKey{}
 		}
-		return modalRenderKey{
+		return modalStableKey{
 			open:         true,
-			rev:          r,
 			locale:       loc,
 			textScale:    prefs.TextScale,
 			highContrast: prefs.HighContrast,
 		}
-	}, func(k modalRenderKey) {
+	}, func(k modalStableKey) {
 		if !k.open {
 			return
 		}
-		render(uiPaletteFor())
+		withModalRev(rev, func() {
+			render(uiPaletteFor())
+		})
 	})
 }
 
@@ -248,6 +242,8 @@ func (a *app) navigateTo(page pageID) {
 		a.teacherProfileReturnCohort = 0
 		a.selectedTeacherID = 0
 		a.cohortDangerState().classDrawerOpen = false
+		a.dataMessage = ""
+		a.dataError = ""
 		a.page = page
 		a.lastPage = page
 		ctx := context.Background()
@@ -261,6 +257,10 @@ func (a *app) navigateTo(page pageID) {
 		case pageFaculty:
 			a.reloadTeacherDirectory(ctx)
 		case pageExams:
+			if a.selectedExamID == 0 {
+				a.examMessage = ""
+				a.examError = ""
+			}
 			a.reloadExams(ctx)
 		case pageImports:
 			a.reloadDataPages(ctx)
@@ -554,6 +554,7 @@ func (a *app) mountMainModals() {
 	mountModalSlot(func() bool { return a.cohortDangerConfirmOpen() }, a.rev, a.cohortDangerConfirmModals)
 	mountModalSlot(func() bool { return a.newCohortOpen }, a.rev, a.newCohortModal)
 	mountModalSlot(func() bool { return a.promoteOpen }, a.rev, a.promoteCohortModal)
+	mountModalSlot(func() bool { return a.splitPhaseOpen }, a.rev, a.splitPhaseModal)
 	mountModalSlot(func() bool { return a.graduateOpen }, a.rev, a.graduateCohortModal)
 	mountModalSlot(func() bool { return a.newClassOpen }, a.rev, a.newClassModal)
 	mountModalSlot(func() bool { return a.headTeacherOpen }, a.rev, a.headTeacherModal)
@@ -570,6 +571,7 @@ func (a *app) mountMainModals() {
 	mountModalSlot(func() bool { return a.newTeacherOpen }, a.rev, a.newTeacherModal)
 	mountModalSlot(func() bool { return a.newExamOpen }, a.rev, a.newExamModal)
 	mountModalSlot(func() bool { return a.examCutoffModalOpen }, a.rev, a.examCutoffModal)
+	mountModalSlot(func() bool { return a.autoTargetOpen }, a.rev, a.examAutoTargetModal)
 	mountModalSlot(func() bool { return a.zeroOpen }, a.rev, a.zeroModal)
 	mountModalSlot(func() bool { return a.resultDetailOpen }, a.rev, a.resultDetailModal)
 	mountModalSlot(func() bool { return a.runCompareOpen }, a.rev, a.runCompareDrawer)
@@ -591,7 +593,11 @@ func (a *app) renderUnsavedGuard(p uiPalette) {
 				a.loadPlanConfig()
 			}
 			if a.examTargetsDirty() {
-				a.reloadExamData(context.Background())
+				if a.selectedExamID != 0 {
+					a.reloadExamData(context.Background())
+				} else {
+					a.clearExamLoadedData()
+				}
 			}
 			pending := a.pendingNavAction
 			a.pendingNavAction = nil
@@ -1166,6 +1172,8 @@ func (a *app) sidebarPersistent(
 					a.guardNavigation(func() {
 						a.selectedExamID = 0
 						a.exam = store.Exam{}
+						a.examError = ""
+						a.examMessage = ""
 						a.studentProfileOpen = false
 						a.teacherProfileOpen = false
 						a.navigateTo(pageExams)
@@ -1180,6 +1188,36 @@ func (a *app) sidebarPersistent(
 		})
 		rule()
 		ui.Column().Style(s.Gap(spaceXS(t)), s.Padding(spaceXS(t), 0, 0, 0)).Children(func() {
+			ui.DynamicOn(func() string {
+				a.rev.Get()
+				snap := a.currentUpdateSnapshot()
+				if snap.Phase == updater.PhaseReadyToInstall && snap.Version != "" {
+					return snap.Version
+				}
+				return ""
+			}, func(readyVer string) {
+				if readyVer == "" {
+					return
+				}
+				label := fmt.Sprintf(locales.AboutSidebarReady(), "v"+readyVer)
+				btn := ui.ButtonBase().Key("sidebar-update-ready").Label(label).Tooltip(label).Style(
+					s.Height(36), s.Radius(uiRadiusMD), s.Align(s.Center), s.Cursor(s.CursorPointer),
+					s.Padding(0, spaceMD(t)), s.Gap(spaceSM(t)), s.Justify(s.Start),
+					s.Background(p.accentSoft),
+					s.Hover(s.Background(p.accentSoft)),
+					s.Pressed(s.Background(p.accentSoft)),
+				).FocusRing(false)
+				btn.Children(func() {
+					ui.Icon(iconRefresh).Style(s.Width(16), s.Height(16), s.TextColor(p.accent), s.NoShrink(true))
+					ui.Text(label).Style(
+						s.FontSize(bodySize(t)), s.FontWeight(s.Medium), s.TextColor(p.accent),
+						s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0),
+					)
+				})
+				btn.OnClick(func() {
+					a.openSettingsAt("about")
+				})
+			})
 			a.sidebarAction(p, "settings", iconSettings, locales.NavSettings(), func() {
 				a.openSettings()
 			})

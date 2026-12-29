@@ -171,7 +171,7 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetStudentProfile(context.Background(), id)
-		a.win.Update(func() {
+		a.postMain(func() {
 			if seq != a.studentProfileReqID {
 				return
 			}
@@ -405,7 +405,7 @@ func (a *app) chooseStudentProfileExport() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.StudentProfileExportExcel(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -414,7 +414,8 @@ func (a *app) chooseStudentProfileExport() {
 		err = exporter.ExportStudentProfileWithOptions(path, prof, exportOpts)
 		a.win.Update(func() {
 			if err != nil {
-				a.dataError = err.Error()
+				a.dataError = localizeErrorMessage(err.Error())
+				a.notifyMainError(a.dataError)
 				a.bump()
 				return
 			}
@@ -468,7 +469,7 @@ func (a *app) chooseTeacherProfileExport() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.TeacherProfileExportExcel(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -477,7 +478,8 @@ func (a *app) chooseTeacherProfileExport() {
 		err = exporter.ExportTeacherProfileWithOptions(path, prof, exportOpts)
 		a.win.Update(func() {
 			if err != nil {
-				a.dataError = err.Error()
+				a.dataError = localizeErrorMessage(err.Error())
+				a.notifyMainError(a.dataError)
 				a.bump()
 				return
 			}
@@ -541,7 +543,7 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetTeacherProfile(context.Background(), id)
-		a.win.Update(func() {
+		a.postMain(func() {
 			if seq != a.teacherProfileReqID {
 				return
 			}
