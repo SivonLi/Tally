@@ -249,7 +249,7 @@ func (a *app) exportDatabaseDialog() {
 	go func() {
 		dst, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.SettingsExportDBTitle(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Parent:      settingsWin,
 			Filters: []mygo.FileFilter{
 				{Name: "SQLite Database", Extensions: []string{"db", "sqlite", "sqlite3"}},

@@ -2710,6 +2710,18 @@ func (msgs Messages) ReadinessClasses() string {
 	return Catalog.Format(msgs.locale, "readinessClasses", nil)
 }
 
+// ReadinessClassSingular says "Class"
+// in the language the app shows.
+func ReadinessClassSingular() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessClassSingular() })
+}
+
+// ReadinessClassSingular says "Class"
+// in the language of msgs.
+func (msgs Messages) ReadinessClassSingular() string {
+	return Catalog.Format(msgs.locale, "readinessClassSingular", nil)
+}
+
 // ReadinessStudents says "Students"
 // in the language the app shows.
 func ReadinessStudents() string {
@@ -2720,6 +2732,18 @@ func ReadinessStudents() string {
 // in the language of msgs.
 func (msgs Messages) ReadinessStudents() string {
 	return Catalog.Format(msgs.locale, "readinessStudents", nil)
+}
+
+// ReadinessStudentSingular says "Student"
+// in the language the app shows.
+func ReadinessStudentSingular() string {
+	return i18n.Say(func(l string) string { return In(l).ReadinessStudentSingular() })
+}
+
+// ReadinessStudentSingular says "Student"
+// in the language of msgs.
+func (msgs Messages) ReadinessStudentSingular() string {
+	return Catalog.Format(msgs.locale, "readinessStudentSingular", nil)
 }
 
 // ReadinessTeachers says "Teachers"
@@ -15272,6 +15296,102 @@ func CohortMetricExams() string {
 // in the language of msgs.
 func (msgs Messages) CohortMetricExams() string {
 	return Catalog.Format(msgs.locale, "cohortMetricExams", nil)
+}
+
+// CohortMetricExamSingular says "Exam"
+// in the language the app shows.
+func CohortMetricExamSingular() string {
+	return i18n.Say(func(l string) string { return In(l).CohortMetricExamSingular() })
+}
+
+// CohortMetricExamSingular says "Exam"
+// in the language of msgs.
+func (msgs Messages) CohortMetricExamSingular() string {
+	return Catalog.Format(msgs.locale, "cohortMetricExamSingular", nil)
+}
+
+// ChartTermAutumnShort says "S1"
+// in the language the app shows.
+func ChartTermAutumnShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartTermAutumnShort() })
+}
+
+// ChartTermAutumnShort says "S1"
+// in the language of msgs.
+func (msgs Messages) ChartTermAutumnShort() string {
+	return Catalog.Format(msgs.locale, "chartTermAutumnShort", nil)
+}
+
+// ChartTermSpringShort says "S2"
+// in the language the app shows.
+func ChartTermSpringShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartTermSpringShort() })
+}
+
+// ChartTermSpringShort says "S2"
+// in the language of msgs.
+func (msgs Messages) ChartTermSpringShort() string {
+	return Catalog.Format(msgs.locale, "chartTermSpringShort", nil)
+}
+
+// ChartExamMidtermShort says "Mid"
+// in the language the app shows.
+func ChartExamMidtermShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartExamMidtermShort() })
+}
+
+// ChartExamMidtermShort says "Mid"
+// in the language of msgs.
+func (msgs Messages) ChartExamMidtermShort() string {
+	return Catalog.Format(msgs.locale, "chartExamMidtermShort", nil)
+}
+
+// ChartExamFinalShort says "Fin"
+// in the language the app shows.
+func ChartExamFinalShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartExamFinalShort() })
+}
+
+// ChartExamFinalShort says "Fin"
+// in the language of msgs.
+func (msgs Messages) ChartExamFinalShort() string {
+	return Catalog.Format(msgs.locale, "chartExamFinalShort", nil)
+}
+
+// ChartExamMonthlyShort says "Mon"
+// in the language the app shows.
+func ChartExamMonthlyShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartExamMonthlyShort() })
+}
+
+// ChartExamMonthlyShort says "Mon"
+// in the language of msgs.
+func (msgs Messages) ChartExamMonthlyShort() string {
+	return Catalog.Format(msgs.locale, "chartExamMonthlyShort", nil)
+}
+
+// ChartExamGaokaoShort says "GK"
+// in the language the app shows.
+func ChartExamGaokaoShort() string {
+	return i18n.Say(func(l string) string { return In(l).ChartExamGaokaoShort() })
+}
+
+// ChartExamGaokaoShort says "GK"
+// in the language of msgs.
+func (msgs Messages) ChartExamGaokaoShort() string {
+	return Catalog.Format(msgs.locale, "chartExamGaokaoShort", nil)
+}
+
+// BaselineScrollHint says "Scroll horizontally to view all subjects"
+// in the language the app shows.
+func BaselineScrollHint() string {
+	return i18n.Say(func(l string) string { return In(l).BaselineScrollHint() })
+}
+
+// BaselineScrollHint says "Scroll horizontally to view all subjects"
+// in the language of msgs.
+func (msgs Messages) BaselineScrollHint() string {
+	return Catalog.Format(msgs.locale, "baselineScrollHint", nil)
 }
 
 // CohortTrackUnassigned says "Not specified"

@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -520,6 +522,38 @@ func (a *app) notifyMain(message string) {
 		a.mainCtx.AddToast(ui.Toast{Title: msg})
 	}
 	a.bump()
+}
+
+func (a *app) notifyMainError(message string) {
+	if message == "" {
+		return
+	}
+	a.mainToast = message
+	if a.mainCtx != nil {
+		msg := message
+		a.mainToast = ""
+		a.mainCtx.AddToast(ui.Toast{Title: msg, Type: "error"})
+	}
+	a.bump()
+}
+
+// defaultSaveDialogPath 为文件保存对话框提供默认可写目录（优先下载目录，避免 macOS 退回只读根目录 /）。
+func defaultSaveDialogPath(filename string) string {
+	clean := filepath.Base(strings.TrimSpace(filename))
+	if clean == "" || clean == "." || clean == string(filepath.Separator) {
+		clean = "Tally.xlsx"
+	}
+	for _, kind := range []mygo.PathName{mygo.PathDownloads, mygo.PathDocuments, mygo.PathDesktop} {
+		if dir, err := mygo.App.Path(kind); err == nil && strings.TrimSpace(dir) != "" {
+			if info, statErr := os.Stat(dir); statErr == nil && info.IsDir() {
+				return filepath.Join(dir, clean)
+			}
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return filepath.Join(home, clean)
+	}
+	return clean
 }
 
 func (a *app) notifySettings(message string) {

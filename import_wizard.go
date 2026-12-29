@@ -825,7 +825,7 @@ func (a *app) wizardExportIssues(wizard *importWizardState) {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       title,
-			DefaultPath: "tally-import-issues.xlsx",
+			DefaultPath: defaultSaveDialogPath("tally-import-issues.xlsx"),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -1199,7 +1199,7 @@ func (a *app) wizardDownloadTemplate() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       title,
-			DefaultPath: defaultPath,
+			DefaultPath: defaultSaveDialogPath(defaultPath),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -1552,7 +1552,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					} else {
 						ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 							for _, issue := range wizard.Issues {
-								tone := p.warning
+								tone := p.accent
 								if issue.Severity == "blocking" {
 									tone = p.danger
 								}
@@ -1591,7 +1591,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 					ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 						for i := 0; i < limit; i++ {
 							issue := wizard.Issues[i]
-							tone := p.warning
+							tone := p.accent
 							if issue.Severity == "blocking" {
 								tone = p.danger
 							}
@@ -1620,7 +1620,7 @@ func (a *app) wizardValidateStep(p uiPalette, wizard *importWizardState) {
 						return fmt.Sprintf("%d:%s:%d:%s", it.index, it.issue.Code, it.issue.Row, it.issue.Column)
 					}, func(it indexedImportIssue, _ ui.ListRow) {
 						issue := it.issue
-						tone := p.warning
+						tone := p.accent
 						if issue.Severity == "blocking" {
 							tone = p.danger
 						}
@@ -1707,7 +1707,7 @@ func (a *app) wizardPreviewCountBadges(p uiPalette, wizard *importWizardState) {
 		if wizard.Preview.Blocking == 0 {
 			blockingTone = toneNeutral
 		}
-		warningTone := toneWarning
+		warningTone := toneAccent
 		if wizard.Preview.Warnings == 0 {
 			warningTone = toneNeutral
 		}

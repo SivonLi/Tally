@@ -159,10 +159,22 @@ func (a *app) overviewActiveCohortsSection(p uiPalette) {
 				row := linkRow(p, title, func() {
 					ui.Column().Style(s.Grow(1), s.Shrink(1), s.MinWidth(0), s.Gap(spaceXS(t))).Children(func() {
 						ui.Text(title).Style(s.FontSize(bodySize(t)), s.FontWeight(s.Semibold), s.TextColor(p.ink), s.SingleLine(true))
+						classUnit := locales.ReadinessClasses()
+						if card.ClassCount == 1 {
+							classUnit = locales.ReadinessClassSingular()
+						}
+						studentUnit := locales.ReadinessStudents()
+						if card.ActiveStudents == 1 {
+							studentUnit = locales.ReadinessStudentSingular()
+						}
+						examUnit := locales.CohortMetricExams()
+						if card.ExamCount == 1 {
+							examUnit = locales.CohortMetricExamSingular()
+						}
 						ui.Textf("%s %s · %s %s · %s %s",
-							formatInt(card.ClassCount), locales.ReadinessClasses(),
-							formatInt(card.ActiveStudents), locales.ReadinessStudents(),
-							formatInt(card.ExamCount), locales.CohortMetricExams(),
+							formatInt(card.ClassCount), classUnit,
+							formatInt(card.ActiveStudents), studentUnit,
+							formatInt(card.ExamCount), examUnit,
 						).Style(s.FontSize(captionSize(t)), s.TextColor(p.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 					})
 					if card.LatestExamName != "" {

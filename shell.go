@@ -593,7 +593,11 @@ func (a *app) renderUnsavedGuard(p uiPalette) {
 				a.loadPlanConfig()
 			}
 			if a.examTargetsDirty() {
-				a.reloadExamData(context.Background())
+				if a.selectedExamID != 0 {
+					a.reloadExamData(context.Background())
+				} else {
+					a.clearExamLoadedData()
+				}
 			}
 			pending := a.pendingNavAction
 			a.pendingNavAction = nil

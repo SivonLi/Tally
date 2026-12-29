@@ -324,22 +324,84 @@ func (a *app) studentProfileChartSection(p uiPalette, prof store.StudentProfile)
 	})
 }
 
+// shortExamChartLabel 将冗长的标准考试名称压缩为趋势图 X 轴可区分的紧凑标签（如 26春期中 / 26 S2 Mid）。
+func (a *app) shortExamChartLabel(prefix, examName string) string {
+	trimmed := strings.TrimSpace(examName)
+	lower := strings.ToLower(trimmed)
+	short := ""
+
+	// 提取学年起止年份（如 2025-2026 -> y1=2025, y2=2026）。
+	y1, y2 := 0, 0
+	if idx := strings.Index(trimmed, "-"); idx >= 4 && idx+5 <= len(trimmed) {
+		p1, err1 := strconv.Atoi(trimmed[idx-4 : idx])
+		p2, err2 := strconv.Atoi(trimmed[idx+1 : idx+5])
+		if err1 == nil && err2 == nil && p1 >= 2000 && p2 == p1+1 {
+			y1, y2 = p1, p2
+		}
+	}
+
+	termTag := ""
+	isSpring := false
+	switch {
+	case strings.Contains(trimmed, "第一学期") || strings.Contains(trimmed, "秋季") || strings.Contains(trimmed, "上学期") || strings.Contains(lower, "autumn") || strings.Contains(lower, "fall"):
+		termTag = locales.ChartTermAutumnShort()
+	case strings.Contains(trimmed, "第二学期") || strings.Contains(trimmed, "春季") || strings.Contains(trimmed, "下学期") || strings.Contains(lower, "spring"):
+		termTag = locales.ChartTermSpringShort()
+		isSpring = true
+	}
+
+	typeTag := ""
+	switch {
+	case strings.Contains(trimmed, "期中") || strings.Contains(lower, "midterm"):
+		typeTag = locales.ChartExamMidtermShort()
+	case strings.Contains(trimmed, "期末") || strings.Contains(lower, "final"):
+		typeTag = locales.ChartExamFinalShort()
+	case strings.Contains(trimmed, "月考") || strings.Contains(lower, "monthly"):
+		typeTag = locales.ChartExamMonthlyShort()
+	case strings.Contains(trimmed, "高考") || strings.Contains(lower, "gaokao"):
+		typeTag = locales.ChartExamGaokaoShort()
+	}
+
+	if y1 > 0 && (termTag != "" || typeTag != "") {
+		yr := y1
+		if isSpring {
+			yr = y2
+		}
+		yearTag := fmt.Sprintf("%02d", yr%100)
+		if locales.ChartTermAutumnShort() == "S1" {
+			parts := []string{yearTag}
+			if termTag != "" {
+				parts = append(parts, termTag)
+			}
+			if typeTag != "" {
+				parts = append(parts, typeTag)
+			}
+			short = strings.Join(parts, " ")
+		} else {
+			short = yearTag + termTag + typeTag
+		}
+	}
+	if short == "" {
+		short = trimmed
+	}
+	combined := short
+	if prefix = strings.TrimSpace(prefix); prefix != "" {
+		combined = prefix + " " + short
+	}
+	runes := []rune(combined)
+	if len(runes) > 16 {
+		return string(runes[:15]) + "…"
+	}
+	return combined
+}
+
 func (a *app) studentChartData(p uiPalette, prof store.StudentProfile) ([]string, []studentTrendSeries) {
 	palette := chartSeriesColors(p)
 	var xLabels []string
 	var fullLabels []string
 
 	shortTick := func(phase, name string) string {
-		pLabel := a.stageName(phase)
-		combined := name
-		if pLabel != "" {
-			combined = pLabel + " " + name
-		}
-		runes := []rune(combined)
-		if len(runes) > 9 {
-			return string(runes[:8]) + "…"
-		}
-		return combined
+		return a.shortExamChartLabel(a.stageName(phase), name)
 	}
 
 	switch a.studentChartMetric {
@@ -1542,15 +1604,11 @@ func (a *app) teacherProfileChartSection(p uiPalette, prof store.TeacherProfile)
 		for i, pt := range prof.CrossCohortScores {
 			yr := yearByAssessment[pt.AssessmentID]
 			pointYears[i] = yr
-			lbl := pt.ExamName
+			prefix := ""
 			if yr > 0 {
-				lbl = fmt.Sprintf("%d %s", yr%100, pt.ExamName)
+				prefix = fmt.Sprintf("%02d", yr%100)
 			}
-			runes := []rune(lbl)
-			if len(runes) > 9 {
-				lbl = string(runes[:8]) + "…"
-			}
-			xLabels[i] = lbl
+			xLabels[i] = a.shortExamChartLabel(prefix, pt.ExamName)
 			vals[i] = pt.PersonalScore
 		}
 

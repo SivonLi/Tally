@@ -1767,7 +1767,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 				if hasTotalCol {
 					columns = append(columns, ui.TableColumn{
 						Title: locales.CohortClassEntryTotalLabel(),
-						Width: tableColWidth(t.Space(24), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(3)),
+						Width: tableColWidth(t.Space(22), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(1)),
 						Align: style.End,
 					})
 				}
@@ -1775,7 +1775,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 					lbl := a.subjectName(sKey, sKey)
 					columns = append(columns, ui.TableColumn{
 						Title: lbl,
-						Width: tableColWidth(t.Space(23), lbl, "106.7 (1.18)", t.Space(3)),
+						Width: tableColWidth(t.Space(20), lbl, "106.7 (1.18)", t.Space(1)),
 						Align: style.End,
 					})
 				}
@@ -1875,7 +1875,19 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 
 		tableFooterBar(p, "cohort-baselines-footer", func() {
 			if sum := a.cohortBaselineSummary; a.cohortBaselineSummaryLoaded && sum.ValidStudents > 0 {
-				ui.Textf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents)).
+				srcText := fmt.Sprintf(locales.CohortBaselineAutoSourceCaption(), formatInt(sum.ValidStudents))
+				subjSet := map[string]bool{}
+				for _, bc := range allClasses {
+					for subj, m := range bc.Metrics {
+						if subj != "total" && (m.ValidCount > 0 || m.IsOverridden) {
+							subjSet[subj] = true
+						}
+					}
+				}
+				if len(subjSet) > 6 {
+					srcText += " · " + locales.BaselineScrollHint()
+				}
+				ui.Text(srcText).
 					Style(style.FontSize(captionSize(t)), style.TextColor(p.muted), style.FontFeatures("tnum"), style.SingleLine(true))
 			}
 		}, func() {

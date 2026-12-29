@@ -76,7 +76,7 @@ func (s *Store) ValidateStageImport(ctx context.Context, cohortID, stageID int64
 	case "students":
 		err = s.validateRosterImport(ctx, cohort, phase, req, &preview)
 	case "teachers":
-		err = s.validateTeacherImport(ctx, cohort, req, &preview)
+		err = s.validateTeacherImport(ctx, cohort, phase, req, &preview)
 	case "assignments":
 		err = s.validateAssignmentImport(ctx, cohort, phase, req, &preview)
 	case "baselines":
@@ -253,7 +253,7 @@ func (s *Store) validateRosterImport(ctx context.Context, cohort Cohort, phase s
 	return nil
 }
 
-func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req StageImportRequest, preview *ImportPreview) error {
+func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, phase string, req StageImportRequest, preview *ImportPreview) error {
 	existingByNo, _, _, err := s.schoolTeacherMaps(ctx)
 	if err != nil {
 		return err
@@ -298,7 +298,7 @@ func (s *Store) validateTeacherImport(ctx context.Context, cohort Cohort, req St
 		if tid <= 0 {
 			continue
 		}
-		if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+		if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
 			preview.Issues = append(preview.Issues, ImportIssue{
 				Severity: "warning", Row: teacher.SourceRow, Column: "teacher_name",
 				Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
@@ -371,7 +371,7 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 		tid := s.lookupTeacherID(ctx, tno, tname, strings.TrimSpace(a.Subject))
 		if tid > 0 && !warnedCrossGrade[tid] {
 			warnedCrossGrade[tid] = true
-			if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+			if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
 				preview.Issues = append(preview.Issues, ImportIssue{
 					Severity: "warning", Row: a.SourceRow, Column: "teacher_name",
 					Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},
@@ -420,7 +420,7 @@ func (s *Store) validateAssignmentImport(ctx context.Context, cohort Cohort, pha
 			tid := s.lookupTeacherID(ctx, "", tname, strings.TrimSpace(ht.SubjectHint))
 			if tid > 0 && !warnedCrossGrade[tid] {
 				warnedCrossGrade[tid] = true
-				if warn, err := s.DetectCrossGradeWarnings(ctx, tid, cohort.ID); err == nil && warn != nil {
+				if warn, err := s.DetectCrossGradeWarningsForPhase(ctx, tid, cohort.ID, phase); err == nil && warn != nil {
 					preview.Issues = append(preview.Issues, ImportIssue{
 						Severity: "warning", Row: ht.SourceRow, Column: "head_teacher",
 						Code: "teacher_cross_grade", Args: []string{warn.TeacherName, formatWarningTargets(warn.ExistingTargets)},

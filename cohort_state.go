@@ -413,6 +413,8 @@ func (a *app) switchWorkspaceCohort(cohortID int64) {
 	a.studentPage = 0
 	a.selectedExamID = 0
 	a.examCohortID = 0
+	a.exam = store.Exam{}
+	a.examAssessment = store.Assessment{}
 	a.clearExamLoadedData()
 	a.selectedAssessmentID = 0
 	a.assessmentRunChosen = false

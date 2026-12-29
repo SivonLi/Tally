@@ -316,3 +316,86 @@ func TestTeacherOccupancyIgnoresHistoricalPhaseAndDeduplicatesCrossGradeWarnings
 		t.Fatalf("expected deduplicated 1 existing target (2025级 537), got %d: %+v", len(warn.ExistingTargets), warn.ExistingTargets)
 	}
 }
+
+func TestHistoricalBackfillCrossGradeWarningScopedByAcademicYear(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+
+	c2026, err := s.CreateCohort(ctx, 2026, 2026) // g1 in 2026-2027
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2025, err := s.CreateCohort(ctx, 2025, 2026) // g2 in 2026-2027; g1 in 2025-2026
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2024, err := s.CreateCohort(ctx, 2024, 2026) // g3 in 2026-2027; g2 in 2025-2026
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 教师在 2026-2027 学年的 2026 级（高一）557 班任教
+	if _, err := s.ApplyStageImport(ctx, c2026.ID, store.EncodeStageID(c2026.ID, store.PhaseG1), store.StageImportRequest{
+		Kind: "assignments",
+		Data: store.ImportData{
+			Classes:     []string{"557"},
+			TeacherList: []store.ImportTeacher{{Name: "王跨年", Subject: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			Assignments: []store.ImportAssignment{{ClassName: "557", Subject: "physics", TeacherName: "王跨年", SourceSheet: "Sheet1", SourceRow: 2}},
+		},
+		Report: store.ImportReport{FileHash: "c2026-g1", Path: "2026.xlsx", RowCount: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 在 2025 级历史阶段高一（2025-2026 学年）补录同一名教师，不应误报与 2026-2027 学年 2026 级跨届兼任
+	backfillReq2025 := store.StageImportRequest{
+		Kind:               "assignments",
+		HistoricalBackfill: true,
+		Data: store.ImportData{
+			Classes:     []string{"538"},
+			TeacherList: []store.ImportTeacher{{Name: "王跨年", Subject: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			Assignments: []store.ImportAssignment{{ClassName: "538", Subject: "physics", TeacherName: "王跨年", SourceSheet: "Sheet1", SourceRow: 2}},
+		},
+		Report: store.ImportReport{FileHash: "c2025-g1-hist", Path: "2025_hist.xlsx", RowCount: 1},
+	}
+	prev2025, err := s.ValidateStageImport(ctx, c2025.ID, store.EncodeStageID(c2025.ID, store.PhaseG1), backfillReq2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, iss := range prev2025.Issues {
+		if iss.Code == "teacher_cross_grade" {
+			t.Fatalf("unexpected cross-grade warning across different academic years: %+v", iss)
+		}
+	}
+	if _, err := s.ApplyStageImport(ctx, c2025.ID, store.EncodeStageID(c2025.ID, store.PhaseG1), backfillReq2025); err != nil {
+		t.Fatal(err)
+	}
+
+	// 同为 2025-2026 学年的 2024 级高二历史阶段补录同一名教师时，应精准检出与 2025 级 538 班同届并发兼任（且不包含 2026 级）
+	prev2024, err := s.ValidateStageImport(ctx, c2024.ID, store.EncodeStageID(c2024.ID, store.PhaseG2), store.StageImportRequest{
+		Kind:               "assignments",
+		HistoricalBackfill: true,
+		Data: store.ImportData{
+			Classes:     []string{"513"},
+			TeacherList: []store.ImportTeacher{{Name: "王跨年", Subject: "physics", SourceSheet: "Sheet1", SourceRow: 2}},
+			Assignments: []store.ImportAssignment{{ClassName: "513", Subject: "physics", TeacherName: "王跨年", SourceSheet: "Sheet1", SourceRow: 2}},
+		},
+		Report: store.ImportReport{FileHash: "c2024-g2-hist", Path: "2024_hist.xlsx", RowCount: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundSameAY := false
+	for _, iss := range prev2024.Issues {
+		if iss.Code == "teacher_cross_grade" {
+			foundSameAY = true
+			if len(iss.Args) < 2 || iss.Args[1] != "2025级 538" {
+				t.Fatalf("expected same-AY cross-grade target '2025级 538', got args=%+v", iss.Args)
+			}
+		}
+	}
+	if !foundSameAY {
+		t.Fatalf("expected same-AY cross-grade warning for 2024级 g2 vs 2025级 g1, got issues=%+v", prev2024.Issues)
+	}
+}

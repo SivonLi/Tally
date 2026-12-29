@@ -96,8 +96,13 @@ func (a *app) analysisFilterBar(p uiPalette) {
 
 	ui.Row().Style(style.Wrap(true), style.Align(style.Center), style.Gap(t.Space(3)), style.Padding(t.Space(2), 0)).Children(func() {
 		if len(a.cohorts) > 0 {
-			cohortOptions := make([]string, 0, len(a.cohorts))
+			st := a.analysisState()
+			allGradesLabel := locales.ExamListGradeAll()
+			cohortOptions := make([]string, 0, len(a.cohorts)+1)
 			cohortByLabel := make(map[string]int64, len(a.cohorts))
+			if a.analysisTabIndex == 4 {
+				cohortOptions = append(cohortOptions, allGradesLabel)
+			}
 			currentCohort := ""
 			cur := a.selectedCohort()
 			for _, co := range a.cohorts {
@@ -108,10 +113,26 @@ func (a *app) analysisFilterBar(p uiPalette) {
 					currentCohort = lbl
 				}
 			}
+			if a.analysisTabIndex == 4 && st.comparisonAllCohorts {
+				currentCohort = allGradesLabel
+			}
 			nextCohort := currentCohort
 			selectField("analysis-filter-cohort", &nextCohort, cohortOptions, locales.AnalysisCohortLabel(), func() {
 				if nextCohort != currentCohort {
+					if a.analysisTabIndex == 4 && nextCohort == allGradesLabel {
+						st.comparisonAllCohorts = true
+						st.comparisonScopeExplicit = true
+						a.analysisComparisonAssessmentIDs = map[int64]bool{}
+						a.reloadAnalysis(ctx)
+						a.bump()
+						return
+					}
 					if id, ok := cohortByLabel[nextCohort]; ok {
+						if a.analysisTabIndex == 4 {
+							st.comparisonAllCohorts = false
+							st.comparisonScopeExplicit = true
+							a.analysisComparisonAssessmentIDs = map[int64]bool{}
+						}
 						a.switchWorkspaceCohort(id)
 						a.reloadAnalysis(ctx)
 						a.bump()
@@ -670,14 +691,15 @@ func (a *app) analysisAssessmentComparisonTab(p uiPalette) {
 	res := a.analysisComparisonResult
 
 	// 顶部多选框供用户勾选要对比的考核批次；若存在同名批次（如不同学年同届期中），附加学年学期消歧。
+	pool := a.analysisComparisonAssessments()
 	labelCounts := map[string]int{}
-	for _, item := range a.assessments {
+	for _, item := range pool {
 		labelCounts[a.assessmentOverviewLabel(item)]++
 	}
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisSelectExamHint(), -1)
 		ui.Row().Style(style.Wrap(true), style.Gap(t.Space(4))).Children(func() {
-			for _, item := range a.assessments {
+			for _, item := range pool {
 				item := item
 				checked := a.analysisComparisonAssessmentIDs[item.AssessmentID]
 				label := a.assessmentOverviewLabel(item)
@@ -792,10 +814,23 @@ func (a *app) allSubjectKeys() []string {
 func (a *app) analysisAssessmentSelect(p uiPalette) {
 	t := p.theme
 	ctx := context.Background()
-	labels := make([]string, 0, len(a.assessments))
+	cohortItems := a.analysisCohortAssessments()
+	labelCounts := map[string]int{}
+	for _, item := range cohortItems {
+		labelCounts[a.assessmentOverviewLabel(item)]++
+	}
+	formatItemLabel := func(item store.AssessmentOverview) string {
+		lbl := a.assessmentOverviewLabel(item)
+		if labelCounts[lbl] > 1 {
+			ay := fmt.Sprintf("%d-%d", item.AcademicYearStart, item.AcademicYearStart+1)
+			lbl = fmt.Sprintf("%s · %s %s", lbl, ay, a.semesterLabel(item.Term))
+		}
+		return lbl
+	}
+	labels := make([]string, 0, len(cohortItems))
 	chosen := ""
-	for _, item := range a.assessments {
-		label := a.assessmentOverviewLabel(item)
+	for _, item := range cohortItems {
+		label := formatItemLabel(item)
 		labels = append(labels, label)
 		if item.AssessmentID == a.selectedAssessmentID {
 			chosen = label
@@ -812,8 +847,8 @@ func (a *app) analysisAssessmentSelect(p uiPalette) {
 	next := chosen
 	selectField("analysis-results", &next, labels, locales.AssessmentResultsSelect(), func() {
 		if next != chosen {
-			for _, item := range a.assessments {
-				if a.assessmentOverviewLabel(item) == next {
+			for _, item := range cohortItems {
+				if formatItemLabel(item) == next {
 					a.selectAssessment(item.AssessmentID)
 					a.reloadAnalysis(ctx)
 					a.bump()

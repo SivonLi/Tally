@@ -129,6 +129,7 @@ func (a *app) clearExamLoadedData() {
 	a.examSubjectCutoffs = nil
 	a.examTierCutoffs = nil
 	a.examTargets = nil
+	a.examTargetDrafts = nil
 	a.examWalkingTargets = nil
 	a.examWalkingTargetDrafts = nil
 	a.examQuality = nil
@@ -322,7 +323,7 @@ func examTargetKey(classID int64, tier string) string {
 
 // examTargetsDirty 判断当前考试的目标草稿相对已保存目标是否有未保存的变动。
 func (a *app) examTargetsDirty() bool {
-	if a.exam.ID == 0 || a.examAssessment.Archived || len(a.examTargetDrafts) == 0 {
+	if a.selectedExamID == 0 || a.exam.ID == 0 || a.examAssessment.Archived || len(a.examTargetDrafts) == 0 {
 		return false
 	}
 	existing := make(map[string]float64, len(a.examTargets))
@@ -873,7 +874,7 @@ func (a *app) exportExamScoreSheetDialog() {
 	go func() {
 		dst, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.ExamScoreSheetExport(),
-			DefaultPath: defaultName,
+			DefaultPath: defaultSaveDialogPath(defaultName),
 			Parent:      win,
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
@@ -893,7 +894,8 @@ func (a *app) exportExamScoreSheetDialog() {
 		}
 		apply := func() {
 			if writeErr != nil {
-				a.examError = writeErr.Error()
+				a.examError = localizeErrorMessage(writeErr.Error())
+				a.notifyMainError(a.examError)
 			} else {
 				a.examError = ""
 				a.notifyMain(fmt.Sprintf("%s · %s", locales.ExamScoreSheetExport(), filepath.Base(dst)))

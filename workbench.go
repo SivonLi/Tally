@@ -423,6 +423,9 @@ func (a *app) assessmentResults(p uiPalette) {
 	})
 	ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
 		a.assessmentResultsHeader(p)
+		if a.assessmentError != "" {
+			notice(p, noticeDanger, a.assessmentError)
+		}
 		if len(a.assessmentRows) == 0 {
 			smallEmptyState(p, locales.AssessmentNoResults())
 			return
@@ -1361,7 +1364,7 @@ func (a *app) chooseAssessmentExport() {
 	go func() {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Title:       locales.AssessmentExport(),
-			DefaultPath: name,
+			DefaultPath: defaultSaveDialogPath(name),
 			Filters:     []mygo.FileFilter{{Name: "Excel", Extensions: []string{"xlsx"}}},
 		})
 		if err != nil || path == "" {
@@ -1412,6 +1415,7 @@ func (a *app) finishAssessmentExport(reqID uint64, path string, err error) {
 	a.assessmentBusy = false
 	if err != nil {
 		a.assessmentError = localizeErrorMessage(err.Error())
+		a.notifyMainError(a.assessmentError)
 		return
 	}
 	a.assessmentError = ""

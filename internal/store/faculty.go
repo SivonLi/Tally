@@ -57,19 +57,122 @@ func (s *Store) ListTeachersWithOccupancy(ctx context.Context, query, statusFilt
 	return result, nil
 }
 
+// phaseAcademicYearOffset 返回年级阶段相对入学年份的学年偏移量（g1=0, g2=1, g3=2）。
+func phaseAcademicYearOffset(phase string) (int, bool) {
+	switch phase {
+	case PhaseG1:
+		return 0, true
+	case PhaseG2:
+		return 1, true
+	case PhaseG3:
+		return 2, true
+	default:
+		return 0, false
+	}
+}
+
 // DetectCrossGradeWarnings 检测教师在其他在读年级是否已有活跃任课或班主任任职，返回非阻断提示。
 func (s *Store) DetectCrossGradeWarnings(ctx context.Context, teacherID, targetCohortID int64) (*CrossGradeWarning, error) {
-	occMap, err := s.teacherOccupancyByIDs(ctx, []int64{teacherID})
+	cohort, err := s.GetCohort(ctx, targetCohortID)
+	if err != nil {
+		// 若目标年级尚未查到，退回按现行阶段全校占用检测。
+		occMap, occErr := s.teacherOccupancyByIDs(ctx, []int64{teacherID})
+		if occErr != nil {
+			return nil, occErr
+		}
+		occ, ok := occMap[teacherID]
+		if !ok {
+			return nil, ErrNotFound
+		}
+		return crossGradeWarningFromAssignments(occ.TeacherID, occ.TeacherNo, occ.Name, occ.ActiveAssignments, targetCohortID), nil
+	}
+	return s.DetectCrossGradeWarningsForPhase(ctx, teacherID, targetCohortID, cohort.CurrentPhase)
+}
+
+// DetectCrossGradeWarningsForPhase 检测教师在目标年级与目标阶段所属的同一学年内，
+// 是否在其他年级已有活跃任课或班主任任职，返回非阻断提示；历史阶段逆序补录时仅比对同一历史学年，避免跨学年误报。
+func (s *Store) DetectCrossGradeWarningsForPhase(ctx context.Context, teacherID, targetCohortID int64, targetPhase string) (*CrossGradeWarning, error) {
+	targetCohort, err := s.GetCohort(ctx, targetCohortID)
 	if err != nil {
 		return nil, err
 	}
-	occ, ok := occMap[teacherID]
+	targetOffset, ok := phaseAcademicYearOffset(targetPhase)
 	if !ok {
+		return nil, nil
+	}
+	targetAY := targetCohort.EnrollmentYear + targetOffset
+
+	tRows, err := s.db.Query(ctx, `SELECT id, teacher_no, name FROM teachers WHERE id = ?`, teacherID)
+	if err != nil {
+		return nil, err
+	}
+	if len(tRows.Values) == 0 {
 		return nil, ErrNotFound
 	}
+	tid := intValue(tRows.Values[0][0])
+	tno := stringValue(tRows.Values[0][1])
+	tname := stringValue(tRows.Values[0][2])
+
+	phaseCaseSQL := `CASE %s WHEN 'g1' THEN 0 WHEN 'g2' THEN 1 WHEN 'g3' THEN 2 ELSE -100 END`
+	var active []TeacherActiveAssignment
+
+	taRows, err := s.db.Query(ctx, `SELECT ta.cohort_id, co.enrollment_year, co.graduation_year,
+		ta.phase, COALESCE(c.id, 0), COALESCE(c.name, tg.name), tg.id, tg.name, tg.subject, ta.role
+		FROM teaching_assignments ta
+		JOIN cohorts co ON co.id = ta.cohort_id
+		JOIN teaching_groups tg ON tg.id = ta.teaching_group_id
+		LEFT JOIN classes c ON c.id = tg.admin_class_id
+		WHERE ta.teacher_id = ? AND ta.cohort_id <> ? AND ta.status = 'active'
+		  AND (co.enrollment_year + `+fmt.Sprintf(phaseCaseSQL, "ta.phase")+`) = ?
+		ORDER BY co.enrollment_year DESC, tg.subject, tg.name`, teacherID, targetCohortID, targetAY)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range taRows.Values {
+		active = append(active, TeacherActiveAssignment{
+			CohortID:          intValue(row[0]),
+			EnrollmentYear:    int(intValue(row[1])),
+			GraduationYear:    int(intValue(row[2])),
+			Phase:             stringValue(row[3]),
+			ClassID:           intValue(row[4]),
+			ClassName:         stringValue(row[5]),
+			TeachingGroupID:   intValue(row[6]),
+			TeachingGroupName: stringValue(row[7]),
+			Subject:           stringValue(row[8]),
+			Role:              stringValue(row[9]),
+		})
+	}
+
+	htRows, err := s.db.Query(ctx, `SELECT ht.cohort_id, co.enrollment_year, co.graduation_year,
+		ht.phase, c.id, c.name
+		FROM class_head_teachers ht
+		JOIN cohorts co ON co.id = ht.cohort_id
+		JOIN classes c ON c.id = ht.class_id
+		WHERE ht.teacher_id = ? AND ht.cohort_id <> ? AND ht.status = 'active'
+		  AND (co.enrollment_year + `+fmt.Sprintf(phaseCaseSQL, "ht.phase")+`) = ?
+		ORDER BY co.enrollment_year DESC, c.name`, teacherID, targetCohortID, targetAY)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range htRows.Values {
+		active = append(active, TeacherActiveAssignment{
+			CohortID:       intValue(row[0]),
+			EnrollmentYear: int(intValue(row[1])),
+			GraduationYear: int(intValue(row[2])),
+			Phase:          stringValue(row[3]),
+			ClassID:        intValue(row[4]),
+			ClassName:      stringValue(row[5]),
+			Role:           "head_teacher",
+		})
+	}
+
+	return crossGradeWarningFromAssignments(tid, tno, tname, active, targetCohortID), nil
+}
+
+func crossGradeWarningFromAssignments(tid int64, tno, tname string, assignments []TeacherActiveAssignment, targetCohortID int64) *CrossGradeWarning {
 	var other []TeacherActiveAssignment
 	seenOther := map[string]bool{}
-	for _, item := range occ.ActiveAssignments {
+	for _, item := range assignments {
 		if item.CohortID == targetCohortID {
 			continue
 		}
@@ -81,14 +184,14 @@ func (s *Store) DetectCrossGradeWarnings(ctx context.Context, teacherID, targetC
 		other = append(other, item)
 	}
 	if len(other) == 0 {
-		return nil, nil
+		return nil
 	}
 	return &CrossGradeWarning{
-		TeacherID:       occ.TeacherID,
-		TeacherNo:       occ.TeacherNo,
-		TeacherName:     occ.Name,
+		TeacherID:       tid,
+		TeacherNo:       tno,
+		TeacherName:     tname,
 		ExistingTargets: other,
-	}, nil
+	}
 }
 
 func (s *Store) teacherOccupancyByIDs(ctx context.Context, teacherIDs []int64) (map[int64]TeacherOccupancy, error) {
@@ -362,7 +465,7 @@ func (s *Store) AssignTeacherToGroupForTerm(ctx context.Context, teacherID, teac
 	cohortID := intValue(gRows.Values[0][0])
 	phase := stringValue(gRows.Values[0][1])
 
-	warning, err := s.DetectCrossGradeWarnings(ctx, teacherID, cohortID)
+	warning, err := s.DetectCrossGradeWarningsForPhase(ctx, teacherID, cohortID, phase)
 	if err != nil {
 		return nil, err
 	}
@@ -461,7 +564,7 @@ func (s *Store) SetClassHeadTeacher(ctx context.Context, classID, teacherID int6
 	}
 	cohortID := intValue(cRows.Values[0][0])
 	phase := stringValue(cRows.Values[0][1])
-	warning, err := s.DetectCrossGradeWarnings(ctx, teacherID, cohortID)
+	warning, err := s.DetectCrossGradeWarningsForPhase(ctx, teacherID, cohortID, phase)
 	if err != nil {
 		return nil, err
 	}
