@@ -2,8 +2,10 @@ package store_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
+	"tally/internal/calc"
 	"tally/internal/store"
 )
 
@@ -397,5 +399,120 @@ func TestHistoricalBackfillCrossGradeWarningScopedByAcademicYear(t *testing.T) {
 	}
 	if !foundSameAY {
 		t.Fatalf("expected same-AY cross-grade warning for 2024级 g2 vs 2025级 g1, got issues=%+v", prev2024.Issues)
+	}
+}
+
+func TestGetTeacherProfileIndexedBatchRowsAndCoTeachers(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openCohortStorePath(t)
+	defer s.Close()
+
+	pv, err := s.EnsureDefaultPlan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cohort, err := s.CreateCohort(ctx, 2024, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cls1, err := s.CreateClass(ctx, cohort.ID, store.PhaseG3, "513", "physics", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cls2, err := s.CreateClass(ctx, cohort.ID, store.PhaseG3, "514", "physics", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tMain, err := s.CreateTeacher(ctx, store.ImportTeacher{Name: "主讲师", Subject: "chinese"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tCo, err := s.CreateTeacher(ctx, store.ImportTeacher{Name: "合教老师", Subject: "chinese"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tOther, err := s.CreateTeacher(ctx, store.ImportTeacher{Name: "其他班老师", Subject: "chinese"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, err := s.CreateExam(ctx, store.CreateExamInput{
+		AcademicYearStart: 2026, Term: "autumn", ExamType: "midterm",
+		Name: "2026-2027学年第一学期期中考试", ExamDate: "2026-11-17", CohortIDs: []int64{cohort.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ec, err := s.GetExamCohort(ctx, ex.ID, cohort.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assess, err := s.AssessmentForExamCohort(ctx, ec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = s.SaveAssessmentRun(ctx, assess.ID, pv.ID, "batch-profile-test", nil, calc.Result{
+		Rows: []calc.Row{
+			{
+				TeachingGroupID:   "1001",
+				TeachingGroupName: "513",
+				Subject:           "chinese",
+				ClassName:         cls1.Name,
+				TeacherIDs:        []string{strconv.FormatInt(tMain.ID, 10), strconv.FormatInt(tCo.ID, 10)},
+				TeacherNames:      []string{"主讲师", "合教老师"},
+				ClassCount:        50,
+				ClassAverage:      98.5,
+				PassScore:         36.2,
+				Total:             95.4,
+				Rank:              1,
+				TierIndex:         1,
+				Points:            70,
+				Participants:      []calc.Participant{{StudentNo: "51301", Name: "占位大报文"}},
+			},
+			{
+				TeachingGroupID:   "1002",
+				TeachingGroupName: "514",
+				Subject:           "chinese",
+				ClassName:         cls2.Name,
+				TeacherIDs:        []string{strconv.FormatInt(tOther.ID, 10)},
+				TeacherNames:      []string{"其他班老师"},
+				ClassCount:        50,
+				ClassAverage:      90.0,
+				Total:             80.0,
+				Rank:              2,
+				TierIndex:         2,
+				Points:            67,
+				Participants:      []calc.Participant{{StudentNo: "51401", Name: "其他班大报文"}},
+			},
+		},
+		Personal: []calc.PersonalScore{
+			{TeacherID: strconv.FormatInt(tMain.ID, 10), TeacherName: tMain.Name, Grade: store.PhaseG3, Subject: "chinese", GroupPoints: []float64{70}, Score: 70},
+			{TeacherID: strconv.FormatInt(tOther.ID, 10), TeacherName: tOther.Name, Grade: store.PhaseG3, Subject: "chinese", GroupPoints: []float64{67}, Score: 67},
+		},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prof, err := s.GetTeacherProfile(ctx, tMain.ID)
+	if err != nil {
+		t.Fatalf("GetTeacherProfile: %v", err)
+	}
+	if len(prof.CohortHistories) != 1 || len(prof.CohortHistories[0].Exams) != 1 {
+		t.Fatalf("unexpected cohort histories: %+v", prof.CohortHistories)
+	}
+	classRows := prof.CohortHistories[0].Exams[0].ClassRows
+	if len(classRows) != 1 {
+		t.Fatalf("expected only target teacher's 1 class row, got %+v", classRows)
+	}
+	got := classRows[0]
+	if got.ClassName != "513" || got.ClassAverage != 98.5 || got.PassScore != 36.2 || got.Total != 95.4 {
+		t.Fatalf("unexpected class row metrics: %+v", got)
+	}
+	if len(got.TeacherIDs) != 2 || got.TeacherNames != `["主讲师","合教老师"]` {
+		t.Fatalf("expected both co-teachers preserved, got ids=%v names=%s", got.TeacherIDs, got.TeacherNames)
+	}
+	if got.ParticipantsJSON != "" {
+		t.Fatalf("expected ParticipantsJSON omitted for lean teacher profile load, got %q", got.ParticipantsJSON)
 	}
 }

@@ -196,7 +196,19 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 
 	var crossScores []TeacherTrendPoint
 	cohortMap := map[int64]*TeacherCohortHistory{}
-	runRowsCache := map[int64][]StoredResultRow{}
+	runIDSet := map[int64]bool{}
+	runIDs := make([]int64, 0, len(psRows.Values))
+	for _, pr := range psRows.Values {
+		runID := intValue(pr[15])
+		if runID > 0 && !runIDSet[runID] {
+			runIDSet[runID] = true
+			runIDs = append(runIDs, runID)
+		}
+	}
+	runRowsByRun, err := s.teacherResultRowsByRuns(ctx, teacherID, runIDs)
+	if err != nil {
+		return TeacherProfile{}, err
+	}
 	ensureCohortHistory := func(cid int64, enroll, grad int, curPhase string) *TeacherCohortHistory {
 		if h, ok := cohortMap[cid]; ok {
 			return h
@@ -234,25 +246,10 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 			}
 		}
 
-		allRunRows, cached := runRowsCache[runID]
-		if !cached && runID > 0 {
-			loadedRows, _, rErr := s.assessmentRunRows(ctx, runID)
-			if rErr != nil {
-				return TeacherProfile{}, rErr
-			}
-			allRunRows = loadedRows
-			runRowsCache[runID] = allRunRows
-		}
 		var classRows []StoredResultRow
-		for _, row := range allRunRows {
-			if row.Subject != subj {
-				continue
-			}
-			for _, tid := range row.TeacherIDs {
-				if tid == teacherID {
-					classRows = append(classRows, row)
-					break
-				}
+		for _, row := range runRowsByRun[runID] {
+			if row.Subject == subj {
+				classRows = append(classRows, row)
 			}
 		}
 
@@ -364,6 +361,105 @@ func (s *Store) GetTeacherProfile(ctx context.Context, teacherID int64) (Teacher
 		CrossCohortScores: crossScores,
 		CohortHistories:   histories,
 	}, nil
+}
+
+// teacherResultRowsByRuns 仅按教师索引批量读取该教师在指定正式核算批次中的教学班结果行（跳过庞大的学生名单 JSON）。
+func (s *Store) teacherResultRowsByRuns(ctx context.Context, teacherID int64, runIDs []int64) (map[int64][]StoredResultRow, error) {
+	byRun := make(map[int64][]StoredResultRow, len(runIDs))
+	if teacherID <= 0 || len(runIDs) == 0 {
+		return byRun, nil
+	}
+	args := make([]any, 0, len(runIDs)+1)
+	args = append(args, teacherID)
+	for _, rid := range runIDs {
+		args = append(args, rid)
+	}
+	rRows, err := s.db.Query(ctx, `SELECT rr.id, rr.run_id, rr.teaching_group_id, rr.teaching_group_name, rr.subject,
+		COALESCE(rr.class_id, 0), rr.class_name, rr.class_count, rr.class_average, rr.grade_average,
+		rr.baseline_average, rr.baseline_ratio, rr.improvement_raw, rr.improvement_score,
+		rr.pass_count, rr.pass_target, rr.pass_raw, rr.pass_score,
+		rr.completion_actual, rr.completion_base, rr.completion_raw, rr.completion_participate, rr.completion_score,
+		rr.total_score, rr.rank, rr.tier_index, rr.points
+		FROM result_row_teachers rrt
+		JOIN result_rows rr ON rr.id = rrt.result_row_id
+		WHERE rrt.teacher_id = ? AND rr.run_id IN (`+placeholders(len(runIDs))+`)
+		ORDER BY rr.subject, rr.rank, rr.teaching_group_name`, args...)
+	if err != nil {
+		return nil, err
+	}
+	if len(rRows.Values) == 0 {
+		return byRun, nil
+	}
+
+	rowIDs := make([]any, 0, len(rRows.Values))
+	seenRow := make(map[int64]bool, len(rRows.Values))
+	for _, r := range rRows.Values {
+		rrID := intValue(r[0])
+		if !seenRow[rrID] {
+			seenRow[rrID] = true
+			rowIDs = append(rowIDs, rrID)
+		}
+	}
+	tRows, err := s.db.Query(ctx, `SELECT result_row_id, teacher_id, teacher_name_snapshot
+		FROM result_row_teachers
+		WHERE result_row_id IN (`+placeholders(len(rowIDs))+`)
+		ORDER BY teacher_name_snapshot`, rowIDs...)
+	if err != nil {
+		return nil, err
+	}
+	rowTeacherIDs := make(map[int64][]int64, len(rowIDs))
+	rowTeacherNames := make(map[int64][]string, len(rowIDs))
+	for _, tr := range tRows.Values {
+		rrID := intValue(tr[0])
+		rowTeacherIDs[rrID] = append(rowTeacherIDs[rrID], intValue(tr[1]))
+		rowTeacherNames[rrID] = append(rowTeacherNames[rrID], stringValue(tr[2]))
+	}
+
+	for _, r := range rRows.Values {
+		rrID := intValue(r[0])
+		runID := intValue(r[1])
+		names := append([]string(nil), rowTeacherNames[rrID]...)
+		sort.Strings(names)
+		tJSON := "[]"
+		if len(names) > 0 {
+			encoded, mErr := json.Marshal(names)
+			if mErr != nil {
+				return nil, mErr
+			}
+			tJSON = string(encoded)
+		}
+		byRun[runID] = append(byRun[runID], StoredResultRow{
+			ID:                    rrID,
+			TeachingGroupID:       intValue(r[2]),
+			TeachingGroupName:     stringValue(r[3]),
+			Subject:               stringValue(r[4]),
+			ClassID:               intValue(r[5]),
+			ClassName:             stringValue(r[6]),
+			TeacherNames:          tJSON,
+			TeacherIDs:            rowTeacherIDs[rrID],
+			ClassCount:            int(intValue(r[7])),
+			ClassAverage:          floatValue(r[8]),
+			GradeAverage:          floatValue(r[9]),
+			BaselineAverage:       floatValue(r[10]),
+			BaselineRatio:         floatValue(r[11]),
+			ImprovementRaw:        floatValue(r[12]),
+			ImprovementScore:      floatValue(r[13]),
+			PassCount:             int(intValue(r[14])),
+			PassTarget:            floatValue(r[15]),
+			PassRaw:               floatValue(r[16]),
+			PassScore:             floatValue(r[17]),
+			CompletionActual:      floatValue(r[18]),
+			CompletionBase:        floatValue(r[19]),
+			CompletionRaw:         floatValue(r[20]),
+			CompletionParticipate: intValue(r[21]) != 0,
+			CompletionScore:       floatValue(r[22]),
+			Total:                 floatValue(r[23]),
+			Rank:                  int(intValue(r[24])),
+			TierIndex:             int(intValue(r[25])),
+			Points:                floatValue(r[26]),
+		})
+	}
+	return byRun, nil
 }
 
 // QueryClassTrendChain 沿 classes.continued_from_class_id 串联班级高一至高三传承链，并返回整条传承链的历次考核成绩轨迹。

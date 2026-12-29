@@ -1767,7 +1767,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 				if hasTotalCol {
 					columns = append(columns, ui.TableColumn{
 						Title: locales.CohortClassEntryTotalLabel(),
-						Width: tableColWidth(t.Space(22), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(1)),
+						Width: tableColWidth(t.Space(32), locales.CohortClassEntryTotalLabel(), "753.9 (1.13)", t.Space(6)),
 						Align: style.End,
 					})
 				}
@@ -1775,7 +1775,7 @@ func (a *app) cohortBaselinesTab(p uiPalette, cohort *store.Cohort, walkingGroup
 					lbl := a.subjectName(sKey, sKey)
 					columns = append(columns, ui.TableColumn{
 						Title: lbl,
-						Width: tableColWidth(t.Space(20), lbl, "106.7 (1.18)", t.Space(1)),
+						Width: tableColWidth(t.Space(28), lbl, "106.7 (1.18)", t.Space(6)),
 						Align: style.End,
 					})
 				}

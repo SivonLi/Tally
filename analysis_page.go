@@ -312,13 +312,15 @@ func (a *app) analysisTeacherTrendTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisTabTeacherTrend(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.PersonalScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel(a.stageName(pt.GradeLevel), pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.PersonalScore,
+				})
 			}
-			a.analysisBars(p, labels, values, res.AveragePersonalScore)
+			a.analysisBars(p, items, res.AveragePersonalScore)
 		})
 	}
 
@@ -406,13 +408,15 @@ func (a *app) analysisClassTrendTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisCompletionScore(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.CompletionScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel("", pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.CompletionScore,
+				})
 			}
-			a.analysisBars(p, labels, values, res.AverageCompletionScore)
+			a.analysisBars(p, items, res.AverageCompletionScore)
 		})
 	}
 
@@ -529,8 +533,7 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 	// 柱状图横向对比
 	sectionRule(p, func() {
 		sectionHeading(p, locales.AnalysisByClass(), -1)
-		labels := make([]string, 0, len(groups))
-		values := make([]float64, 0, len(groups))
+		items := make([]analysisBarItem, 0, len(groups))
 		for _, g := range groups {
 			lbl := g.ClassName
 			if res.Subject == "" {
@@ -543,10 +546,13 @@ func (a *app) analysisSubjectComparisonTab(p uiPalette) {
 				}
 				lbl = strings.Join(parts, " · ")
 			}
-			labels = append(labels, lbl)
-			values = append(values, g.Total)
+			items = append(items, analysisBarItem{
+				label:   lbl,
+				tooltip: lbl,
+				value:   g.Total,
+			})
 		}
-		a.analysisBars(p, labels, values, res.AverageScore)
+		a.analysisBars(p, items, res.AverageScore)
 	})
 
 	// 详细排名列表（两行结构：主行展示排名/班级/教师/总分，次行 Wrap 展示指标明细）
@@ -630,18 +636,20 @@ func (a *app) analysisStudentTrackTab(p uiPalette) {
 	if len(res.Points) >= 2 {
 		sectionRule(p, func() {
 			sectionHeading(p, locales.AnalysisStudentScore(), -1)
-			labels := make([]string, 0, len(res.Points))
-			values := make([]float64, 0, len(res.Points))
+			items := make([]analysisBarItem, 0, len(res.Points))
 			overall := 0.0
 			for _, pt := range res.Points {
-				labels = append(labels, pt.ExamName)
-				values = append(values, pt.TotalScore)
+				items = append(items, analysisBarItem{
+					label:   a.shortExamChartLabel(a.stageName(pt.PhaseAtExam), pt.ExamName),
+					tooltip: pt.ExamName,
+					value:   pt.TotalScore,
+				})
 				overall += pt.TotalScore
 			}
 			if len(res.Points) > 0 {
 				overall /= float64(len(res.Points))
 			}
-			a.analysisBars(p, labels, values, overall)
+			a.analysisBars(p, items, overall)
 		})
 	} else {
 		notice(p, noticeInfo, locales.AnalysisSingleExamHint())
@@ -867,17 +875,27 @@ func (a *app) analysisMetric(p uiPalette, label, value string) {
 	})
 }
 
-func (a *app) analysisBars(p uiPalette, labels []string, values []float64, mean float64) {
+type analysisBarItem struct {
+	label   string
+	tooltip string
+	value   float64
+}
+
+func (a *app) analysisBars(p uiPalette, items []analysisBarItem, mean float64) {
 	t := p.theme
 	maxVal := mean
-	for _, value := range values {
-		if value > maxVal {
-			maxVal = value
+	for _, item := range items {
+		if item.value > maxVal {
+			maxVal = item.value
 		}
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Gap(t.Space(2))).Children(func() {
-		for index, label := range labels {
-			value := values[index]
+		for _, item := range items {
+			value := item.value
+			tip := item.tooltip
+			if tip == "" {
+				tip = item.label
+			}
 			width := float32(0)
 			if maxVal > 0 && value > 0 {
 				width = float32(value / maxVal * 100)
@@ -886,7 +904,7 @@ func (a *app) analysisBars(p uiPalette, labels []string, values []float64, mean 
 				}
 			}
 			ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(t.Space(3))).Children(func() {
-				ui.Text(dashOr(label)).Style(style.FontSize(bodySize(t)), style.Width(t.Space(28)), style.NoShrink(true), style.SingleLine(true)).Tooltip(label)
+				ui.Text(dashOr(item.label)).Style(style.FontSize(bodySize(t)), style.Width(t.Space(40)), style.NoShrink(true), style.SingleLine(true)).Tooltip(tip)
 				ui.Box().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Height(t.Space(1.5)), style.Radius(t.Space(1)), style.Background(p.fill)).Children(func() {
 					ui.Box().Style(style.Width(style.Percent(width)), style.MaxWidth(style.Percent(100)), style.Height(style.Fill), style.Radius(t.Space(1)), style.Background(p.info))
 				})

@@ -250,3 +250,118 @@ func TestSwitchWorkspaceCohortClearsExamTargetDraftsDirty(t *testing.T) {
 		t.Fatalf("expected clean navigation to overview without unsaved guard, guard=%v page=%v", a.unsavedGuardOpen, a.page)
 	}
 }
+
+func TestBaselineTableColumnsFitRatioWithoutTruncation(t *testing.T) {
+	ctx := context.Background()
+	a := newTestApp(t)
+	addCohort(t, a, 2026)
+	cohort := a.selectedCohort()
+	cls, err := a.store.CreateClass(ctx, cohort.ID, store.PhaseG1, "561", "", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.reloadSelectedCohort(ctx)
+	a.openCohortDetail(cohort.ID)
+	a.page = pageCohorts
+	a.cohortDetailTab = 3 // 基数总览
+	a.cohortBaselineSummaryLoaded = true
+	a.cohortBaselineSummary = store.CohortBaselineSummary{
+		CohortID:      cohort.ID,
+		Phase:         store.PhaseG1,
+		ValidStudents: 54,
+		Classes: []store.BaselineClassSummary{
+			{
+				ClassID:         cls.ID,
+				ClassName:       "561",
+				StudentCount:    54,
+				ValidTotalCount: 54,
+				Metrics: map[string]store.BaselineSubjectMetric{
+					"total":   {Subject: "total", ValidCount: 54, EffectiveAvg: 745.8, EffectiveRatio: 1.15},
+					"chinese": {Subject: "chinese", ValidCount: 54, EffectiveAvg: 95.5, EffectiveRatio: 1.09},
+					"math":    {Subject: "math", ValidCount: 54, EffectiveAvg: 107.7, EffectiveRatio: 1.18},
+				},
+			},
+		},
+	}
+
+	for _, sz := range [][2]float32{{1280, 800}, {1024, 640}} {
+		tt := ui.NewTester(a.view, sz[0], sz[1])
+		tt.SetLocale("zh-Hans")
+		tt.Frame()
+
+		for _, want := range []string{"745.8 (1.15)", "107.7 (1.18)"} {
+			if !tt.HasText(want) {
+				t.Fatalf("size %.0fx%.0f: expected baseline text %q, got %q", sz[0], sz[1], want, tt.Texts())
+			}
+			box, ok := tt.Find(want)
+			if !ok || box.W <= 0 || box.H <= 0 {
+				t.Fatalf("size %.0fx%.0f: expected valid bounds for %q, got %+v ok=%v", sz[0], sz[1], want, box, ok)
+			}
+		}
+		if len(tt.Untracked()) != 0 || len(tt.OwnedWrites()) != 0 {
+			t.Fatalf("size %.0fx%.0f: untracked=%v ownedWrites=%v", sz[0], sz[1], tt.Untracked(), tt.OwnedWrites())
+		}
+		if tt.Animating() || tt.FrameRequested() {
+			t.Fatalf("size %.0fx%.0f: expected settled view, animating=%v frameRequested=%v", sz[0], sz[1], tt.Animating(), tt.FrameRequested())
+		}
+	}
+}
+
+func TestAnalysisBarsCompactExamLabelsAndWidth(t *testing.T) {
+	a := newTestApp(t)
+	addCohort(t, a, 2024)
+	a.language = "zh-Hans"
+	a.page = pageAnalysis
+
+	// 1. 教师趋势：横向条形图使用紧凑期次简称（区分同年度期中/期末），避免 2025-2026学... 截断。
+	a.analysisTabIndex = 0
+	a.analysisTeacherResult = store.TeacherTrendResult{
+		TeacherName:          "乔美玲",
+		Subject:              "chinese",
+		LatestPersonalScore:  67.0,
+		AveragePersonalScore: 67.0,
+		Points: []store.TeacherTrendPoint{
+			{ExamName: "2025-2026学年第二学期期末考试", ExamDate: "2026-07-08", GradeLevel: store.PhaseG2, PersonalScore: 67.0},
+			{ExamName: "2026-2027学年第一学期期中考试", ExamDate: "2026-11-17", GradeLevel: store.PhaseG3, PersonalScore: 67.0},
+		},
+	}
+
+	for _, sz := range [][2]float32{{1280, 800}, {1024, 640}} {
+		tt := ui.NewTester(a.view, sz[0], sz[1])
+		tt.SetLocale("zh-Hans")
+		tt.Frame()
+
+		for _, want := range []string{"高二 26春期末", "高三 26秋期中"} {
+			if !tt.HasText(want) {
+				t.Fatalf("size %.0fx%.0f: expected compact bar label %q, got %q", sz[0], sz[1], want, tt.Texts())
+			}
+			box, ok := tt.Find(want)
+			if !ok || box.W < 159 {
+				t.Fatalf("size %.0fx%.0f: expected widened bar label width >= 160 for %q, got %+v ok=%v", sz[0], sz[1], want, box, ok)
+			}
+		}
+		if tt.Animating() || tt.FrameRequested() {
+			t.Fatalf("size %.0fx%.0f: expected settled teacher trend view", sz[0], sz[1])
+		}
+	}
+
+	// 2. 学科对比：3 字教师姓名在加宽标签列后完整容纳。
+	a.analysisTabIndex = 2
+	a.analysisSubjectResult = store.SubjectComparisonResult{
+		ExamName:     "2026-2027学年第一学期期中考试",
+		Subject:      "",
+		GroupCount:   1,
+		AverageScore: 117.4,
+		Groups: []store.SubjectComparisonGroup{
+			{ClassName: "527", Subject: "chinese", TeacherNames: []string{"杨泽慧"}, Rank: 1, Total: 117.4},
+		},
+	}
+	ttSubj := ui.NewTester(a.view, 1280, 800)
+	ttSubj.SetLocale("zh-Hans")
+	ttSubj.Frame()
+	wantLbl := "527 · 语文 · 杨泽慧"
+	box, ok := ttSubj.Find(wantLbl)
+	if !ok || box.W < 159 {
+		t.Fatalf("expected subject comparison bar label %q width >= 160, got %+v ok=%v", wantLbl, box, ok)
+	}
+}

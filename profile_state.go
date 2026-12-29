@@ -171,7 +171,7 @@ func (a *app) openStudentProfileWithHistory(studentID int64, keepStack bool) {
 	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetStudentProfile(context.Background(), id)
-		a.win.Update(func() {
+		a.postMain(func() {
 			if seq != a.studentProfileReqID {
 				return
 			}
@@ -543,7 +543,7 @@ func (a *app) openTeacherProfileWithReturn(teacherID, returnCohortID int64) {
 	a.bump()
 	go func(id int64, seq int64) {
 		prof, err := a.store.GetTeacherProfile(context.Background(), id)
-		a.win.Update(func() {
+		a.postMain(func() {
 			if seq != a.teacherProfileReqID {
 				return
 			}
